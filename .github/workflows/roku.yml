@@ -1,7 +1,9 @@
 # The Encore channel for Roku (roku/, ADR android-0007, plan T5): checks that every
-# SceneGraph XML file is well formed and every script the components name exists, then
-# packs the channel as the zip a Roku in developer mode installs. No Roku tools run here;
-# the channel is tried on the owner's Roku.
+# SceneGraph XML file is well formed and every script the components name exists, packs
+# the channel as the zip a Roku in developer mode installs, and runs it in the BrightScript
+# simulator (brs-node, MIT, versions pinned in tools/roku/sim) with a stand-in phone,
+# saving pictures of the screen. The simulator is not a Roku: the channel is still tried
+# on a real one.
 #
 # Actions are pinned to commit SHAs; the comment names the release.
 name: roku
@@ -9,9 +11,9 @@ name: roku
 on:
   push:
     branches: [main]
-    paths: ["roku/**", ".github/workflows/roku.yml"]
+    paths: ["roku/**", "tools/roku/**", ".github/workflows/roku.yml"]
   pull_request:
-    paths: ["roku/**", ".github/workflows/roku.yml"]
+    paths: ["roku/**", "tools/roku/**", ".github/workflows/roku.yml"]
   workflow_dispatch:
 
 permissions:
@@ -39,3 +41,29 @@ jobs:
           name: encore-roku
           path: out/encore-roku.zip
           if-no-files-found: error
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Install the simulator
+        working-directory: tools/roku/sim
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Run the channel in the simulator
+        run: |
+          for scenario in tools/roku/sim/*.json; do
+            name=$(basename "$scenario" .json)
+            case "$name" in package|package-lock) continue ;; esac
+            echo "::group::$name"
+            node tools/roku/sim/run.mjs out/encore-roku.zip "out/sim/$name" "$scenario" || failed=1
+            echo "::endgroup::"
+          done
+          test -z "$failed"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: encore-roku-pictures
+          path: out/sim
+          if-no-files-found: warn

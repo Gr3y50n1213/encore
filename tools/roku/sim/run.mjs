@@ -1,0 +1,129 @@
+// Runs the Roku channel in the BrightScript simulator (brs-node) as the Encore app on a
+// phone would drive it, and saves pictures of the screen. A stand-in for the phone's relay
+// serves a made-up song, its cover and its details on 127.0.0.1.
+//
+//   node run.mjs <channel.zip> <out folder> <scenario.json>
+//
+// A scenario is { "start": {launch parameters}, "steps": [ ... ] }. Steps:
+//   { "wait": ms } · { "key": "Play" } · { "input": {parameters} } · { "shot": "name" }
+// "{relay}" in a parameter becomes the stand-in relay's address.
+import { spawn } from "node:child_process";
+import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { cover, songs, wav } from "./fixtures.mjs";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const [zip, outArg, scenarioArg] = process.argv.slice(2);
+if (!zip || !outArg || !scenarioArg) throw new Error("usage: node run.mjs <channel.zip> <out> <scenario.json>");
+const out = path.resolve(outArg);
+mkdirSync(out, { recursive: true });
+const scenario = JSON.parse(readFileSync(scenarioArg, "utf8"));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// --- The stand-in relay: /p/song/<n>, /p/art/<n>, /p/info/<n>, /p/ctl/<command>. ---
+const requests = [];
+const audio = wav(30);
+const relay = createServer((req, res) => {
+  requests.push(`${req.method} ${req.url}`);
+  const [, pass, kind, arg] = req.url.split("?")[0].split("/");
+  const n = Number(arg ?? 0);
+  if (pass !== "p") return res.writeHead(404).end();
+  if (kind === "art" && songs[n]) {
+    const body = cover(n);
+    return res.writeHead(200, { "Content-Type": "image/png", "Content-Length": body.length }).end(body);
+  }
+  if (kind === "info" && songs[n]) {
+    const body = Buffer.from(JSON.stringify(songs[n].info));
+    return res.writeHead(200, { "Content-Type": "application/json", "Content-Length": body.length }).end(body);
+  }
+  if (kind === "song" && songs[n]) {
+    const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "");
+    const from = range ? Number(range[1]) : 0;
+    const to = range && range[2] ? Number(range[2]) : audio.length - 1;
+    const head = { "Content-Type": "audio/wav", "Accept-Ranges": "bytes", "Content-Length": to - from + 1 };
+    if (range) head["Content-Range"] = `bytes ${from}-${to}/${audio.length}`;
+    res.writeHead(range ? 206 : 200, head);
+    return res.end(req.method === "HEAD" ? undefined : audio.subarray(from, to + 1));
+  }
+  if (kind === "ctl") return res.writeHead(204).end();
+  return res.writeHead(404).end();
+});
+await new Promise((r) => relay.listen(0, "127.0.0.1", r));
+const base = `http://127.0.0.1:${relay.address().port}/p`;
+const fill = (params) =>
+  Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v).replaceAll("{relay}", base)]));
+
+// --- The simulator, in a pseudo-terminal so it takes Ctrl+S (save the screen). ---
+const snapshot = path.join(out, "screen.png");
+rmSync(snapshot, { force: true });
+const cli = path.join(here, "node_modules", "brs-node", "bin", "brs.cli.js");
+const link = Object.entries(fill(scenario.start ?? {}))
+  .map(([k, v]) => `${k}=${v}`)
+  .join(",");
+const args = [process.execPath, cli, path.resolve(zip), "--ecp", "--snapshot", snapshot, "--ascii", "64", "--colors", "0"];
+if (link) args.push("--deep-link", link);
+const quote = (s) => `'${s.replaceAll("'", `'\\''`)}'`;
+const log = createWriteStream(path.join(out, "simulator.log"));
+let text = "";
+const child = spawn("script", ["-qfec", args.map(quote).join(" "), "/dev/null"], { detached: true });
+for (const stream of [child.stdout, child.stderr])
+  stream.on("data", (d) => {
+    log.write(d);
+    text = (text + d).slice(-400_000);
+  });
+let exited = false;
+child.on("exit", (code) => {
+  exited = true;
+  console.log(`simulator exited (${code})`);
+});
+
+const ecp = async (route) => {
+  try {
+    const r = await fetch(`http://127.0.0.1:8060/${route}`, { method: "POST", signal: AbortSignal.timeout(4000) });
+    console.log(`ecp ${route.split("?")[0]} -> ${r.status}`);
+  } catch (e) {
+    console.log(`ecp ${route.split("?")[0]} failed: ${e.cause?.code ?? e.name}`);
+  }
+};
+const shots = [];
+const shot = async (name) => {
+  rmSync(snapshot, { force: true });
+  child.stdin.write("\x13");
+  for (let i = 0; i < 40 && !existsSync(snapshot); i++) await sleep(100);
+  await sleep(300);
+  if (existsSync(snapshot)) {
+    renameSync(snapshot, path.join(out, `${name}.png`));
+    shots.push(name);
+  } else console.log(`no picture for ${name}`);
+};
+
+await sleep(6000);
+for (const step of scenario.steps ?? []) {
+  if (exited) break;
+  if (step.wait) await sleep(step.wait);
+  else if (step.key) await ecp(`keypress/${step.key}`);
+  else if (step.input) await ecp(`input?${new URLSearchParams(fill(step.input))}`);
+  else if (step.shot) await shot(step.shot);
+}
+
+try {
+  process.kill(-child.pid, "SIGKILL");
+} catch {}
+relay.closeAllConnections();
+relay.close();
+log.end();
+
+console.log(`pictures: ${shots.join(", ") || "none"}`);
+console.log(`relay requests (${requests.length}):`);
+for (const r of [...new Set(requests)].slice(0, 60)) console.log(`  ${r}`);
+// The channel's own messages and any complaint from the simulator, without the drawn frames.
+const lines = text
+  .replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "")
+  .split(/\r?\n/)
+  .filter((l) => /\[encore\]|error|warning|exception|syntax|compile|not (yet )?(implemented|supported)|crash|BrightScript/i.test(l));
+console.log(`simulator messages (${lines.length}):`);
+for (const l of [...new Set(lines)].slice(-80)) console.log(`  ${l.trim().slice(0, 300)}`);
+const wanted = (scenario.steps ?? []).filter((s) => s.shot).length;
+if (shots.length < wanted) process.exitCode = 1;

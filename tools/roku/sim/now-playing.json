@@ -1,0 +1,22 @@
+{
+  "start": {
+    "url": "{relay}/song/0",
+    "title": "Paper Lanterns",
+    "artist": "June Avenue",
+    "album": "Low Tide",
+    "art": "{relay}/art/0",
+    "info": "{relay}/info/0",
+    "ctl": "{relay}/ctl",
+    "from": "Sam's phone"
+  },
+  "steps": [
+    { "wait": 3000 },
+    { "shot": "01-playing" },
+    { "key": "Play" },
+    { "wait": 2500 },
+    { "shot": "02-paused" },
+    { "input": { "action": "play" } },
+    { "wait": 2500 },
+    { "shot": "03-resumed" }
+  ]
+}
