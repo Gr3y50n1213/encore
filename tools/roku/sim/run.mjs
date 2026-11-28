@@ -62,16 +62,24 @@ const cli = path.join(here, "node_modules", "brs-node", "bin", "brs.cli.js");
 const link = Object.entries(fill(scenario.start ?? {}))
   .map(([k, v]) => `${k}=${v}`)
   .join(",");
-const args = [process.execPath, cli, path.resolve(zip), "--ecp", "--snapshot", snapshot, "--ascii", "64", "--colors", "0"];
+const args = [process.execPath, cli, path.resolve(zip), "--ecp", "--snapshot", snapshot, "--ascii", "64", "--colors", "0", "--debug"];
 if (link) args.push("--deep-link", link);
 const quote = (s) => `'${s.replaceAll("'", `'\\''`)}'`;
 const log = createWriteStream(path.join(out, "simulator.log"));
 let text = "";
 const child = spawn("script", ["-qfec", args.map(quote).join(" "), "/dev/null"], { detached: true });
+// A crash stops at the simulator's debugger: ask it where, once, and keep the answer.
+let crashed = "";
 for (const stream of [child.stdout, child.stderr])
   stream.on("data", (d) => {
     log.write(d);
     text = (text + d).slice(-400_000);
+    if (crashed) crashed = (crashed + d).slice(0, 20_000);
+    else if (String(d).includes("Brightscript Debugger>")) {
+      crashed = text.slice(-6000);
+      child.stdin.write("bt");
+      setTimeout(() => child.stdin.write("var"), 700);
+    }
   });
 let exited = false;
 child.on("exit", (code) => {
@@ -101,7 +109,7 @@ const shot = async (name) => {
 
 await sleep(6000);
 for (const step of scenario.steps ?? []) {
-  if (exited) break;
+  if (exited || crashed) break;
   if (step.wait) await sleep(step.wait);
   else if (step.key) await ecp(`keypress/${step.key}`);
   else if (step.input) await ecp(`input?${new URLSearchParams(fill(step.input))}`);
@@ -115,6 +123,13 @@ relay.closeAllConnections();
 relay.close();
 log.end();
 
+if (crashed) {
+  console.log("the channel crashed:");
+  console.log(crashed.replace(/\[[0-9;?]*[A-Za-z]/g, "").split(/?
+/).filter((l) => /[A-Za-z]{3}/.test(l)).slice(-60).join("
+"));
+  process.exitCode = 1;
+}
 console.log(`pictures: ${shots.join(", ") || "none"}`);
 console.log(`relay requests (${requests.length}):`);
 for (const r of [...new Set(requests)].slice(0, 60)) console.log(`  ${r}`);
