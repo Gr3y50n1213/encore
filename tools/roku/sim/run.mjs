@@ -8,7 +8,8 @@
 //   { "wait": ms } · { "key": "Play" } · { "input": {parameters} } · { "shot": "name" }
 // "{relay}" in a parameter becomes the stand-in relay's address. With "server": true the
 // stand-in music server runs on 127.0.0.1:18096, where the simulator build "finds" it.
-// "expect" lists pieces of requests that must have been made.
+// "expect" lists pieces of requests that must have been made, "said" pieces of the
+// channel's own messages.
 import { spawn } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
@@ -138,6 +139,12 @@ if (crashed) {
 console.log(`pictures: ${shots.join(", ") || "none"}`);
 console.log(`requests (${requests.length}):`);
 for (const r of [...new Set(requests)].filter((r) => !r.includes("/Images/")).slice(0, 80)) console.log(`  ${r}`);
+const said = text.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "");
+for (const wanted of scenario.said ?? [])
+  if (!said.includes(wanted)) {
+    console.log(`MISSING: the channel never said "${wanted}"`);
+    process.exitCode = 1;
+  }
 for (const wanted of scenario.expect ?? [])
   if (!requests.some((r) => r.includes(wanted))) {
     console.log(`MISSING: no request with "${wanted}"`);

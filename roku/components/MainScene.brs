@@ -51,7 +51,10 @@ sub Open(page as String)
         end if
     end for
     m.page = page
+    print "[encore] page "; page
     rail = page = "home" or page = "library" or page = "search" or page = "settings"
+    ' Browsing sits on the plain ground; the colours are for the song's own screen.
+    m.backdropNode.visible = page = "playing" or page = "waiting" or page = "setup"
     m.railNode.visible = rail
     if rail then m.railNode.current = page
     FocusPage()

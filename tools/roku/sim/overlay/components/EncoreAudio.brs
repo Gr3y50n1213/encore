@@ -6,6 +6,10 @@ end sub
 sub onControl()
     c = m.top.control
     if c = "play" then
+        if m.top.content <> invalid then
+            ' For the test to read: the address the song would stream from, without its key.
+            print "[encore] stream "; m.top.content.url.Split("&ApiKey=")[0]
+        end if
         m.top.duration = 30
         m.top.position = 0
         m.top.state = "playing"

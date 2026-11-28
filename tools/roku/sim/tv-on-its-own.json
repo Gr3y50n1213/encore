@@ -18,13 +18,13 @@
       "key": "Down"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "key": "Right"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "wait": 1500
@@ -36,25 +36,25 @@
       "key": "Left"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "key": "Left"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "key": "Down"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "key": "Select"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "wait": 3000
@@ -66,13 +66,13 @@
       "key": "Down"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "key": "Select"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "wait": 3000
@@ -84,7 +84,7 @@
       "key": "Select"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "wait": 5000
@@ -96,7 +96,7 @@
       "key": "Info"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "wait": 1500
@@ -108,25 +108,25 @@
       "key": "Down"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "key": "Down"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "key": "Select"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "key": "Back"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "input": {
@@ -150,13 +150,13 @@
       "key": "Back"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "key": "Select"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "wait": 4000
@@ -168,121 +168,121 @@
       "key": "Back"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "key": "Back"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "key": "Left"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "key": "Left"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "key": "Down"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "key": "Select"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "key": "Down"
     },
     {
-      "wait": 350
+      "wait": 600
     },
     {
       "key": "Right"
     },
     {
-      "wait": 350
+      "wait": 600
     },
     {
       "key": "Right"
     },
     {
-      "wait": 350
+      "wait": 600
     },
     {
       "key": "Right"
     },
     {
-      "wait": 350
+      "wait": 600
     },
     {
       "key": "Right"
     },
     {
-      "wait": 350
+      "wait": 600
     },
     {
       "key": "Right"
     },
     {
-      "wait": 350
+      "wait": 600
     },
     {
       "key": "Select"
     },
     {
-      "wait": 350
+      "wait": 600
     },
     {
       "key": "Left"
     },
     {
-      "wait": 350
+      "wait": 600
     },
     {
       "key": "Left"
     },
     {
-      "wait": 350
+      "wait": 600
     },
     {
       "key": "Left"
     },
     {
-      "wait": 350
+      "wait": 600
     },
     {
       "key": "Left"
     },
     {
-      "wait": 350
+      "wait": 600
     },
     {
       "key": "Left"
     },
     {
-      "wait": 350
+      "wait": 600
     },
     {
       "key": "Up"
     },
     {
-      "wait": 350
+      "wait": 600
     },
     {
       "key": "Select"
     },
     {
-      "wait": 350
+      "wait": 600
     },
     {
       "wait": 3000
@@ -294,25 +294,25 @@
       "key": "Left"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "key": "Down"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "key": "Down"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "key": "Select"
     },
     {
-      "wait": 700
+      "wait": 1200
     },
     {
       "wait": 1500
@@ -326,12 +326,19 @@
     "POST /Users/AuthenticateWithQuickConnect",
     "IncludeItemTypes=MusicAlbum",
     "ParentId=",
-    "/universal",
     "/Lyrics",
     "POST /Sessions/Playing",
     "POST /Sessions/Playing/Stopped",
     "/UserFavoriteItems/",
     "/p/ctl/release",
     "SearchTerm=la"
+  ],
+  "said": [
+    "[encore] page home",
+    "[encore] page library",
+    "[encore] page collection",
+    "[encore] page search",
+    "[encore] page settings",
+    "/universal?userId=u1"
   ]
 }

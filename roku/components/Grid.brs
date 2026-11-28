@@ -18,21 +18,23 @@ sub Build()
         ring.uri = "pkg:/images/ui/ring_tile.9.png"
         ring.translation = [-9, -9]
         ring.width = m.size + 18 : ring.height = m.size + 18
-        mask = tile.CreateChild("MaskGroup")
-        mask.maskUri = "pkg:/images/ui/cover_mask.png"
-        mask.maskSize = [m.size, m.size]
-        ground = mask.CreateChild("Rectangle")
+        ground = tile.CreateChild("Rectangle")
         ground.width = m.size : ground.height = m.size
         ground.color = "0x2A2738FF"
-        note = mask.CreateChild("Poster")
+        note = tile.CreateChild("Poster")
         note.uri = "pkg:/images/ui/note.png"
         note.blendColor = "0x6C6590FF"
         note.width = 96 : note.height = 96
         note.translation = [(m.size - 96) / 2, (m.size - 96) / 2]
-        art = mask.CreateChild("Poster")
+        art = tile.CreateChild("Poster")
         art.width = m.size : art.height = m.size
         art.loadWidth = m.size : art.loadHeight = m.size
         art.loadDisplayMode = "scaleToZoom"
+        ' Round corners: the ground's colour (MainScene's browsing ground) over them.
+        corners = tile.CreateChild("Poster")
+        corners.uri = "pkg:/images/ui/corners_224.png"
+        corners.width = m.size : corners.height = m.size
+        corners.blendColor = "0x14111CFF"
         title = Line(tile, "SemiBold", 24, m.size + 14, "0xF1EEFAFF")
         by = Line(tile, "Regular", 20, m.size + 48, "0xC3BED6FF")
         m.pool.Push({ group: tile, ring: ring, art: art, title: title, by: by })

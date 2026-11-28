@@ -212,6 +212,9 @@ def main():
     png(OUT / "ring_circle.png", 216, 216, fill(216, 216, lambda x, y: 98**2 < (x - 108) ** 2 + (y - 108) ** 2 <= 108**2))
     nine_patch("ring_tile", 76, 34, ring=5)  # round a cover or a card
     png(OUT / "cover_mask.png", 512, 512, fill(512, 512, lambda x, y: in_round_rect(x, y, 0, 0, 512, 512, 58)))
+    # The corners of a 224 px cover, painted in the ground's colour over a square picture:
+    # a grid of masks is slow to draw.
+    png(OUT / "corners_224.png", 224, 224, fill(224, 224, lambda x, y: not in_round_rect(x, y, 0, 0, 224, 224, 25)))
     # The wavy part of the progress bar: whole periods, so it can slide and loop unseen.
     period, width, height, half = 56, 56 * 18, 32, 4.0
     centre = [(i / 4, height / 2 + 6.5 * math.sin(2 * math.pi * (i / 4) / period)) for i in range(width * 4 + 1)]
