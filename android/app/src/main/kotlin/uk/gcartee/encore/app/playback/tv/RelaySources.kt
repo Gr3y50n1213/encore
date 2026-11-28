@@ -119,26 +119,30 @@ internal fun audioTypeOf(container: String?): String = when (container?.lowercas
 }
 
 /**
- * The phone's IPv4 address on Wi-Fi, which the relay binds to and SSDP searches from; null when
- * the phone isn't on Wi-Fi (a TV can't reach it then).
- */
-/**
- * The Wi-Fi network the TVs are on. With a VPN running (Tailscale, say), Android sends an
- * app's traffic through the VPN, local addresses included, so the TV search and every request
- * to a TV are tied to the Wi-Fi network itself (seen on the owner's tablet, 27 November 2026:
- * the Roku answered the shell, never the app).
+ * How the TV search and requests reach the TVs. A socket is tied to the Wi-Fi network itself
+ * when Android allows it, so that nothing in between (a VPN, say) carries a local address
+ * off. Android refuses ("EPERM") while a VPN that apps can't step around is on, Tailscale
+ * being one; the app's ordinary route is used then, which reaches the Wi-Fi unless that VPN
+ * takes local addresses too. Asked again for each request, as a VPN comes and goes. (The
+ * owner's tablet, 28 November 2026: with Tailscale on, every request to the TV failed.)
  */
 object LocalNet {
     @Volatile
     var wifi: android.net.Network? = null
 
-    /** A connection over the Wi-Fi network, whatever the default network is. */
-    fun open(url: java.net.URL): java.net.HttpURLConnection =
-        (wifi?.openConnection(url) ?: url.openConnection()) as java.net.HttpURLConnection
+    /** A connection over the Wi-Fi network where that is allowed, else over the ordinary route. */
+    fun open(url: java.net.URL): java.net.HttpURLConnection {
+        val network = wifi?.takeIf(::mayUse)
+        return (network?.openConnection(url) ?: url.openConnection()) as java.net.HttpURLConnection
+    }
 
     fun bind(socket: java.net.DatagramSocket) {
         wifi?.let { runCatching { it.bindSocket(socket) } }
     }
+
+    /** Whether Android lets a socket of this app be tied to [network] now. Sends nothing. */
+    private fun mayUse(network: android.net.Network): Boolean =
+        runCatching { java.net.DatagramSocket().use { network.bindSocket(it) } }.isSuccess
 }
 
 /** The Wi-Fi network, also kept in [LocalNet] for the TV search and requests. */
@@ -153,6 +157,10 @@ fun wifiNetwork(context: Context): android.net.Network? {
     }.also { LocalNet.wifi = it }
 }
 
+/**
+ * The phone's IPv4 address on Wi-Fi, which the relay binds to and SSDP searches from; null when
+ * the phone isn't on Wi-Fi (a TV can't reach it then).
+ */
 fun wifiAddress(context: Context): Inet4Address? {
     wifiNetwork(context)
     val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return null
