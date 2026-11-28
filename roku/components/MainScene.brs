@@ -17,6 +17,9 @@ sub init()
     ' so the lyrics change on time.
     m.reported = 0.0
     m.since = CreateObject("roTimespan")
+    ' The plain ground under browsing pages, matching the grid's corner overlay.
+    m.top.backgroundURI = ""
+    m.top.backgroundColor = "0x14111CFF"
     StartLocal()
     m.playerNode.ObserveField("state", "onState")
     m.playerNode.ObserveField("position", "onPosition")
