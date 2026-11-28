@@ -66,6 +66,13 @@ fun isTvPlatform(platform: String): Boolean {
 }
 
 /**
+ * The value for [key], read once and then remembered. A read that fails isn't remembered, so
+ * the next search asks again: one bad moment must not hide a TV until the app is closed.
+ */
+internal fun <V> MutableMap<String, V>.readOnce(key: String, read: () -> V): Result<V> =
+    if (containsKey(key)) Result.success(getValue(key)) else runCatching(read).onSuccess { this[key] = it }
+
+/**
  * Play on a TV (ADR android-0007, plan stages T1 to T3): finds TVs while Play on is open
  * (Google Cast and DLNA on the Wi-Fi), moves the music to one and back, and keeps the relay's
  * session for it. The playback service attaches itself ([attach]); screens use the state
@@ -221,14 +228,10 @@ object TvOutput {
         val out = ArrayList<TvDevice>()
         for (hit in hits) {
             val key = hit.location.toString()
-            val device = if (descriptions.containsKey(key)) {
-                descriptions[key]
-            } else {
-                runCatching { DlnaDescription.parse(HttpSoap.get(hit.location), hit.location, Xml.newPullParser()) }
-                    .onFailure { Log.i(TAG, "a renderer's description couldn't be read: ${it.javaClass.simpleName}") }
-                    .getOrNull()
-                    .also { descriptions[key] = it }
-            } ?: continue
+            val device = descriptions.readOnce(key) {
+                DlnaDescription.parse(HttpSoap.get(hit.location), hit.location, Xml.newPullParser())
+            }.onFailure { Log.i(TAG, "a renderer's description couldn't be read: ${it.javaClass.simpleName}") }
+                .getOrNull() ?: continue
             val id = "dlna:${device.id}"
             synchronized(dlnaById) { dlnaById[id] = device }
             out += TvDevice(id, device.name, TvKind.DLNA, "Music only", video = false)
@@ -238,14 +241,9 @@ object TvOutput {
         for (hit in rokus) {
             val base = java.net.URL(hit.location, "/")
             val key = base.toString()
-            val info = if (rokuInfo.containsKey(key)) {
-                rokuInfo[key]
-            } else {
-                runCatching { Roku.info(base) }
-                    .onFailure { Log.i(TAG, "a Roku's details couldn't be read: ${it.javaClass.simpleName} ${masked(it.message)}") }
-                    .getOrNull()
-                    .also { rokuInfo[key] = it }
-            } ?: continue
+            val info = rokuInfo.readOnce(key) { Roku.info(base) }
+                .onFailure { Log.i(TAG, "a Roku's details couldn't be read: ${it.javaClass.simpleName} ${masked(it.message)}") }
+                .getOrNull() ?: continue
             val id = "roku:${info.id}"
             synchronized(rokuById) { rokuById[id] = base }
             out.removeAll { it.kind == TvKind.DLNA && it.name == info.name }
