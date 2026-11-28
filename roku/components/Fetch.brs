@@ -1,8 +1,8 @@
 sub init()
-    m.top.functionName = "run"
+    m.top.functionName = "fetch"
 end sub
 
-sub run()
+sub fetch()
     request = CreateObject("roUrlTransfer")
     port = CreateObject("roMessagePort")
     request.SetMessagePort(port)

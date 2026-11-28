@@ -22,6 +22,13 @@ def main():
         axes = {a.axisTag: a.defaultValue for a in font["fvar"].axes}
         axes["wght"] = weight
         instance = instantiateVariableFont(font, axes)
+        # Each weight under its own family name, so nothing takes one for another.
+        family = f"Encore Inter {name}"
+        for record in instance["name"].names:
+            new = {1: family, 2: "Regular", 4: family, 6: family.replace(" ", ""), 16: family, 17: "Regular"}.get(record.nameID)
+            if new:
+                record.string = new
+        instance["OS/2"].usWeightClass = weight
         target = OUT / f"Inter-{name}.ttf"
         instance.save(target)
         print(f"{target.name}: {target.stat().st_size // 1024} KB")

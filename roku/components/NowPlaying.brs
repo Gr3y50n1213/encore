@@ -44,9 +44,9 @@ sub onShape()
     if words then
         Place(m.coverMaskNode, 153, 82)
         Size(480)
-        left = 96 : wide = 594 : align = "left"
-        Text(m.titleNode, 96, 588, wide, align)
-        Text(m.byNode, 96, 654, wide, align)
+        wide = 594
+        Text(m.titleNode, 96, 588, wide, "left")
+        Text(m.byNode, 96, 654, wide, "left")
         Bar(96, 706, wide)
         centre = 96 + wide / 2 : row = 870
     else

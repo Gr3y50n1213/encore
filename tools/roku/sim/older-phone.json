@@ -1,7 +1,7 @@
 {
   "start": {
     "url": "{relay}/song/2",
-    "title": "Northern Window, a very long song title that has to fit on one line",
+    "title": "Northern Window and a very long song title that has to be cut short to fit on one line",
     "artist": "The Quiet Fields",
     "album": "Field Notes",
     "art": "{relay}/art/2",
