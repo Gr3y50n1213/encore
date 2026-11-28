@@ -67,7 +67,7 @@ const cli = path.join(here, "node_modules", "brs-node", "bin", "brs.cli.js");
 const link = Object.entries(fill(scenario.start ?? {}))
   .map(([k, v]) => `${k}=${v}`)
   .join(",");
-const args = [process.execPath, cli, path.resolve(zip), "--ecp", "--snapshot", snapshot, "--ascii", "64", "--colors", "0", "--debug"];
+const args = [process.execPath, cli, path.resolve(zip), "--ecp", "--snapshot", snapshot, "--colors", "0", "--debug"];
 if (link) args.push("--deep-link", link);
 const quote = (s) => `'${s.replaceAll("'", `'\\''`)}'`;
 const log = createWriteStream(path.join(out, "simulator.log"));
