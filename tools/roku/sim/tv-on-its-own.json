@@ -1,0 +1,337 @@
+{
+  "server": true,
+  "start": {},
+  "steps": [
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "01-sign-in-code"
+    },
+    {
+      "wait": 10000
+    },
+    {
+      "shot": "02-home"
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "03-home-shelf"
+    },
+    {
+      "key": "Left"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "key": "Left"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "wait": 3000
+    },
+    {
+      "shot": "04-library"
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "wait": 3000
+    },
+    {
+      "shot": "05-album"
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "wait": 5000
+    },
+    {
+      "shot": "06-playing-from-the-server"
+    },
+    {
+      "key": "Info"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "07-song-menu"
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "key": "Back"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "input": {
+        "url": "{relay}/song/2",
+        "title": "Northern Window",
+        "artist": "The Quiet Fields",
+        "album": "Field Notes",
+        "art": "{relay}/art/2",
+        "info": "{relay}/info/2",
+        "ctl": "{relay}/ctl",
+        "from": "Sam's phone"
+      }
+    },
+    {
+      "wait": 5000
+    },
+    {
+      "shot": "08-phone-takes-over"
+    },
+    {
+      "key": "Back"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "wait": 4000
+    },
+    {
+      "shot": "09-tv-takes-back"
+    },
+    {
+      "key": "Back"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "key": "Back"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "key": "Left"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "key": "Left"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 350
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 350
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 350
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 350
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 350
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 350
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 350
+    },
+    {
+      "key": "Left"
+    },
+    {
+      "wait": 350
+    },
+    {
+      "key": "Left"
+    },
+    {
+      "wait": 350
+    },
+    {
+      "key": "Left"
+    },
+    {
+      "wait": 350
+    },
+    {
+      "key": "Left"
+    },
+    {
+      "wait": 350
+    },
+    {
+      "key": "Left"
+    },
+    {
+      "wait": 350
+    },
+    {
+      "key": "Up"
+    },
+    {
+      "wait": 350
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 350
+    },
+    {
+      "wait": 3000
+    },
+    {
+      "shot": "10-search"
+    },
+    {
+      "key": "Left"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "11-settings"
+    }
+  ],
+  "expect": [
+    "POST /QuickConnect/Initiate",
+    "POST /Users/AuthenticateWithQuickConnect",
+    "IncludeItemTypes=MusicAlbum",
+    "ParentId=",
+    "/universal",
+    "/Lyrics",
+    "POST /Sessions/Playing",
+    "POST /Sessions/Playing/Stopped",
+    "/UserFavoriteItems/",
+    "/p/ctl/release",
+    "SearchTerm=la"
+  ]
+}

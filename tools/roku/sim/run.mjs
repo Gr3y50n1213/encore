@@ -6,13 +6,16 @@
 //
 // A scenario is { "start": {launch parameters}, "steps": [ ... ] }. Steps:
 //   { "wait": ms } · { "key": "Play" } · { "input": {parameters} } · { "shot": "name" }
-// "{relay}" in a parameter becomes the stand-in relay's address.
+// "{relay}" in a parameter becomes the stand-in relay's address. With "server": true the
+// stand-in music server runs on 127.0.0.1:18096, where the simulator build "finds" it.
+// "expect" lists pieces of requests that must have been made.
 import { spawn } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { cover, songs, wav } from "./fixtures.mjs";
+import { startServer } from "./jellyfin.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const [zip, outArg, scenarioArg] = process.argv.slice(2);
@@ -52,6 +55,7 @@ const relay = createServer((req, res) => {
 });
 await new Promise((r) => relay.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${relay.address().port}/p`;
+const server = scenario.server ? await startServer(18096, requests) : null;
 const fill = (params) =>
   Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v).replaceAll("{relay}", base)]));
 
@@ -121,6 +125,8 @@ try {
 } catch {}
 relay.closeAllConnections();
 relay.close();
+server?.closeAllConnections();
+server?.close();
 log.end();
 
 if (crashed) {
@@ -130,8 +136,14 @@ if (crashed) {
   process.exitCode = 1;
 }
 console.log(`pictures: ${shots.join(", ") || "none"}`);
-console.log(`relay requests (${requests.length}):`);
-for (const r of [...new Set(requests)].slice(0, 60)) console.log(`  ${r}`);
+console.log(`requests (${requests.length}):`);
+for (const r of [...new Set(requests)].filter((r) => !r.includes("/Images/")).slice(0, 80)) console.log(`  ${r}`);
+for (const wanted of scenario.expect ?? [])
+  if (!requests.some((r) => r.includes(wanted))) {
+    console.log(`MISSING: no request with "${wanted}"`);
+    process.exitCode = 1;
+  }
+if (requests.some((r) => r.startsWith("BAD HEADER"))) process.exitCode = 1;
 // The channel's own messages and any complaint from the simulator, without the drawn frames.
 const lines = text
   .replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "")

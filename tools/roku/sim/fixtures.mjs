@@ -26,10 +26,11 @@ export const songs = [
   },
 }));
 
-/** A 600x600 cover: two colours across a diagonal and a soft disc, as a PNG. */
-export function cover(n) {
-  const [a, b, disc] = songs[n].colours;
-  const size = 600;
+export const cover = (n) => coverFor(songs[n].colours);
+
+/** A 300x300 cover: two colours across a diagonal and a soft disc, as a PNG. */
+export function coverFor([a, b, disc]) {
+  const size = 300;
   const raw = Buffer.alloc((size * 3 + 1) * size);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {

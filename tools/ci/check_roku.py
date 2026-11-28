@@ -17,6 +17,42 @@ def png_size(p):
     return struct.unpack(">II", head[16:24])
 
 
+RESERVED = set(
+    "and createobject dim each else elseif end endfunction endif endsub endwhile exit exitfor exitwhile false for "
+    "function goto if invalid let next not objfun or print rem return run step stop sub tab then to true type while mod".split()
+)
+BUILTINS = set("left right mid len str val int abs instr chr asc ucase lcase wait sleep rnd box pos getinterface formatjson parsejson".split())
+
+
+def check_names(root, scripts, owner):
+    """BrightScript ignores case: a variable named like a function, a built-in or a
+    reserved word breaks the script (it crashed the channel in the simulator once)."""
+    code = {}
+    for uri in scripts:
+        text = (root / uri.removeprefix("pkg:/")).read_text(encoding="utf-8")
+        code[uri] = [re.sub(r'"[^"]*"', '""', line).split("'")[0] for line in text.splitlines()]
+    functions = set()
+    for lines in code.values():
+        for line in lines:
+            m = re.match(r"\s*(?:function|sub)\s+([A-Za-z_]\w*)", line, re.I)
+            if m:
+                name = m.group(1).lower()
+                if name in RESERVED | BUILTINS:
+                    raise SystemExit(f"{owner}: a function may not be called {m.group(1)}")
+                functions.add(name)
+    for uri, lines in code.items():
+        for number, line in enumerate(lines, 1):
+            names = re.findall(r"(?:^\s*|\bthen\s+|\belse\s+|\s:\s+)([A-Za-z_]\w*)[#&!%$]?\s*(?:=(?!=)|\+=|-=)", line, re.I)
+            names += re.findall(r"^\s*for\s+(?:each\s+)?([A-Za-z_]\w*)", line, re.I)
+            signature = re.match(r"\s*(?:function|sub)\s+\w+\s*\((.*)\)", line, re.I)
+            if signature:
+                names += re.findall(r"(?:^|,)\s*([A-Za-z_]\w*)", signature.group(1))
+            for name in names:
+                low = name.lower()
+                if low in functions or low in RESERVED | BUILTINS:
+                    raise SystemExit(f"{uri}:{number}: '{name}' is a function or reserved word in {owner}")
+
+
 def main(root):
     root = Path(root)
     manifest = {}
@@ -36,10 +72,15 @@ def main(root):
         raise SystemExit("source/main.brs is missing")
     for x in sorted((root / "components").glob("*.xml")):
         tree = ET.parse(x)
+        scripts = []
         for s in tree.iter("script"):
             uri = s.get("uri", "")
             if uri and not (root / uri.removeprefix("pkg:/")).exists():
                 raise SystemExit(f"{x.name} names {uri}, which is not in the package")
+            if uri:
+                scripts.append(uri)
+        check_names(root, scripts, x.name)
+    check_names(root, [f"pkg:/source/{p.name}" for p in sorted((root / "source").glob("*.brs"))], "source")
     # Every file the channel names in full is in the package.
     for source in sorted(root.rglob("*")):
         if source.suffix in (".xml", ".brs"):

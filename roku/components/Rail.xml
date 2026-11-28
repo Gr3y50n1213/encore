@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The menu down the left side. `current` is the page shown; `action` is the page chosen,
+     or "right" when the remote goes back into the page. -->
+<component name="Rail" extends="Group">
+    <interface>
+        <field id="current" type="string" onChange="Paint" />
+        <field id="action" type="string" alwaysNotify="true" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/Rail.brs" />
+    <children>
+        <Group id="items" translation="[70,100]" />
+    </children>
+</component>

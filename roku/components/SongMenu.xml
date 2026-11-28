@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The * button's menu for a song, album, artist or playlist (mock-up 51). `action`:
+     what was chosen (playnext, queue, play, shuffle, favourite, album, artist, mix) or
+     "close". -->
+<component name="SongMenu" extends="Group">
+    <interface>
+        <field id="item" type="assocarray" onChange="onItem" />
+        <field id="action" type="string" alwaysNotify="true" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/SongMenu.brs" />
+    <children>
+        <Rectangle width="1920" height="1080" color="0x06050A8C" />
+        <Poster uri="pkg:/images/ui/round_32.9.png" translation="[1114,0]" width="838" height="1080" blendColor="0x201D2BFF" />
+        <Label id="title" translation="[1170,78]" width="660" color="0xF6F3FDFF">
+            <Font role="font" uri="pkg:/fonts/Inter-ExtraBold.ttf" size="42" />
+        </Label>
+        <Label id="by" translation="[1170,136]" width="660" color="0xC3BED6FF">
+            <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="24" />
+        </Label>
+        <Group id="lines" translation="[1170,210]" />
+    </children>
+</component>

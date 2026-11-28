@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- Encore on the TV (mock-up 51, stage 1): what the phone sends it, in Encore's look.
-     The phone is the source of the music; the Roku remote works too. -->
+<!-- Encore on the TV (mock-up 51). Signed in to the music server it plays by itself
+     (Home, Library, Search, Settings); a phone can send it music at any time. -->
 <component name="MainScene" extends="Scene">
     <interface>
         <!-- alwaysNotify: the same command twice (play, say, after the Roku remote paused) still acts. -->
         <field id="command" type="assocarray" onChange="onCommand" alwaysNotify="true" />
+        <field id="opening" type="boolean" onChange="onOpening" />
     </interface>
     <script type="text/brightscript" uri="pkg:/components/Time.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Server.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Ask.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Local.brs" />
     <script type="text/brightscript" uri="pkg:/components/MainScene.brs" />
     <children>
         <Backdrop id="backdrop" />
@@ -20,10 +24,20 @@
                 <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="32" />
             </Label>
         </Group>
+        <Setup id="setup" visible="false" />
+        <Home id="home" visible="false" />
+        <Library id="library" visible="false" />
+        <Search id="search" visible="false" />
+        <Settings id="settings" visible="false" />
+        <Collection id="collection" visible="false" />
         <NowPlaying id="nowPlaying" visible="false" />
+        <Rail id="rail" visible="false" />
         <QueuePanel id="queue" visible="false" />
+        <SongMenu id="menu" visible="false" />
         <SleepView id="sleep" visible="false" />
         <EncoreAudio id="player" />
         <Timer id="beat" duration="0.25" repeat="true" />
+        <Timer id="report" duration="10" repeat="true" />
+        <Timer id="idle" duration="15" repeat="true" />
     </children>
 </component>

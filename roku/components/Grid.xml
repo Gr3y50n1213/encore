@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Covers in rows (mock-up 51, Home and Library). One visible row scrolls sideways,
+     more rows scroll up and down. `action`: "chosen" (OK), "menu" (the * key) on `chosen`;
+     or "left", "up", "down" when the remote leaves the grid that way; "end" when the last
+     rows come into view, so more can be loaded. -->
+<component name="Grid" extends="Group">
+    <interface>
+        <field id="items" type="array" onChange="onItems" />
+        <field id="columns" type="integer" value="6" />
+        <field id="rows" type="integer" value="1" />
+        <field id="chosen" type="assocarray" />
+        <field id="action" type="string" alwaysNotify="true" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/Server.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Grid.brs" />
+    <children>
+        <Group id="tiles" />
+    </children>
+</component>

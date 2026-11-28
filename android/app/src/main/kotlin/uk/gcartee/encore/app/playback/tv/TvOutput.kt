@@ -338,7 +338,13 @@ object TvOutput {
             return
         }
         relay.onIdle = { scope.launch { if (session?.relay === relay) playHere(play = false) } }
-        relay.onControl = { command -> scope.launch { if (session?.relay === relay) host?.command(command) } }
+        relay.onControl = { command ->
+            scope.launch {
+                if (session?.relay !== relay) return@launch
+                // "release": the TV is playing its own music now, so this session just ends.
+                if (command == "release") playHere(play = false) else host?.command(command)
+            }
+        }
         h.move(RelayTarget(h, player, relay), play)
         val listener = object : Player.Listener {
             override fun onDeviceVolumeChanged(volume: Int, muted: Boolean) = showVolume(player)

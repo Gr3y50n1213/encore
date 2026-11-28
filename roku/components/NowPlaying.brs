@@ -1,5 +1,5 @@
 sub init()
-    for each id in ["coverMask", "coverGround", "cover", "title", "by", "bar", "elapsed", "length", "previous", "toggle", "next", "queue", "sleep", "lyrics", "after", "note"]
+    for each id in ["coverMask", "coverGround", "cover", "title", "by", "bar", "elapsed", "length", "previous", "toggle", "next", "like", "shuffle", "queue", "sleep", "lyrics", "after", "note"]
         m[id + "Node"] = m.top.FindNode(id)
     end for
     m.lines = []
@@ -73,6 +73,11 @@ sub onShape()
     Place(m.toggleNode, centre - 84, row - 56)
     Place(m.previousNode, centre - 84 - 28 - 88, row - 44)
     Place(m.nextNode, centre + 84 + 28, row - 44)
+    own = m.top.canLike
+    m.likeNode.visible = own
+    m.shuffleNode.visible = own
+    Place(m.likeNode, centre - 84 - 28 - 88 - 20 - 88, row - 44)
+    Place(m.shuffleNode, centre + 84 + 28 + 88 + 20, row - 44)
 
     m.queueNode.visible = HasQueue() and skip
     Place(m.sleepNode, 1824 - 272, 82)
@@ -121,13 +126,17 @@ sub onTime()
     m.lyricsNode.position = p
 end sub
 
+sub onLiked()
+    if m.top.liked then m.likeNode.icon = "heart_on" else m.likeNode.icon = "heart"
+end sub
+
 sub onNote()
     m.noteNode.text = m.top.note
 end sub
 
 sub Ring()
     focused = m.top.IsInFocusChain()
-    for each id in ["previous", "toggle", "next", "queue", "sleep"]
+    for each id in ["like", "previous", "toggle", "next", "shuffle", "queue", "sleep"]
         m[id + "Node"].focused = focused and id = m.column
     end for
 end sub
@@ -139,7 +148,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         m.top.action = m.column
         return true
     end if
-    rows = { controls: ["previous", "toggle", "next"], top: ["queue", "sleep"] }
+    rows = { controls: ["like", "previous", "toggle", "next", "shuffle"], top: ["queue", "sleep"] }
     if key = "up" and m.row = "controls" then
         m.row = "top" : m.column = "sleep"
     else if key = "down" and m.row = "top" then

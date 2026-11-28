@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- One request to the music server, off the screen's thread. `path` begins with a slash
+     and carries its own query; `result`: {ok, code, data (the reply's JSON), tag}. -->
+<component name="Api" extends="Task">
+    <interface>
+        <field id="server" type="string" />
+        <field id="method" type="string" value="GET" />
+        <field id="path" type="string" />
+        <field id="body" type="string" />
+        <field id="tag" type="string" />
+        <field id="result" type="assocarray" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/Server.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Api.brs" />
+</component>

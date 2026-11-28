@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Simulator build only: "finds" the stand-in server the test runs. Never in the
+     packed channel. -->
+<component name="Discover" extends="Task">
+    <interface>
+        <field id="found" type="array" />
+        <field id="done" type="boolean" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/Discover.brs" />
+</component>

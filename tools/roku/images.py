@@ -19,7 +19,8 @@ ICONS = {
     "play": "sym_play_arrow_fill", "pause": "sym_pause_fill", "next": "sym_skip_next_fill",
     "previous": "sym_skip_previous_fill", "moon": "sym_bedtime", "lyrics": "sym_lyrics",
     "queue": "sym_queue_music", "shuffle": "sym_shuffle", "heart": "sym_favorite",
-    "heart_on": "sym_favorite_fill", "note": "sym_music_note",
+    "heart_on": "sym_favorite_fill", "note": "sym_music_note", "home": "sym_home_fill",
+    "library": "sym_library_music_fill", "search": "sym_search", "settings": "sym_settings",
 }
 SAMPLES = 4  # per pixel, each way
 
@@ -209,6 +210,7 @@ def main():
     nine_patch("ring_92", 92, 46, ring=5)
     nine_patch("ring_132", 132, 66, ring=5)
     png(OUT / "ring_circle.png", 216, 216, fill(216, 216, lambda x, y: 98**2 < (x - 108) ** 2 + (y - 108) ** 2 <= 108**2))
+    nine_patch("ring_tile", 76, 34, ring=5)  # round a cover or a card
     png(OUT / "cover_mask.png", 512, 512, fill(512, 512, lambda x, y: in_round_rect(x, y, 0, 0, 512, 512, 58)))
     # The wavy part of the progress bar: whole periods, so it can slide and loop unseen.
     period, width, height, half = 56, 56 * 18, 32, 4.0

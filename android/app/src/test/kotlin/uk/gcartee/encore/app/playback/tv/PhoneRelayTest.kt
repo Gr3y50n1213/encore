@@ -155,6 +155,7 @@ class PhoneRelayTest {
         assertNull(r.route("GET", "/$pass/info/1"))
         assertEquals(PhoneRelay.Route.Control("next"), r.route("GET", "/$pass/ctl/next"))
         assertEquals(PhoneRelay.Route.Control("jump/42"), r.route("GET", "/$pass/ctl/jump/42"))
+        assertEquals(PhoneRelay.Route.Control("release"), r.route("GET", "/$pass/ctl/release"))
         // Only those commands, only with this session's pass, only asked with GET.
         for (path in listOf("ctl/stop", "ctl/jump", "ctl/jump/", "ctl/jump/-1", "ctl/jump/1/2", "ctl/next/", "ctl/Next", "info/0/x")) {
             assertNull(path, r.route("GET", "/$pass/$path"))

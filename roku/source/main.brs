@@ -19,6 +19,8 @@ sub Main(args as Dynamic)
     input.SetMessagePort(port)
 
     if args <> invalid then scene.command = Command(args)
+    ' Opened by hand (no song from a phone): the channel decides where to start.
+    scene.opening = true
 
     while true
         msg = wait(0, port)

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Home (mock-up 51): a greeting, Jump back in, then shelves from what the server knows.
+     `action`: "rail" (the remote leaves left); "open" (a tile) or "menu" on `chosen`;
+     "resume" (Jump back in). -->
+<component name="Home" extends="Group">
+    <interface>
+        <field id="active" type="boolean" onChange="onActive" />
+        <field id="stale" type="boolean" alwaysNotify="true" onChange="onStale" />
+        <field id="chosen" type="assocarray" />
+        <field id="action" type="string" alwaysNotify="true" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/Server.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Ask.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Home.brs" />
+    <children>
+        <Group id="page">
+            <Label id="greeting" translation="[320,80]" color="0xF6F3FDFF">
+                <Font role="font" uri="pkg:/fonts/Inter-ExtraBold.ttf" size="62" />
+            </Label>
+            <Group id="jump" translation="[320,184]" visible="false">
+                <Poster id="jumpRing" uri="pkg:/images/ui/ring_tile.9.png" translation="[-9,-9]" width="938" height="218" visible="false" />
+                <Poster uri="pkg:/images/ui/round_32.9.png" width="920" height="200" blendColor="0x463B78E6" />
+                <MaskGroup translation="[22,22]" maskUri="pkg:/images/ui/cover_mask.png" maskSize="[156,156]">
+                    <Rectangle width="156" height="156" color="0x2A2738FF" />
+                    <Poster id="jumpArt" width="156" height="156" loadWidth="200" loadHeight="200" loadDisplayMode="scaleToZoom" />
+                </MaskGroup>
+                <Label translation="[214,34]" text="Jump back in" color="0xC3BED6FF"><Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="22" /></Label>
+                <Label id="jumpTitle" translation="[214,70]" width="660" color="0xFFFFFFFF"><Font role="font" uri="pkg:/fonts/Inter-ExtraBold.ttf" size="40" /></Label>
+                <Label id="jumpBy" translation="[214,130]" width="660" color="0xEBE3FFFF"><Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="26" /></Label>
+            </Group>
+            <Group id="shelves" translation="[320,420]" />
+        </Group>
+        <Label id="empty" translation="[320,300]" width="1400" wrap="true" maxLines="3" color="0xC3BED6FF" text="Loading your music…">
+            <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="32" />
+        </Label>
+    </children>
+</component>

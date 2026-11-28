@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Finds Jellyfin servers on the home network (their discovery port, 7359). `found`:
+     a list of {name, address}. The simulator build swaps in a stand-in. -->
+<component name="Discover" extends="Task">
+    <interface>
+        <field id="found" type="array" />
+        <field id="done" type="boolean" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/Discover.brs" />
+</component>

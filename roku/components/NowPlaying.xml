@@ -8,6 +8,9 @@
         <field id="song" type="assocarray" onChange="onSong" />
         <field id="info" type="assocarray" onChange="onInfo" />
         <field id="canSkip" type="boolean" value="false" onChange="onShape" />
+        <!-- The TV signed in itself: like and shuffle work. -->
+        <field id="canLike" type="boolean" value="false" onChange="onShape" />
+        <field id="liked" type="boolean" value="false" onChange="onLiked" />
         <field id="playing" type="boolean" value="false" onChange="onPlaying" />
         <field id="position" type="float" onChange="onTime" />
         <field id="duration" type="float" onChange="onTime" />
@@ -37,6 +40,8 @@
         <Button id="previous" icon="previous" size="[88,88]" />
         <Button id="toggle" icon="play" size="[168,112]" kind="primary" />
         <Button id="next" icon="next" size="[88,88]" />
+        <Button id="like" icon="heart" size="[88,88]" />
+        <Button id="shuffle" icon="shuffle" size="[88,88]" />
         <Button id="queue" icon="queue" text="Queue" size="[190,72]" />
         <Button id="sleep" icon="moon" text="Sleep mode" size="[272,72]" />
         <LyricsView id="lyrics" translation="[790,230]" />

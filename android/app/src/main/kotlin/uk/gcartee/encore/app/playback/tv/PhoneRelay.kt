@@ -24,7 +24,8 @@ import java.util.concurrent.TimeUnit
  * session has its own random 128-bit pass, and the TV gets nothing but
  * `http://<phone>:<port>/<pass>/song/<n>`, `/<pass>/art/<n>` and `/<pass>/info/<n>` (the
  * queue and lyrics, [tvDetails]), where `n` is a song this session was asked to play, and
- * `/<pass>/ctl/next`, `/previous` and `/jump/<entry>` for the TV's own remote. The media server's address and key stay on the phone: the
+ * `/<pass>/ctl/next`, `/previous` and `/jump/<entry>` for the TV's own remote, and
+ * `/<pass>/ctl/release` when the TV starts music of its own. The media server's address and key stay on the phone: the
  * phone fetches each song itself ([Source]) and hands the bytes on, with Range support so
  * the TV can seek.
  *
@@ -80,7 +81,7 @@ class PhoneRelay(
     @Volatile
     var onIdle: (() -> Unit)? = null
 
-    /** What the TV's remote asked for ("next", "previous", "jump/<entry>"), on a relay thread. */
+    /** What the TV asked for ("next", "previous", "jump/<entry>", "release"), on a relay thread. */
     @Volatile
     var onControl: ((String) -> Unit)? = null
 
@@ -364,7 +365,7 @@ class PhoneRelay(
         private const val READ_TIMEOUT_MS = 20_000
         private const val BUFFER = 64 * 1024
         private const val MAX_HEAD = 16 * 1024
-        private val COMMAND = Regex("next|previous|jump/[0-9]{1,18}")
+        private val COMMAND = Regex("next|previous|release|jump/[0-9]{1,18}")
 
         private val random = SecureRandom()
 

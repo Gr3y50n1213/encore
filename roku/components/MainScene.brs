@@ -1,5 +1,8 @@
+' Pages, the player and the remote's keys. What the TV plays from its own sign-in is in
+' Local.brs; what a phone sends comes in through `command`.
+
 sub init()
-    for each id in ["backdrop", "waiting", "waitingNote", "nowPlaying", "queue", "sleep", "player", "beat"]
+    for each id in ["backdrop", "waiting", "waitingNote", "setup", "home", "library", "search", "settings", "collection", "nowPlaying", "rail", "queue", "menu", "sleep", "player", "beat", "report", "idle"]
         m[id + "Node"] = m.top.FindNode(id)
     end for
     m.from = "your phone"
@@ -7,29 +10,239 @@ sub init()
     m.info = invalid
     m.length = 0.0
     m.songNumber = 0
+    m.page = ""
+    m.back = []
+    m.hasSong = false
     ' The player reports about once a second; between reports the time runs on by itself,
     ' so the lyrics change on time.
     m.reported = 0.0
     m.since = CreateObject("roTimespan")
+    StartLocal()
     m.playerNode.ObserveField("state", "onState")
     m.playerNode.ObserveField("position", "onPosition")
     m.playerNode.ObserveField("duration", "onDuration")
     m.beatNode.ObserveField("fire", "onBeat")
+    m.reportNode.ObserveField("fire", "onReportTime")
+    m.idleNode.ObserveField("fire", "onIdleTime")
     m.nowPlayingNode.ObserveField("action", "onNowPlayingAction")
     m.queueNode.ObserveField("action", "onQueueAction")
     m.sleepNode.ObserveField("action", "onSleepAction")
+    m.setupNode.ObserveField("action", "onSetupAction")
+    m.railNode.ObserveField("action", "onRailAction")
+    m.homeNode.ObserveField("action", "onHomeAction")
+    m.libraryNode.ObserveField("action", "onBrowseAction")
+    m.searchNode.ObserveField("action", "onBrowseAction")
+    m.collectionNode.ObserveField("action", "onBrowseAction")
+    m.settingsNode.ObserveField("action", "onSettingsAction")
+    m.menuNode.ObserveField("action", "onMenuAction")
+    m.idleNode.control = "start"
     m.top.SetFocus(true)
 end sub
 
-' What the phone sent: a new song (`url`), or what to do with the one playing (`action`).
+' --- Pages. ---
+
+sub Open(page as String)
+    for each name in ["waiting", "setup", "home", "library", "search", "settings", "collection", "nowPlaying"]
+        node = m[name + "Node"]
+        shown = name = page or (name = "nowPlaying" and page = "playing")
+        node.visible = shown
+        if name = "setup" or name = "home" or name = "library" or name = "search" or name = "settings" then
+            if node.active <> shown then node.active = shown
+        end if
+    end for
+    m.page = page
+    rail = page = "home" or page = "library" or page = "search" or page = "settings"
+    m.railNode.visible = rail
+    if rail then m.railNode.current = page
+    FocusPage()
+    Backdrop()
+end sub
+
+sub FocusPage()
+    if m.sleepNode.visible or m.menuNode.visible or m.queueNode.visible then return
+    if m.page = "playing" then
+        m.nowPlayingNode.SetFocus(true)
+    else if m.page = "waiting" or m.page = "" then
+        m.top.SetFocus(true)
+    else
+        m[m.page + "Node"].SetFocus(true)
+    end if
+end sub
+
+' The colour field follows the song while one plays, and stays plain while browsing.
+sub Backdrop()
+    moving = Saved("moving", "on") = "on" and m.playerNode.state = "playing" and not m.sleepNode.visible
+    m.backdropNode.moving = moving
+end sub
+
+sub onOpening()
+    if m.page <> "" then return
+    if SignedIn() then
+        Open("home")
+        if Saved("opens", "home") = "playing" then ResumeQueue()
+    else if Saved("phoneonly") = "yes" then
+        ShowWaiting("Waiting for the Encore app on your phone")
+    else
+        Open("setup")
+    end if
+end sub
+
+sub ShowWaiting(note as String)
+    CloseSleep()
+    CloseOverlays()
+    if SignedIn() then
+        Open("home")
+        return
+    end if
+    m.beatNode.control = "stop"
+    m.waitingNoteNode.text = note + Chr(10) + "Press OK to sign in and play from your own server"
+    Open("waiting")
+end sub
+
+sub onSetupAction()
+    a = m.setupNode.action
+    if a = "signedin" then
+        Forget(["phoneonly"])
+        m.homeNode.stale = true
+        m.libraryNode.stale = true
+        Open("home")
+    else if a = "phoneonly" then
+        Keep("phoneonly", "yes")
+        ShowWaiting("Waiting for the Encore app on your phone")
+    end if
+end sub
+
+sub onRailAction()
+    a = m.railNode.action
+    if a = "right" then
+        FocusPage()
+    else if a = "playing" then
+        if m.hasSong then Go("playing") else FocusPage()
+    else
+        m.back = []
+        Open(a)
+    end if
+end sub
+
+' Opens a page, remembering the way back.
+sub Go(page as String)
+    if m.page <> page and m.page <> "" then m.back.Push(m.page)
+    if m.back.Count() > 8 then m.back.Shift()
+    Open(page)
+end sub
+
+function GoBack() as Boolean
+    if m.page = "home" or m.page = "waiting" then return false
+    if m.page = "setup" then
+        if SignedIn() or Saved("phoneonly") <> "yes" then return false
+        ShowWaiting("Waiting for the Encore app on your phone")
+        return true
+    end if
+    while m.back.Count() > 0
+        page = m.back.Pop()
+        if page <> m.page and page <> "setup" and page <> "waiting" then
+            Open(page)
+            return true
+        end if
+    end while
+    if not SignedIn() then return false
+    Open("home")
+    return true
+end function
+
+sub onHomeAction()
+    a = m.homeNode.action
+    if a = "rail" then
+        m.railNode.SetFocus(true)
+    else if a = "open" then
+        Show(m.homeNode.chosen)
+    else if a = "menu" then
+        OpenMenu(m.homeNode.chosen)
+    else if a = "resume" then
+        Resume(m.homeNode.chosen)
+    end if
+end sub
+
+sub onBrowseAction(event as Object)
+    view = event.GetRoSGNode()
+    a = event.GetData()
+    if a = "rail" then
+        m.railNode.SetFocus(true)
+    else if a = "open" then
+        Show(view.chosen)
+    else if a = "menu" then
+        OpenMenu(view.chosen)
+    else if a = "songs" then
+        PlayList(view.songs, view.index)
+        Go("playing")
+    else if a = "shuffle" then
+        PlayList(Shuffled(view.songs), 0)
+        Go("playing")
+    end if
+end sub
+
+' A tile was chosen: a song plays, anything else opens its page.
+sub Show(item as Object)
+    if item.kind = "song" then
+        PlayList([item], 0)
+        Go("playing")
+        return
+    end if
+    Go("collection")
+    m.collectionNode.item = item
+    m.collectionNode.SetFocus(true)
+end sub
+
+sub onSettingsAction()
+    a = m.settingsNode.action
+    if a = "rail" then
+        m.railNode.SetFocus(true)
+    else if a = "changed" then
+        Backdrop()
+    else if a = "signout" then
+        SignOut()
+    end if
+end sub
+
+' --- The * menu. ---
+
+sub OpenMenu(item as Object)
+    if item = invalid or not SignedIn() then return
+    m.menuNode.item = item
+    m.menuNode.visible = true
+    m.menuNode.SetFocus(true)
+end sub
+
+sub onMenuAction()
+    a = m.menuNode.action
+    item = m.menuNode.item
+    m.menuNode.visible = false
+    FocusPage()
+    if a <> "close" then FromMenu(a, item)
+end sub
+
+sub CloseOverlays()
+    m.queueNode.visible = false
+    m.menuNode.visible = false
+end sub
+
+' --- What a phone sent: a new song (`url`), or what to do with the one playing. ---
+
 sub onCommand()
     c = m.top.command
     if c = invalid then return
     if c.DoesExist("from") then m.from = c.from
     if Words(c, "url") <> "" then
+        StopReporting()
+        m.local = false
+        m.control = Words(c, "ctl")
         PlaySong(c)
+        if m.page <> "playing" then Go("playing")
+        AskForInfo(Words(c, "info"))
         return
     end if
+    ' The TV is playing its own music: what the phone says is about a song that's gone.
+    if m.local then return
     action = Words(c, "action")
     if action = "play" then
         m.playerNode.control = "resume"
@@ -37,6 +250,7 @@ sub onCommand()
         m.playerNode.control = "pause"
     else if action = "stop" then
         m.playerNode.control = "stop"
+        m.hasSong = false
         ShowWaiting("The music went back to " + m.from)
     else if action = "seek" and c.DoesExist("pos") then
         Seek(Val(c.pos) / 1000)
@@ -46,23 +260,27 @@ sub onCommand()
     end if
 end sub
 
+' --- The song playing, wherever it came from. ---
+
 sub PlaySong(c as Object)
     m.songNumber = m.songNumber + 1
-    m.control = Words(c, "ctl")
+    m.hasSong = true
     m.info = invalid
     song = { title: Words(c, "title"), artist: Words(c, "artist"), album: Words(c, "album"), art: Words(c, "art") }
     content = CreateObject("roSGNode", "ContentNode")
     content.url = c.url
     content.title = song.title
-    m.nowPlayingNode.canSkip = m.control <> ""
-    m.sleepNode.canSkip = m.control <> ""
+    skip = m.local or m.control <> ""
+    m.nowPlayingNode.canSkip = skip
+    m.nowPlayingNode.canLike = m.local
+    m.sleepNode.canSkip = skip
     m.nowPlayingNode.song = song
     m.sleepNode.song = song
     ShareInfo()
     m.backdropNode.uri = song.art
     m.reported = 0.0
     m.since.Mark()
-    ' A length the phone knows, used until the player reports its own.
+    ' A length the sender knows, used until the player reports its own.
     m.length = 0.0
     if c.DoesExist("ms") then m.length = Val(c.ms) / 1000
     m.playerNode.content = content
@@ -73,22 +291,6 @@ sub PlaySong(c as Object)
         if ms > 0 then Seek(ms / 1000)
     end if
     m.nowPlayingNode.note = ""
-    if not m.nowPlayingNode.visible then
-        m.waitingNode.visible = false
-        m.nowPlayingNode.visible = true
-        m.nowPlayingNode.SetFocus(true)
-    end if
-    AskForInfo(Words(c, "info"))
-end sub
-
-sub ShowWaiting(note as String)
-    CloseSleep()
-    m.queueNode.visible = false
-    m.nowPlayingNode.visible = false
-    m.waitingNode.visible = true
-    m.waitingNoteNode.text = note
-    m.beatNode.control = "stop"
-    m.top.SetFocus(true)
 end sub
 
 ' The song's lyrics and the queue, from the phone's relay, if the phone offers them.
@@ -129,11 +331,16 @@ sub ShareInfo()
     m.sleepNode.info = info
 end sub
 
-' Tells the phone what the remote asked for (next, previous, jump/<n>).
-sub AskPhone(command as String)
+' What the screen's buttons ask for: next, previous, jump/<n>. The TV does it itself, or
+' tells the phone.
+sub Command(what as String)
+    if m.local then
+        LocalCommand(what)
+        return
+    end if
     if m.control = "" then return
     task = CreateObject("roSGNode", "Fetch")
-    task.url = m.control + "/" + command
+    task.url = m.control + "/" + what
     m.controlTask = task
     task.control = "RUN"
 end sub
@@ -156,13 +363,14 @@ sub onState()
     end if
     m.nowPlayingNode.playing = playing
     m.sleepNode.playing = playing
-    m.backdropNode.moving = playing and not m.sleepNode.visible
+    Backdrop()
     print "[encore] player "; s
     if s = "error" then
         m.nowPlayingNode.note = "This song couldn't play on the TV"
     else if playing then
         m.nowPlayingNode.note = ""
     end if
+    if m.local then LocalState(s)
 end sub
 
 sub onPosition()
@@ -191,7 +399,13 @@ sub ShowTime(seconds as Float)
 end sub
 
 sub Toggle()
-    if m.playerNode.state = "playing" then m.playerNode.control = "pause" else m.playerNode.control = "resume"
+    if m.playerNode.state = "playing" then
+        m.playerNode.control = "pause"
+    else if m.playerNode.state = "paused" then
+        m.playerNode.control = "resume"
+    else if m.hasSong then
+        m.playerNode.control = "play"
+    end if
 end sub
 
 sub onNowPlayingAction()
@@ -199,34 +413,53 @@ sub onNowPlayingAction()
     if a = "toggle" then
         Toggle()
     else if a = "previous" or a = "next" then
-        AskPhone(a)
+        Command(a)
+    else if a = "like" then
+        ToggleLike()
+    else if a = "shuffle" then
+        ShuffleRest()
     else if a = "queue" then
         m.queueNode.info = m.info
         m.queueNode.visible = true
         m.queueNode.SetFocus(true)
     else if a = "sleep" then
-        m.sleepNode.visible = true
-        m.sleepNode.position = m.reported
-        m.sleepNode.playing = m.playerNode.state = "playing"
-        m.sleepNode.active = true
-        m.sleepNode.SetFocus(true)
-        m.backdropNode.moving = false
+        OpenSleep()
     end if
 end sub
 
 sub onQueueAction()
     a = m.queueNode.action
-    if a <> "close" then AskPhone(a)
+    if a <> "close" then Command(a)
     m.queueNode.visible = false
-    m.nowPlayingNode.SetFocus(true)
+    FocusPage()
+end sub
+
+' --- Sleep mode. ---
+
+sub OpenSleep()
+    CloseOverlays()
+    m.sleepNode.visible = true
+    m.sleepNode.position = m.reported
+    m.sleepNode.playing = m.playerNode.state = "playing"
+    m.sleepNode.active = true
+    m.sleepNode.SetFocus(true)
+    Backdrop()
 end sub
 
 sub CloseSleep()
     if not m.sleepNode.visible then return
     m.sleepNode.active = false
     m.sleepNode.visible = false
-    m.backdropNode.moving = m.playerNode.state = "playing"
-    m.nowPlayingNode.SetFocus(true)
+    Backdrop()
+    FocusPage()
+end sub
+
+' "Sleep mode by itself": after the chosen minutes without a key press, while music plays.
+sub onIdleTime()
+    minutes = Val(Saved("sleepAfter", "0"))
+    if minutes <= 0 or m.sleepNode.visible or m.playerNode.state <> "playing" then return
+    info = CreateObject("roDeviceInfo")
+    if info.TimeSinceLastKeypress() >= minutes * 60 then OpenSleep()
 end sub
 
 sub onSleepAction()
@@ -238,22 +471,30 @@ sub onSleepAction()
     else if a = "stopmusic" then
         m.playerNode.control = "pause"
     else
-        AskPhone(a)
+        Command(a)
     end if
 end sub
 
-' The remote's own keys, wherever the screen's focus is. Back leaves the channel when
-' nothing is open over Now Playing.
+' The remote's own keys, wherever the screen's focus is. Back goes up a page, and leaves
+' the channel from Home.
 function onKeyEvent(key as String, press as Boolean) as Boolean
-    if not press or not m.nowPlayingNode.visible then return false
+    if not press then return false
+    if key = "back" then return GoBack()
+    if key = "OK" and m.page = "waiting" then
+        Open("setup")
+        return true
+    end if
+    if not m.hasSong then return false
     if key = "play" then
         Toggle()
     else if key = "replay" then
         Seek(0)
     else if key = "rewind" then
-        if m.control <> "" then AskPhone("previous") else Seek(0)
+        if m.local or m.control <> "" then Command("previous") else Seek(0)
     else if key = "fastforward" then
-        AskPhone("next")
+        Command("next")
+    else if key = "options" and m.page = "playing" and m.local then
+        OpenMenu(CurrentSong())
     else
         return false
     end if
