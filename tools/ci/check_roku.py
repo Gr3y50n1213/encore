@@ -1,6 +1,7 @@
 """Checks the Roku channel before it is packed (roku.yml): the manifest has what a
 channel needs, every SceneGraph XML file parses, every script a component names is
 in the package, and every image the manifest names is a PNG of Roku's size."""
+import re
 import struct
 import sys
 import xml.etree.ElementTree as ET
@@ -39,6 +40,12 @@ def main(root):
             uri = s.get("uri", "")
             if uri and not (root / uri.removeprefix("pkg:/")).exists():
                 raise SystemExit(f"{x.name} names {uri}, which is not in the package")
+    # Every file the channel names in full is in the package.
+    for source in sorted(root.rglob("*")):
+        if source.suffix in (".xml", ".brs"):
+            for name in re.findall(r"pkg:/([A-Za-z0-9_./-]+\.(?:png|ttf|brs|xml))", source.read_text(encoding="utf-8")):
+                if not (root / name).exists():
+                    raise SystemExit(f"{source.name} names pkg:/{name}, which is not in the package")
     print(f"roku channel ok: {manifest['title']} {manifest['major_version']}.{manifest['minor_version']}.{manifest['build_version']}")
 
 

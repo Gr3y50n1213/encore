@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The phone's progress bar: wavy and sliding while the song plays, flat when paused. -->
+<component name="WaveBar" extends="Group">
+    <interface>
+        <field id="barWidth" type="float" value="600" onChange="onShape" />
+        <field id="progress" type="float" value="0" onChange="onShape" />
+        <field id="playing" type="boolean" value="false" onChange="onPlaying" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/WaveBar.brs" />
+    <children>
+        <Group id="clip">
+            <Poster id="wave" uri="pkg:/images/ui/wave.png" width="1008" height="32" blendColor="0xC3B2FFFF" visible="false" />
+        </Group>
+        <Rectangle id="flat" translation="[0,13]" height="7" color="0xC3B2FFFF" />
+        <Rectangle id="rest" translation="[0,13]" height="7" color="0xECE9F545" />
+        <Rectangle id="thumb" translation="[0,-1]" width="8" height="34" color="0xC3B2FFFF" />
+        <Animation id="slide" duration="1.4" repeat="true" easeFunction="linear">
+            <Vector2DFieldInterpolator key="[0.0,1.0]" keyValue="[[-56,0],[0,0]]" fieldToInterp="wave.translation" />
+        </Animation>
+    </children>
+</component>

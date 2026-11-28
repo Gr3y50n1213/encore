@@ -27,14 +27,24 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Make the font weights
+        run: |
+          python3 -m venv out/venv
+          echo "fonttools==4.68.0 --hash=sha256:d76f8fdcb6936f5e1045a0c9dd721a4bf11112e60d1e243bfa1d39f06a8b3104" > out/fonttools.txt
+          out/venv/bin/pip install --quiet --require-hashes --only-binary=:all: --no-deps -r out/fonttools.txt
+          out/venv/bin/python -I -B tools/roku/fonts.py
+
       - name: Check the channel
         run: python3 -I -B tools/ci/check_roku.py roku
 
       - name: Pack
         run: |
-          mkdir -p out
-          (cd roku && zip -q -r -X ../out/encore-roku.zip manifest source components images)
+          (cd roku && zip -q -r -X ../out/encore-roku.zip manifest source components images fonts)
           unzip -l out/encore-roku.zip
+          # The simulator's copy: the same channel with a silent stand-in for the player.
+          cp -r roku out/simapp
+          cp -r tools/roku/sim/overlay/. out/simapp/
+          (cd out/simapp && zip -q -r -X ../sim-channel.zip manifest source components images fonts)
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -56,7 +66,7 @@ jobs:
             name=$(basename "$scenario" .json)
             case "$name" in package|package-lock) continue ;; esac
             echo "::group::$name"
-            node tools/roku/sim/run.mjs out/encore-roku.zip "out/sim/$name" "$scenario" || failed=1
+            node tools/roku/sim/run.mjs out/sim-channel.zip "out/sim/$name" "$scenario" || failed=1
             echo "::endgroup::"
           done
           test -z "$failed"

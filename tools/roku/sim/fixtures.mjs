@@ -20,6 +20,7 @@ export const songs = [
   info: {
     next: all[n + 1] ? { title: all[n + 1].title, artist: all[n + 1].artist } : null,
     queue: all.map((s, i) => ({ id: i, title: s.title, artist: s.artist, ms: 30_000 })),
+    liked: false,
     index: n,
     lyrics: n === 0 ? lines.map((text, i) => ({ ms: i * 4000, text })) : [],
   },

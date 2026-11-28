@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The song player: the Roku's own. The simulator build swaps in a silent stand-in
+     (tools/roku/sim/overlay), because the simulator plays no sound. -->
+<component name="EncoreAudio" extends="Audio" />

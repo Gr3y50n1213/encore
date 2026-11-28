@@ -1,0 +1,157 @@
+sub init()
+    for each id in ["coverMask", "coverGround", "cover", "title", "by", "bar", "elapsed", "length", "previous", "toggle", "next", "queue", "sleep", "lyrics", "after", "note"]
+        m[id + "Node"] = m.top.FindNode(id)
+    end for
+    m.lines = []
+    ' Where the remote is: "controls" (previous, play, next) or "top" (queue, Sleep mode).
+    m.row = "controls"
+    m.column = "toggle"
+    m.top.ObserveField("focusedChild", "onShape")
+    onShape()
+end sub
+
+sub onSong()
+    s = m.top.song
+    m.titleNode.text = Words(s, "title")
+    by = Words(s, "artist")
+    album = Words(s, "album")
+    if by <> "" and album <> "" then by = by + " · " + album else by = by + album
+    m.byNode.text = by
+    m.coverNode.uri = Words(s, "art")
+end sub
+
+sub onInfo()
+    m.lines = LyricLines(m.top.info)
+    m.lyricsNode.lines = m.lines
+    after = ""
+    info = m.top.info
+    if info <> invalid and info.DoesExist("next") and info.next <> invalid then
+        after = "Next: " + Words(info.next, "title")
+        if Words(info.next, "artist") <> "" then after = after + " · " + Words(info.next, "artist")
+    end if
+    m.afterNode.text = after
+    onShape()
+end sub
+
+function HasQueue() as Boolean
+    info = m.top.info
+    return info <> invalid and info.DoesExist("queue") and GetInterface(info.queue, "ifArray") <> invalid and info.queue.Count() > 1
+end function
+
+' Places everything for the layout in use and shows only what works.
+sub onShape()
+    words = m.lines.Count() > 0
+    if words then
+        Place(m.coverMaskNode, 153, 82)
+        Size(480)
+        left = 96 : wide = 594 : align = "left"
+        Text(m.titleNode, 96, 588, wide, align)
+        Text(m.byNode, 96, 654, wide, align)
+        Bar(96, 706, wide)
+        centre = 96 + wide / 2 : row = 870
+    else
+        Place(m.coverMaskNode, 730, 62)
+        Size(460)
+        Text(m.titleNode, 360, 546, 1200, "center")
+        Text(m.byNode, 360, 612, 1200, "center")
+        Bar(560, 668, 800)
+        centre = 960 : row = 832
+    end if
+    m.lyricsNode.visible = words
+    m.afterNode.visible = not words
+
+    skip = m.top.canSkip
+    m.previousNode.visible = skip
+    m.nextNode.visible = skip
+    Place(m.toggleNode, centre - 84, row - 56)
+    Place(m.previousNode, centre - 84 - 28 - 88, row - 44)
+    Place(m.nextNode, centre + 84 + 28, row - 44)
+
+    m.queueNode.visible = HasQueue() and skip
+    Place(m.sleepNode, 1824 - 272, 82)
+    Place(m.queueNode, 1824 - 272 - 20 - 190, 82)
+    if not m[m.column + "Node"].visible then
+        m.row = "controls" : m.column = "toggle"
+    end if
+    Ring()
+end sub
+
+sub Place(node as Object, x as Float, y as Float)
+    node.translation = [x, y]
+end sub
+
+sub Size(side as Integer)
+    m.coverMaskNode.maskSize = [side, side]
+    m.coverGroundNode.width = side : m.coverGroundNode.height = side
+    m.coverNode.width = side : m.coverNode.height = side
+end sub
+
+sub Text(node as Object, x as Float, y as Float, wide as Float, align as String)
+    node.translation = [x, y]
+    node.width = wide
+    node.horizAlign = align
+end sub
+
+sub Bar(x as Float, y as Float, wide as Float)
+    Place(m.barNode, x, y)
+    m.barNode.barWidth = wide
+    Place(m.elapsedNode, x, y + 42)
+    Place(m.lengthNode, x + wide - 200, y + 42)
+    m.lengthNode.width = 200
+end sub
+
+sub onPlaying()
+    m.barNode.playing = m.top.playing
+    if m.top.playing then m.toggleNode.icon = "pause" else m.toggleNode.icon = "play"
+end sub
+
+sub onTime()
+    d = m.top.duration
+    p = m.top.position
+    if d > 0 then m.barNode.progress = p / d else m.barNode.progress = 0
+    m.elapsedNode.text = Clock(p)
+    if d > 0 then m.lengthNode.text = Clock(d) else m.lengthNode.text = ""
+    m.lyricsNode.position = p
+end sub
+
+sub onNote()
+    m.noteNode.text = m.top.note
+end sub
+
+sub Ring()
+    focused = m.top.IsInFocusChain()
+    for each id in ["previous", "toggle", "next", "queue", "sleep"]
+        m[id + "Node"].focused = focused and id = m.column
+    end for
+end sub
+
+' The remote: left and right along a row, up and down between the rows, OK presses.
+function onKeyEvent(key as String, press as Boolean) as Boolean
+    if not press then return false
+    if key = "OK" then
+        m.top.action = m.column
+        return true
+    end if
+    rows = { controls: ["previous", "toggle", "next"], top: ["queue", "sleep"] }
+    if key = "up" and m.row = "controls" then
+        m.row = "top" : m.column = "sleep"
+    else if key = "down" and m.row = "top" then
+        m.row = "controls" : m.column = "toggle"
+    else if key = "left" or key = "right" then
+        shown = []
+        for each id in rows[m.row]
+            if m[id + "Node"].visible then shown.Push(id)
+        end for
+        at = 0
+        for i = 0 to shown.Count() - 1
+            if shown[i] = m.column then at = i
+        end for
+        if key = "left" and at > 0 then at = at - 1
+        if key = "right" and at < shown.Count() - 1 then at = at + 1
+        m.column = shown[at]
+    else
+        return false
+    end if
+    Ring()
+    return true
+end function

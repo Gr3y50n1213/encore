@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Now Playing (mock-up 51, frames 1 and 2). With synced lyrics: cover and controls on
+     the left, the words on the right. Without: the cover in the middle, the next song
+     underneath. Buttons the phone can't act on aren't shown. Asks for things through
+     `action`: toggle, previous, next, sleep, queue. -->
+<component name="NowPlaying" extends="Group">
+    <interface>
+        <field id="song" type="assocarray" onChange="onSong" />
+        <field id="info" type="assocarray" onChange="onInfo" />
+        <field id="canSkip" type="boolean" value="false" onChange="onShape" />
+        <field id="playing" type="boolean" value="false" onChange="onPlaying" />
+        <field id="position" type="float" onChange="onTime" />
+        <field id="duration" type="float" onChange="onTime" />
+        <field id="note" type="string" onChange="onNote" />
+        <field id="action" type="string" alwaysNotify="true" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/Time.brs" />
+    <script type="text/brightscript" uri="pkg:/components/NowPlaying.brs" />
+    <children>
+        <MaskGroup id="coverMask" maskUri="pkg:/images/ui/cover_mask.png" maskSize="[480,480]">
+            <Rectangle id="coverGround" width="480" height="480" color="0x2A2738FF" />
+            <Poster id="cover" width="480" height="480" loadWidth="600" loadHeight="600" loadDisplayMode="scaleToZoom" />
+        </MaskGroup>
+        <Label id="title" maxLines="1">
+            <Font role="font" uri="pkg:/fonts/Inter-ExtraBold.ttf" size="50" />
+        </Label>
+        <Label id="by" color="0xC3BED6FF" maxLines="1">
+            <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="28" />
+        </Label>
+        <WaveBar id="bar" />
+        <Label id="elapsed" color="0xC3BED6FF">
+            <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="22" />
+        </Label>
+        <Label id="length" color="0xC3BED6FF" horizAlign="right">
+            <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="22" />
+        </Label>
+        <Button id="previous" icon="previous" size="[88,88]" />
+        <Button id="toggle" icon="play" size="[168,112]" kind="primary" />
+        <Button id="next" icon="next" size="[88,88]" />
+        <Button id="queue" icon="queue" text="Queue" size="[190,72]" />
+        <Button id="sleep" icon="moon" text="Sleep mode" size="[272,72]" />
+        <LyricsView id="lyrics" translation="[790,230]" />
+        <Label id="after" color="0xC3BED6FF" horizAlign="center" width="1728" translation="[96,990]">
+            <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="24" />
+        </Label>
+        <Label id="note" color="0xC3BED6FF" translation="[96,40]">
+            <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="24" />
+        </Label>
+    </children>
+</component>
