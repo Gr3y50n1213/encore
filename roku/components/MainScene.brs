@@ -107,12 +107,17 @@ sub onInfo(event as Object)
     task = event.GetRoSGNode()
     result = event.GetData()
     ' An answer about a song that has gone by is dropped.
-    if task = invalid or task.songNumber <> m.songNumber then return
-    if result = invalid or not result.ok or GetInterface(result.data, "ifAssociativeArray") = invalid then
+    if task = invalid then return
+    if task.songNumber <> m.songNumber then return
+    details = invalid
+    if result <> invalid then
+        if result.ok then details = result.data
+    end if
+    if GetInterface(details, "ifAssociativeArray") = invalid then
         print "[encore] the song's details couldn't be read"
         return
     end if
-    m.info = result.data
+    m.info = details
     ShareInfo()
 end sub
 
@@ -179,7 +184,7 @@ end sub
 
 sub ShowTime(seconds as Float)
     length = m.playerNode.duration
-    if length = invalid or length <= 0 then length = m.length
+    if length <= 0 then length = m.length
     m.nowPlayingNode.duration = length
     m.nowPlayingNode.position = seconds
     if m.sleepNode.visible then m.sleepNode.position = seconds

@@ -24,10 +24,14 @@ sub onInfo()
     m.lines = LyricLines(m.top.info)
     m.lyricsNode.lines = m.lines
     after = ""
+    following = invalid
     info = m.top.info
-    if info <> invalid and info.DoesExist("next") and info.next <> invalid then
-        after = "Next: " + Words(info.next, "title")
-        if Words(info.next, "artist") <> "" then after = after + " · " + Words(info.next, "artist")
+    if info <> invalid then
+        if info.DoesExist("next") then following = info.next
+    end if
+    if following <> invalid then
+        after = "Next: " + Words(following, "title")
+        if Words(following, "artist") <> "" then after = after + " · " + Words(following, "artist")
     end if
     m.afterNode.text = after
     onShape()
@@ -35,13 +39,16 @@ end sub
 
 function HasQueue() as Boolean
     info = m.top.info
-    return info <> invalid and info.DoesExist("queue") and GetInterface(info.queue, "ifArray") <> invalid and info.queue.Count() > 1
+    if info = invalid then return false
+    if not info.DoesExist("queue") then return false
+    if GetInterface(info.queue, "ifArray") = invalid then return false
+    return info.queue.Count() > 1
 end function
 
 ' Places everything for the layout in use and shows only what works.
 sub onShape()
-    words = m.lines.Count() > 0
-    if words then
+    hasWords = m.lines.Count() > 0
+    if hasWords then
         Place(m.coverMaskNode, 153, 82)
         Size(480)
         wide = 594
@@ -57,8 +64,8 @@ sub onShape()
         Bar(560, 668, 800)
         centre = 960 : row = 832
     end if
-    m.lyricsNode.visible = words
-    m.afterNode.visible = not words
+    m.lyricsNode.visible = hasWords
+    m.afterNode.visible = not hasWords
 
     skip = m.top.canSkip
     m.previousNode.visible = skip

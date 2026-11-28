@@ -11,13 +11,17 @@ end function
 
 ' A string field of an associative array, "" when it isn't there.
 function Words(a as Dynamic, key as String) as String
-    if a = invalid or not a.DoesExist(key) or a[key] = invalid then return ""
+    if a = invalid then return ""
+    if not a.DoesExist(key) then return ""
+    if a[key] = invalid then return ""
     return a[key].ToStr()
 end function
 
 ' The synced lyric lines of a song's details, or an empty list.
 function LyricLines(info as Dynamic) as Object
-    if info = invalid or not info.DoesExist("lyrics") or GetInterface(info.lyrics, "ifArray") = invalid then return []
+    if info = invalid then return []
+    if not info.DoesExist("lyrics") then return []
+    if GetInterface(info.lyrics, "ifArray") = invalid then return []
     return info.lyrics
 end function
 
