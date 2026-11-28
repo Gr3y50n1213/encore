@@ -31,6 +31,7 @@ sub onShape()
     ground.blendColor = pair[0]
     ground.width = w
     ground.height = h
+    if m.top.kind = "dim" then ring.blendColor = "0x8F887CFF" else ring.blendColor = "0xFFFFFFFF"
     ring.translation = [-10, -10]
     ring.width = w + 20
     ring.height = h + 20

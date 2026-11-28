@@ -13,7 +13,7 @@
         <Group id="waiting">
             <Poster uri="pkg:/images/ui/circle.png" translation="[880,300]" width="160" height="160" blendColor="0x463B78FF" />
             <Poster uri="pkg:/images/ui/note.png" translation="[912,332]" width="96" height="96" blendColor="0xEBE3FFFF" />
-            <Label translation="[0,520]" width="1920" horizAlign="center" text="Encore">
+            <Label translation="[0,520]" width="1920" horizAlign="center" text="Encore" color="0xF6F3FDFF">
                 <Font role="font" uri="pkg:/fonts/Inter-ExtraBold.ttf" size="72" />
             </Label>
             <Label id="waitingNote" translation="[160,630]" width="1600" horizAlign="center" color="0xC3BED6FF" text="Waiting for the Encore app on your phone">
