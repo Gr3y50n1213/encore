@@ -77,8 +77,8 @@ for (const stream of [child.stdout, child.stderr])
     if (crashed) crashed = (crashed + d).slice(0, 20_000);
     else if (String(d).includes("Brightscript Debugger>")) {
       crashed = text.slice(-6000);
-      child.stdin.write("bt");
-      setTimeout(() => child.stdin.write("var"), 700);
+      child.stdin.write("bt\r");
+      setTimeout(() => child.stdin.write("var\r"), 700);
     }
   });
 let exited = false;
@@ -125,9 +125,8 @@ log.end();
 
 if (crashed) {
   console.log("the channel crashed:");
-  console.log(crashed.replace(/\[[0-9;?]*[A-Za-z]/g, "").split(/?
-/).filter((l) => /[A-Za-z]{3}/.test(l)).slice(-60).join("
-"));
+  const plain = crashed.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").split(/\r?\n/);
+  console.log(plain.filter((l) => /[A-Za-z]{3}/.test(l)).slice(-60).join("\n"));
   process.exitCode = 1;
 }
 console.log(`pictures: ${shots.join(", ") || "none"}`);
