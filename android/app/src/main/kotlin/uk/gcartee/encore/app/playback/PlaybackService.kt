@@ -39,6 +39,11 @@ import uk.gcartee.encore.core.StreamInfo
 import kotlinx.coroutines.launch
 import uk.gcartee.encore.core.SkipOrigin
 import uk.gcartee.encore.core.appName
+import kotlinx.coroutines.runBlocking
+import uk.gcartee.encore.app.playback.tv.detailsSource
+import uk.gcartee.encore.app.playback.tv.queueFrom
+import uk.gcartee.encore.app.playback.tv.tvDetails
+import uk.gcartee.encore.app.playback.tv.tvLines
 
 /**
  * Background playback (plan section 8): a Media3 library session service of type
@@ -143,6 +148,28 @@ class PlaybackService : MediaLibraryService() {
                 DataSourceSong(relaySource, android.net.Uri.parse(info.url), if (info.local) null else info.cacheKey, type)
 
             override fun playing(): Boolean = session?.player?.playWhenReady == true
+
+            override fun songDetails(uid: Long, songId: Long): PhoneRelay.Source = detailsSource {
+                // On the relay's own thread, so the lyrics may be fetched while the TV waits.
+                val queue = runCatching { queueFrom(host.core.queue(), uid) }.getOrDefault(emptyList())
+                val lyrics = runCatching { runBlocking { host.core.lyrics(songId) } }.getOrNull()
+                tvDetails(queue, tvLines(lyrics))
+            }
+
+            override fun command(command: String) {
+                val corePlayback = playback ?: return
+                runCatching {
+                    when {
+                        command == "next" -> corePlayback.next(SkipOrigin.BUTTON)
+                        command == "previous" -> corePlayback.previous(SkipOrigin.BUTTON)
+                        command.startsWith("jump/") -> {
+                            host.core.jumpTo(command.removePrefix("jump/").toLong())
+                            corePlayback.playCurrent()
+                        }
+                        else -> Unit
+                    }
+                }
+            }
         })
         // A handoff to another Encore device ends a TV's session.
         scope.launch {

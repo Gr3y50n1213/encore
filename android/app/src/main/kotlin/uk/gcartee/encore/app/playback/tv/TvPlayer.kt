@@ -324,6 +324,8 @@ class TvPlayer(
             coverUrl = metadata.extras?.getString(EXTRA_COVER),
             mimeType = config.mimeType ?: MimeTypes.AUDIO_MPEG,
             durationMs = metadata.durationMs ?: 0L,
+            detailsUrl = metadata.extras?.getString(EXTRA_DETAILS),
+            controlUrl = metadata.extras?.getString(EXTRA_CONTROL),
         )
         loadedUid = item.uid
         heardPlaying = false
@@ -348,6 +350,13 @@ class TvPlayer(
             if (fromMs > SEEK_MIN_MS) renderer.seek(fromMs)
             if (!play && fromMs > SEEK_MIN_MS) renderer.pause()
         }
+    }
+
+    /** The queue changed: the TV asks again about the song it has. Main thread. */
+    fun refreshDetails() {
+        if (loadedUid == null) return
+        val url = current()?.media?.mediaMetadata?.extras?.getString(EXTRA_DETAILS) ?: return
+        send(bump = false) { renderer.refresh(url) }
     }
 
     /** Runs [block] on the TV's thread; a failure is a player error, not a crash. */
@@ -482,6 +491,9 @@ class TvPlayer(
         private const val TAG = "TvPlayer"
         /** MediaMetadata extras key: the cover through the relay, for the TV only. */
         const val EXTRA_COVER = "uk.gcartee.encore.tv.cover"
+        /** MediaMetadata extras keys: the relay's queue-and-lyrics and remote-control addresses. */
+        const val EXTRA_DETAILS = "uk.gcartee.encore.tv.details"
+        const val EXTRA_CONTROL = "uk.gcartee.encore.tv.control"
         private const val POLL_MS = 1_000L
         private const val VOLUME_EVERY = 5
         private const val LOST_AFTER = 6

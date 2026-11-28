@@ -22,8 +22,9 @@ import java.util.concurrent.TimeUnit
  * ADR android-0007: the phone relays the music to a TV. A tiny HTTP/1.1 server on the
  * phone's Wi-Fi address only (never every address), on a free port the system picks. Every
  * session has its own random 128-bit pass, and the TV gets nothing but
- * `http://<phone>:<port>/<pass>/song/<n>` and `/<pass>/art/<n>`, where `n` is a song this
- * session was asked to play. The media server's address and key stay on the phone: the
+ * `http://<phone>:<port>/<pass>/song/<n>`, `/<pass>/art/<n>` and `/<pass>/info/<n>` (the
+ * queue and lyrics, [tvDetails]), where `n` is a song this session was asked to play, and
+ * `/<pass>/ctl/next`, `/previous` and `/jump/<entry>` for the TV's own remote. The media server's address and key stay on the phone: the
  * phone fetches each song itself ([Source]) and hands the bytes on, with Range support so
  * the TV can seek.
  *
@@ -55,7 +56,7 @@ class PhoneRelay(
         override fun close() = stream.close()
     }
 
-    private class Entry(val song: Source, val art: Source?)
+    private class Entry(val song: Source, val art: Source?, val details: Source?)
 
     /** The pass, 32 hex digits from 16 random bytes; a new one for every relay. */
     private val pass: String = newPass()
@@ -79,6 +80,10 @@ class PhoneRelay(
     @Volatile
     var onIdle: (() -> Unit)? = null
 
+    /** What the TV's remote asked for ("next", "previous", "jump/<entry>"), on a relay thread. */
+    @Volatile
+    var onControl: ((String) -> Unit)? = null
+
     /** The port the TV connects to; 0 until [start]. */
     val port: Int get() = server?.localPort ?: 0
 
@@ -101,8 +106,8 @@ class PhoneRelay(
     }
 
     /** Adds a song of this session's queue; returns its number in the addresses. */
-    fun add(song: Source, art: Source?): Int {
-        entries.add(Entry(song, art))
+    fun add(song: Source, art: Source?, details: Source? = null): Int {
+        entries.add(Entry(song, art, details))
         return entries.size - 1
     }
 
@@ -115,6 +120,11 @@ class PhoneRelay(
     fun songUrl(n: Int): String = "$base/song/$n"
 
     fun artUrl(n: Int): String = "$base/art/$n"
+
+    fun detailsUrl(n: Int): String = "$base/info/$n"
+
+    /** Where the TV sends its remote's commands: this, a slash and the command. */
+    val controlUrl: String get() = "$base/ctl"
 
     /** The TV is still playing (a long song read in one go asks for nothing for a while). */
     fun touch() {
@@ -180,15 +190,22 @@ class PhoneRelay(
     internal sealed class Route {
         data class Song(val n: Int) : Route()
         data class Art(val n: Int) : Route()
+        data class Details(val n: Int) : Route()
+        data class Control(val command: String) : Route()
     }
 
     /** The song or cover a request may have; null for anything else (a 404). */
     internal fun route(method: String, target: String): Route? {
         if (method != "GET" && method != "HEAD") return null
         val parts = target.split('/')
-        // "", pass, kind, n: nothing more, nothing less (no query, no trailing slash).
-        if (parts.size != 4 || parts[0].isNotEmpty()) return null
+        // "", pass, kind, n (or a command): nothing more (no query, no trailing slash).
+        if (parts.size !in 4..5 || parts[0].isNotEmpty()) return null
         if (!MessageDigest.isEqual(parts[1].toByteArray(Charsets.US_ASCII), passBytes)) return null
+        if (parts[2] == "ctl") {
+            val command = parts.drop(3).joinToString("/")
+            return if (method == "GET" && COMMAND.matches(command)) Route.Control(command) else null
+        }
+        if (parts.size != 4) return null
         val digits = parts[3]
         if (digits.isEmpty() || digits.length > 6 || !digits.all { it in '0'..'9' }) return null
         val n = digits.toInt()
@@ -196,6 +213,7 @@ class PhoneRelay(
         return when (parts[2]) {
             "song" -> Route.Song(n)
             "art" -> if (entries[n].art != null) Route.Art(n) else null
+            "info" -> if (entries[n].details != null) Route.Details(n) else null
             else -> null
         }
     }
@@ -203,10 +221,17 @@ class PhoneRelay(
     private fun respond(request: Request, out: OutputStream) {
         val route = route(request.method, request.target)
         val head = request.method == "HEAD"
+        if (route is Route.Control) {
+            onControl?.invoke(route.command)
+            status(out, 204, "No Content")
+            log("relay: the TV's remote, ${route.command.substringBefore('/')}")
+            return
+        }
         val source = when (route) {
             is Route.Song -> entries.getOrNull(route.n)?.song
             is Route.Art -> entries.getOrNull(route.n)?.art
-            null -> null
+            is Route.Details -> entries.getOrNull(route.n)?.details
+            is Route.Control, null -> null
         }
         if (route == null || source == null) {
             status(out, 404, "Not Found")
@@ -215,6 +240,8 @@ class PhoneRelay(
         val label = when (route) {
             is Route.Song -> "song ${route.n}"
             is Route.Art -> "art ${route.n}"
+            is Route.Details -> "info ${route.n}"
+            is Route.Control -> "control"
         }
         val dlna = DlnaHeaders(request.headers, route is Route.Song)
         val asked = ByteRange.parse(request.headers["range"])
@@ -337,6 +364,7 @@ class PhoneRelay(
         private const val READ_TIMEOUT_MS = 20_000
         private const val BUFFER = 64 * 1024
         private const val MAX_HEAD = 16 * 1024
+        private val COMMAND = Regex("next|previous|jump/[0-9]{1,18}")
 
         private val random = SecureRandom()
 

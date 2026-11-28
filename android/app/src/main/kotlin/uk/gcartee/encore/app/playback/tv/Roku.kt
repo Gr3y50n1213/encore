@@ -172,6 +172,9 @@ class RokuRenderer(
             meta.album?.let { put("album", it) }
             meta.coverUrl?.let { put("art", it) }
             put("from", from)
+            if (meta.durationMs > 0) put("ms", meta.durationMs.toString())
+            meta.detailsUrl?.let { put("info", it) }
+            meta.controlUrl?.let { put("ctl", it) }
         }
         // A new song goes to the open channel as input; the first one (or after the
         // listener left the channel) starts it.
@@ -183,6 +186,10 @@ class RokuRenderer(
         lastUri = url
         ownDurationMs = meta.durationMs
         own(RendererState.PLAYING, 0L)
+    }
+
+    override fun refresh(detailsUrl: String) {
+        if (lastUri != null) Roku.input(base, mapOf("action" to "info", "info" to detailsUrl))
     }
 
     override fun play() {

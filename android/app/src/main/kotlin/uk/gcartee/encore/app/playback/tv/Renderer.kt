@@ -11,6 +11,10 @@ data class TvMeta(
     val coverUrl: String?,
     val mimeType: String,
     val durationMs: Long,
+    /** The queue and lyrics through the relay (`/<pass>/info/<n>`), for a TV that shows them. */
+    val detailsUrl: String? = null,
+    /** Where the TV's remote sends next, previous and a queue choice (`/<pass>/ctl`). */
+    val controlUrl: String? = null,
 )
 
 /** What the TV says it is doing. */
@@ -39,6 +43,10 @@ interface Renderer {
 
     @Throws(IOException::class)
     fun setUri(url: String, meta: TvMeta)
+
+    /** The queue changed: a TV that shows it asks again at [detailsUrl]. */
+    @Throws(IOException::class)
+    fun refresh(detailsUrl: String) {}
 
     @Throws(IOException::class)
     fun play()

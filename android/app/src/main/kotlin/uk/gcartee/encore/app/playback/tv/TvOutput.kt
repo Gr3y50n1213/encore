@@ -57,6 +57,9 @@ interface TvTarget {
 
     /** The TV is playing: the session isn't idle. */
     fun touch()
+
+    /** The queue changed (a reorder, Play Next, Autoplay refilled). */
+    fun queueChanged()
 }
 
 /** Platforms that are a TV running the Encore TV app (CoreHost sends "android-tv" there). */
@@ -106,6 +109,12 @@ object TvOutput {
 
         /** The music is playing (or about to). */
         fun playing(): Boolean
+
+        /** The queue from the entry [uid] on and the lyrics of [songId], for a TV that shows them. */
+        fun songDetails(uid: Long, songId: Long): PhoneRelay.Source
+
+        /** What the TV's own remote asked for: "next", "previous" or "jump/<entry>". */
+        fun command(command: String)
     }
 
     private class Session(val device: TvDevice, val player: Player, val relay: PhoneRelay, val listener: Player.Listener)
@@ -329,6 +338,7 @@ object TvOutput {
             return
         }
         relay.onIdle = { scope.launch { if (session?.relay === relay) playHere(play = false) } }
+        relay.onControl = { command -> scope.launch { if (session?.relay === relay) host?.command(command) } }
         h.move(RelayTarget(h, player, relay), play)
         val listener = object : Player.Listener {
             override fun onDeviceVolumeChanged(volume: Int, muted: Boolean) = showVolume(player)
@@ -425,10 +435,20 @@ object TvOutput {
             if (relay.closed) return null
             val type = guessAudioType(entry.song.container, info)
             val n = numbers.getOrPut(entry.uid) {
-                relay.add(host.songSource(info, type), CoverSource(host.context.applicationContext, entry.song.id))
+                relay.add(
+                    host.songSource(info, type),
+                    CoverSource(host.context.applicationContext, entry.song.id),
+                    host.songDetails(entry.uid, entry.song.id),
+                )
             }
             val metadata = base.mediaMetadata.buildUpon()
-                .setExtras(Bundle().apply { putString(TvPlayer.EXTRA_COVER, relay.artUrl(n)) })
+                .setExtras(
+                    Bundle().apply {
+                        putString(TvPlayer.EXTRA_COVER, relay.artUrl(n))
+                        putString(TvPlayer.EXTRA_DETAILS, relay.detailsUrl(n))
+                        putString(TvPlayer.EXTRA_CONTROL, relay.controlUrl)
+                    },
+                )
                 .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
                 .build()
             return base.buildUpon()
@@ -440,5 +460,9 @@ object TvOutput {
         }
 
         override fun touch() = relay.touch()
+
+        override fun queueChanged() {
+            (player as? TvPlayer)?.refreshDetails()
+        }
     }
 }

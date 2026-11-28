@@ -652,6 +652,7 @@ class CorePlayback(
         if (exo.mediaItemCount == 0) return
         tidy()
         publish(state.current)
+        output?.queueChanged()
     }
 
     // --- Player events. ---
