@@ -1704,8 +1704,11 @@ impl Encore {
         server_id: String,
         item_ids: Vec<String>,
         current: u32,
+        shuffle: bool,
     ) -> Result<QueueState, ApiError> {
-        Ok(self.core.take_over_queue(server_id, item_ids, current)?)
+        Ok(self
+            .core
+            .take_over_queue(server_id, item_ids, current, shuffle)?)
     }
     #[frb(sync)]
     pub fn play(

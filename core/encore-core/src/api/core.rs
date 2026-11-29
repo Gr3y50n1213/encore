@@ -2721,12 +2721,14 @@ impl EncoreCore {
     /// these items in this order, the one at `current` playing, those before it in
     /// History. Items this library doesn't have are left out; `NotFound` when the
     /// current one is among them. Whatever was open here is closed, and `undo_queue`
-    /// brings the earlier queue back.
+    /// brings the earlier queue back. `shuffle`: the other player was shuffling; the
+    /// order given is kept as it is.
     pub fn take_over_queue(
         &self,
         server_id: String,
         item_ids: Vec<String>,
         current: u32,
+        shuffle: bool,
     ) -> Result<QueueState, EncoreError> {
         self.inner.guest_tick(true)?;
         let p = self.inner.profile()?;
@@ -2784,7 +2786,7 @@ impl EncoreCore {
                     now,
                     up_next,
                     Vec::new(),
-                    false,
+                    shuffle,
                     crate::queue::RepeatMode::Off,
                     autoplay,
                 )

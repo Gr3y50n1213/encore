@@ -119,8 +119,10 @@ fn another_players_queue_is_taken_over_by_server_item() {
     items.insert(1, "not-in-this-library".into());
     // The third item as sent (the second of the library's) is the one playing there.
     let state = core
-        .take_over_queue(server.clone(), items.clone(), 2)
+        .take_over_queue(server.clone(), items.clone(), 2, true)
         .unwrap();
+    // The order given is kept, with shuffle on as the other player had it.
+    assert!(state.shuffle);
     assert_eq!(state.current.as_ref().unwrap().song.id, ids[1]);
     let before: Vec<i64> = state.history.iter().map(|e| e.song.id).collect();
     assert_eq!(before, [ids[0]]);
@@ -129,11 +131,11 @@ fn another_players_queue_is_taken_over_by_server_item() {
     assert!(state.can_undo);
     // The current one unknown, or another server: nothing changes.
     assert!(matches!(
-        core.take_over_queue(server, items.clone(), 1),
+        core.take_over_queue(server, items.clone(), 1, false),
         Err(EncoreError::NotFound { .. })
     ));
     assert!(matches!(
-        core.take_over_queue("another-server".into(), items, 0),
+        core.take_over_queue("another-server".into(), items, 0, false),
         Err(EncoreError::NotFound { .. })
     ));
     assert_eq!(core.queue().unwrap().current.unwrap().song.id, ids[1]);
