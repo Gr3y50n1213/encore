@@ -1317,7 +1317,7 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_encore_core_fn_method_encorecore_sync_status(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
-    external fun uniffi_encore_core_fn_method_encorecore_take_over_queue(`ptr`: Long,`serverId`: RustBuffer.ByValue,`itemIds`: RustBuffer.ByValue,`current`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_encore_core_fn_method_encorecore_take_over_queue(`ptr`: Long,`serverId`: RustBuffer.ByValue,`itemIds`: RustBuffer.ByValue,`current`: Int,`shuffle`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_trust_certificate(`ptr`: Long,`address`: RustBuffer.ByValue,`sha256`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -1941,7 +1941,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_encore_core_checksum_method_encorecore_sync_status() and 0xFFFF) != 29536) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_encore_core_checksum_method_encorecore_take_over_queue() and 0xFFFF) != 44785) {
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_take_over_queue() and 0xFFFF) != 29084) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_trust_certificate() and 0xFFFF) != 49158) {
@@ -3604,9 +3604,10 @@ public interface EncoreCoreInterface {
      * these items in this order, the one at `current` playing, those before it in
      * History. Items this library doesn't have are left out; `NotFound` when the
      * current one is among them. Whatever was open here is closed, and `undo_queue`
-     * brings the earlier queue back.
+     * brings the earlier queue back. `shuffle`: the other player was shuffling; the
+     * order given is kept as it is.
      */
-    fun `takeOverQueue`(`serverId`: kotlin.String, `itemIds`: List<kotlin.String>, `current`: kotlin.UInt): QueueState
+    fun `takeOverQueue`(`serverId`: kotlin.String, `itemIds`: List<kotlin.String>, `current`: kotlin.UInt, `shuffle`: kotlin.Boolean): QueueState
     
     /**
      * Trust this exact certificate for the server at `address` (after the user
@@ -6196,9 +6197,10 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
      * these items in this order, the one at `current` playing, those before it in
      * History. Items this library doesn't have are left out; `NotFound` when the
      * current one is among them. Whatever was open here is closed, and `undo_queue`
-     * brings the earlier queue back.
+     * brings the earlier queue back. `shuffle`: the other player was shuffling; the
+     * order given is kept as it is.
      */
-    @Throws(EncoreException::class)override fun `takeOverQueue`(`serverId`: kotlin.String, `itemIds`: List<kotlin.String>, `current`: kotlin.UInt): QueueState {
+    @Throws(EncoreException::class)override fun `takeOverQueue`(`serverId`: kotlin.String, `itemIds`: List<kotlin.String>, `current`: kotlin.UInt, `shuffle`: kotlin.Boolean): QueueState {
             return FfiConverterTypeQueueState.lift(
     callWithHandle {
     uniffiRustCallWithError(EncoreException) { _status ->
@@ -6207,7 +6209,8 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
         
         FfiConverterString.lower(`serverId`),
         FfiConverterSequenceString.lower(`itemIds`),
-        FfiConverterUInt.lower(`current`),_status)
+        FfiConverterUInt.lower(`current`),
+        FfiConverterBoolean.lower(`shuffle`),_status)
 }
     }
     )

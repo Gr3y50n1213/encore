@@ -533,7 +533,7 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  SyncStatus  syncStatus();
 
 
- QueueState  takeOverQueue({required String serverId , required List<String> itemIds , required int current });
+ QueueState  takeOverQueue({required String serverId , required List<String> itemIds , required int current , required bool shuffle });
 
 
  Future<bool>  trainRankerIfDue();

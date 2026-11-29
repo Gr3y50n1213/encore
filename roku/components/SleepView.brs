@@ -15,6 +15,8 @@ sub init()
     ' What is drawn ("" : nothing yet), and where a change is: "", "out" or "wait".
     m.drawn = ""
     m.step = ""
+    ' The words the gliding lines were made from.
+    m.made = ""
     m.wordsOutNode.ObserveField("state", "onWordsOut")
     m.patienceNode.ObserveField("fire", "onWordsLate")
 end sub
@@ -29,6 +31,7 @@ sub onActive()
         m.driftNode.control = "stop"
         m.clockNode.control = "stop"
         m.drawn = ""
+        m.made = ""
         m.step = ""
     end if
 end sub
@@ -100,7 +103,12 @@ sub Fill()
     m.lyricsNode.visible = synced
     m.aboutNode.visible = synced
     if synced then
-        m.lyricsNode.lines = m.lines
+        ' Making the lines again would cut a glide short, so only for other words.
+        made = m.drawn + "|" + m.lines.Count().ToStr() + "|" + Words(m.lines[0], "text")
+        if made <> m.made then
+            m.made = made
+            m.lyricsNode.lines = m.lines
+        end if
         m.lyricsNode.position = m.top.position
     else
         m.nowNode.text = Words(m.top.song, "title")

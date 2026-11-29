@@ -144,7 +144,7 @@ class PlaybackService : MediaLibraryService() {
 
             override fun takeOver(target: TvTarget, state: TvState): Boolean = switchTo(target) { corePlayback ->
                 corePlayback.takeOver(target, state.playing) {
-                    host.core.takeOverQueue(state.server, state.items, state.at.toUInt())
+                    host.core.takeOverQueue(state.server, state.items, state.at.toUInt(), state.mode == "shuffle")
                     // The mode the TV was in carries on here.
                     state.mode?.let(::applyMode)
                 }

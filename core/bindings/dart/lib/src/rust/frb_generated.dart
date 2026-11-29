@@ -421,7 +421,7 @@ Future<SyncStatus> crateApiCoreEncoreSyncNow({required Encore that });
 
 SyncStatus crateApiCoreEncoreSyncStatus({required Encore that });
 
-QueueState crateApiCoreEncoreTakeOverQueue({required Encore that , required String serverId , required List<String> itemIds , required int current });
+QueueState crateApiCoreEncoreTakeOverQueue({required Encore that , required String serverId , required List<String> itemIds , required int current , required bool shuffle });
 
 Future<bool> crateApiCoreEncoreTrainRankerIfDue({required Encore that });
 
@@ -4895,13 +4895,14 @@ sse_encode_bool(keepPlaying, serializer);
         );
         
 
-@override QueueState crateApiCoreEncoreTakeOverQueue({required Encore that , required String serverId , required List<String> itemIds , required int current })  { return handler.executeSync(SyncTask(
+@override QueueState crateApiCoreEncoreTakeOverQueue({required Encore that , required String serverId , required List<String> itemIds , required int current , required bool shuffle })  { return handler.executeSync(SyncTask(
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(serverId, serializer);
 sse_encode_list_String(itemIds, serializer);
 sse_encode_u_32(current, serializer);
+sse_encode_bool(shuffle, serializer);
             return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 171)!;
             
             },
@@ -4912,14 +4913,14 @@ sse_encode_u_32(current, serializer);
         )
         ,
             constMeta: kCrateApiCoreEncoreTakeOverQueueConstMeta,
-            argValues: [that, serverId, itemIds, current],
+            argValues: [that, serverId, itemIds, current, shuffle],
             apiImpl: this,
         )); }
 
 
         TaskConstMeta get kCrateApiCoreEncoreTakeOverQueueConstMeta => const TaskConstMeta(
             debugName: "Encore_take_over_queue",
-            argNames: ["that", "serverId", "itemIds", "current"],
+            argNames: ["that", "serverId", "itemIds", "current", "shuffle"],
         );
         
 
@@ -10215,7 +10216,7 @@ sse_encode_bool(self.nowPlaying, serializer);
  SyncStatus  syncStatus()=>RustLib.instance.api.crateApiCoreEncoreSyncStatus(that: this, );
 
 
- QueueState  takeOverQueue({required String serverId , required List<String> itemIds , required int current })=>RustLib.instance.api.crateApiCoreEncoreTakeOverQueue(that: this, serverId: serverId, itemIds: itemIds, current: current);
+ QueueState  takeOverQueue({required String serverId , required List<String> itemIds , required int current , required bool shuffle })=>RustLib.instance.api.crateApiCoreEncoreTakeOverQueue(that: this, serverId: serverId, itemIds: itemIds, current: current, shuffle: shuffle);
 
 
  Future<bool>  trainRankerIfDue()=>RustLib.instance.api.crateApiCoreEncoreTrainRankerIfDue(that: this, );

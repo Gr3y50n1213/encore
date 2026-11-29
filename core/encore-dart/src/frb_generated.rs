@@ -8643,6 +8643,7 @@ fn wire__crate__api__core__Encore_take_over_queue_impl(
             let api_server_id = <String>::sse_decode(&mut deserializer);
             let api_item_ids = <Vec<String>>::sse_decode(&mut deserializer);
             let api_current = <u32>::sse_decode(&mut deserializer);
+            let api_shuffle = <bool>::sse_decode(&mut deserializer);
             deserializer.end();
             transform_result_sse::<_, crate::api::core::ApiError>((move || {
                 let mut api_that_guard = None;
@@ -8664,6 +8665,7 @@ fn wire__crate__api__core__Encore_take_over_queue_impl(
                     api_server_id,
                     api_item_ids,
                     api_current,
+                    api_shuffle,
                 )?;
                 std::result::Result::Ok(output_ok)
             })())

@@ -1335,9 +1335,10 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
      * these items in this order, the one at `current` playing, those before it in
      * History. Items this library doesn't have are left out; `NotFound` when the
      * current one is among them. Whatever was open here is closed, and `undo_queue`
-     * brings the earlier queue back.
+     * brings the earlier queue back. `shuffle`: the other player was shuffling; the
+     * order given is kept as it is.
      */
-    func takeOverQueue(serverId: String, itemIds: [String], current: UInt32) throws  -> QueueState
+    func takeOverQueue(serverId: String, itemIds: [String], current: UInt32, shuffle: Bool) throws  -> QueueState
     
     /**
      * Trust this exact certificate for the server at `address` (after the user
@@ -3389,16 +3390,18 @@ open func syncStatus()throws  -> SyncStatus  {
      * these items in this order, the one at `current` playing, those before it in
      * History. Items this library doesn't have are left out; `NotFound` when the
      * current one is among them. Whatever was open here is closed, and `undo_queue`
-     * brings the earlier queue back.
+     * brings the earlier queue back. `shuffle`: the other player was shuffling; the
+     * order given is kept as it is.
      */
-open func takeOverQueue(serverId: String, itemIds: [String], current: UInt32)throws  -> QueueState  {
+open func takeOverQueue(serverId: String, itemIds: [String], current: UInt32, shuffle: Bool)throws  -> QueueState  {
     return try  FfiConverterTypeQueueState_lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
         uniffiCallStatus in
     uniffi_encore_core_fn_method_encorecore_take_over_queue(
             self.uniffiCloneHandle(),
         FfiConverterString.lower(serverId),
         FfiConverterSequenceString.lower(itemIds),
-        FfiConverterUInt32.lower(current),uniffiCallStatus
+        FfiConverterUInt32.lower(current),
+        FfiConverterBool.lower(shuffle),uniffiCallStatus
     )
 })
 }
@@ -19009,7 +19012,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_encore_core_checksum_method_encorecore_sync_status() != 29536) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_encore_core_checksum_method_encorecore_take_over_queue() != 44785) {
+    if (uniffi_encore_core_checksum_method_encorecore_take_over_queue() != 29084) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_trust_certificate() != 49158) {

@@ -746,7 +746,7 @@ RustBuffer uniffi_encore_core_fn_method_encorecore_sync_status(uint64_t ptr, Rus
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_TAKE_OVER_QUEUE
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_TAKE_OVER_QUEUE
-RustBuffer uniffi_encore_core_fn_method_encorecore_take_over_queue(uint64_t ptr, RustBuffer server_id, RustBuffer item_ids, uint32_t current, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_encore_core_fn_method_encorecore_take_over_queue(uint64_t ptr, RustBuffer server_id, RustBuffer item_ids, uint32_t current, int8_t shuffle, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_TRUST_CERTIFICATE
