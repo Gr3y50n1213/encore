@@ -12,6 +12,8 @@
         <field id="canLike" type="boolean" value="false" onChange="onShape" />
         <field id="liked" type="boolean" value="false" onChange="onLiked" />
         <field id="playing" type="boolean" value="false" onChange="onPlaying" />
+        <!-- Under Sleep mode: nothing on this screen needs to move. -->
+        <field id="covered" type="boolean" value="false" onChange="onPlaying" />
         <field id="position" type="float" onChange="onTime" />
         <field id="duration" type="float" onChange="onTime" />
         <field id="note" type="string" onChange="onNote" />

@@ -7,6 +7,7 @@ sub init()
     m.row = "controls"
     m.column = "toggle"
     m.top.ObserveField("focusedChild", "onShape")
+    m.top.ObserveField("visible", "onPlaying")
     onShape()
 end sub
 
@@ -114,7 +115,8 @@ sub Bar(x as Float, y as Float, wide as Float)
 end sub
 
 sub onPlaying()
-    m.barNode.playing = m.top.playing
+    ' The wave runs only where it can be seen (it is redrawn every frame).
+    m.barNode.playing = m.top.playing and m.top.visible and not m.top.covered
     if m.top.playing then m.toggleNode.icon = "pause" else m.toggleNode.icon = "play"
 end sub
 

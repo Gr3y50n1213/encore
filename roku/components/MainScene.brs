@@ -458,6 +458,7 @@ sub OpenSleep()
     m.sleepNode.playing = m.playerNode.state = "playing"
     m.sleepNode.active = true
     m.sleepNode.SetFocus(true)
+    m.nowPlayingNode.covered = true
     Backdrop()
 end sub
 
@@ -465,6 +466,7 @@ sub CloseSleep()
     if not m.sleepNode.visible then return
     m.sleepNode.active = false
     m.sleepNode.visible = false
+    m.nowPlayingNode.covered = false
     Backdrop()
     FocusPage()
 end sub
