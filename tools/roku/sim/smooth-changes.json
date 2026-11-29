@@ -1,0 +1,112 @@
+{
+  "server": true,
+  "start": {},
+  "steps": [
+    {
+      "wait": 12000
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "wait": 6000
+    },
+    {
+      "shot": "01-playing"
+    },
+    {
+      "key": "Fwd"
+    },
+    {
+      "wait": 150
+    },
+    {
+      "shot": "02-leaving"
+    },
+    {
+      "wait": 450
+    },
+    {
+      "shot": "03-arriving"
+    },
+    {
+      "wait": 2500
+    },
+    {
+      "shot": "04-arrived"
+    },
+    {
+      "key": "Fwd"
+    },
+    {
+      "wait": 250
+    },
+    {
+      "key": "Fwd"
+    },
+    {
+      "wait": 250
+    },
+    {
+      "key": "Fwd"
+    },
+    {
+      "wait": 250
+    },
+    {
+      "wait": 3000
+    },
+    {
+      "shot": "05-after-quick-skips"
+    },
+    {
+      "key": "Up"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Left"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "wait": 3000
+    },
+    {
+      "shot": "06-chosen-from-the-queue"
+    }
+  ],
+  "expect": [
+    "/Lyrics",
+    "POST /Sessions/Playing"
+  ]
+}

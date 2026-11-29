@@ -80,6 +80,9 @@ sub Draw()
             song = m.queue[n]
             row.title.text = Words(song, "title")
             by = Words(song, "artist")
+            if song.DoesExist("auto") then
+                if song.auto = true then by = "Autoplay · " + by
+            end if
             if n = m.index then by = "Playing now"
             if m.editing <> "" and n = m.cursor then by = "Up, down: move · Left: remove · OK: done"
             row.by.text = by

@@ -6,7 +6,26 @@ import uk.gcartee.encore.core.QueueState
 import uk.gcartee.encore.core.SongLyrics
 
 /** One song of the queue as a TV lists it. */
-data class TvQueueSong(val uid: Long, val title: String, val artist: String, val durationMs: Long, val songId: Long = 0)
+data class TvQueueSong(
+    val uid: Long,
+    val title: String,
+    val artist: String,
+    val durationMs: Long,
+    val songId: Long = 0,
+    /** Autoplay chose it. */
+    val auto: Boolean = false,
+)
+
+/** The playing modes a TV's one button goes through (ADR android-0010). */
+val TV_MODES = listOf("off", "shuffle", "one", "autoplay")
+
+/** The one mode the TV's button shows for this phone's switches. */
+fun tvMode(repeatOne: Boolean, shuffle: Boolean, autoplay: Boolean): String = when {
+    repeatOne -> "one"
+    shuffle -> "shuffle"
+    autoplay -> "autoplay"
+    else -> "off"
+}
 
 /** One synced lyric line: when it starts, and its words. */
 data class TvLine(val ms: Long, val text: String)
@@ -19,8 +38,9 @@ const val TV_QUEUE_MAX = 50
  * from its current song when [uid] isn't in it.
  */
 fun queueFrom(state: QueueState, uid: Long): List<TvQueueSong> {
+    val picks = state.autoplay.mapTo(HashSet()) { it.uid }
     val all = (listOfNotNull(state.current) + state.upNext + state.autoplay)
-        .map { TvQueueSong(it.uid, it.song.title, it.song.artist, it.song.durationMs, it.song.id) }
+        .map { TvQueueSong(it.uid, it.song.title, it.song.artist, it.song.durationMs, it.song.id, it.uid in picks) }
     val at = all.indexOfFirst { it.uid == uid }
     return all.drop(at.coerceAtLeast(0)).take(TV_QUEUE_MAX)
 }
@@ -43,22 +63,33 @@ fun tvDetails(
     lines: List<TvLine>,
     server: String? = null,
     items: Map<Long, String> = emptyMap(),
+    mode: String? = null,
 ): String {
     val next = queue.getOrNull(1)?.let { """{"title":${quoted(it.title)},"artist":${quoted(it.artist)}}""" } ?: "null"
     val songs = queue.joinToString(",") {
         val item = items[it.songId]?.takeIf { server != null }?.let { id -> ""","item":${quoted(id)}""" }.orEmpty()
-        """{"id":"${it.uid}","title":${quoted(it.title)},"artist":${quoted(it.artist)},"ms":${it.durationMs}$item}"""
+        val auto = if (it.auto) ""","auto":true""" else ""
+        """{"id":"${it.uid}","title":${quoted(it.title)},"artist":${quoted(it.artist)},"ms":${it.durationMs}$item$auto}"""
     }
     val words = lines.joinToString(",") { """{"ms":${it.ms},"text":${quoted(it.text)}}""" }
     val from = server?.let { """"server":${quoted(it)},""" }.orEmpty()
-    return """{$from"index":0,"next":$next,"queue":[$songs],"lyrics":[$words]}"""
+    val how = mode?.let { """"mode":${quoted(it)},""" }.orEmpty()
+    return """{$from$how"index":0,"next":$next,"queue":[$songs],"lyrics":[$words]}"""
 }
 
 /**
  * What a Roku playing from its own sign-in says when this phone asks to control it: its
  * queue as [server]'s items, which one it is on, where, and whether it is playing.
  */
-data class TvState(val server: String, val items: List<String>, val at: Int, val positionMs: Long, val playing: Boolean) {
+data class TvState(
+    val server: String,
+    val items: List<String>,
+    val at: Int,
+    val positionMs: Long,
+    val playing: Boolean,
+    /** The mode the TV is in ([TV_MODES]), if it says. */
+    val mode: String? = null,
+) {
     val current: String get() = items[at]
 }
 
@@ -73,7 +104,7 @@ private fun fields(command: String): Map<String, String> =
 
 private fun list(value: String?): List<String> = value.orEmpty().split(',').filter { it.isNotEmpty() }
 
-/** "state?server=..&at=..&ms=..&playing=..&ids=..", or null (the TV has nothing to hand over). */
+/** "state?server=..&at=..&ms=..&playing=..&ids=..&mode=..", or null (the TV has nothing to hand over). */
 fun parseTvState(command: String): TvState? {
     if (!command.startsWith("state?")) return null
     val f = fields(command)
@@ -81,7 +112,7 @@ fun parseTvState(command: String): TvState? {
     val items = list(f["ids"])
     val at = f["at"]?.toIntOrNull() ?: return null
     if (at !in items.indices) return null
-    return TvState(server, items, at, f["ms"]?.toLongOrNull()?.coerceAtLeast(0) ?: 0, f["playing"] == "1")
+    return TvState(server, items, at, f["ms"]?.toLongOrNull()?.coerceAtLeast(0) ?: 0, f["playing"] == "1", f["mode"]?.takeIf { it in TV_MODES })
 }
 
 /** Where the song was when the TV ended this phone's session ("release?ms=.."). */

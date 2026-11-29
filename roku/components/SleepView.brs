@@ -1,5 +1,5 @@
 sub init()
-    for each id in ["words", "plain", "lyrics", "now", "near", "about", "controls", "previous", "toggle", "next", "timer", "hide", "drift", "clock", "stopAfter"]
+    for each id in ["words", "plain", "lyrics", "now", "near", "about", "controls", "previous", "toggle", "next", "timer", "hide", "drift", "clock", "stopAfter", "wordsOut", "wordsIn", "patience"]
         m[id + "Node"] = m.top.FindNode(id)
     end for
     m.hideNode.ObserveField("fire", "onHide")
@@ -12,6 +12,11 @@ sub init()
     m.chosen = 0
     m.column = "toggle"
     m.lines = []
+    ' What is drawn ("" : nothing yet), and where a change is: "", "out" or "wait".
+    m.drawn = ""
+    m.step = ""
+    m.wordsOutNode.ObserveField("state", "onWordsOut")
+    m.patienceNode.ObserveField("fire", "onWordsLate")
 end sub
 
 sub onActive()
@@ -23,18 +28,77 @@ sub onActive()
     else
         m.driftNode.control = "stop"
         m.clockNode.control = "stop"
+        m.drawn = ""
+        m.step = ""
     end if
 end sub
 
+' The song or its words changed: the old ones fade away and the new ones in.
 sub onWords()
-    m.lines = LyricLines(m.top.info)
     About()
+    ' Only while it can be seen: making the lines takes a moment.
+    if not m.top.active then return
+    if m.drawn = "" then
+        m.step = ""
+        Fill()
+        m.wordsNode.opacity = 1
+    else if m.step = "" then
+        if Drawing() = m.drawn then
+            Fill()
+        else
+            m.step = "out"
+            m.wordsInNode.control = "stop"
+            m.wordsOutNode.control = "start"
+        end if
+    else if m.step = "wait" then
+        if Arrived() then Reveal()
+    end if
+end sub
+
+function Arrived() as Boolean
+    info = m.top.info
+    if info = invalid then return false
+    if info.DoesExist("pending") then return info.pending <> true
+    return true
+end function
+
+' A name for what would be drawn now.
+function Drawing() as String
+    synced = "plain"
+    if LyricLines(m.top.info).Count() > 0 then synced = "words"
+    return Words(m.top.song, "title") + "|" + Words(m.top.song, "artist") + "|" + synced
+end function
+
+sub onWordsOut()
+    if m.wordsOutNode.state <> "stopped" or m.step <> "out" then return
+    m.step = "wait"
+    m.wordsNode.opacity = 0
+    if Arrived() then
+        Reveal()
+    else
+        m.patienceNode.control = "stop"
+        m.patienceNode.control = "start"
+    end if
+end sub
+
+sub onWordsLate()
+    if m.step = "wait" then Reveal()
+end sub
+
+sub Reveal()
+    m.patienceNode.control = "stop"
+    m.step = ""
+    Fill()
+    m.wordsInNode.control = "start"
+end sub
+
+sub Fill()
+    m.drawn = Drawing()
+    m.lines = LyricLines(m.top.info)
     synced = m.lines.Count() > 0
     m.plainNode.visible = not synced
     m.lyricsNode.visible = synced
     m.aboutNode.visible = synced
-    ' Only while it can be seen: making the lines takes a moment.
-    if not m.top.active then return
     if synced then
         m.lyricsNode.lines = m.lines
         m.lyricsNode.position = m.top.position
@@ -45,7 +109,7 @@ sub onWords()
 end sub
 
 sub onPosition()
-    if m.lines.Count() > 0 then m.lyricsNode.position = m.top.position
+    if m.step = "" and m.lines.Count() > 0 then m.lyricsNode.position = m.top.position
 end sub
 
 sub About()

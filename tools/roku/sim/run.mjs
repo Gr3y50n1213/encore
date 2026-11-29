@@ -68,7 +68,7 @@ function ownInfo(n) {
     const s = songs[(n + i) % songs.length];
     return { id: String(100 + n + i), title: s.title, artist: s.artist, ms: 30_000, item: `s0x${n + i}` };
   });
-  return { ...songs[n % songs.length].info, server: "fakeserver1", index: 0, next: queue[1], queue };
+  return { ...songs[n % songs.length].info, server: "fakeserver1", mode: "off", index: 0, next: queue[1], queue };
 }
 await new Promise((r) => relay.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${relay.address().port}/p`;

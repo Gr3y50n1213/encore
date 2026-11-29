@@ -10,6 +10,11 @@ sub StartLocal()
     m.lines = []
     ' Songs in a row that wouldn't play.
     m.errors = 0
+    ' "off" (in order), "shuffle", "one" (repeat the song) or "autoplay".
+    m.mode = "off"
+    ' Words already fetched, by song.
+    m.sung = {}
+    m.mixing = false
 end sub
 
 ' The songs as entries of the TV's queue: each with a name of its own (`key`).
@@ -20,6 +25,9 @@ function Entries(songs as Object) as Object
             entry = Copied(song)
             m.named = m.named + 1
             entry.key = "t" + m.named.ToStr()
+            ' Its place before any shuffling.
+            entry.order = m.named * 1.0
+            entry.pick = false
             list.Push(entry)
         end if
     end for
@@ -56,46 +64,101 @@ sub PlayList(songs as Object, from as Integer)
     m.songs = list
     m.at = from
     if m.at < 0 or m.at >= list.Count() then m.at = 0
+    ' A mix on its way for the old queue is of no use to this one.
+    m.mixing = false
+    m.pool_ = invalid
+    if m.mode = "shuffle" then ShuffleRest()
     PlayCurrent()
+    if m.mode = "autoplay" then Mix()
+end sub
+
+' Shuffle on a page: any of its songs first, then the rest in a new order.
+sub PlayShuffled(songs as Object)
+    list = []
+    for each song in songs
+        if song.kind = "song" then list.Push(song)
+    end for
+    if list.Count() = 0 then return
+    m.mode = "shuffle"
+    Keep("mode", m.mode)
+    ' Keep the page's order, to go back to when shuffle is turned off.
+    m.mode = "off"
+    PlayList(list, Rnd(list.Count()) - 1)
+    first = m.songs[m.at]
+    others = []
+    for i = 0 to m.songs.Count() - 1
+        if i <> m.at then others.Push(m.songs[i])
+    end for
+    mixed = Shuffled(others)
+    m.songs = [first]
+    m.songs.Append(mixed)
+    m.at = 0
+    m.mode = "shuffle"
+    LocalInfo()
+    Remember()
 end sub
 
 sub PlayCurrent()
     song = CurrentSong()
     if song = invalid then return
     StopReporting()
+    ' Words fetched ahead are shown at once.
+    m.lines = invalid
+    if m.sung.DoesExist(song.id) then m.lines = m.sung[song.id]
     PlaySong({ url: SongUrl(song.id), title: song.title, artist: song.artist, album: song.album, art: song.art, ms: song.ms.ToStr() })
-    m.lines = []
     LocalInfo()
     m.nowPlayingNode.liked = song.favourite
-    Ask("/Audio/" + song.id + "/Lyrics", "onLyrics", m.songNumber.ToStr())
+    if m.lines = invalid then Ask("/Audio/" + song.id + "/Lyrics", "onLyrics", song.id)
     Remember()
+    if m.mode = "autoplay" and m.songs.Count() - m.at - 1 < 6 then Mix()
 end sub
 
-' The queue and lyrics in the shape the screens read.
+' The queue, words and mode in the shape the screens read; the next song's cover and
+' words are fetched ahead, so the change to it is smooth.
 sub LocalInfo()
     queue = []
     for i = 0 to m.songs.Count() - 1
         song = m.songs[i]
-        queue.Push({ id: song.key, title: song.title, artist: song.artist, ms: song.ms })
+        queue.Push({ id: song.key, title: song.title, artist: song.artist, ms: song.ms, auto: song.pick = true })
     end for
     following = invalid
-    if m.at + 1 < m.songs.Count() then following = queue[m.at + 1]
-    m.info = { index: m.at, queue: queue, next: following, lyrics: m.lines }
+    upcoming = invalid
+    if m.at + 1 < m.songs.Count() then
+        following = queue[m.at + 1]
+        upcoming = m.songs[m.at + 1]
+    end if
+    info = { index: m.at, queue: queue, next: following, lyrics: [], mode: m.mode }
+    if m.lines = invalid then info.pending = true else info.lyrics = m.lines
+    m.info = info
     ShareInfo()
+    if upcoming <> invalid then
+        m.nowPlayingNode.upcoming = upcoming.art
+        if not m.sung.DoesExist(upcoming.id) then Ask("/Audio/" + upcoming.id + "/Lyrics", "onLyrics", upcoming.id)
+    end if
 end sub
 
 sub onLyrics(event as Object)
     result = event.GetData()
-    if not m.local or Val(result.tag) <> m.songNumber then return
-    if not result.ok or result.data = invalid then return
-    if not result.data.DoesExist("Lyrics") then return
     lines = []
-    for each line in result.data.Lyrics
-        ' Only lines with a time can be followed.
-        if line.DoesExist("Start") then
-            if line.Start <> invalid then lines.Push({ ms: Int(line.Start / 10000), text: Field(line, "Text") })
+    if result.ok and result.data <> invalid then
+        if result.data.DoesExist("Lyrics") then
+            for each line in result.data.Lyrics
+                ' Only lines with a time can be followed.
+                if line.DoesExist("Start") then
+                    if line.Start <> invalid then lines.Push({ ms: Int(line.Start / 10000), text: Field(line, "Text") })
+                end if
+            end for
         end if
-    end for
+    end if
+    ' A song without any words answers "not found": known too. A server that didn't
+    ' answer is asked again another time.
+    if result.ok or result.code = 404 then
+        if m.sung.Count() > 60 then m.sung = {}
+        m.sung[result.tag] = lines
+    end if
+    song = CurrentSong()
+    if not m.local or song = invalid then return
+    if song.id <> result.tag or m.lines <> invalid then return
     m.lines = lines
     LocalInfo()
 end sub
@@ -107,7 +170,7 @@ sub LocalCommand(what as String)
             PlayCurrent()
         end if
     else if what = "previous" then
-        if m.reported > 3 or m.at = 0 then
+        if Playhead() > 3 or m.at = 0 then
             Seek(0)
         else
             m.at = m.at - 1
@@ -147,7 +210,9 @@ sub LocalState(state as String)
         Report("progress")
     else if state = "finished" then
         StopReporting()
-        if m.at + 1 < m.songs.Count() then
+        if m.mode = "one" then
+            PlayCurrent()
+        else if m.at + 1 < m.songs.Count() then
             m.at = m.at + 1
             PlayCurrent()
         end if
@@ -181,7 +246,7 @@ end sub
 
 function PlayingBody(id as String) as String
     ' The server counts time in tenths of a microsecond: more than an Integer holds.
-    ticks& = Int(m.reported * 1000)
+    ticks& = Int(Playhead() * 1000)
     ticks& = ticks& * 10000
     paused = m.playerNode.state = "paused"
     return FormatJson({ "ItemId": id, "PositionTicks": ticks&, "IsPaused": paused, "CanSeek": true, "PlayMethod": "DirectStream" })
@@ -274,9 +339,9 @@ function Shuffled(songs as Object) as Object
     return list
 end function
 
-' Now Playing's shuffle: what is still to come, in a new order.
+' What is still to come, in a new order.
 sub ShuffleRest()
-    if not m.local or m.at + 2 > m.songs.Count() then return
+    if m.at + 2 > m.songs.Count() then return
     rest = []
     for i = m.at + 1 to m.songs.Count() - 1
         rest.Push(m.songs[i])
@@ -285,9 +350,6 @@ sub ShuffleRest()
     for i = 0 to mixed.Count() - 1
         m.songs[m.at + 1 + i] = mixed[i]
     end for
-    m.nowPlayingNode.note = "Shuffled what's next"
-    LocalInfo()
-    Remember()
 end sub
 
 sub SetFavourite(item as Object, wanted as Boolean)
@@ -378,8 +440,7 @@ end sub
 ' "play", "shuffle", "playnext" or "queue" these songs.
 sub AddSongs(songs as Object, how as String)
     if how = "play" or how = "shuffle" or not m.hasSong then
-        if how = "shuffle" then songs = Shuffled(songs)
-        PlayList(songs, 0)
+        if how = "shuffle" then PlayShuffled(songs) else PlayList(songs, 0)
         Go("playing")
         return
     end if
@@ -400,7 +461,13 @@ sub AddSongs(songs as Object, how as String)
     end if
     added = Entries(songs)
     at = m.songs.Count()
-    if how = "playnext" then at = m.at + 1
+    if how = "playnext" then
+        at = m.at + 1
+        ' Keeps its place right after this song if shuffle is turned off.
+        for i = 0 to added.Count() - 1
+            added[i].order = m.songs[m.at].order + (i + 1) / 1000
+        end for
+    end if
     list = []
     for i = 0 to m.songs.Count()
         if i = at then

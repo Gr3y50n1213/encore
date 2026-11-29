@@ -2,13 +2,16 @@
 ' Local.brs; what a phone sends comes in through `command`.
 
 sub init()
-    for each id in ["backdrop", "waiting", "waitingNote", "setup", "home", "library", "search", "settings", "collection", "nowPlaying", "rail", "queue", "menu", "sleep", "player", "beat", "report", "idle", "wait", "reach", "hold", "toast", "toastText", "toastTime"]
+    for each id in ["backdrop", "waiting", "waitingNote", "setup", "home", "library", "search", "settings", "collection", "nowPlaying", "rail", "queue", "menu", "sleep", "player", "beat", "report", "idle", "wait", "reach", "hold", "toast", "toastText", "toastTime", "arrive", "arriveStep", "overlay", "overlayStep"]
         m[id + "Node"] = m.top.FindNode(id)
     end for
     m.from = "your phone"
     m.info = invalid
-    m.length = 0.0
     m.songNumber = 0
+    ' Music is meant to be playing (a song still loading counts).
+    m.want = false
+    m.holdPause = false
+    m.arriving = invalid
     m.page = ""
     m.back = []
     ' The albums and artists passed through on the one page that shows them, for Back.
@@ -17,10 +20,7 @@ sub init()
     ' A song made ready but not started yet, and where it will start.
     m.ready = false
     m.startAt = 0.0
-    ' The player reports about once a second; between reports the time runs on by itself,
-    ' so the lyrics change on time.
-    m.reported = 0.0
-    m.since = CreateObject("roTimespan")
+    StartTiming()
     ' The plain ground under browsing pages, matching the grid's corner overlay.
     m.top.backgroundURI = ""
     m.top.backgroundColor = "0x14111CFF"
@@ -32,6 +32,7 @@ sub init()
     m.beforeMenu = invalid
     m.holdNode.ObserveField("fire", "onHold")
     m.toastTimeNode.ObserveField("fire", "onToastTime")
+    m.playerNode.notificationInterval = 0.2
     m.playerNode.ObserveField("state", "onState")
     m.playerNode.ObserveField("position", "onPosition")
     m.playerNode.ObserveField("duration", "onDuration")
@@ -60,6 +61,7 @@ sub Open(page as String)
         node = m[name + "Node"]
         shown = name = page or (name = "nowPlaying" and page = "playing")
         node.visible = shown
+        if shown and page <> m.page then Arrive(node)
         if name = "setup" or name = "home" or name = "library" or name = "search" or name = "settings" then
             if node.active <> shown then node.active = shown
         end if
@@ -95,14 +97,34 @@ sub ReleasePages()
     end for
 end sub
 
+' A page coming into view fades in.
+sub Arrive(node as Object)
+    m.arriveNode.control = "stop"
+    if m.arriving <> invalid then m.arriving.opacity = 1
+    m.arriving = node
+    node.opacity = 0
+    m.arriveStepNode.fieldToInterp = node.id + ".opacity"
+    m.arriveNode.control = "start"
+end sub
+
+' A panel (the queue, the * menu) fades in over the page.
+sub Raise(node as Object)
+    m.overlayNode.control = "stop"
+    node.opacity = 0
+    node.visible = true
+    m.overlayStepNode.fieldToInterp = node.id + ".opacity"
+    m.overlayNode.control = "start"
+end sub
+
 ' The colour field follows the song while one plays, and stays plain while browsing.
 sub Backdrop()
-    moving = Saved("moving", "on") = "on" and m.playerNode.state = "playing" and not m.sleepNode.visible
+    moving = Saved("moving", "on") = "on" and m.want and not m.sleepNode.visible
     m.backdropNode.moving = moving
 end sub
 
 sub onOpening()
     if m.page <> "" then return
+    m.mode = Saved("mode", "off")
     if SignedIn() then
         LearnServer()
         Open("home")
@@ -209,7 +231,7 @@ sub onBrowseAction(event as Object)
         PlayList(view.songs, view.index)
         Go("playing")
     else if a = "shuffle" then
-        PlayList(Shuffled(view.songs), 0)
+        PlayShuffled(view.songs)
         Go("playing")
     end if
 end sub
@@ -251,7 +273,7 @@ sub OpenMenu(item as Object)
     ' Closing the menu puts the remote back exactly where it was.
     m.beforeMenu = Focused()
     m.menuNode.item = item
-    m.menuNode.visible = true
+    Raise(m.menuNode)
     m.menuNode.SetFocus(true)
 end sub
 
@@ -331,16 +353,12 @@ sub onCommand()
     ' A phone that no longer has the TV.
     if ctl <> "" and m.control <> "" and ctl <> m.control then return
     if action = "play" then
-        s = m.playerNode.state
-        if s = "paused" then
-            m.playerNode.control = "resume"
-        else if s <> "playing" and s <> "buffering" and m.hasSong then
-            Start()
-        end if
+        Unpause()
     else if action = "pause" then
-        m.playerNode.control = "pause"
+        Pause()
     else if action = "stop" then
         EndPhone()
+        Want(false)
         m.playerNode.control = "stop"
         m.hasSong = false
         ShowWaiting("The music went back to " + m.from)
@@ -368,6 +386,12 @@ sub PlaySong(c as Object)
     content = CreateObject("roSGNode", "ContentNode")
     content.url = c.url
     content.title = song.title
+    from = 0.0
+    if c.DoesExist("pos") then from = Val(c.pos) / 1000
+    known = 0.0
+    if c.DoesExist("ms") then known = Val(c.ms) / 1000
+    ' The clock first: what the screens show from now on is the new song's.
+    NewTiming(from, known)
     skip = m.local or m.control <> ""
     m.nowPlayingNode.canSkip = skip
     m.nowPlayingNode.canLike = m.local
@@ -376,33 +400,59 @@ sub PlaySong(c as Object)
     m.sleepNode.song = song
     ShareInfo()
     m.backdropNode.uri = song.art
-    m.reported = 0.0
-    m.since.Mark()
-    ' A length the sender knows, used until the player reports its own.
-    m.length = 0.0
-    if c.DoesExist("ms") then m.length = Val(c.ms) / 1000
-    from = 0.0
-    if c.DoesExist("pos") then from = Val(c.pos) / 1000
     m.ready = Words(c, "paused") = "1"
+    m.holdPause = false
     if m.ready then m.playerNode.control = "stop"
     m.playerNode.content = content
     m.startAt = from
-    if m.ready then
-        m.reported = from
-    else
-        m.playerNode.control = "play"
-    end if
-    ShowTime(m.reported)
+    Want(not m.ready)
+    if not m.ready then m.playerNode.control = "play"
+    ShowTime(from)
     if from > 0 and not m.ready then Seek(from)
     m.nowPlayingNode.note = ""
 end sub
 
 ' Starts the song loaded: where it was made ready, or from the beginning.
 sub Start()
+    m.holdPause = false
+    Want(true)
     m.playerNode.control = "play"
     if m.ready then
         m.ready = false
         if m.startAt > 0 then Seek(m.startAt)
+    end if
+end sub
+
+' Whether music is meant to be playing: what the play button and the wave show.
+sub Want(playing as Boolean)
+    m.want = playing
+    m.nowPlayingNode.playing = playing
+    m.sleepNode.playing = playing
+    Backdrop()
+end sub
+
+sub Pause()
+    if not m.hasSong then return
+    Want(false)
+    if m.playerNode.state = "playing" then
+        m.playerNode.control = "pause"
+    else
+        ' Still loading: paused as soon as it starts.
+        m.holdPause = true
+    end if
+end sub
+
+sub Unpause()
+    if not m.hasSong then return
+    s = m.playerNode.state
+    m.holdPause = false
+    if s = "paused" then
+        Want(true)
+        m.playerNode.control = "resume"
+    else if s = "buffering" then
+        Want(true)
+    else if s <> "playing" then
+        Start()
     end if
 end sub
 
@@ -430,6 +480,11 @@ sub onInfo(event as Object)
     end if
     if GetInterface(details, "ifAssociativeArray") = invalid then
         print "[encore] the song's details couldn't be read"
+        ' Known to have nothing: the screens stop waiting.
+        if m.info = invalid then
+            m.info = {}
+            ShareInfo()
+        end if
         return
     end if
     m.info = details
@@ -439,85 +494,50 @@ end sub
 
 sub ShareInfo()
     info = m.info
-    if info = invalid then info = {}
+    ' Not here yet.
+    if info = invalid then info = { pending: true }
     m.nowPlayingNode.info = info
     m.queueNode.info = info
     m.sleepNode.info = info
 end sub
 
-sub Seek(seconds as Float)
-    ' Not started yet: it will start from here.
-    if m.ready then
-        m.startAt = seconds
-    else
-        m.playerNode.seek = seconds
-    end if
-    m.reported = seconds
-    m.since.Mark()
-    ShowTime(seconds)
-end sub
-
 sub onState()
     s = m.playerNode.state
     playing = s = "playing"
+    TimingState(playing)
     if playing then
-        m.since.Mark()
         m.beatNode.control = "start"
     else
         m.beatNode.control = "stop"
     end if
-    m.nowPlayingNode.playing = playing
-    m.sleepNode.playing = playing
-    Backdrop()
     print "[encore] player "; s
-    if s = "error" then
+    if playing then
+        m.nowPlayingNode.note = ""
+        if m.holdPause then
+            m.holdPause = false
+            m.playerNode.control = "pause"
+        else if not m.want then
+            Want(true)
+        end if
+    else if s = "paused" then
+        if m.want then Want(false)
+    else if s = "error" then
         if BackToRelay() then return
         m.nowPlayingNode.note = "This song couldn't play on the TV"
-    else if playing then
-        m.nowPlayingNode.note = ""
     end if
+    song = m.songNumber
     if m.local then
         LocalState(s)
     else if s = "finished" then
         PhoneSongEnded()
     end if
-end sub
-
-sub onPosition()
-    m.reported = m.playerNode.position
-    m.since.Mark()
-    ShowTime(m.reported)
-end sub
-
-sub onDuration()
-    ShowTime(m.reported)
-end sub
-
-sub onBeat()
-    ahead = m.since.TotalMilliseconds() / 1000
-    ' Never more than a report's gap ahead of what the player said.
-    if ahead > 1.0 then ahead = 1.0
-    ShowTime(m.reported + ahead)
-end sub
-
-sub ShowTime(seconds as Float)
-    ' While rewind or fast forward is held, the bar shows where it will land.
-    if m.moved then seconds = m.target
-    length = m.playerNode.duration
-    if length <= 0 then length = m.length
-    m.nowPlayingNode.duration = length
-    m.nowPlayingNode.position = seconds
-    if m.sleepNode.visible then m.sleepNode.position = seconds
+    ' Nothing took the finished song's place (a phone's next one is on its way).
+    if (s = "finished" or s = "error") and m.local and song = m.songNumber then Want(false)
+    ShowTime(Playhead())
 end sub
 
 sub Toggle()
-    if m.playerNode.state = "playing" then
-        m.playerNode.control = "pause"
-    else if m.playerNode.state = "paused" then
-        m.playerNode.control = "resume"
-    else if m.hasSong then
-        Start()
-    end if
+    if m.want then Pause() else Unpause()
 end sub
 
 sub onNowPlayingAction()
@@ -528,11 +548,11 @@ sub onNowPlayingAction()
         Command(a)
     else if a = "like" then
         ToggleLike()
-    else if a = "shuffle" then
-        ShuffleRest()
+    else if a = "mode" then
+        CycleMode()
     else if a = "queue" then
-        m.queueNode.info = m.info
-        m.queueNode.visible = true
+        ShareInfo()
+        Raise(m.queueNode)
         m.queueNode.SetFocus(true)
     else if a = "sleep" then
         OpenSleep()
@@ -553,8 +573,8 @@ end sub
 sub OpenSleep()
     CloseOverlays()
     m.sleepNode.visible = true
-    m.sleepNode.position = m.reported
-    m.sleepNode.playing = m.playerNode.state = "playing"
+    m.sleepNode.position = Playhead()
+    m.sleepNode.playing = m.want
     m.sleepNode.active = true
     m.sleepNode.SetFocus(true)
     m.nowPlayingNode.covered = true
@@ -573,7 +593,7 @@ end sub
 ' "Sleep mode by itself": after the chosen minutes without a key press, while music plays.
 sub onIdleTime()
     minutes = Val(Saved("sleepafter", "0"))
-    if minutes <= 0 or m.sleepNode.visible or m.playerNode.state <> "playing" then return
+    if minutes <= 0 or m.sleepNode.visible or not m.want then return
     info = CreateObject("roDeviceInfo")
     if info.TimeSinceLastKeypress() >= minutes * 60 then OpenSleep()
 end sub
@@ -585,7 +605,7 @@ sub onSleepAction()
     else if a = "toggle" then
         Toggle()
     else if a = "stopmusic" then
-        m.playerNode.control = "pause"
+        Pause()
     else
         Command(a)
     end if
@@ -632,7 +652,7 @@ sub onHold()
     if m.held = "" then return
     if not m.moved then
         m.moved = true
-        m.target = m.reported
+        m.target = Playhead()
         m.holdNode.control = "stop"
         m.holdNode.duration = 0.2
         m.holdNode.control = "start"

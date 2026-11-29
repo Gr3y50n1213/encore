@@ -20,6 +20,8 @@ sub StartPhone()
     m.released = ""
     ' The phone that had the TV while another is still taking it over.
     m.pending = ""
+    ' The TV's own mode, handed to a phone taking control.
+    m.modeWas = ""
     m.waitNode.ObserveField("fire", "GoOnAlone")
     m.reachNode.ObserveField("fire", "TellAlone")
 end sub
@@ -119,7 +121,7 @@ end sub
 
 ' "Your session is over", with where the song was, so it carries on there.
 function Released() as String
-    return "release?ms=" + Int(m.reported * 1000).ToStr()
+    return "release?ms=" + Int(Playhead() * 1000).ToStr()
 end function
 
 ' A message to the phone (GET <ctl>/<what>); `callback` hears whether it arrived.
@@ -198,7 +200,7 @@ function BackToRelay() as Boolean
     if m.local or m.own = "" or m.phoneSong = invalid then return false
     c = Copied(m.phoneSong)
     c.Delete("paused")
-    c.pos = Int(m.reported * 1000).ToStr()
+    c.pos = Int(Playhead() * 1000).ToStr()
     m.own = ""
     PlaySong(c)
     Tell("relay")
@@ -217,6 +219,11 @@ function TakeOver(lost = true as Boolean) as Boolean
         at = 0
     end if
     m.lines = LyricLines(m.info)
+    ' The phone's mode carries on here.
+    if Words(m.info, "mode") <> "" then
+        m.mode = Words(m.info, "mode")
+        Keep("mode", m.mode)
+    end if
     m.waitNode.control = "stop"
     old = m.control
     m.control = ""
@@ -226,6 +233,9 @@ function TakeOver(lost = true as Boolean) as Boolean
     m.songs = m.shadow
     m.shadow = []
     m.at = at
+    for i = 0 to m.songs.Count() - 1
+        m.songs[i].order = i * 1.0
+    end for
     m.nowPlayingNode.canSkip = true
     m.nowPlayingNode.canLike = true
     m.sleepNode.canSkip = true
@@ -233,6 +243,7 @@ function TakeOver(lost = true as Boolean) as Boolean
     LocalInfo()
     Remember()
     if m.playerNode.state = "playing" then Report("start")
+    if m.mode = "autoplay" and m.songs.Count() - m.at - 1 < 6 then Mix()
     print "[encore] the TV carries on by itself"
     if lost and old <> "" then
         m.lost = old
@@ -278,15 +289,15 @@ end sub
 sub FromLostPhone(action as String)
     if action = "stop" then
         ' It took the music back: it mustn't sound here too.
-        m.playerNode.control = "pause"
+        Pause()
         ForgetLost()
     else if action = "free" then
         ForgetLost()
     else
         if action = "pause" then
-            m.playerNode.control = "pause"
-        else if action = "play" and m.playerNode.state = "paused" then
-            m.playerNode.control = "resume"
+            Pause()
+        else if action = "play" then
+            Unpause()
         end if
         m.tries = 0
         TellAlone()
@@ -314,7 +325,7 @@ end sub
 ' The song playing, when the phone's queue never arrived.
 function PlayingAlone() as Object
     c = m.phoneSong
-    return { kind: "song", id: m.own, key: "t0", title: Words(c, "title"), artist: Words(c, "artist"), subtitle: Words(c, "artist"), album: Words(c, "album"), albumId: "", artistId: "", ms: Int(Val(Words(c, "ms"))), art: CoverUrl(m.own, 600), favourite: false }
+    return { kind: "song", id: m.own, key: "t0", order: 0.0, pick: false, title: Words(c, "title"), artist: Words(c, "artist"), subtitle: Words(c, "artist"), album: Words(c, "album"), albumId: "", artistId: "", ms: Int(Val(Words(c, "ms"))), art: CoverUrl(m.own, 600), favourite: false }
 end function
 
 ' The phone's queue (from its details) as songs of this TV's server; the server then
@@ -332,7 +343,9 @@ sub Shadow()
             artist = Words(entry, "artist")
             ms = 0
             if entry.DoesExist("ms") then ms = entry.ms
-            songs.Push({ kind: "song", id: item, key: Words(entry, "id"), title: Words(entry, "title"), artist: artist, subtitle: artist, album: "", albumId: "", artistId: "", ms: ms, art: CoverUrl(item, 600), favourite: false })
+            pick = false
+            if entry.DoesExist("auto") then pick = entry.auto = true
+            songs.Push({ kind: "song", id: item, order: 0.0, pick: pick, key: Words(entry, "id"), title: Words(entry, "title"), artist: artist, subtitle: artist, album: "", albumId: "", artistId: "", ms: ms, art: CoverUrl(item, 600), favourite: false })
             ids.Push(item)
         end if
     end for
@@ -355,6 +368,8 @@ sub onShadow(event as Object)
         if full.DoesExist(entry.id) then
             song = Copied(full[entry.id])
             song.key = entry.key
+            song.order = entry.order
+            song.pick = entry.pick
             m.shadow[i] = song
         end if
     end for
@@ -371,7 +386,9 @@ sub Attach(c as Object)
         TellAt(ctl + "/state?none=1")
         return
     end if
+    m.modeWas = ""
     if m.local then
+        m.modeWas = m.mode
         ToPhone(ctl)
         at = m.ownAt
     else
@@ -393,8 +410,11 @@ sub Attach(c as Object)
         ids.Push(m.shadow[i].id)
     end for
     playing = "0"
-    if m.playerNode.state = "playing" or m.playerNode.state = "buffering" then playing = "1"
-    where = "&at=" + (at - first).ToStr() + "&ms=" + Int(m.reported * 1000).ToStr() + "&playing=" + playing
+    if m.want then playing = "1"
+    where = "&at=" + (at - first).ToStr() + "&ms=" + Int(Playhead() * 1000).ToStr() + "&playing=" + playing
+    mine = Words(m.info, "mode")
+    if m.modeWas <> "" then mine = m.modeWas
+    if mine <> "" then where = where + "&mode=" + mine
     Tell("state?server=" + Saved("serverid") + where + "&ids=" + ids.Join(","))
     Tell("own")
     print "[encore] a phone takes control"

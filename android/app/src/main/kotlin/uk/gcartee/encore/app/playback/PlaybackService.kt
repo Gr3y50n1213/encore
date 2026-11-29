@@ -37,6 +37,8 @@ import uk.gcartee.encore.app.playback.tv.TvOutput
 import uk.gcartee.encore.app.playback.tv.TvState
 import uk.gcartee.encore.app.playback.tv.parseTvAdd
 import uk.gcartee.encore.app.playback.tv.queueMove
+import uk.gcartee.encore.app.playback.tv.tvMode
+import uk.gcartee.encore.core.RepeatMode
 import uk.gcartee.encore.app.playback.tv.TvTarget
 import uk.gcartee.encore.core.StreamInfo
 import kotlinx.coroutines.launch
@@ -143,7 +145,16 @@ class PlaybackService : MediaLibraryService() {
             override fun takeOver(target: TvTarget, state: TvState): Boolean = switchTo(target) { corePlayback ->
                 corePlayback.takeOver(target, state.playing) {
                     host.core.takeOverQueue(state.server, state.items, state.at.toUInt())
+                    // The mode the TV was in carries on here.
+                    state.mode?.let(::applyMode)
                 }
+            }
+
+            /** The TV's one mode button, as this phone's three switches. */
+            private fun applyMode(mode: String) {
+                host.core.setShuffle(mode == "shuffle")
+                host.core.setRepeat(if (mode == "one") RepeatMode.ONE else RepeatMode.OFF)
+                host.core.setAutoplay(mode == "autoplay")
             }
 
             /** The core's player moves ([move]), then the session's follows it. */
@@ -172,13 +183,15 @@ class PlaybackService : MediaLibraryService() {
 
             override fun songDetails(uid: Long, songId: Long): PhoneRelay.Source = detailsSource {
                 // On the relay's own thread, so the lyrics may be fetched while the TV waits.
-                val queue = runCatching { queueFrom(host.core.queue(), uid) }.getOrDefault(emptyList())
+                val state = runCatching { host.core.queue() }.getOrNull()
+                val queue = state?.let { queueFrom(it, uid) }.orEmpty()
+                val mode = state?.let { tvMode(it.repeat == RepeatMode.ONE, it.shuffle, it.autoplayEnabled) }
                 val lyrics = runCatching { runBlocking { host.core.lyrics(songId) } }.getOrNull()
                 // A TV signed in to this song's server can fetch the queue's songs from it.
                 val origins = runCatching { host.core.songOrigins(queue.map { it.songId }) }.getOrDefault(emptyList())
                 val server = origins.firstOrNull { it.songId == songId }?.serverId
                 val items = origins.filter { it.serverId == server }.associate { it.songId to it.itemId }
-                tvDetails(queue, tvLines(lyrics), server, items)
+                tvDetails(queue, tvLines(lyrics), server, items, mode)
             }
 
             override fun command(command: String) {
@@ -191,6 +204,7 @@ class PlaybackService : MediaLibraryService() {
                             host.core.jumpTo(command.removePrefix("jump/").toLong())
                             corePlayback.playCurrent()
                         }
+                        command.startsWith("mode/") -> applyMode(command.removePrefix("mode/"))
                         command.startsWith("remove/") -> host.core.removeFromQueue(command.removePrefix("remove/").toLong())
                         command.startsWith("move/") -> {
                             val (uid, way) = command.removePrefix("move/").split('/')

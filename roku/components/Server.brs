@@ -124,8 +124,12 @@ function SongFrom(item as Object) as Object
     end if
     artist = ArtistOf(item)
     first = FirstArtist(item)
+    genres = []
+    if item.DoesExist("Genres") then
+        if item.Genres <> invalid and GetInterface(item.Genres, "ifArray") <> invalid then genres = item.Genres
+    end if
     return {
-        kind: "song", id: id, title: Field(item, "Name"), subtitle: artist, artist: artist,
+        kind: "song", genres: genres, id: id, title: Field(item, "Name"), subtitle: artist, artist: artist,
         album: Field(item, "Album"), albumId: album, ms: ms, art: CoverUrl(artId, 600),
         favourite: Favourite(item), number: Field(item, "IndexNumber"),
         artistId: first.id, artistName: first.name

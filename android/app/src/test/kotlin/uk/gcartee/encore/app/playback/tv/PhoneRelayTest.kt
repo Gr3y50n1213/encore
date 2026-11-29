@@ -157,12 +157,12 @@ class PhoneRelayTest {
         assertEquals(PhoneRelay.Route.Control("jump/42"), r.route("GET", "/$pass/ctl/jump/42"))
         assertEquals(PhoneRelay.Route.Control("release"), r.route("GET", "/$pass/ctl/release"))
         for (said in listOf(
-            "own", "relay", "finished", "alone", "release?ms=8500", "remove/42", "move/42/up", "move/42/down",
+            "own", "relay", "finished", "alone", "release?ms=8500", "mode/shuffle", "mode/autoplay", "remove/42", "move/42/up", "move/42/down",
             "state?none=1", "state?server=ab12&at=0&ms=5&playing=1&ids=a1,b2", "add?server=ab12&where=next&ids=a1",
         )) {
             assertEquals(said, PhoneRelay.Route.Control(said), r.route("GET", "/$pass/ctl/$said"))
         }
-        for (path in listOf("ctl/release?ms=x", "ctl/alone?x=1", "ctl/move/42/left", "ctl/remove/x", "ctl/state", "ctl/state?ids=a%20b", "ctl/next?x=1", "info/0?x=1")) {
+        for (path in listOf("ctl/mode/party", "ctl/release?ms=x", "ctl/alone?x=1", "ctl/move/42/left", "ctl/remove/x", "ctl/state", "ctl/state?ids=a%20b", "ctl/next?x=1", "info/0?x=1")) {
             assertNull(path, r.route("GET", "/$pass/$path"))
         }
         // Only those commands, only with this session's pass, only asked with GET.

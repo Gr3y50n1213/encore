@@ -1,0 +1,141 @@
+{
+  "server": true,
+  "start": {},
+  "steps": [
+    {
+      "wait": 12000
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "wait": 5000
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "wait": 600
+    },
+    {
+      "shot": "01-shuffle"
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "wait": 600
+    },
+    {
+      "shot": "02-repeat"
+    },
+    {
+      "hold": "Fwd",
+      "ms": 2500
+    },
+    {
+      "wait": 2500
+    },
+    {
+      "shot": "02b-the-same-song-again"
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 300
+    },
+    {
+      "wait": 3500
+    },
+    {
+      "shot": "03-autoplay"
+    },
+    {
+      "key": "Up"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Left"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "04-the-mix"
+    },
+    {
+      "key": "Back"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "wait": 800
+    },
+    {
+      "shot": "05-in-order"
+    }
+  ],
+  "expect": [
+    "/InstantMix",
+    "Filters=IsFavorite&SortBy=Random",
+    "ArtistIds="
+  ]
+}

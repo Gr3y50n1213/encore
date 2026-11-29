@@ -35,5 +35,8 @@
         <Label id="empty" translation="[320,300]" width="1400" wrap="true" maxLines="3" color="0xC3BED6FF" text="Loading your music…">
             <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="32" />
         </Label>
+        <Animation id="glide" duration="0.25" easeFunction="outCubic">
+            <Vector2DFieldInterpolator id="glideStep" key="[0.0,1.0]" fieldToInterp="shelves.translation" />
+        </Animation>
     </children>
 </component>

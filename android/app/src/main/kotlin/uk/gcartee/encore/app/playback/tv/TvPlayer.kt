@@ -157,9 +157,9 @@ class TvPlayer(
         return if (duration > 0) at.coerceAtMost(duration) else at
     }
 
-    private fun setPosition(ms: Long) {
+    private fun setPosition(ms: Long, at: Long = SystemClock.elapsedRealtime()) {
         positionMs = ms.coerceAtLeast(0)
-        positionAt = SystemClock.elapsedRealtime()
+        positionAt = at
     }
 
     private fun current(): Item? = items.getOrNull(index)
@@ -469,14 +469,17 @@ class TvPlayer(
         val withVolume = polls++ % VOLUME_EVERY == 0
         runCatching {
             io.execute {
+                val sent = SystemClock.elapsedRealtime()
                 val result = runCatching { renderer.poll(withVolume) }
-                handler.post { apply(result, asked) }
+                // The TV spoke about half way between the question and its answer.
+                val at = (sent + SystemClock.elapsedRealtime()) / 2
+                handler.post { apply(result, asked, at) }
             }
         }
         handler.postDelayed(::poll, POLL_MS)
     }
 
-    private fun apply(result: Result<RendererStatus>, asked: Int) {
+    private fun apply(result: Result<RendererStatus>, asked: Int, heardAt: Long) {
         if (released) return
         val status = result.getOrElse {
             failures++
@@ -500,7 +503,7 @@ class TvPlayer(
                 stoppedThere = false
                 heardPlaying = true
                 lastHeardMs = status.positionMs
-                setPosition(status.positionMs)
+                setPosition(status.positionMs, heardAt)
                 moving = true
                 playbackState = Player.STATE_READY
                 if (!playWhenReady) {
@@ -584,7 +587,7 @@ class TvPlayer(
         const val EXTRA_CONTROL = "uk.gcartee.encore.tv.control"
         /** MediaMetadata extras key: the song's server and item ([TvMeta.own]). */
         const val EXTRA_OWN = "uk.gcartee.encore.tv.own"
-        private const val POLL_MS = 1_000L
+        private const val POLL_MS = 750L
         private const val VOLUME_EVERY = 5
         private const val LOST_AFTER = 6
         private const val VOLUME_STEPS = 20

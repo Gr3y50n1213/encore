@@ -33,6 +33,13 @@
             <EncoreButton id="next" icon="next" size="[88,88]" kind="dim" translation="[914,852]" />
             <EncoreButton id="timer" icon="moon" text="Sleep timer off" size="[330,72]" kind="dim" translation="[1030,860]" />
         </Group>
+        <Animation id="wordsOut" duration="0.3" easeFunction="inQuad">
+            <FloatFieldInterpolator key="[0.0,1.0]" keyValue="[1.0,0.0]" fieldToInterp="words.opacity" />
+        </Animation>
+        <Animation id="wordsIn" duration="0.7" easeFunction="outQuad">
+            <FloatFieldInterpolator key="[0.0,1.0]" keyValue="[0.0,1.0]" fieldToInterp="words.opacity" />
+        </Animation>
+        <Timer id="patience" duration="1.5" />
         <Timer id="hide" duration="5" />
         <Timer id="drift" duration="60" repeat="true" />
         <Timer id="clock" duration="20" repeat="true" />

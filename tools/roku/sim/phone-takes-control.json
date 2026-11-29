@@ -135,6 +135,33 @@
       "shot": "04-after-holding"
     },
     {
+      "key": "Down"
+    },
+    {
+      "wait": 600
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 600
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 600
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 900
+    },
+    {
+      "shot": "04b-mode-from-the-tv"
+    },
+    {
       "input": {
         "action": "sleep",
         "ctl": "{relay}/ctl"
@@ -171,7 +198,8 @@
     "/p/info/own1",
     "/p/ctl/move/102/down",
     "/p/ctl/remove/102",
-    "/p/ctl/next"
+    "/p/ctl/next",
+    "/p/ctl/mode/"
   ],
   "said": [
     "[encore] a phone takes control"

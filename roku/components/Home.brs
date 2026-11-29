@@ -1,5 +1,5 @@
 sub init()
-    for each id in ["page", "greeting", "jump", "jumpRing", "jumpArt", "jumpTitle", "jumpBy", "shelves", "empty"]
+    for each id in ["page", "greeting", "jump", "jumpRing", "jumpArt", "jumpTitle", "jumpBy", "shelves", "empty", "glide", "glideStep"]
         m[id + "Node"] = m.top.FindNode(id)
     end for
     m.names = ["Recently added", "Favourite albums", "Playlists"]
@@ -134,12 +134,24 @@ sub Arrange()
         ' Deeper shelves take the whole screen.
         m.greetingNode.visible = false
         m.jumpNode.visible = false
-        m.shelvesNode.translation = [320, 90 - shift + positions[m.at - 1]]
+        Glide([320, 90 - shift + positions[m.at - 1]])
     else
         m.greetingNode.visible = true
         m.jumpNode.visible = m.resume <> invalid
-        m.shelvesNode.translation = [320, top]
+        Glide([320, top])
     end if
+end sub
+
+' The shelves move to where they are wanted rather than jumping there.
+sub Glide(wanted as Object)
+    here = m.shelvesNode.translation
+    m.glideNode.control = "stop"
+    if m.waiting > 0 or (here[0] = wanted[0] and here[1] = wanted[1]) then
+        m.shelvesNode.translation = wanted
+        return
+    end if
+    m.glideStepNode.keyValue = [here, wanted]
+    m.glideNode.control = "start"
 end sub
 
 sub onFocus()

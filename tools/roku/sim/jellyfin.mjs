@@ -36,7 +36,8 @@ const songs = albums.flatMap((album, i) =>
     Id: `s${i}x${n}`, Name: songNames[(i + n) % songNames.length], Type: "Audio", AlbumId: album.Id, Album: album.Name,
     AlbumArtist: album.AlbumArtist, Artists: [album.AlbumArtist], AlbumArtists: album.AlbumArtists,
     IndexNumber: n + 1, RunTimeTicks: 300_000_000,
-    UserData: { IsFavorite: i === 0 && n === 2 }, artist: album.artist,
+    UserData: { IsFavorite: (i === 0 && n === 2) || (i + n) % 11 === 5 }, artist: album.artist,
+    Genres: [["Indie", "Folk", "Dream pop", "Country", "Ambient"][album.artist]],
   })),
 );
 const playlists = ["Sunday Morning", "Long Drive", "Rain on Glass"].map((Name, i) => ({ Id: `pl${i}`, Name, Type: "Playlist", UserData: {} }));

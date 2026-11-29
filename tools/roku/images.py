@@ -21,6 +21,8 @@ ICONS = {
     "queue": "sym_queue_music", "shuffle": "sym_shuffle", "heart": "sym_favorite",
     "heart_on": "sym_favorite_fill", "note": "sym_music_note", "home": "sym_home_fill",
     "library": "sym_library_music_fill", "search": "sym_search", "settings": "sym_settings",
+    "repeat_one": "sym_repeat_one",
+    "autoplay": "sym_autoplay",
 }
 SAMPLES = 4  # per pixel, each way
 

@@ -34,6 +34,8 @@ While a Roku plays, Now Playing has **Bring it back to this phone** (also "This 
 
 **On the TV.** The menu on the left goes to Home, Library, Search, Playing and Settings. The * button opens a menu for the selected song or album (Play next, Add to queue, Add to playlist, favourites, Go to album, Go to artist, Play similar songs). In the queue, * moves a coming song up or down, or removes it. During a phone's session, Play next and Add to queue go to the phone's queue.
 
+**The mode button** on Now Playing goes through: in order, **Shuffle**, **Repeat this song** and **Autoplay**. On the TV's own music, Autoplay mixes songs like what you're playing (the server's instant mix, the same artist) and songs you like into the queue, two of yours then one pick, never the same artist twice running when there's a choice, and carries on as it runs low; the picks are marked in the queue. During a phone's session the button sets the phone's Shuffle, Repeat and Autoplay.
+
 On the Roku remote: the arrows and OK use the buttons on screen; Play pauses; a press of Rewind or Fast Forward goes to the previous or next song and holding one moves within the song; Replay starts the song again; Back closes what is open.
 
 ## How it talks to the phone
@@ -44,7 +46,7 @@ The phone uses Roku's External Control Protocol (ECP) on port 8060:
 - `POST /input?…` drives it: a new `url=…`; `action=pause`, `play`, `stop`, `seek&pos=…`, `info&info=…` (the queue changed); `action=attach&ctl=…` (take control); `action=free` (the phone is leaving: carry on); `action=sleep`;
 - `GET /query/media-player` reads back what is playing and where.
 
-Every `input` from the phone carries its `ctl`, so the channel listens only to the phone that has it. The channel answers with `GET <ctl>/…` to the phone's relay: `next`, `previous`, `jump/<entry>`, `move/<entry>/up|down`, `remove/<entry>`, `add?server=…&where=next|end&ids=…`, `release?ms=…` (the session is over: the TV started music of its own, or another phone took it; `ms` is where this phone's song was), `own` or `relay` (where it gets the song), `finished`, `alone` (it went on without the phone: be its remote again) and `state?server=…&at=…&ms=…&playing=…&ids=…` (its queue, when asked to hand over). A request that gets no answer at all means the phone has gone: a TV playing its own copy then does the thing itself, and tells the phone `alone` for five minutes.
+Every `input` from the phone carries its `ctl`, so the channel listens only to the phone that has it. The channel answers with `GET <ctl>/…` to the phone's relay: `next`, `previous`, `jump/<entry>`, `move/<entry>/up|down`, `remove/<entry>`, `mode/off|shuffle|one|autoplay`, `add?server=…&where=next|end&ids=…`, `release?ms=…` (the session is over: the TV started music of its own, or another phone took it; `ms` is where this phone's song was), `own` or `relay` (where it gets the song), `finished`, `alone` (it went on without the phone: be its remote again) and `state?server=…&at=…&ms=…&playing=…&ids=…` (its queue, when asked to hand over). A request that gets no answer at all means the phone has gone: a TV playing its own copy then does the thing itself, and tells the phone `alone` for five minutes.
 
 ## Testing without a Roku
 

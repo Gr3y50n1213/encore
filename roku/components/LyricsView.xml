@@ -13,6 +13,6 @@
     <script type="text/brightscript" uri="pkg:/components/LyricsView.brs" />
     <children>
         <Group id="column" />
-        <Animation id="glide" duration="0.45" easeFunction="inOutCubic" />
+        <Animation id="glide" duration="0.35" easeFunction="inOutCubic" />
     </children>
 </component>

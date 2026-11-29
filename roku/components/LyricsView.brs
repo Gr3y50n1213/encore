@@ -53,7 +53,8 @@ end sub
 sub onPosition()
     lines = m.top.lines
     if lines = invalid or m.labels.Count() = 0 then return
-    at = LineAt(lines, m.top.position)
+    ' A little ahead, so a line has glided into place as it is sung.
+    at = LineAt(lines, m.top.position + 0.25)
     if at = m.at then return
     before = m.at
     m.at = at

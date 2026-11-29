@@ -3,7 +3,11 @@ sub init()
 end sub
 
 sub cutCorners()
-    if m.top.old <> "" then DeleteFile(m.top.old)
+    if m.top.stale <> invalid then
+        for each old in m.top.stale
+            DeleteFile(old)
+        end for
+    end if
     source = m.top.source
     result = { source: source, path: "" }
     ' Drawn half as large again as it is shown, so the TV's own scaling smooths the edge.

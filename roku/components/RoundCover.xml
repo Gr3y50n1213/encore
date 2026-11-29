@@ -5,8 +5,8 @@
 <component name="RoundCover" extends="Task">
     <interface>
         <field id="source" type="string" />
-        <!-- An earlier round copy to delete. -->
-        <field id="old" type="string" />
+        <!-- Round copies no longer kept, to delete. -->
+        <field id="stale" type="array" />
         <field id="result" type="assocarray" />
     </interface>
     <script type="text/brightscript" uri="pkg:/components/RoundCover.brs" />

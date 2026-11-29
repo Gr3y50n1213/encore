@@ -371,6 +371,7 @@ class PhoneRelay(
         private const val MAX_HEAD = 16 * 1024
         private val COMMAND = Regex(
             "next|previous|own|relay|finished|alone|release(\\?ms=[0-9]{1,18})?|(jump|remove)/[0-9]{1,18}|" +
+                "mode/(off|shuffle|one|autoplay)|" +
                 "move/[0-9]{1,18}/(up|down)|(state|add)\\?[0-9A-Za-z=&,-]{1,8000}",
         )
 

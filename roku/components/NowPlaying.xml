@@ -1,57 +1,78 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!-- Now Playing (mock-up 51, frames 1 and 2). With synced lyrics: cover and controls on
      the left, the words on the right. Without: the cover in the middle, the next song
-     underneath. Buttons the phone can't act on aren't shown. Asks for things through
-     `action`: toggle, previous, next, sleep, queue. -->
+     underneath. Buttons that can't act aren't shown. A new song fades in once its cover
+     and words are ready, so nothing jumps. Asks for things through `action`: toggle,
+     previous, next, like, mode, sleep, queue. -->
 <component name="NowPlaying" extends="Group">
     <interface>
         <field id="song" type="assocarray" onChange="onSong" />
+        <!-- The queue, the words and the playing mode; `pending` while still on their way. -->
         <field id="info" type="assocarray" onChange="onInfo" />
         <field id="canSkip" type="boolean" value="false" onChange="onShape" />
-        <!-- The TV signed in itself: like and shuffle work. -->
+        <!-- The TV plays from its own sign-in: likes work. -->
         <field id="canLike" type="boolean" value="false" onChange="onShape" />
         <field id="liked" type="boolean" value="false" onChange="onLiked" />
+        <!-- Music is meant to be playing (a song still loading counts). -->
         <field id="playing" type="boolean" value="false" onChange="onPlaying" />
         <!-- Under Sleep mode: nothing on this screen needs to move. -->
         <field id="covered" type="boolean" value="false" onChange="onPlaying" />
         <field id="position" type="float" onChange="onTime" />
         <field id="duration" type="float" onChange="onTime" />
+        <!-- The next song's cover, made ready ahead of time. -->
+        <field id="upcoming" type="string" onChange="onUpcoming" />
         <field id="note" type="string" onChange="onNote" />
         <field id="action" type="string" alwaysNotify="true" />
     </interface>
     <script type="text/brightscript" uri="pkg:/components/Time.brs" />
     <script type="text/brightscript" uri="pkg:/components/NowPlaying.brs" />
     <children>
-        <Group id="art">
-            <Poster id="coverGround" uri="pkg:/images/ui/cover_mask.png" width="480" height="480" blendColor="0x2A2738FF" />
-            <Poster id="cover" width="480" height="480" />
+        <!-- What belongs to one song: it changes only while faded out. -->
+        <Group id="face">
+            <Group id="art">
+                <Poster id="coverGround" uri="pkg:/images/ui/cover_mask.png" width="480" height="480" blendColor="0x2A2738FF" />
+                <Poster id="cover" width="480" height="480" />
+            </Group>
+            <Label id="title" maxLines="1" color="0xF6F3FDFF">
+                <Font role="font" uri="pkg:/fonts/Inter-ExtraBold.ttf" size="50" />
+            </Label>
+            <Label id="by" color="0xC3BED6FF" maxLines="1">
+                <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="28" />
+            </Label>
+            <WaveBar id="bar" />
+            <Label id="elapsed" color="0xC3BED6FF">
+                <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="22" />
+            </Label>
+            <Label id="length" color="0xC3BED6FF" horizAlign="right">
+                <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="22" />
+            </Label>
+            <LyricsView id="lyrics" translation="[790,575]" />
+            <Label id="after" color="0xC3BED6FF" horizAlign="center" width="1728" translation="[96,990]">
+                <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="24" />
+            </Label>
         </Group>
-        <Label id="title" maxLines="1" color="0xF6F3FDFF">
-            <Font role="font" uri="pkg:/fonts/Inter-ExtraBold.ttf" size="50" />
-        </Label>
-        <Label id="by" color="0xC3BED6FF" maxLines="1">
-            <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="28" />
-        </Label>
-        <WaveBar id="bar" />
-        <Label id="elapsed" color="0xC3BED6FF">
-            <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="22" />
-        </Label>
-        <Label id="length" color="0xC3BED6FF" horizAlign="right">
-            <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="22" />
-        </Label>
         <EncoreButton id="previous" icon="previous" size="[88,88]" />
         <EncoreButton id="toggle" icon="play" size="[168,112]" kind="primary" />
         <EncoreButton id="next" icon="next" size="[88,88]" />
         <EncoreButton id="like" icon="heart" size="[88,88]" />
-        <EncoreButton id="shuffle" icon="shuffle" size="[88,88]" />
+        <EncoreButton id="mode" icon="shuffle" size="[88,88]" />
         <EncoreButton id="queue" icon="queue" text="Queue" size="[190,72]" />
         <EncoreButton id="sleep" icon="moon" text="Sleep mode" size="[272,72]" />
-        <LyricsView id="lyrics" translation="[790,575]" />
-        <Label id="after" color="0xC3BED6FF" horizAlign="center" width="1728" translation="[96,990]">
-            <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="24" />
-        </Label>
         <Label id="note" color="0xC3BED6FF" translation="[96,40]">
             <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="24" />
         </Label>
+        <Animation id="fadeOut" duration="0.18" easeFunction="inQuad">
+            <FloatFieldInterpolator id="fadeOutStep" key="[0.0,1.0]" keyValue="[1.0,0.0]" fieldToInterp="face.opacity" />
+        </Animation>
+        <Animation id="fadeIn" duration="0.35" easeFunction="outQuad">
+            <FloatFieldInterpolator id="fadeInStep" key="[0.0,1.0]" keyValue="[0.0,1.0]" fieldToInterp="face.opacity" />
+        </Animation>
+        <Animation id="coverIn" duration="0.3" easeFunction="outQuad">
+            <FloatFieldInterpolator key="[0.0,1.0]" keyValue="[0.0,1.0]" fieldToInterp="cover.opacity" />
+        </Animation>
+        <!-- The buttons gliding to the other layout's places. -->
+        <Animation id="slide" duration="0.35" easeFunction="inOutCubic" />
+        <!-- How long a new song waits for its cover and words before showing without. -->
+        <Timer id="patience" duration="1.4" />
     </children>
 </component>

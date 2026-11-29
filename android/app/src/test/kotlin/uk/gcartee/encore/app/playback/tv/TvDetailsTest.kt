@@ -70,6 +70,21 @@ class TvDetailsTest {
     }
 
     @Test
+    fun the_tv_hears_the_mode_and_which_songs_autoplay_chose() {
+        assertEquals("one", tvMode(repeatOne = true, shuffle = true, autoplay = true))
+        assertEquals("shuffle", tvMode(repeatOne = false, shuffle = true, autoplay = true))
+        assertEquals("autoplay", tvMode(repeatOne = false, shuffle = false, autoplay = true))
+        assertEquals("off", tvMode(repeatOne = false, shuffle = false, autoplay = false))
+        val out = tvDetails(listOf(TvQueueSong(9, "A", "B", 1_000, auto = true)), emptyList(), mode = "autoplay")
+        assertEquals(
+            """{"mode":"autoplay","index":0,"next":null,"queue":[{"id":"9","title":"A","artist":"B","ms":1000,"auto":true}],"lyrics":[]}""",
+            out,
+        )
+        assertEquals("one", parseTvState("state?server=s&at=0&ids=a1&mode=one")?.mode)
+        assertEquals(null, parseTvState("state?server=s&at=0&ids=a1&mode=party")?.mode)
+    }
+
+    @Test
     fun moving_a_song_stays_in_the_queue() {
         val upNext = listOf(1L, 2L, 3L)
         val autoplay = listOf(8L, 9L)

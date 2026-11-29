@@ -9,6 +9,7 @@
         <field id="state" type="string" />
         <field id="position" type="float" />
         <field id="duration" type="float" />
+        <field id="notificationInterval" type="float" />
     </interface>
     <script type="text/brightscript" uri="pkg:/components/EncoreAudio.brs" />
     <children>

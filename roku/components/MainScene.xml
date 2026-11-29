@@ -12,6 +12,8 @@
     <script type="text/brightscript" uri="pkg:/components/Ask.brs" />
     <script type="text/brightscript" uri="pkg:/components/Local.brs" />
     <script type="text/brightscript" uri="pkg:/components/Phone.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Timing.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Mix.brs" />
     <script type="text/brightscript" uri="pkg:/components/MainScene.brs" />
     <children>
         <Backdrop id="backdrop" />
@@ -44,8 +46,15 @@
             </Label>
         </Group>
         <Timer id="toastTime" duration="3" />
+        <!-- A page, or a panel over it, arriving. -->
+        <Animation id="arrive" duration="0.28" easeFunction="outQuad">
+            <FloatFieldInterpolator id="arriveStep" key="[0.0,1.0]" keyValue="[0.0,1.0]" />
+        </Animation>
+        <Animation id="overlay" duration="0.2" easeFunction="outQuad">
+            <FloatFieldInterpolator id="overlayStep" key="[0.0,1.0]" keyValue="[0.0,1.0]" />
+        </Animation>
         <EncoreAudio id="player" />
-        <Timer id="beat" duration="0.25" repeat="true" />
+        <Timer id="beat" duration="0.1" repeat="true" />
         <Timer id="report" duration="10" repeat="true" />
         <Timer id="idle" duration="15" repeat="true" />
         <!-- After a phone's song ends: how long to wait for its next one. -->
