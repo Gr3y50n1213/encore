@@ -98,6 +98,8 @@ export async function startServer(port, requests) {
       return list(found);
     }
     if (path === "/Artists/AlbumArtists") return list(people);
+    // Two playlists draw on many albums (four covers); the third on two (one cover).
+    if (path === "/Playlists/pl2/Items") return list(songs.slice(0, 12));
     if (/^\/Playlists\/[\w]+\/Items$/.test(path)) return list(songs.filter((_, i) => i % 7 === 0));
     if (/^\/Items\/[\w]+\/InstantMix$/.test(path)) return list(songs.filter((_, i) => i % 5 === 0));
     if (/^\/Audio\/[\w]+\/Lyrics$/.test(path)) {

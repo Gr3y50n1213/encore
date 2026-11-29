@@ -251,6 +251,9 @@ def main():
     nine_patch("ring_132", 132, 66, ring=5)
     png(OUT / "ring_circle.png", 216, 216, fill(216, 216, lambda x, y: 98**2 < (x - 108) ** 2 + (y - 108) ** 2 <= 108**2))
     nine_patch("ring_tile", 76, 34, ring=5)  # round a cover or a card
+    # The same corners for the two larger covers that sit on a plain ground.
+    for size, radius in ((440, 50), (156, 18)):
+        png(OUT / f"corners_{size}.png", size, size, fill(size, size, lambda x, y: not in_round_rect(x, y, 0, 0, size, size, radius)))
     png(OUT / "cover_mask.png", 512, 512, fill(512, 512, lambda x, y: in_round_rect(x, y, 0, 0, 512, 512, 58)))
     # The corners of a 224 px cover, painted in the ground's colour over a square picture:
     # a grid of masks is slow to draw.

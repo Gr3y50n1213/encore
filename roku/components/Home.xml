@@ -19,11 +19,13 @@
             </Label>
             <Group id="jump" translation="[320,184]" visible="false">
                 <Poster id="jumpRing" uri="pkg:/images/ui/ring_tile.9.png" translation="[-9,-9]" width="938" height="218" visible="false" />
-                <Poster uri="pkg:/images/ui/round_32.9.png" width="920" height="200" blendColor="0x463B78E6" />
-                <MaskGroup translation="[22,22]" maskUri="pkg:/images/ui/cover_mask.png" maskSize="[156,156]">
+                <Poster uri="pkg:/images/ui/round_32.9.png" width="920" height="200" blendColor="0x41376FFF" />
+                <Group translation="[22,22]">
                     <Rectangle width="156" height="156" color="0x2A2738FF" />
                     <Poster id="jumpArt" width="156" height="156" loadWidth="200" loadHeight="200" loadDisplayMode="scaleToZoom" />
-                </MaskGroup>
+                    <!-- Round corners in the card's own colour. -->
+                    <Poster uri="pkg:/images/ui/corners_156.png" width="156" height="156" blendColor="0x41376FFF" />
+                </Group>
                 <Label translation="[214,34]" text="Jump back in" color="0xC3BED6FF"><Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="22" /></Label>
                 <Label id="jumpTitle" translation="[214,70]" width="660" color="0xFFFFFFFF"><Font role="font" uri="pkg:/fonts/Inter-ExtraBold.ttf" size="40" /></Label>
                 <Label id="jumpBy" translation="[214,130]" width="660" color="0xEBE3FFFF"><Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="26" /></Label>

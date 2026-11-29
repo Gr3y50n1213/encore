@@ -1,0 +1,103 @@
+{
+  "server": true,
+  "start": {},
+  "steps": [
+    {
+      "wait": 12000
+    },
+    {
+      "key": "Left"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "wait": 5000
+    },
+    {
+      "shot": "01-playlists"
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "wait": 3000
+    },
+    {
+      "shot": "02-playlist-with-four-albums"
+    },
+    {
+      "key": "Back"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "wait": 3000
+    },
+    {
+      "shot": "03-playlist-with-two-albums"
+    }
+  ],
+  "expect": [
+    "/Playlists/pl0/Items",
+    "/Playlists/pl2/Items"
+  ],
+  "said": [
+    "[encore] page collection"
+  ]
+}

@@ -14,10 +14,18 @@
     <script type="text/brightscript" uri="pkg:/components/Ask.brs" />
     <script type="text/brightscript" uri="pkg:/components/Collection.brs" />
     <children>
-        <MaskGroup translation="[96,96]" maskUri="pkg:/images/ui/cover_mask.png" maskSize="[440,440]">
+        <Group translation="[96,96]">
             <Rectangle width="440" height="440" color="0x2A2738FF" />
             <Poster id="cover" width="440" height="440" loadWidth="600" loadHeight="600" loadDisplayMode="scaleToZoom" />
-        </MaskGroup>
+            <!-- A playlist of four albums or more: their covers in quarters. -->
+            <Group id="quarters" visible="false">
+                <Poster id="q0" width="220" height="220" loadDisplayMode="scaleToZoom" />
+                <Poster id="q1" translation="[220,0]" width="220" height="220" loadDisplayMode="scaleToZoom" />
+                <Poster id="q2" translation="[0,220]" width="220" height="220" loadDisplayMode="scaleToZoom" />
+                <Poster id="q3" translation="[220,220]" width="220" height="220" loadDisplayMode="scaleToZoom" />
+            </Group>
+            <Poster uri="pkg:/images/ui/corners_440.png" width="440" height="440" blendColor="0x14111CFF" />
+        </Group>
         <!-- Stacked, so the line under a short title sits close to it. -->
         <LayoutGroup translation="[96,568]" layoutDirection="vert" itemSpacings="[18]">
             <Label id="title" width="520" wrap="true" maxLines="2" color="0xF6F3FDFF">

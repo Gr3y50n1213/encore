@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The covers each playlist is drawn with, as the phone draws them. `found` arrives once
+     per playlist: {id, covers}. -->
+<component name="Mosaics" extends="Task">
+    <interface>
+        <field id="ids" type="array" />
+        <field id="found" type="assocarray" alwaysNotify="true" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/Server.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Mosaics.brs" />
+</component>

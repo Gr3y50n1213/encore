@@ -1,5 +1,5 @@
 sub init()
-    for each id in ["words", "far", "now", "near", "about", "controls", "previous", "toggle", "next", "timer", "hide", "drift", "clock", "stopAfter"]
+    for each id in ["words", "plain", "lyrics", "now", "near", "about", "controls", "previous", "toggle", "next", "timer", "hide", "drift", "clock", "stopAfter"]
         m[id + "Node"] = m.top.FindNode(id)
     end for
     m.hideNode.ObserveField("fire", "onHide")
@@ -12,7 +12,6 @@ sub init()
     m.chosen = 0
     m.column = "toggle"
     m.lines = []
-    m.at = -2
 end sub
 
 sub onActive()
@@ -29,35 +28,25 @@ end sub
 
 sub onWords()
     m.lines = LyricLines(m.top.info)
-    m.at = -2
     About()
-    if m.lines.Count() = 0 then
-        m.farNode.text = " "
+    synced = m.lines.Count() > 0
+    m.plainNode.visible = not synced
+    m.lyricsNode.visible = synced
+    m.aboutNode.visible = synced
+    ' Only while it can be seen: making the lines takes a moment.
+    if not m.top.active then return
+    if synced then
+        m.lyricsNode.lines = m.lines
+        m.lyricsNode.position = m.top.position
+    else
         m.nowNode.text = Words(m.top.song, "title")
         m.nearNode.text = Words(m.top.song, "artist")
-        m.aboutNode.visible = false
-    else
-        m.aboutNode.visible = true
-        onPosition()
     end if
 end sub
 
 sub onPosition()
-    if m.lines.Count() = 0 then return
-    at = LineAt(m.lines, m.top.position)
-    if at = m.at then return
-    m.at = at
-    m.farNode.text = LineText(at - 1)
-    m.nowNode.text = LineText(at)
-    m.nearNode.text = LineText(at + 1)
+    if m.lines.Count() > 0 then m.lyricsNode.position = m.top.position
 end sub
-
-function LineText(n as Integer) as String
-    if n < 0 or n >= m.lines.Count() then return " "
-    text = Words(m.lines[n], "text")
-    if text = "" then return " "
-    return text
-end function
 
 sub About()
     now = CreateObject("roDateTime")

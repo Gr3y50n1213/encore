@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- A cover with round, see-through corners, drawn on the TV itself (a Roku's mask node
+     left black corners on the owner's TV, and a painted corner can't match the moving
+     background). `result`: {source, path}; path "" when it couldn't be made. -->
+<component name="RoundCover" extends="Task">
+    <interface>
+        <field id="source" type="string" />
+        <!-- An earlier round copy to delete. -->
+        <field id="old" type="string" />
+        <field id="result" type="assocarray" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/RoundCover.brs" />
+</component>

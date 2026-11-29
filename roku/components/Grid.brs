@@ -5,6 +5,8 @@ sub init()
     m.cursor = 0
     m.first = 0
     m.size = 224
+    ' Playlists' covers, once worked out.
+    m.covers = {}
     m.top.ObserveField("focusedChild", "Draw")
 end sub
 
@@ -14,10 +16,6 @@ sub Build()
         i = m.pool.Count()
         tile = m.holder.CreateChild("Group")
         tile.translation = [(i mod m.top.columns) * (m.size + 28), (i \ m.top.columns) * (m.size + 100)]
-        ring = tile.CreateChild("Poster")
-        ring.uri = "pkg:/images/ui/ring_tile.9.png"
-        ring.translation = [-9, -9]
-        ring.width = m.size + 18 : ring.height = m.size + 18
         ground = tile.CreateChild("Rectangle")
         ground.width = m.size : ground.height = m.size
         ground.color = "0x2A2738FF"
@@ -30,14 +28,31 @@ sub Build()
         art.width = m.size : art.height = m.size
         art.loadWidth = m.size : art.loadHeight = m.size
         art.loadDisplayMode = "scaleToZoom"
+        ' A playlist of four albums or more: their covers in quarters.
+        quarters = []
+        half = m.size / 2
+        for q = 0 to 3
+            quarter = tile.CreateChild("Poster")
+            quarter.translation = [(q mod 2) * half, (q \ 2) * half]
+            quarter.width = half : quarter.height = half
+            quarter.loadWidth = half : quarter.loadHeight = half
+            quarter.loadDisplayMode = "scaleToZoom"
+            quarter.visible = false
+            quarters.Push(quarter)
+        end for
         ' Round corners: the ground's colour (MainScene's browsing ground) over them.
         corners = tile.CreateChild("Poster")
         corners.uri = "pkg:/images/ui/corners_224.png"
         corners.width = m.size : corners.height = m.size
         corners.blendColor = "0x14111CFF"
+        ' Above the corners, so they don't bite into it.
+        ring = tile.CreateChild("Poster")
+        ring.uri = "pkg:/images/ui/ring_tile.9.png"
+        ring.translation = [-9, -9]
+        ring.width = m.size + 18 : ring.height = m.size + 18
         title = Line(tile, "SemiBold", 24, m.size + 14, "0xF1EEFAFF")
         by = Line(tile, "Regular", 20, m.size + 48, "0xC3BED6FF")
-        m.pool.Push({ group: tile, ring: ring, art: art, title: title, by: by })
+        m.pool.Push({ group: tile, ring: ring, art: art, quarters: quarters, title: title, by: by })
     end while
 end sub
 
@@ -66,6 +81,47 @@ sub onItems()
     end if
     Build()
     Draw()
+    AskForCovers()
+end sub
+
+sub AskForCovers()
+    wanted = []
+    for each item in m.list
+        if item.kind = "playlist" then
+            if not m.covers.DoesExist(item.id) then wanted.Push(item.id)
+        end if
+    end for
+    if wanted.Count() = 0 then return
+    m.finding = CreateObject("roSGNode", "Mosaics")
+    m.finding.ids = wanted
+    m.finding.ObserveField("found", "onCovers")
+    m.finding.control = "RUN"
+end sub
+
+sub onCovers(event as Object)
+    found = event.GetData()
+    m.covers[found.id] = found.covers
+    Draw()
+end sub
+
+' One picture, or four in quarters; a playlist shows its note until its covers are known.
+sub Picture(tile as Object, item as Object)
+    covers = []
+    if item.kind = "playlist" then
+        if m.covers.DoesExist(item.id) then covers = m.covers[item.id]
+    else
+        covers = [item.art]
+    end if
+    whole = ""
+    if covers.Count() > 0 and covers.Count() < 4 then whole = covers[0]
+    if tile.art.uri <> whole then tile.art.uri = whole
+    for q = 0 to 3
+        quarter = tile.quarters[q]
+        quarter.visible = covers.Count() = 4
+        if covers.Count() = 4 then
+            if quarter.uri <> covers[q] then quarter.uri = covers[q]
+        end if
+    end for
 end sub
 
 sub Draw()
@@ -94,7 +150,7 @@ sub Draw()
             item = m.list[n]
             tile.title.text = item.title
             tile.by.text = item.subtitle
-            if tile.art.uri <> item.art then tile.art.uri = item.art
+            Picture(tile, item)
             tile.ring.visible = focused and n = m.cursor
         end if
     end for

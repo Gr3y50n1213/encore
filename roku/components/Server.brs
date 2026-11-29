@@ -133,6 +133,25 @@ function TileFrom(item as Object) as Object
     return tile
 end function
 
+' A playlist's cover as the phone draws it (ui/library/PlaylistTools.kt coverSongs): four
+' different albums in the playlist's order; with fewer than four, the first song's alone.
+' (The server's own picture is often one album four times.)
+function CoversOf(songs as Object) as Object
+    seen = {}
+    firsts = []
+    for each song in songs
+        album = song.albumId
+        if album = "" then album = song.id
+        if not seen.DoesExist(album) then
+            seen[album] = true
+            firsts.Push(song.art)
+            if firsts.Count() = 4 then return firsts
+        end if
+    end for
+    if songs.Count() > 0 then return [songs[0].art]
+    return []
+end function
+
 ' The reply's items as tiles; an empty list when there is none.
 function TilesIn(data as Dynamic) as Object
     tiles = []

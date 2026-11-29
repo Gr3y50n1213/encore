@@ -1,8 +1,10 @@
 sub init()
-    for each id in ["coverMask", "coverGround", "cover", "title", "by", "bar", "elapsed", "length", "previous", "toggle", "next", "like", "shuffle", "queue", "sleep", "lyrics", "after", "note"]
+    for each id in ["art", "coverGround", "cover", "title", "by", "bar", "elapsed", "length", "previous", "toggle", "next", "like", "shuffle", "queue", "sleep", "lyrics", "after", "note"]
         m[id + "Node"] = m.top.FindNode(id)
     end for
     m.lines = []
+    m.artFrom = ""
+    m.rounded = ""
     ' Where the remote is: "controls" (previous, play, next) or "top" (queue, Sleep mode).
     m.row = "controls"
     m.column = "toggle"
@@ -18,7 +20,32 @@ sub onSong()
     album = Words(s, "album")
     if by <> "" and album <> "" then by = by + " · " + album else by = by + album
     m.byNode.text = by
-    m.coverNode.uri = Words(s, "art")
+    ShowCover(Words(s, "art"))
+end sub
+
+' The cover is shown once its round copy is made (RoundCover); the plain one if it can't be.
+sub ShowCover(from as String)
+    if from = m.artFrom then return
+    m.artFrom = from
+    m.coverNode.uri = ""
+    if from = "" then return
+    m.rounding = CreateObject("roSGNode", "RoundCover")
+    m.rounding.source = from
+    ' The copy before this one is no longer needed.
+    m.rounding.old = m.rounded
+    m.rounding.ObserveField("result", "onRounded")
+    m.rounding.control = "RUN"
+end sub
+
+sub onRounded(event as Object)
+    result = event.GetData()
+    if result.source <> m.artFrom then return
+    if result.path = "" then
+        m.coverNode.uri = result.source
+    else
+        m.rounded = result.path
+        m.coverNode.uri = result.path
+    end if
 end sub
 
 sub onInfo()
@@ -50,7 +77,7 @@ end function
 sub onShape()
     hasWords = m.lines.Count() > 0
     if hasWords then
-        Place(m.coverMaskNode, 153, 82)
+        Place(m.artNode, 153, 82)
         Size(480)
         wide = 594
         Text(m.titleNode, 96, 588, wide, "left")
@@ -58,7 +85,7 @@ sub onShape()
         Bar(96, 706, wide)
         centre = 96 + wide / 2 : row = 870
     else
-        Place(m.coverMaskNode, 730, 62)
+        Place(m.artNode, 730, 62)
         Size(460)
         Text(m.titleNode, 360, 546, 1200, "center")
         Text(m.byNode, 360, 612, 1200, "center")
@@ -94,7 +121,6 @@ sub Place(node as Object, x as Float, y as Float)
 end sub
 
 sub Size(side as Integer)
-    m.coverMaskNode.maskSize = [side, side]
     m.coverGroundNode.width = side : m.coverGroundNode.height = side
     m.coverNode.width = side : m.coverNode.height = side
 end sub

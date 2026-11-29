@@ -1,5 +1,5 @@
 sub init()
-    for each id in ["cover", "title", "by", "play", "shuffle", "tracks", "albums", "note"]
+    for each id in ["quarters", "cover", "title", "by", "play", "shuffle", "tracks", "albums", "note"]
         m[id + "Node"] = m.top.FindNode(id)
     end for
     m.tracksNode.ObserveField("action", "onTracks")
@@ -12,7 +12,9 @@ end sub
 
 sub onItem()
     item = m.top.item
-    m.coverNode.uri = item.art
+    ' A playlist's cover comes from its songs, once they're here.
+    m.quartersNode.visible = false
+    if item.kind = "playlist" then m.coverNode.uri = "" else m.coverNode.uri = item.art
     m.titleNode.text = item.title
     m.byNode.text = item.subtitle
     m.list = []
@@ -52,6 +54,17 @@ sub onList(event as Object)
         m.albumsNode.items = m.list
         if m.top.IsInFocusChain() then m.albumsNode.SetFocus(true)
     else
+        if m.top.item.kind = "playlist" then
+            covers = CoversOf(m.list)
+            if covers.Count() = 4 then
+                for q = 0 to 3
+                    m.top.FindNode("q" + q.ToStr()).uri = covers[q]
+                end for
+                m.quartersNode.visible = true
+            else if covers.Count() > 0 then
+                m.coverNode.uri = covers[0]
+            end if
+        end if
         m.tracksNode.items = m.list
         seconds = 0
         for each song in m.list
