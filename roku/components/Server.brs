@@ -99,6 +99,19 @@ function ArtistOf(item as Object) as String
     return artist
 end function
 
+' The item's first artist, to go to: {id, name}.
+function FirstArtist(item as Object) as Object
+    for each key in ["AlbumArtists", "ArtistItems"]
+        if item.DoesExist(key) then
+            list = item[key]
+            if list <> invalid and GetInterface(list, "ifArray") <> invalid then
+                if list.Count() > 0 then return { id: Field(list[0], "Id"), name: Field(list[0], "Name") }
+            end if
+        end if
+    end for
+    return { id: "", name: "" }
+end function
+
 ' A song as the player and the lists use it.
 function SongFrom(item as Object) as Object
     id = Field(item, "Id")
@@ -110,10 +123,12 @@ function SongFrom(item as Object) as Object
         if item.RunTimeTicks <> invalid then ms = Int(item.RunTimeTicks / 10000)
     end if
     artist = ArtistOf(item)
+    first = FirstArtist(item)
     return {
         kind: "song", id: id, title: Field(item, "Name"), subtitle: artist, artist: artist,
         album: Field(item, "Album"), albumId: album, ms: ms, art: CoverUrl(artId, 600),
-        favourite: Favourite(item), number: Field(item, "IndexNumber")
+        favourite: Favourite(item), number: Field(item, "IndexNumber"),
+        artistId: first.id, artistName: first.name
     }
 end function
 
@@ -123,6 +138,11 @@ function TileFrom(item as Object) as Object
     if kind = "Audio" then return SongFrom(item)
     id = Field(item, "Id")
     tile = { kind: "album", id: id, title: Field(item, "Name"), subtitle: Field(item, "AlbumArtist"), art: CoverUrl(id, 400), favourite: Favourite(item), year: Field(item, "ProductionYear") }
+    if kind = "MusicAlbum" then
+        first = FirstArtist(item)
+        tile.artistId = first.id
+        tile.artistName = first.name
+    end if
     if kind = "MusicArtist" then
         tile.kind = "artist"
         tile.subtitle = "Artist"

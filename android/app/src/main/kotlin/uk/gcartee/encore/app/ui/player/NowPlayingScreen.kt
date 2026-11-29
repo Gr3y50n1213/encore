@@ -387,6 +387,7 @@ fun NowPlayingScreen(
                         Spacer(Modifier.height(if (dense) Grid.base.dp else (Grid.base * 1.5f).dp))
                         if (dense) TvBand(t, content, onOpen = { onOutput(colours) }, Modifier.padding(bottom = 4.dp))
                         TvVolume(t, content)
+                        if (!dense && t.kind == uk.gcartee.encore.app.playback.tv.TvKind.ROKU) TvActions(content)
                     }
                     Spacer(Modifier.height(if (dense) (Grid.base * 1.5f).dp else (Grid.base * 3).dp))
                     // Item 8: Lyrics, Output and Queue, one connected group.

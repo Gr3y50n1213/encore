@@ -24,8 +24,10 @@ import java.util.concurrent.TimeUnit
  * session has its own random 128-bit pass, and the TV gets nothing but
  * `http://<phone>:<port>/<pass>/song/<n>`, `/<pass>/art/<n>` and `/<pass>/info/<n>` (the
  * queue and lyrics, [tvDetails]), where `n` is a song this session was asked to play, and
- * `/<pass>/ctl/next`, `/previous` and `/jump/<entry>` for the TV's own remote, and
- * `/<pass>/ctl/release` when the TV starts music of its own. The media server's address and key stay on the phone: the
+ * `/<pass>/ctl/...` for the TV's own remote and its messages ([COMMAND]): next, previous,
+ * a queue choice, moving, removing and adding songs; `release` when the TV starts music of
+ * its own, `own` / `relay` for where it gets the song from, `finished`, and `state?` with
+ * its queue when this phone takes control. The media server's address and key stay on the phone: the
  * phone fetches each song itself ([Source]) and hands the bytes on, with Range support so
  * the TV can seek.
  *
@@ -81,7 +83,7 @@ class PhoneRelay(
     @Volatile
     var onIdle: (() -> Unit)? = null
 
-    /** What the TV asked for ("next", "previous", "jump/<entry>", "release"), on a relay thread. */
+    /** What the TV asked for or said ([COMMAND]), on a relay thread. */
     @Volatile
     var onControl: ((String) -> Unit)? = null
 
@@ -199,8 +201,9 @@ class PhoneRelay(
     internal fun route(method: String, target: String): Route? {
         if (method != "GET" && method != "HEAD") return null
         val parts = target.split('/')
-        // "", pass, kind, n (or a command): nothing more (no query, no trailing slash).
-        if (parts.size !in 4..5 || parts[0].isNotEmpty()) return null
+        // "", pass, kind, n (or a command): nothing more (no trailing slash; a query only
+        // where a command has one).
+        if (parts.size !in 4..6 || parts[0].isNotEmpty()) return null
         if (!MessageDigest.isEqual(parts[1].toByteArray(Charsets.US_ASCII), passBytes)) return null
         if (parts[2] == "ctl") {
             val command = parts.drop(3).joinToString("/")
@@ -225,7 +228,8 @@ class PhoneRelay(
         if (route is Route.Control) {
             onControl?.invoke(route.command)
             status(out, 204, "No Content")
-            log("relay: the TV's remote, ${route.command.substringBefore('/')}")
+            // The command's name only: what follows can name songs.
+            log("relay: the TV's remote, ${route.command.substringBefore('/').substringBefore('?')}")
             return
         }
         val source = when (route) {
@@ -365,7 +369,10 @@ class PhoneRelay(
         private const val READ_TIMEOUT_MS = 20_000
         private const val BUFFER = 64 * 1024
         private const val MAX_HEAD = 16 * 1024
-        private val COMMAND = Regex("next|previous|release|jump/[0-9]{1,18}")
+        private val COMMAND = Regex(
+            "next|previous|release|own|relay|finished|(jump|remove)/[0-9]{1,18}|move/[0-9]{1,18}/(up|down)|" +
+                "(state|add)\\?[0-9A-Za-z=&,-]{1,8000}",
+        )
 
         private val random = SecureRandom()
 

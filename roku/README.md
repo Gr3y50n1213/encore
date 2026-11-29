@@ -3,7 +3,7 @@
 A Roku channel in Encore's look (mock-up 51). It works in two ways:
 
 - **On its own.** Signed in to your Jellyfin server, it plays over your home network: Home, Library, album, artist and playlist pages, Search, Settings, a queue, synced lyrics, likes, shuffle and a dim Sleep mode with a sleep timer.
-- **From your phone.** Pick the Roku in Play on and the phone sends it the music (the phone's relay, ADR android-0007), with the queue and lyrics. This works signed in or not, with any source Encore plays.
+- **With your phone.** Pick the Roku in Play on and the phone sends it the music, with the queue and lyrics, and is its remote. A Roku signed in to the same Jellyfin server plays its own copy of each song, so closing the app or leaving doesn't stop it. Otherwise the music comes through the phone (its relay, ADR android-0007): any source Encore plays, signed in or not. A phone can also take control of music started on the TV.
 
 ## Install it on your Roku (once)
 
@@ -25,19 +25,26 @@ The TV keeps its own sign-in. On a home network it talks to Jellyfin over plain 
 
 ## Use it
 
-From the phone: in the Encore app, open Play on and pick the Roku under TVs. The channel opens on the TV and plays. Pick "This phone" to bring the music back. Starting something on the TV itself hands the phone's session back, paused.
+**From the phone.** In the Encore app, open Play on and pick the Roku under TVs. The row says what a tap will do:
 
-On the TV: the menu on the left goes to Home, Library, Search, Playing and Settings. The ✱ button opens a menu for the selected song or album (Play next, Add to queue, favourites, Go to album, Play similar songs).
+- **Plays on its own · tap to send your music.** The TV fetches the songs itself. Now Playing says "Closing the app won't stop it", and the music goes on if the phone leaves the network or the app is closed: the TV takes over the queue as it last heard it.
+- **Playing now · tap to control it** (nothing playing on the phone). The TV's queue becomes the phone's, and the phone its remote.
 
-On the Roku remote: the arrows and OK use the buttons on screen (Queue, Sleep mode, previous, play, next); Play pauses; Rewind and Fast Forward go to the previous and next song; Replay starts the song again; Back closes what is open. Lyrics, the queue and the skip buttons need an Encore app new enough to send them.
+While a Roku plays, Now Playing has **Bring it back to this phone** (also "This phone" in Play on) and **TV sleep mode**. A song chosen on the phone plays on the TV. Starting something on the TV itself hands the phone's session back, paused.
+
+**On the TV.** The menu on the left goes to Home, Library, Search, Playing and Settings. The * button opens a menu for the selected song or album (Play next, Add to queue, Add to playlist, favourites, Go to album, Go to artist, Play similar songs). In the queue, * moves a coming song up or down, or removes it. During a phone's session, Play next and Add to queue go to the phone's queue.
+
+On the Roku remote: the arrows and OK use the buttons on screen; Play pauses; a press of Rewind or Fast Forward goes to the previous or next song and holding one moves within the song; Replay starts the song again; Back closes what is open.
 
 ## How it talks to the phone
 
 The phone uses Roku's External Control Protocol (ECP) on port 8060:
 
-- `POST /launch/dev?url=…&title=…&artist=…&album=…&art=…&pos=…&ms=…&info=…&ctl=…` starts the channel on a song (`info`: its queue and lyrics as JSON; `ctl`: where the channel asks for `next`, `previous` or `jump/<entry>`);
-- `POST /input?action=pause` (or `play`, `stop`, `seek&pos=…`, `info&info=…` when the queue changes, or a new `url=…`) drives it;
+- `POST /launch/dev?url=…&title=…&artist=…&album=…&art=…&pos=…&paused=1&ms=…&info=…&ctl=…&own=<server>:<item>&from=…` starts the channel on a song (`info`: its queue and lyrics as JSON; `ctl`: where the channel answers; `own`: the song on the music server, which a TV signed in there plays itself);
+- `POST /input?…` drives it: a new `url=…`; `action=pause`, `play`, `stop`, `seek&pos=…`, `info&info=…` (the queue changed); `action=attach&ctl=…` (take control); `action=free` (the phone is leaving: carry on); `action=sleep`;
 - `GET /query/media-player` reads back what is playing and where.
+
+The channel answers with `GET <ctl>/…` to the phone's relay: `next`, `previous`, `jump/<entry>`, `move/<entry>/up|down`, `remove/<entry>`, `add?server=…&where=next|end&ids=…`, `release` (the TV started music of its own), `own` or `relay` (where it gets the song), `finished`, and `state?server=…&at=…&ms=…&playing=…&ids=…` (its queue, when asked to hand over). A request that gets no answer means the phone has gone: a TV playing its own copy then does the thing itself.
 
 ## Testing without a Roku
 

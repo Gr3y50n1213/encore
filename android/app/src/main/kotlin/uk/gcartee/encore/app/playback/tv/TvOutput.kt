@@ -11,6 +11,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import uk.gcartee.encore.core.QueueEntry
 import uk.gcartee.encore.core.StreamInfo
 
@@ -37,10 +39,43 @@ data class TvDevice(
     val subtitle: String,
     /** It has a screen (a Cast speaker or a DLNA player has none). */
     val video: Boolean,
+    /** A Roku with Encore playing or paused on it now. */
+    val playing: Boolean = false,
+    /** A Roku that has played from its own sign-in before. */
+    val ownTv: Boolean = false,
 )
 
 /** The TV the music is playing on now, for Now Playing's band and TV volume (screen 2). */
-data class ActiveTv(val id: String, val name: String, val kind: TvKind, val volume: Float, val canSetVolume: Boolean)
+data class ActiveTv(
+    val id: String,
+    val name: String,
+    val kind: TvKind,
+    val volume: Float,
+    val canSetVolume: Boolean,
+    /** The TV plays the songs from its own sign-in: closing this app won't stop it. */
+    val own: Boolean = false,
+)
+
+/** Play on's line under a TV's name (mock-up 51: what a tap on a Roku will do). */
+fun tvLine(tv: TvDevice, active: ActiveTv?, phonePlaying: Boolean): String = when {
+    tv.kind != TvKind.ROKU -> tv.subtitle
+    active?.id == tv.id -> if (active.own) "Closing the app won't stop it" else tv.subtitle
+    tv.playing && !phonePlaying -> "Playing now · tap to control it"
+    tv.ownTv -> "Plays on its own · tap to send your music"
+    else -> tv.subtitle
+}
+
+/** What becomes of the TV when its session on this phone ends. */
+enum class Leave {
+    /** The music stops there. */
+    STOP,
+
+    /** It is playing its own music already: nothing is sent to it. */
+    AS_IS,
+
+    /** It is to carry on by itself. */
+    FREE,
+}
 
 /** A TV that was asked to play and first needs setting up (a Roku). */
 data class TvSetup(val id: String, val name: String, val needs: Set<Roku.Need>)
@@ -88,6 +123,11 @@ object TvOutput {
     /** Longer than the search's MX (2 s), which a Roku waits up to before answering. */
     private const val ROKU_SEARCH_MS = 3_000L
 
+    /** How long a Roku has to hand over what it is playing. */
+    private const val ATTACH_MS = 6_000L
+    private const val PREFS = "tv"
+    private const val OWN_TVS = "own"
+
     /** An error's words without any address in them, for the log. */
     private fun masked(message: String?): String = (message ?: "").replace(Regex("""\d+\.\d+\.\d+\.\d+"""), "<address>").take(160)
 
@@ -113,11 +153,23 @@ object TvOutput {
         /** The queue from the entry [uid] on and the lyrics of [songId], for a TV that shows them. */
         fun songDetails(uid: Long, songId: Long): PhoneRelay.Source
 
-        /** What the TV's own remote asked for: "next", "previous" or "jump/<entry>". */
+        /** What the TV's own remote asked for: next, previous, a queue choice or edit. */
         fun command(command: String)
+
+        /** There is a song here to send. */
+        fun hasSong(): Boolean
+
+        /** "<server>:<item>" of a Jellyfin song, for a TV signed in there; else null. */
+        fun songOrigin(songId: Long): String?
+
+        /** The TV's queue becomes this phone's and [target] the player. False: it can't. */
+        fun takeOver(target: TvTarget, state: TvState): Boolean
     }
 
-    private class Session(val device: TvDevice, val player: Player, val relay: PhoneRelay, val listener: Player.Listener)
+    private class Session(val device: TvDevice, val player: Player, val relay: PhoneRelay, val listener: Player.Listener) {
+        /** The TV plays from its own sign-in. */
+        var own = false
+    }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var host: Host? = null
@@ -165,6 +217,8 @@ object TvOutput {
     /** The playback service stops: the session ends where it is (ADR: the pass ends with it). */
     fun detach() {
         session?.let {
+            // A TV playing from its own sign-in carries on without this phone.
+            if (it.own) (it.player as? TvPlayer)?.leave(free = true)
             session = null
             _active.value = null
             finish(it)
@@ -256,12 +310,20 @@ object TvOutput {
             val id = "roku:${info.id}"
             synchronized(rokuById) { rokuById[id] = base }
             out.removeAll { it.kind == TvKind.DLNA && it.name == info.name }
-            out += TvDevice(id, info.name, TvKind.ROKU, "Roku · Encore's screen", video = true)
+            // Asked each time: what a tap will do depends on whether it is playing.
+            val playing = runCatching { Roku.playingEncore(base) }.getOrDefault(false)
+            out += TvDevice(id, info.name, TvKind.ROKU, "Roku · Encore's screen", video = true, playing = playing, ownTv = id in ownTvs(context))
         }
         return out
     }
 
+    private fun ownTvs(context: Context): Set<String> =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getStringSet(OWN_TVS, null).orEmpty()
+
     // --- Moving the music. ---
+
+    /** Music is playing here (or on the TV this phone is playing to). */
+    fun phonePlaying(): Boolean = host?.playing() == true
 
     /** Moves the music to [device]; [onFailure] gets a sentence to show. */
     fun playOn(device: TvDevice, onFailure: (String) -> Unit) {
@@ -311,6 +373,12 @@ object TvOutput {
                         relay.close()
                         return@launch fail("${device.name} can't be reached")
                     }
+                    // Nothing playing here and Encore playing there: control that.
+                    if (device.playing && !wasPlaying && takeControl(h, device, base, relay, onFailure)) return@launch
+                    if (!h.hasSong()) {
+                        relay.close()
+                        return@launch fail("Play something first, then choose a TV")
+                    }
                     val renderer = RokuRenderer(base, device.name, from = phoneName(h.context))
                     val player = TvPlayer(renderer, onLost = { lost(device.id) }, onRefused = { refused(device, onFailure) })
                     begin(device, player, relay, wasPlaying)
@@ -329,23 +397,78 @@ object TvOutput {
         }
     }
 
-    private fun begin(device: TvDevice, player: Player, relay: PhoneRelay, play: Boolean) {
+    /**
+     * "Control what the TV is playing" (ADR android-0010): the Roku is asked for its queue,
+     * which becomes this phone's, and this phone its remote. False when it has nothing to
+     * hand over, so the phone's music is to be sent to it as usual.
+     */
+    private suspend fun takeControl(
+        h: Host,
+        device: TvDevice,
+        base: java.net.URL,
+        relay: PhoneRelay,
+        onFailure: (String) -> Unit,
+    ): Boolean {
+        val answer = CompletableDeferred<TvState?>()
+        val from = phoneName(h.context)
+        relay.onControl = { command -> if (command.startsWith("state?")) answer.complete(parseTvState(command)) }
+        withContext(Dispatchers.IO) {
+            runCatching { Roku.attach(base, relay.controlUrl, from) }
+                .onFailure { answer.complete(null) }
+        }
+        val state = withTimeoutOrNull(ATTACH_MS) { answer.await() } ?: return false
+        val renderer = RokuRenderer(base, device.name, from)
+        val player = TvPlayer(
+            renderer,
+            onLost = { lost(device.id) },
+            onRefused = { refused(device, onFailure) },
+            adopting = TvPlayer.Adoption("${state.server}:${state.current}", state.positionMs, state.playing),
+        )
+        val taken = begin(device, player, relay, state.playing) { target -> h.takeOver(target, state) }
+        if (taken) {
+            setOwn(true)
+        } else {
+            // This phone's library doesn't have that song: the TV keeps it.
+            player.leave(free = true)
+            player.release()
+            relay.close()
+            _connecting.value = null
+            onFailure("${device.name} is playing something this phone's library doesn't have")
+        }
+        return true
+    }
+
+    /** Makes [player] the music's; [move] puts it in place (false: it couldn't). */
+    private fun begin(
+        device: TvDevice,
+        player: Player,
+        relay: PhoneRelay,
+        play: Boolean,
+        move: ((TvTarget) -> Boolean)? = null,
+    ): Boolean {
         val h = host
         if (h == null) {
             relay.close()
             if (device.kind != TvKind.CAST) player.release()
             _connecting.value = null
-            return
+            return false
         }
-        relay.onIdle = { scope.launch { if (session?.relay === relay) playHere(play = false) } }
+        relay.onIdle = { scope.launch { if (session?.relay === relay) playHere(play = false, leave = leaving()) } }
         relay.onControl = { command ->
             scope.launch {
                 if (session?.relay !== relay) return@launch
-                // "release": the TV is playing its own music now, so this session just ends.
-                if (command == "release") playHere(play = false) else host?.command(command)
+                when {
+                    // The TV is playing its own music now, so this session just ends.
+                    command == "release" -> playHere(play = false, leave = Leave.AS_IS)
+                    command == "own" || command == "relay" -> setOwn(command == "own")
+                    // The relay's answer is all the TV wanted to know.
+                    command == "finished" || command.startsWith("state?") -> Unit
+                    else -> host?.command(command)
+                }
             }
         }
-        h.move(RelayTarget(h, player, relay), play)
+        val target = RelayTarget(h, player, relay)
+        if (move == null) h.move(target, play) else if (!move(target)) return false
         val listener = object : Player.Listener {
             override fun onDeviceVolumeChanged(volume: Int, muted: Boolean) = showVolume(player)
             override fun onDeviceInfoChanged(deviceInfo: androidx.media3.common.DeviceInfo) = showVolume(player)
@@ -366,6 +489,26 @@ object TvOutput {
         _connecting.value = null
         showVolume(player)
         Log.i(TAG, "playing on a ${device.kind.name.lowercase()} TV")
+        return true
+    }
+
+    /** Where the TV says it gets the song from; remembered for Play on's line. */
+    private fun setOwn(own: Boolean) {
+        val s = session ?: return
+        s.own = own
+        _active.value = _active.value?.copy(own = own)
+        val context = host?.context ?: return
+        if (!own || s.device.id in ownTvs(context)) return
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putStringSet(OWN_TVS, ownTvs(context) + s.device.id).apply()
+    }
+
+    /** A TV playing from its own sign-in carries on when this phone gives up on it. */
+    private fun leaving(): Leave = if (session?.own == true) Leave.FREE else Leave.STOP
+
+    /** Opens the TV's Sleep mode (mock-up 51). */
+    fun tvSleep() {
+        (session?.player as? TvPlayer)?.sleep()
     }
 
     private fun showVolume(player: Player) {
@@ -379,6 +522,7 @@ object TvOutput {
             kind = s.device.kind,
             volume = ((player.deviceVolume - min).toFloat() / (max - min).coerceAtLeast(1)).coerceIn(0f, 1f),
             canSetVolume = player.isCommandAvailable(Player.COMMAND_SET_DEVICE_VOLUME_WITH_FLAGS),
+            own = s.own,
         )
     }
 
@@ -393,18 +537,20 @@ object TvOutput {
     }
 
     /** Brings the music back to this phone at the TV's position. [play] null: as it was. */
-    fun playHere(play: Boolean? = null) {
+    fun playHere(play: Boolean? = null, leave: Leave = Leave.STOP) {
         val s = session ?: return
         session = null
         _active.value = null
         s.player.removeListener(s.listener)
+        // Before the move, whose stop must not reach a TV that is to be left alone.
+        if (leave != Leave.STOP) (s.player as? TvPlayer)?.leave(free = leave == Leave.FREE)
         host?.move(null, play)
         finish(s)
     }
 
     /** The TV stopped answering (DLNA): the music comes back here, paused. */
     private fun lost(id: String) {
-        if (session?.device?.id == id) playHere(play = false)
+        if (session?.device?.id == id) playHere(play = false, leave = leaving())
     }
 
     /** The TV wouldn't take the first song: the music comes back here, paused, and says so. */
@@ -447,12 +593,14 @@ object TvOutput {
                     host.songDetails(entry.uid, entry.song.id),
                 )
             }
+            val origin = host.songOrigin(entry.song.id)
             val metadata = base.mediaMetadata.buildUpon()
                 .setExtras(
                     Bundle().apply {
                         putString(TvPlayer.EXTRA_COVER, relay.artUrl(n))
                         putString(TvPlayer.EXTRA_DETAILS, relay.detailsUrl(n))
                         putString(TvPlayer.EXTRA_CONTROL, relay.controlUrl)
+                        origin?.let { putString(TvPlayer.EXTRA_OWN, it) }
                     },
                 )
                 .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)

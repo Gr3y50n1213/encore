@@ -1,0 +1,174 @@
+{
+  "server": true,
+  "start": {},
+  "steps": [
+    {
+      "wait": 12000
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "wait": 5000
+    },
+    {
+      "input": {
+        "action": "attach",
+        "ctl": "{relay}/ctl",
+        "from": "Sam's phone"
+      }
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "input": {
+        "action": "info",
+        "info": "{relay}/info/own1"
+      }
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "shot": "01-controlled"
+    },
+    {
+      "input": {
+        "action": "pause"
+      }
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "shot": "02-paused-by-the-phone"
+    },
+    {
+      "input": {
+        "action": "play"
+      }
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "key": "Up"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Left"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Info"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "shot": "03-moving-a-song"
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Left"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Back"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Fwd"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "hold": "Fwd",
+      "ms": 1500
+    },
+    {
+      "wait": 600
+    },
+    {
+      "shot": "04-after-holding"
+    },
+    {
+      "input": {
+        "action": "sleep"
+      }
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "shot": "05-sleep-from-the-phone"
+    },
+    {
+      "input": {
+        "action": "stop"
+      }
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "shot": "06-given-back"
+    }
+  ],
+  "expect": [
+    "/p/ctl/state?server=fakeserver1&at=1",
+    "/p/ctl/own",
+    "/p/info/own1",
+    "/p/ctl/move/102/down",
+    "/p/ctl/remove/102",
+    "/p/ctl/next"
+  ],
+  "said": [
+    "[encore] a phone takes control"
+  ]
+}

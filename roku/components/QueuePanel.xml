@@ -15,7 +15,7 @@
             <Font role="font" uri="pkg:/fonts/Inter-ExtraBold.ttf" size="50" />
         </Label>
         <Group id="rows" translation="[1170,180]" />
-        <Label translation="[1170,990]" text="OK plays it · Back closes" color="0xC3BED6FF">
+        <Label translation="[1170,990]" text="OK plays it · * moves or removes it · Back closes" color="0xC3BED6FF">
             <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="22" />
         </Label>
     </children>

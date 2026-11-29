@@ -882,7 +882,11 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_song(
     ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_song_origins(
+    ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_songs(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_songs_from_server(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_stream_for(
     ): Int
@@ -893,6 +897,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_encore_core_checksum_method_encorecore_sync_now(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_sync_status(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_take_over_queue(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_trust_certificate(
     ): Int
@@ -1295,7 +1301,11 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_song(`ptr`: Long,`songId`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_song_origins(`ptr`: Long,`songIds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_songs(`ptr`: Long,`sort`: RustBuffer.ByValue,`offset`: Int,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_songs_from_server(`ptr`: Long,`serverId`: RustBuffer.ByValue,`itemIds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_stream_for(`ptr`: Long,`songId`: Long,`network`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1306,6 +1316,8 @@ internal object UniffiLib {
     external fun uniffi_encore_core_fn_method_encorecore_sync_now(`ptr`: Long,
     ): Long
     external fun uniffi_encore_core_fn_method_encorecore_sync_status(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_take_over_queue(`ptr`: Long,`serverId`: RustBuffer.ByValue,`itemIds`: RustBuffer.ByValue,`current`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_trust_certificate(`ptr`: Long,`address`: RustBuffer.ByValue,`sha256`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -1905,7 +1917,13 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_encore_core_checksum_method_encorecore_song() and 0xFFFF) != 50851) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_song_origins() and 0xFFFF) != 43286) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_songs() and 0xFFFF) != 61195) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_songs_from_server() and 0xFFFF) != 39465) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_stream_for() and 0xFFFF) != 19608) {
@@ -1921,6 +1939,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_sync_status() and 0xFFFF) != 29536) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_take_over_queue() and 0xFFFF) != 44785) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_trust_certificate() and 0xFFFF) != 49158) {
@@ -3541,7 +3562,19 @@ public interface EncoreCoreInterface {
     
     fun `song`(`songId`: kotlin.Long): Song
     
+    /**
+     * The Jellyfin server and item of each of these songs; a song from another kind
+     * of source is left out. For a TV that plays from its own sign-in (CORE-API 14).
+     */
+    fun `songOrigins`(`songIds`: List<kotlin.Long>): List<SongOrigin>
+    
     fun `songs`(`sort`: SongSort, `offset`: kotlin.UInt, `limit`: kotlin.UInt): List<Song>
+    
+    /**
+     * This library's songs for a server's items, in that order; unknown ones are left
+     * out. What a TV adds to the queue it names this way.
+     */
+    fun `songsFromServer`(`serverId`: kotlin.String, `itemIds`: List<kotlin.String>): List<Song>
     
     /**
      * Where to load a song from, for this network's quality setting.
@@ -3565,6 +3598,15 @@ public interface EncoreCoreInterface {
      * Where sync stands, for the sync status row.
      */
     fun `syncStatus`(): SyncStatus
+    
+    /**
+     * Take over what another player of the same server is playing: the queue becomes
+     * these items in this order, the one at `current` playing, those before it in
+     * History. Items this library doesn't have are left out; `NotFound` when the
+     * current one is among them. Whatever was open here is closed, and `undo_queue`
+     * brings the earlier queue back.
+     */
+    fun `takeOverQueue`(`serverId`: kotlin.String, `itemIds`: List<kotlin.String>, `current`: kotlin.UInt): QueueState
     
     /**
      * Trust this exact certificate for the server at `address` (after the user
@@ -5993,6 +6035,25 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
     
 
     
+    /**
+     * The Jellyfin server and item of each of these songs; a song from another kind
+     * of source is left out. For a TV that plays from its own sign-in (CORE-API 14).
+     */
+    @Throws(EncoreException::class)override fun `songOrigins`(`songIds`: List<kotlin.Long>): List<SongOrigin> {
+            return FfiConverterSequenceTypeSongOrigin.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_song_origins(
+        it,
+        
+        FfiConverterSequenceLong.lower(`songIds`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(EncoreException::class)override fun `songs`(`sort`: SongSort, `offset`: kotlin.UInt, `limit`: kotlin.UInt): List<Song> {
             return FfiConverterSequenceTypeSong.lift(
     callWithHandle {
@@ -6003,6 +6064,26 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
         FfiConverterTypeSongSort.lower(`sort`),
         FfiConverterUInt.lower(`offset`),
         FfiConverterUInt.lower(`limit`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * This library's songs for a server's items, in that order; unknown ones are left
+     * out. What a TV adds to the queue it names this way.
+     */
+    @Throws(EncoreException::class)override fun `songsFromServer`(`serverId`: kotlin.String, `itemIds`: List<kotlin.String>): List<Song> {
+            return FfiConverterSequenceTypeSong.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_songs_from_server(
+        it,
+        
+        FfiConverterString.lower(`serverId`),
+        FfiConverterSequenceString.lower(`itemIds`),_status)
 }
     }
     )
@@ -6103,6 +6184,30 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
     UniffiLib.uniffi_encore_core_fn_method_encorecore_sync_status(
         it,
         _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Take over what another player of the same server is playing: the queue becomes
+     * these items in this order, the one at `current` playing, those before it in
+     * History. Items this library doesn't have are left out; `NotFound` when the
+     * current one is among them. Whatever was open here is closed, and `undo_queue`
+     * brings the earlier queue back.
+     */
+    @Throws(EncoreException::class)override fun `takeOverQueue`(`serverId`: kotlin.String, `itemIds`: List<kotlin.String>, `current`: kotlin.UInt): QueueState {
+            return FfiConverterTypeQueueState.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_take_over_queue(
+        it,
+        
+        FfiConverterString.lower(`serverId`),
+        FfiConverterSequenceString.lower(`itemIds`),
+        FfiConverterUInt.lower(`current`),_status)
 }
     }
     )
@@ -12590,6 +12695,53 @@ public object FfiConverterTypeSongLyrics: FfiConverterRustBuffer<SongLyrics> {
 
 
 /**
+ * Where a song is on its Jellyfin server, so another player signed in there (the
+ * Roku app, ADR android-0010) can fetch it itself.
+ */
+data class SongOrigin (
+    var `songId`: kotlin.Long
+    , 
+    var `serverId`: kotlin.String
+    , 
+    var `itemId`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSongOrigin: FfiConverterRustBuffer<SongOrigin> {
+    override fun read(buf: ByteBuffer): SongOrigin {
+        return SongOrigin(
+            FfiConverterLong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SongOrigin) = (
+            FfiConverterLong.allocationSize(value.`songId`) +
+            FfiConverterString.allocationSize(value.`serverId`) +
+            FfiConverterString.allocationSize(value.`itemId`)
+    )
+
+    override fun write(value: SongOrigin, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`songId`, buf)
+            FfiConverterString.write(value.`serverId`, buf)
+            FfiConverterString.write(value.`itemId`, buf)
+    }
+}
+
+
+
+/**
  * What one `run_sound_analysis` did.
  */
 data class SoundRun (
@@ -18271,6 +18423,34 @@ public object FfiConverterSequenceTypeSong: FfiConverterRustBuffer<List<Song>> {
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeSong.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeSongOrigin: FfiConverterRustBuffer<List<SongOrigin>> {
+    override fun read(buf: ByteBuffer): List<SongOrigin> {
+        val len = buf.getInt()
+        return List<SongOrigin>(len) {
+            FfiConverterTypeSongOrigin.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<SongOrigin>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeSongOrigin.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<SongOrigin>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeSongOrigin.write(it, buf)
         }
     }
 }

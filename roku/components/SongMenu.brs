@@ -26,28 +26,49 @@ sub onItem()
     item = m.top.item
     m.top.FindNode("title").text = item.title
     m.top.FindNode("by").text = item.subtitle
-    favourite = "Add to favourites"
-    if item.favourite = true then favourite = "Remove from favourites"
+    heart = "Add to favourites"
+    if item.favourite = true then heart = "Remove from favourites"
     if item.kind = "song" then
-        m.choices = [["playnext", "Play next"], ["queue", "Add to queue"], ["favourite", favourite]]
+        m.choices = [["playnext", "Play next"], ["queue", "Add to queue"], ["playlist", "Add to playlist"], ["favourite", heart]]
         if item.albumId <> "" then m.choices.Push(["album", "Go to album"])
+        if Field(item, "artistId") <> "" then m.choices.Push(["artistpage", "Go to artist"])
         m.choices.Push(["mix", "Play similar songs"])
     else if item.kind = "artist" then
-        m.choices = [["artist", "Open"], ["mix", "Play similar songs"], ["favourite", favourite]]
+        m.choices = [["artist", "Open"], ["mix", "Play similar songs"], ["favourite", heart]]
     else
-        m.choices = [["play", "Play"], ["shuffle", "Shuffle"], ["playnext", "Play next"], ["queue", "Add to queue"], ["favourite", favourite]]
+        m.choices = [["play", "Play"], ["shuffle", "Shuffle"], ["playnext", "Play next"], ["queue", "Add to queue"]]
+        if item.kind = "album" then m.choices.Push(["playlist", "Add to playlist"])
+        m.choices.Push(["favourite", heart])
+        if Field(item, "artistId") <> "" then m.choices.Push(["artistpage", "Go to artist"])
     end if
     m.cursor = 0
     Draw()
 end sub
 
+' "Add to playlist": the same menu lists them.
+sub onPlaylistsGiven()
+    lists = m.top.playlists
+    if lists = invalid or lists.Count() = 0 then return
+    m.top.FindNode("by").text = "Add to playlist"
+    m.choices = []
+    for each list in lists
+        m.choices.Push(["addto/" + list.id, list.title])
+    end for
+    m.cursor = 0
+    Draw()
+end sub
+
 sub Draw()
+    ' A long list of playlists moves under the cursor.
+    first = m.cursor - m.pool.Count() + 1
+    if first < 0 then first = 0
     for i = 0 to m.pool.Count() - 1
         row = m.pool[i]
-        row.group.visible = i < m.choices.Count()
+        n = first + i
+        row.group.visible = n < m.choices.Count()
         if row.group.visible then
-            row.label.text = m.choices[i][1]
-            if i = m.cursor then row.ground.blendColor = "0x463B78FF" else row.ground.blendColor = "0xECE9F516"
+            row.label.text = m.choices[n][1]
+            if n = m.cursor then row.ground.blendColor = "0x463B78FF" else row.ground.blendColor = "0xECE9F516"
         end if
     end for
 end sub

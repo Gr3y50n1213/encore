@@ -114,6 +114,7 @@ sub onSession(event as Object)
     Keep("token", result.data.AccessToken)
     Keep("user", result.data.User.Id)
     Keep("username", result.data.User.Name)
+    Keep("serverid", Field(result.data, "ServerId"))
     m.top.action = "signedin"
 end sub
 

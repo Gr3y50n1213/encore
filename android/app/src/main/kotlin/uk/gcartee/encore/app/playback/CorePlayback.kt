@@ -209,6 +209,25 @@ class CorePlayback(
         publish(current)
     }
 
+    /**
+     * "Control what the TV is playing" (ADR android-0010): [take] makes the TV's queue this
+     * phone's, then the music "moves" to the TV, which is playing it already. Only while
+     * nothing plays here. False when [take] fails; nothing has changed then.
+     */
+    fun takeOver(target: TvTarget, play: Boolean, take: () -> Unit): Boolean {
+        // The core closes whatever was open here: no more reports about it from here.
+        val open = startedUid
+        startedUid = null
+        val taken = runCatching(take).onFailure { Log.i(TAG, "the TV's queue can't be taken over: ${it.javaClass.simpleName}") }
+        if (taken.isFailure) {
+            startedUid = open
+            return false
+        }
+        clock.reset()
+        moveTo(target, play)
+        return true
+    }
+
     /** A TV has the music (Now Playing's band; the volume keys move the TV's volume). */
     val onTv: Boolean get() = output != null
 

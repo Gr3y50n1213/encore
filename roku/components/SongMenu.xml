@@ -1,12 +1,15 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!-- The * button's menu for a song, album, artist or playlist (mock-up 51). `action`:
-     what was chosen (playnext, queue, play, shuffle, favourite, album, artist, mix) or
+     what was chosen (playnext, queue, play, shuffle, favourite, album, artist, artistpage, mix, playlist) or
      "close". -->
 <component name="SongMenu" extends="Group">
     <interface>
         <field id="item" type="assocarray" onChange="onItem" />
         <field id="action" type="string" alwaysNotify="true" />
+        <!-- "Add to playlist": the playlists to choose from; `action` becomes "addto/<id>". -->
+        <field id="playlists" type="array" onChange="onPlaylistsGiven" alwaysNotify="true" />
     </interface>
+    <script type="text/brightscript" uri="pkg:/components/Server.brs" />
     <script type="text/brightscript" uri="pkg:/components/SongMenu.brs" />
     <children>
         <Rectangle width="1920" height="1080" color="0x06050A8C" />

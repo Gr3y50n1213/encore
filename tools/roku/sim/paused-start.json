@@ -1,0 +1,49 @@
+{
+  "server": true,
+  "start": {},
+  "steps": [
+    {
+      "wait": 12000
+    },
+    {
+      "input": {
+        "url": "{relay}/song/0",
+        "title": "Paper Lanterns",
+        "artist": "June Avenue",
+        "album": "Low Tide",
+        "art": "{relay}/art/0",
+        "info": "{relay}/info/own0",
+        "ctl": "{relay}/ctl",
+        "ms": "30000",
+        "own": "fakeserver1:s0x0",
+        "from": "Sam's phone",
+        "pos": "8500",
+        "paused": "1"
+      }
+    },
+    {
+      "wait": 4000
+    },
+    {
+      "shot": "01-ready-paused"
+    },
+    {
+      "input": {
+        "action": "play"
+      }
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "wait": 2000
+    },
+    {
+      "shot": "02-playing-from-there"
+    }
+  ],
+  "expect": [
+    "/p/ctl/own",
+    "/Audio/s0x0/universal"
+  ]
+}

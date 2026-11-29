@@ -2,17 +2,19 @@
 ' Local.brs; what a phone sends comes in through `command`.
 
 sub init()
-    for each id in ["backdrop", "waiting", "waitingNote", "setup", "home", "library", "search", "settings", "collection", "nowPlaying", "rail", "queue", "menu", "sleep", "player", "beat", "report", "idle"]
+    for each id in ["backdrop", "waiting", "waitingNote", "setup", "home", "library", "search", "settings", "collection", "nowPlaying", "rail", "queue", "menu", "sleep", "player", "beat", "report", "idle", "wait", "hold", "toast", "toastText", "toastTime"]
         m[id + "Node"] = m.top.FindNode(id)
     end for
     m.from = "your phone"
-    m.control = ""
     m.info = invalid
     m.length = 0.0
     m.songNumber = 0
     m.page = ""
     m.back = []
     m.hasSong = false
+    ' A song made ready but not started yet, and where it will start.
+    m.ready = false
+    m.startAt = 0.0
     ' The player reports about once a second; between reports the time runs on by itself,
     ' so the lyrics change on time.
     m.reported = 0.0
@@ -21,6 +23,13 @@ sub init()
     m.top.backgroundURI = ""
     m.top.backgroundColor = "0x14111CFF"
     StartLocal()
+    StartPhone()
+    m.held = ""
+    m.moved = false
+    m.target = 0.0
+    m.beforeMenu = invalid
+    m.holdNode.ObserveField("fire", "onHold")
+    m.toastTimeNode.ObserveField("fire", "onToastTime")
     m.playerNode.ObserveField("state", "onState")
     m.playerNode.ObserveField("position", "onPosition")
     m.playerNode.ObserveField("duration", "onDuration")
@@ -93,6 +102,7 @@ end sub
 sub onOpening()
     if m.page <> "" then return
     if SignedIn() then
+        LearnServer()
         Open("home")
         if Saved("opens", "home") = "playing" then ResumeQueue()
     else if Saved("phoneonly") = "yes" then
@@ -118,6 +128,7 @@ sub onSetupAction()
     a = m.setupNode.action
     if a = "signedin" then
         Forget(["phoneonly"])
+        LearnServer()
         m.homeNode.stale = true
         m.libraryNode.stale = true
         Open("home")
@@ -223,6 +234,8 @@ end sub
 
 sub OpenMenu(item as Object)
     if item = invalid or not SignedIn() then return
+    ' Closing the menu puts the remote back exactly where it was.
+    m.beforeMenu = Focused()
     m.menuNode.item = item
     m.menuNode.visible = true
     m.menuNode.SetFocus(true)
@@ -231,9 +244,48 @@ end sub
 sub onMenuAction()
     a = m.menuNode.action
     item = m.menuNode.item
+    if a = "playlist" then
+        ChoosePlaylist()
+        return
+    end if
     m.menuNode.visible = false
-    FocusPage()
+    BackFromMenu()
     if a <> "close" then FromMenu(a, item)
+end sub
+
+' The node that has the remote.
+function Focused() as Object
+    node = m.top
+    while true
+        inner = node.focusedChild
+        if inner = invalid then exit while
+        if inner.IsSameNode(node) then exit while
+        node = inner
+    end while
+    return node
+end function
+
+sub BackFromMenu()
+    before = m.beforeMenu
+    m.beforeMenu = invalid
+    if before <> invalid and not m.sleepNode.visible then
+        if not before.IsSameNode(m.top) then
+            before.SetFocus(true)
+            return
+        end if
+    end if
+    FocusPage()
+end sub
+
+sub Toast(what as String)
+    m.toastTextNode.text = what
+    m.toastNode.visible = true
+    m.toastTimeNode.control = "stop"
+    m.toastTimeNode.control = "start"
+end sub
+
+sub onToastTime()
+    m.toastNode.visible = false
 end sub
 
 sub CloseOverlays()
@@ -248,22 +300,27 @@ sub onCommand()
     if c = invalid then return
     if c.DoesExist("from") then m.from = c.from
     if Words(c, "url") <> "" then
-        StopReporting()
-        m.local = false
-        m.control = Words(c, "ctl")
-        PlaySong(c)
-        if m.page <> "playing" then Go("playing")
-        AskForInfo(Words(c, "info"))
+        FromPhone(c)
+        return
+    end if
+    action = Words(c, "action")
+    if action = "attach" then
+        Attach(c)
         return
     end if
     ' The TV is playing its own music: what the phone says is about a song that's gone.
     if m.local then return
-    action = Words(c, "action")
     if action = "play" then
-        m.playerNode.control = "resume"
+        s = m.playerNode.state
+        if s = "paused" then
+            m.playerNode.control = "resume"
+        else if s <> "playing" and s <> "buffering" and m.hasSong then
+            Start()
+        end if
     else if action = "pause" then
         m.playerNode.control = "pause"
     else if action = "stop" then
+        EndPhone()
         m.playerNode.control = "stop"
         m.hasSong = false
         ShowWaiting("The music went back to " + m.from)
@@ -272,6 +329,12 @@ sub onCommand()
     else if action = "info" then
         ' The queue or the lyrics changed on the phone.
         AskForInfo(Words(c, "info"))
+    else if action = "free" then
+        ' The phone is leaving; the music stays here.
+        TakeOver()
+    else if action = "sleep" and m.hasSong then
+        if m.page <> "playing" then Go("playing")
+        OpenSleep()
     end if
 end sub
 
@@ -298,14 +361,29 @@ sub PlaySong(c as Object)
     ' A length the sender knows, used until the player reports its own.
     m.length = 0.0
     if c.DoesExist("ms") then m.length = Val(c.ms) / 1000
+    from = 0.0
+    if c.DoesExist("pos") then from = Val(c.pos) / 1000
+    m.ready = Words(c, "paused") = "1"
+    if m.ready then m.playerNode.control = "stop"
     m.playerNode.content = content
-    m.playerNode.control = "play"
-    ShowTime(0.0)
-    if c.DoesExist("pos") then
-        ms = Val(c.pos)
-        if ms > 0 then Seek(ms / 1000)
+    m.startAt = from
+    if m.ready then
+        m.reported = from
+    else
+        m.playerNode.control = "play"
     end if
+    ShowTime(m.reported)
+    if from > 0 and not m.ready then Seek(from)
     m.nowPlayingNode.note = ""
+end sub
+
+' Starts the song loaded: where it was made ready, or from the beginning.
+sub Start()
+    m.playerNode.control = "play"
+    if m.ready then
+        m.ready = false
+        if m.startAt > 0 then Seek(m.startAt)
+    end if
 end sub
 
 ' The song's lyrics and the queue, from the phone's relay, if the phone offers them.
@@ -325,7 +403,7 @@ sub onInfo(event as Object)
     result = event.GetData()
     ' An answer about a song that has gone by is dropped.
     if task = invalid then return
-    if task.songNumber <> m.songNumber then return
+    if m.local or task.songNumber <> m.songNumber then return
     details = invalid
     if result <> invalid then
         if result.ok then details = result.data
@@ -336,6 +414,7 @@ sub onInfo(event as Object)
     end if
     m.info = details
     ShareInfo()
+    Shadow()
 end sub
 
 sub ShareInfo()
@@ -346,22 +425,13 @@ sub ShareInfo()
     m.sleepNode.info = info
 end sub
 
-' What the screen's buttons ask for: next, previous, jump/<n>. The TV does it itself, or
-' tells the phone.
-sub Command(what as String)
-    if m.local then
-        LocalCommand(what)
-        return
-    end if
-    if m.control = "" then return
-    task = CreateObject("roSGNode", "Fetch")
-    task.url = m.control + "/" + what
-    m.controlTask = task
-    task.control = "RUN"
-end sub
-
 sub Seek(seconds as Float)
-    m.playerNode.seek = seconds
+    ' Not started yet: it will start from here.
+    if m.ready then
+        m.startAt = seconds
+    else
+        m.playerNode.seek = seconds
+    end if
     m.reported = seconds
     m.since.Mark()
     ShowTime(seconds)
@@ -381,11 +451,16 @@ sub onState()
     Backdrop()
     print "[encore] player "; s
     if s = "error" then
+        if BackToRelay() then return
         m.nowPlayingNode.note = "This song couldn't play on the TV"
     else if playing then
         m.nowPlayingNode.note = ""
     end if
-    if m.local then LocalState(s)
+    if m.local then
+        LocalState(s)
+    else if s = "finished" then
+        PhoneSongEnded()
+    end if
 end sub
 
 sub onPosition()
@@ -406,6 +481,8 @@ sub onBeat()
 end sub
 
 sub ShowTime(seconds as Float)
+    ' While rewind or fast forward is held, the bar shows where it will land.
+    if m.moved then seconds = m.target
     length = m.playerNode.duration
     if length <= 0 then length = m.length
     m.nowPlayingNode.duration = length
@@ -419,7 +496,7 @@ sub Toggle()
     else if m.playerNode.state = "paused" then
         m.playerNode.control = "resume"
     else if m.hasSong then
-        m.playerNode.control = "play"
+        Start()
     end if
 end sub
 
@@ -445,6 +522,8 @@ end sub
 sub onQueueAction()
     a = m.queueNode.action
     if a <> "close" then Command(a)
+    ' Moving and removing leave the queue open.
+    if Left(a, 5) = "move/" or Left(a, 7) = "remove/" then return
     m.queueNode.visible = false
     FocusPage()
 end sub
@@ -495,6 +574,11 @@ end sub
 ' The remote's own keys, wherever the screen's focus is. Back goes up a page, and leaves
 ' the channel from Home.
 function onKeyEvent(key as String, press as Boolean) as Boolean
+    if key = "rewind" or key = "fastforward" then
+        if not m.hasSong then return false
+        if press then Held(key) else LetGo(key)
+        return true
+    end if
     if not press then return false
     if key = "back" then return GoBack()
     if key = "OK" and m.page = "waiting" then
@@ -506,10 +590,6 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         Toggle()
     else if key = "replay" then
         Seek(0)
-    else if key = "rewind" then
-        if m.local or m.control <> "" then Command("previous") else Seek(0)
-    else if key = "fastforward" then
-        Command("next")
     else if key = "options" and m.page = "playing" and m.local then
         OpenMenu(CurrentSong())
     else
@@ -517,3 +597,46 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     end if
     return true
 end function
+
+' Rewind and fast forward: a press goes to the previous or next song, holding moves
+' within this one.
+sub Held(key as String)
+    m.held = key
+    m.moved = false
+    m.holdNode.control = "stop"
+    m.holdNode.duration = 0.45
+    m.holdNode.control = "start"
+end sub
+
+sub onHold()
+    if m.held = "" then return
+    if not m.moved then
+        m.moved = true
+        m.target = m.reported
+        m.holdNode.control = "stop"
+        m.holdNode.duration = 0.2
+        m.holdNode.control = "start"
+    end if
+    stride = 5.0
+    if m.held = "rewind" then stride = -5.0
+    length = m.playerNode.duration
+    if length <= 0 then length = m.length
+    m.target = m.target + stride
+    if length > 1 and m.target > length - 1 then m.target = length - 1
+    if m.target < 0 then m.target = 0
+    ShowTime(m.target)
+end sub
+
+sub LetGo(key as String)
+    if m.held <> key then return
+    m.held = ""
+    m.holdNode.control = "stop"
+    if m.moved then
+        m.moved = false
+        Seek(m.target)
+    else if key = "fastforward" then
+        if m.local or m.control <> "" then Command("next")
+    else
+        if m.local or m.control <> "" then Command("previous") else Seek(0)
+    end if
+end sub

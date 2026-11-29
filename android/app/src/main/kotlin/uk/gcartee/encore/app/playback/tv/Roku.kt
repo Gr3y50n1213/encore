@@ -61,6 +61,17 @@ object Roku {
     fun channelOpen(base: URL): Boolean =
         Regex("<app id=\"$CHANNEL\"").containsMatchIn(get(URL(base, "query/active-app")))
 
+    /** The Encore channel is on screen with a song playing or paused. */
+    fun playingEncore(base: URL): Boolean {
+        if (!channelOpen(base)) return false
+        val state = mediaPlayer(base).first
+        return state == RendererState.PLAYING || state == RendererState.PAUSED
+    }
+
+    /** Asks the channel to hand this phone what it is playing; it answers at [controlUrl]. */
+    fun attach(base: URL, controlUrl: String, from: String) =
+        input(base, mapOf("action" to "attach", "ctl" to controlUrl, "from" to from))
+
     fun launch(base: URL, params: Map<String, String>) = post(URL(base, "launch/$CHANNEL?${query(params)}"))
 
     fun input(base: URL, params: Map<String, String>) = post(URL(base, "input?${query(params)}"))
@@ -175,6 +186,9 @@ class RokuRenderer(
             if (meta.durationMs > 0) put("ms", meta.durationMs.toString())
             meta.detailsUrl?.let { put("info", it) }
             meta.controlUrl?.let { put("ctl", it) }
+            meta.own?.let { put("own", it) }
+            if (meta.positionMs > 0) put("pos", meta.positionMs.toString())
+            if (meta.paused) put("paused", "1")
         }
         // A new song goes to the open channel as input; the first one (or after the
         // listener left the channel) starts it.
@@ -185,8 +199,22 @@ class RokuRenderer(
         }
         lastUri = url
         ownDurationMs = meta.durationMs
-        own(RendererState.PLAYING, 0L)
+        own(if (meta.paused) RendererState.PAUSED else RendererState.PLAYING, meta.positionMs)
     }
+
+    override val startsWhereTold: Boolean = true
+
+    override fun adopt(url: String, meta: TvMeta) {
+        lastUri = url
+        ownDurationMs = meta.durationMs
+        own(if (meta.paused) RendererState.PAUSED else RendererState.PLAYING, meta.positionMs)
+        // The queue and the lyrics are this phone's from now on.
+        meta.detailsUrl?.let(::refresh)
+    }
+
+    override fun free() = Roku.input(base, mapOf("action" to "free"))
+
+    override fun sleep() = Roku.input(base, mapOf("action" to "sleep"))
 
     override fun refresh(detailsUrl: String) {
         if (lastUri != null) Roku.input(base, mapOf("action" to "info", "info" to detailsUrl))

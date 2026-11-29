@@ -6,6 +6,9 @@
 //
 // A scenario is { "start": {launch parameters}, "steps": [ ... ] }. Steps:
 //   { "wait": ms } · { "key": "Play" } · { "input": {parameters} } · { "shot": "name" }
+//   { "hold": "Fwd", "ms": 1500 } · { "phone": "gone" } (the phone stops answering)
+// "/info/own<n>" is a song's details as a phone with the same music server sends them.
+// "never" lists pieces of requests that must not have been made.
 // "{relay}" in a parameter becomes the stand-in relay's address. With "server": true the
 // stand-in music server runs on 127.0.0.1:18096, where the simulator build "finds" it.
 // "expect" lists pieces of requests that must have been made, "said" pieces of the
@@ -29,8 +32,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // --- The stand-in relay: /p/song/<n>, /p/art/<n>, /p/info/<n>, /p/ctl/<command>. ---
 const requests = [];
 const audio = wav(30);
+let gone = false;
 const relay = createServer((req, res) => {
   requests.push(`${req.method} ${req.url}`);
+  if (gone) return req.socket.destroy();
   const [, pass, kind, arg] = req.url.split("?")[0].split("/");
   const n = Number(arg ?? 0);
   if (pass !== "p") return res.writeHead(404).end();
@@ -38,8 +43,9 @@ const relay = createServer((req, res) => {
     const body = cover(n);
     return res.writeHead(200, { "Content-Type": "image/png", "Content-Length": body.length }).end(body);
   }
-  if (kind === "info" && songs[n]) {
-    const body = Buffer.from(JSON.stringify(songs[n].info));
+  const own = kind === "info" ? /^own(\d)$/.exec(arg ?? "") : null;
+  if (kind === "info" && (own || songs[n])) {
+    const body = Buffer.from(JSON.stringify(own ? ownInfo(Number(own[1])) : songs[n].info));
     return res.writeHead(200, { "Content-Type": "application/json", "Content-Length": body.length }).end(body);
   }
   if (kind === "song" && songs[n]) {
@@ -54,6 +60,14 @@ const relay = createServer((req, res) => {
   if (kind === "ctl") return res.writeHead(204).end();
   return res.writeHead(404).end();
 });
+/** Song `n`'s details with the server's numbers: the queue from it on (queue number 100 + n first). */
+function ownInfo(n) {
+  const queue = Array.from({ length: 5 }, (_, i) => {
+    const s = songs[(n + i) % songs.length];
+    return { id: String(100 + n + i), title: s.title, artist: s.artist, ms: 30_000, item: `s0x${n + i}` };
+  });
+  return { ...songs[n % songs.length].info, server: "fakeserver1", index: 0, next: queue[1], queue };
+}
 await new Promise((r) => relay.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${relay.address().port}/p`;
 const server = scenario.server ? await startServer(18096, requests) : null;
@@ -119,6 +133,11 @@ for (const step of scenario.steps ?? []) {
   if (exited || crashed) break;
   if (step.wait) await sleep(step.wait);
   else if (step.key) await ecp(`keypress/${step.key}`);
+  else if (step.hold) {
+    await ecp(`keydown/${step.hold}`);
+    await sleep(step.ms);
+    await ecp(`keyup/${step.hold}`);
+  } else if (step.phone) gone = step.phone === "gone";
   else if (step.input) await ecp(`input?${new URLSearchParams(fill(step.input))}`);
   else if (step.shot) await shot(step.shot);
 }
@@ -150,6 +169,11 @@ for (const wanted of scenario.said ?? [])
 for (const wanted of scenario.expect ?? [])
   if (!requests.some((r) => r.includes(wanted))) {
     console.log(`MISSING: no request with "${wanted}"`);
+    process.exitCode = 1;
+  }
+for (const unwanted of scenario.never ?? [])
+  if (requests.some((r) => r.includes(unwanted))) {
+    console.log(`UNWANTED: a request with "${unwanted}"`);
     process.exitCode = 1;
   }
 if (requests.some((r) => r.startsWith("BAD HEADER"))) process.exitCode = 1;

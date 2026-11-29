@@ -15,6 +15,11 @@ data class TvMeta(
     val detailsUrl: String? = null,
     /** Where the TV's remote sends next, previous and a queue choice (`/<pass>/ctl`). */
     val controlUrl: String? = null,
+    /** "<server>:<item>" of a Jellyfin song, which a TV signed in there plays itself. */
+    val own: String? = null,
+    /** Where to start, and whether to wait there ([Renderer.startsWhereTold]). */
+    val positionMs: Long = 0,
+    val paused: Boolean = false,
 )
 
 /** What the TV says it is doing. */
@@ -43,6 +48,21 @@ interface Renderer {
 
     @Throws(IOException::class)
     fun setUri(url: String, meta: TvMeta)
+
+    /** [setUri] itself starts at [TvMeta.positionMs], paused if [TvMeta.paused]. */
+    val startsWhereTold: Boolean get() = false
+
+    /** The TV is playing this song already (this phone has just taken control of it). */
+    @Throws(IOException::class)
+    fun adopt(url: String, meta: TvMeta) {}
+
+    /** This phone is leaving, and the TV is to carry on by itself. */
+    @Throws(IOException::class)
+    fun free() {}
+
+    /** Show the TV's Sleep mode. */
+    @Throws(IOException::class)
+    fun sleep() {}
 
     /** The queue changed: a TV that shows it asks again at [detailsUrl]. */
     @Throws(IOException::class)

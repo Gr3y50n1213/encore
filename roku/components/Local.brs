@@ -6,7 +6,30 @@ sub StartLocal()
     m.songs = []
     m.at = 0
     m.reporting = ""
+    m.named = 0
+    m.lines = []
 end sub
+
+' The songs as entries of the TV's queue: each with a name of its own (`key`).
+function Entries(songs as Object) as Object
+    list = []
+    for each song in songs
+        if song.kind = "song" then
+            entry = Copied(song)
+            m.named = m.named + 1
+            entry.key = "t" + m.named.ToStr()
+            list.Push(entry)
+        end if
+    end for
+    return list
+end function
+
+function PlaceOf(key as String) as Integer
+    for i = 0 to m.songs.Count() - 1
+        if m.songs[i].key = key then return i
+    end for
+    return -1
+end function
 
 function CurrentSong() as Object
     if m.at < 0 or m.at >= m.songs.Count() then return invalid
@@ -14,19 +37,11 @@ function CurrentSong() as Object
 end function
 
 sub PlayList(songs as Object, from as Integer)
-    list = []
-    for each song in songs
-        if song.kind = "song" then list.Push(song)
-    end for
+    list = Entries(songs)
     if list.Count() = 0 then return
     ' A phone that was playing here takes its music back, paused.
-    if not m.local and m.control <> "" then
-        task = CreateObject("roSGNode", "Fetch")
-        task.url = m.control + "/release"
-        m.controlTask = task
-        task.control = "RUN"
-    end if
-    m.control = ""
+    if not m.local then Tell("release")
+    EndPhone()
     m.local = true
     m.songs = list
     m.at = from
@@ -51,7 +66,7 @@ sub LocalInfo()
     queue = []
     for i = 0 to m.songs.Count() - 1
         song = m.songs[i]
-        queue.Push({ id: i.ToStr(), title: song.title, artist: song.artist, ms: song.ms })
+        queue.Push({ id: song.key, title: song.title, artist: song.artist, ms: song.ms })
     end for
     following = invalid
     if m.at + 1 < m.songs.Count() then following = queue[m.at + 1]
@@ -88,11 +103,28 @@ sub LocalCommand(what as String)
             m.at = m.at - 1
             PlayCurrent()
         end if
-    else if Left(what, 5) = "jump/" then
-        n = Int(Val(Mid(what, 6)))
-        if n >= 0 and n < m.songs.Count() then
+    else
+        parts = what.Split("/")
+        if parts.Count() < 2 then return
+        n = PlaceOf(parts[1])
+        if n < 0 then return
+        if parts[0] = "jump" then
             m.at = n
             PlayCurrent()
+        else if parts[0] = "remove" and n > m.at then
+            m.songs.Delete(n)
+            LocalInfo()
+            Remember()
+        else if parts[0] = "move" and parts.Count() = 3 and n > m.at then
+            other = n + 1
+            if parts[2] = "up" then other = n - 1
+            if other > m.at and other < m.songs.Count() then
+                kept = m.songs[n]
+                m.songs[n] = m.songs[other]
+                m.songs[other] = kept
+                LocalInfo()
+                Remember()
+            end if
         end if
     end if
 end sub
@@ -264,6 +296,10 @@ sub FromMenu(what as String, item as Object)
         Show({ kind: "album", id: item.albumId, title: item.album, subtitle: item.artist, art: item.art, favourite: false })
     else if what = "artist" then
         Show(item)
+    else if what = "artistpage" then
+        Show({ kind: "artist", id: item.artistId, title: item.artistName, subtitle: "Artist", art: CoverUrl(item.artistId, 400), favourite: false })
+    else if Left(what, 6) = "addto/" then
+        AddToPlaylist(item, Mid(what, 7))
     else if what = "mix" then
         Ask("/Items/" + item.id + "/InstantMix?" + Me() + "&Limit=50", "onSongsFor", "play")
     else if item.kind = "song" then
@@ -275,6 +311,46 @@ sub FromMenu(what as String, item as Object)
     end if
 end sub
 
+' The * menu's "Add to playlist": the playlists, then the one chosen.
+sub ChoosePlaylist()
+    Ask("/Items?" + Me() + "&Recursive=true&IncludeItemTypes=Playlist&SortBy=SortName&Limit=100", "onPlaylists")
+end sub
+
+sub onPlaylists(event as Object)
+    if not m.menuNode.visible then return
+    lists = TilesIn(event.GetData().data)
+    if lists.Count() = 0 then
+        m.menuNode.visible = false
+        BackFromMenu()
+        Toast("There are no playlists to add to")
+        return
+    end if
+    m.playlistNames = {}
+    for each list in lists
+        m.playlistNames[list.id] = list.title
+    end for
+    m.menuNode.playlists = lists
+end sub
+
+sub AddToPlaylist(item as Object, listId as String)
+    name = "the playlist"
+    if m.playlistNames <> invalid then
+        if m.playlistNames.DoesExist(listId) then name = m.playlistNames[listId]
+    end if
+    Ask("/Playlists/" + listId + "/Items?" + Me() + "&ids=" + item.id, "onAdded", name, "POST")
+end sub
+
+sub onAdded(event as Object)
+    result = event.GetData()
+    if result.ok then
+        Toast("Added to " + result.tag)
+        m.homeNode.stale = true
+        m.libraryNode.stale = true
+    else
+        Toast("The server didn't add it to " + result.tag)
+    end if
+end sub
+
 sub onSongsFor(event as Object)
     result = event.GetData()
     songs = TilesIn(result.data)
@@ -283,19 +359,35 @@ end sub
 
 ' "play", "shuffle", "playnext" or "queue" these songs.
 sub AddSongs(songs as Object, how as String)
-    if how = "play" or how = "shuffle" or not m.local or not m.hasSong then
+    if how = "play" or how = "shuffle" or not m.hasSong then
         if how = "shuffle" then songs = Shuffled(songs)
         PlayList(songs, 0)
         Go("playing")
         return
     end if
+    if not m.local and m.control <> "" then
+        ' The queue is the phone's: it adds them (the TV does if the phone has gone).
+        m.adding = { songs: songs, how: how }
+        ids = []
+        for each song in songs
+            if song.kind = "song" and ids.Count() < 100 then ids.Push(song.id)
+        end for
+        where = "end"
+        if how = "playnext" then where = "next"
+        if ids.Count() > 0 then
+            Command("add?server=" + Saved("serverid") + "&where=" + where + "&ids=" + ids.Join(","))
+            Toast("Added to the queue")
+        end if
+        return
+    end if
+    added = Entries(songs)
     at = m.songs.Count()
     if how = "playnext" then at = m.at + 1
     list = []
     for i = 0 to m.songs.Count()
         if i = at then
-            for each song in songs
-                if song.kind = "song" then list.Push(song)
+            for each song in added
+                list.Push(song)
             end for
         end if
         if i < m.songs.Count() then list.Push(m.songs[i])
@@ -303,6 +395,7 @@ sub AddSongs(songs as Object, how as String)
     m.songs = list
     LocalInfo()
     Remember()
+    Toast("Added to the queue")
 end sub
 
 sub SignOut()
@@ -315,7 +408,20 @@ sub onSignedOut(event as Object)
     m.hasSong = false
     m.local = false
     m.songs = []
-    Forget(["token", "user", "username", "queue", "queueat"])
+    EndPhone()
+    Forget(["token", "user", "username", "serverid", "queue", "queueat"])
     m.back = []
     Open("setup")
+end sub
+
+' The server's own number: a phone's songs are played from here only when they are on it.
+sub LearnServer()
+    if Saved("serverid") = "" then Ask("/System/Info/Public", "onServerInfo")
+end sub
+
+sub onServerInfo(event as Object)
+    result = event.GetData()
+    if not result.ok or result.data = invalid then return
+    id = Field(result.data, "Id")
+    if id <> "" and SignedIn() then Keep("serverid", id)
 end sub

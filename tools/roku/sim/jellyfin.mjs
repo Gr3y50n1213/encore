@@ -28,12 +28,14 @@ const words = [
 
 const albums = albumNames.map(([name, a], i) => ({
   Id: `al${i}`, Name: name, Type: "MusicAlbum", AlbumArtist: artists[a][0], ProductionYear: 2016 + (i % 9),
+  AlbumArtists: [{ Id: `ar${a}`, Name: artists[a][0] }],
   UserData: { IsFavorite: i % 4 === 0 }, artist: a,
 }));
 const songs = albums.flatMap((album, i) =>
   Array.from({ length: 9 }, (_, n) => ({
     Id: `s${i}x${n}`, Name: songNames[(i + n) % songNames.length], Type: "Audio", AlbumId: album.Id, Album: album.Name,
-    AlbumArtist: album.AlbumArtist, Artists: [album.AlbumArtist], IndexNumber: n + 1, RunTimeTicks: 300_000_000,
+    AlbumArtist: album.AlbumArtist, Artists: [album.AlbumArtist], AlbumArtists: album.AlbumArtists,
+    IndexNumber: n + 1, RunTimeTicks: 300_000_000,
     UserData: { IsFavorite: i === 0 && n === 2 }, artist: album.artist,
   })),
 );
@@ -82,7 +84,8 @@ export async function startServer(port, requests) {
     }
     if (path === "/QuickConnect/Initiate" && req.method === "POST") return json({ Secret: "stand-in-secret", Code: "482917", Authenticated: false });
     if (path === "/QuickConnect/Connect") return json({ Authenticated: ++polls >= 2 });
-    if (path === "/Users/AuthenticateWithQuickConnect") return json({ AccessToken: "stand-in-token", User: { Id: "u1", Name: "Sam" } });
+    if (path === "/Users/AuthenticateWithQuickConnect") return json({ AccessToken: "stand-in-token", ServerId: "fakeserver1", User: { Id: "u1", Name: "Sam" } });
+    if (path === "/System/Info/Public") return json({ Id: "fakeserver1", ServerName: "Home server", Version: "12.0.0" });
     if (!auth.includes('Token="stand-in-token"')) return empty(401);
 
     if (path === "/Items") {
@@ -98,6 +101,7 @@ export async function startServer(port, requests) {
       return list(found);
     }
     if (path === "/Artists/AlbumArtists") return list(people);
+    if (/^\/Playlists\/[\w]+\/Items$/.test(path) && req.method === "POST") return empty();
     // Two playlists draw on many albums (four covers); the third on two (one cover).
     if (path === "/Playlists/pl2/Items") return list(songs.slice(0, 12));
     if (/^\/Playlists\/[\w]+\/Items$/.test(path)) return list(songs.filter((_, i) => i % 7 === 0));

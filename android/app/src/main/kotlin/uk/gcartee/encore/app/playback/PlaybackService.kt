@@ -34,6 +34,9 @@ import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.app.playback.tv.DataSourceSong
 import uk.gcartee.encore.app.playback.tv.PhoneRelay
 import uk.gcartee.encore.app.playback.tv.TvOutput
+import uk.gcartee.encore.app.playback.tv.TvState
+import uk.gcartee.encore.app.playback.tv.parseTvAdd
+import uk.gcartee.encore.app.playback.tv.queueMove
 import uk.gcartee.encore.app.playback.tv.TvTarget
 import uk.gcartee.encore.core.StreamInfo
 import kotlinx.coroutines.launch
@@ -134,15 +137,33 @@ class PlaybackService : MediaLibraryService() {
             override val context: android.content.Context get() = this@PlaybackService
 
             override fun move(target: TvTarget?, play: Boolean?) {
-                val corePlayback = playback ?: return
-                val local = exo ?: return
+                switchTo(target) { it.moveTo(target, play); true }
+            }
+
+            override fun takeOver(target: TvTarget, state: TvState): Boolean = switchTo(target) { corePlayback ->
+                corePlayback.takeOver(target, state.playing) {
+                    host.core.takeOverQueue(state.server, state.items, state.at.toUInt())
+                }
+            }
+
+            /** The core's player moves ([move]), then the session's follows it. */
+            private fun switchTo(target: TvTarget?, move: (CorePlayback) -> Boolean): Boolean {
+                val corePlayback = playback ?: return false
+                val local = exo ?: return false
                 val before = (session?.player as? ForwardingPlayer)?.wrappedPlayer
-                corePlayback.moveTo(target, play)
+                if (!move(corePlayback)) return false
                 val now = target?.player ?: local
                 if (before != null && before !== local && before !== now) before.removeListener(coverGrants)
                 if (now !== local && now !== before) now.addListener(coverGrants)
                 session?.player = sessionPlayer(now, corePlayback)
+                return true
             }
+
+            override fun hasSong(): Boolean = runCatching { host.core.queue().current != null }.getOrDefault(false)
+
+            override fun songOrigin(songId: Long): String? = runCatching {
+                host.core.songOrigins(listOf(songId)).firstOrNull()?.let { "${it.serverId}:${it.itemId}" }
+            }.getOrNull()
 
             override fun songSource(info: StreamInfo, type: String): PhoneRelay.Source =
                 DataSourceSong(relaySource, android.net.Uri.parse(info.url), if (info.local) null else info.cacheKey, type)
@@ -153,7 +174,11 @@ class PlaybackService : MediaLibraryService() {
                 // On the relay's own thread, so the lyrics may be fetched while the TV waits.
                 val queue = runCatching { queueFrom(host.core.queue(), uid) }.getOrDefault(emptyList())
                 val lyrics = runCatching { runBlocking { host.core.lyrics(songId) } }.getOrNull()
-                tvDetails(queue, tvLines(lyrics))
+                // A TV signed in to this song's server can fetch the queue's songs from it.
+                val origins = runCatching { host.core.songOrigins(queue.map { it.songId }) }.getOrDefault(emptyList())
+                val server = origins.firstOrNull { it.songId == songId }?.serverId
+                val items = origins.filter { it.serverId == server }.associate { it.songId to it.itemId }
+                tvDetails(queue, tvLines(lyrics), server, items)
             }
 
             override fun command(command: String) {
@@ -165,6 +190,19 @@ class PlaybackService : MediaLibraryService() {
                         command.startsWith("jump/") -> {
                             host.core.jumpTo(command.removePrefix("jump/").toLong())
                             corePlayback.playCurrent()
+                        }
+                        command.startsWith("remove/") -> host.core.removeFromQueue(command.removePrefix("remove/").toLong())
+                        command.startsWith("move/") -> {
+                            val (uid, way) = command.removePrefix("move/").split('/')
+                            val queue = host.core.queue()
+                            queueMove(queue.upNext.map { it.uid }, queue.autoplay.map { it.uid }, uid.toLong(), way == "up")
+                                ?.let { host.core.moveInQueue(uid.toLong(), it.toUInt()) }
+                        }
+                        command.startsWith("add?") -> parseTvAdd(command)?.let { add ->
+                            val ids = host.core.songsFromServer(add.server, add.items).map { it.id }
+                            if (ids.isNotEmpty()) {
+                                if (add.next) host.core.playNext(ids) else host.core.addToUpNext(ids)
+                            }
                         }
                         else -> Unit
                     }
