@@ -910,10 +910,7 @@ impl Inner {
         Ok(store
             .sources()?
             .into_iter()
-            .filter(|s| {
-                s.server_id == server_id
-                    && s.kind == crate::source_any::SourceKind::Jellyfin.as_str()
-            })
+            .filter(|s| s.server_id == server_id && s.kind == SourceKind::Jellyfin.as_str())
             .map(|s| s.id)
             .collect())
     }
@@ -2687,7 +2684,7 @@ impl EncoreCore {
                 continue;
             };
             let source = store.source(track.source_id)?;
-            if source.kind == crate::source_any::SourceKind::Jellyfin.as_str() {
+            if source.kind == SourceKind::Jellyfin.as_str() {
                 out.push(SongOrigin {
                     song_id,
                     server_id: source.server_id,
