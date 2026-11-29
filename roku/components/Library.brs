@@ -8,7 +8,7 @@ sub init()
     m.tabs = []
     x = 0
     for i = 0 to m.names.Count() - 1
-        chip = holder.CreateChild("Button")
+        chip = holder.CreateChild("EncoreButton")
         chip.size = [widths[i], 72]
         chip.text = m.names[i]
         chip.translation = [x, 0]

@@ -89,7 +89,7 @@ sub LocalCommand(what as String)
             PlayCurrent()
         end if
     else if Left(what, 5) = "jump/" then
-        n = Val(Mid(what, 6))
+        n = Int(Val(Mid(what, 6)))
         if n >= 0 and n < m.songs.Count() then
             m.at = n
             PlayCurrent()
@@ -163,7 +163,7 @@ sub Remember()
         ids.Push(m.songs[i].id)
     end for
     Keep("queue", ids.Join(","))
-    Keep("queueAt", (m.at - first).ToStr())
+    Keep("queueat", (m.at - first).ToStr())
 end sub
 
 sub ResumeQueue()
@@ -184,7 +184,7 @@ sub onQueueBack(event as Object)
         if byId.DoesExist(id) then ordered.Push(byId[id])
     end for
     if ordered.Count() = 0 then return
-    PlayList(ordered, Val(Saved("queueAt", "0")))
+    PlayList(ordered, Int(Val(Saved("queueat", "0"))))
     Go("playing")
 end sub
 
@@ -315,7 +315,7 @@ sub onSignedOut(event as Object)
     m.hasSong = false
     m.local = false
     m.songs = []
-    Forget(["token", "user", "userName", "queue", "queueAt"])
+    Forget(["token", "user", "username", "queue", "queueat"])
     m.back = []
     Open("setup")
 end sub

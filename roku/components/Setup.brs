@@ -37,7 +37,9 @@ end sub
 
 sub onFound()
     found = m.finder.found
-    if found = invalid or found.Count() = 0 then
+    count = 0
+    if found <> invalid then count = found.Count()
+    if count = 0 then
         m.foundNoteNode.text = "No music server answered"
         m.howNode.text = "Check that Jellyfin is running and on the same network as this TV, then search again or type its address."
         return
@@ -104,10 +106,10 @@ sub onSession(event as Object)
         return
     end if
     Keep("server", m.server)
-    Keep("serverName", m.name)
+    Keep("servername", m.name)
     Keep("token", result.data.AccessToken)
     Keep("user", result.data.User.Id)
-    Keep("userName", result.data.User.Name)
+    Keep("username", result.data.User.Name)
     m.top.action = "signedin"
 end sub
 

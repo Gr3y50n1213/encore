@@ -1,25 +1,31 @@
 ' The music server, for the TV on its own (mock-up 51, stage 2): what is kept on the
 ' Roku, and how a request is signed. Jellyfin 12 takes the token only in the
 ' Authorization header or the ApiKey parameter (core/encore-sources jellyfin/auth.rs).
+'
+' A Roku doesn't let the screen's thread use the registry, so what is kept is read once by
+' main.brs into the global node's `kept`; a change there is written back by main.brs.
+' Names are lower case: a node field may change their case.
 
 function Saved(key as String, fallback = "" as String) as String
-    section = CreateObject("roRegistrySection", "encore")
-    if section.Exists(key) then return section.Read(key)
+    kept = m.global.kept
+    if kept <> invalid then
+        if kept.DoesExist(key) then return kept[key]
+    end if
     return fallback
 end function
 
 sub Keep(key as String, value as String)
-    section = CreateObject("roRegistrySection", "encore")
-    section.Write(key, value)
-    section.Flush()
+    kept = m.global.kept
+    kept[key] = value
+    m.global.kept = kept
 end sub
 
 sub Forget(keys as Object)
-    section = CreateObject("roRegistrySection", "encore")
+    kept = m.global.kept
     for each key in keys
-        section.Delete(key)
+        kept.Delete(key)
     end for
-    section.Flush()
+    m.global.kept = kept
 end sub
 
 function SignedIn() as Boolean
@@ -27,20 +33,15 @@ function SignedIn() as Boolean
     return Saved("token") <> ""
 end function
 
-' This TV as the server's Devices page knows it: stable, and nothing personal.
+' This TV as the server's Devices page knows it: stable, and nothing personal
+' (main.brs makes it up once).
 function TvId() as String
-    id = Saved("device")
-    if id = "" then
-        info = CreateObject("roDeviceInfo")
-        id = "encore-roku-" + info.GetRandomUUID()
-        Keep("device", id)
-    end if
-    return id
+    return Saved("device", "encore-roku")
 end function
 
+' For a URL. (roUrlTransfer's Escape isn't allowed on the screen's thread.)
 function Escaped(text as String) as String
-    transfer = CreateObject("roUrlTransfer")
-    return transfer.Escape(text)
+    return text.EncodeUriComponent()
 end function
 
 function AuthHeader() as String

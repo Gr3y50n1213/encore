@@ -24,6 +24,30 @@ RESERVED = set(
 BUILTINS = set("left right mid len str val int abs instr chr asc ucase lcase wait sleep rnd box pos getinterface formatjson parsejson".split())
 
 
+# Roku's own SceneGraph nodes: a channel's component may not take one of their names.
+ROKU_NODES = set(
+    "node group layoutgroup scene rectangle label scrollinglabel scrollabletext simplelabel poster maskgroup font "
+    "animation sequentialanimation parallelanimation timer contentnode video audio soundeffect channelstore task "
+    "arraygrid labellist markuplist markupgrid postergrid checklist radiobuttonlist rowlist zoomrowlist targetlist "
+    "targetgroup targetset timegrid overhang busyspinner trickplaybar dialog progressdialog standarddialog "
+    "standardmessagedialog standardprogressdialog standardkeyboarddialog standardpinpaddialog pindialog keyboarddialog "
+    "keyboard dynamickeyboard minikeyboard dynamicminikeyboard dynamicpinpad pinpad texteditbox voicetexteditbox "
+    "button buttongroup panel panelset listpanel gridpanel infopane".split()
+)
+# Objects a Roku doesn't allow on the screen's thread: only a Task or main.brs may make them.
+TASK_ONLY = ("rourltransfer", "roregistrysection", "roregistry", "rodatagramsocket", "rostreamsocket")
+
+
+def check_threads(root, scripts, owner, extends):
+    if extends == "Task":
+        return
+    for uri in scripts:
+        for number, line in enumerate((root / uri.removeprefix("pkg:/")).read_text(encoding="utf-8").splitlines(), 1):
+            made = re.search(r'CreateObject\(\s*"(\w+)"', line.split("'")[0], re.I)
+            if made and made.group(1).lower() in TASK_ONLY:
+                raise SystemExit(f"{uri}:{number}: {made.group(1)} can't be made on the screen's thread ({owner})")
+
+
 def check_names(root, scripts, owner):
     """BrightScript ignores case: a variable named like a function, a built-in or a
     reserved word breaks the script (it crashed the channel in the simulator once)."""
@@ -80,6 +104,10 @@ def main(root):
             if uri:
                 scripts.append(uri)
         check_names(root, scripts, x.name)
+        component = tree.getroot()
+        if component.get("name", "").lower() in ROKU_NODES:
+            raise SystemExit(f"{x.name}: Roku already has a component called {component.get('name')}")
+        check_threads(root, scripts, x.name, component.get("extends", ""))
     check_names(root, [f"pkg:/source/{p.name}" for p in sorted((root / "source").glob("*.brs"))], "source")
     # Every file the channel names in full is in the package.
     for source in sorted(root.rglob("*")):

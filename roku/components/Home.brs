@@ -82,8 +82,7 @@ end sub
 
 sub onShelf(event as Object)
     result = event.GetData()
-    i = Val(result.tag).ToStr()
-    shelf = m.shelves[Val(result.tag)]
+    shelf = m.shelves[Int(Val(result.tag))]
     tiles = TilesIn(result.data)
     shelf.filled = tiles.Count() > 0
     if shelf.filled then shelf.grid.items = tiles

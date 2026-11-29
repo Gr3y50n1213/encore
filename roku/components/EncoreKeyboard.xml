@@ -2,14 +2,14 @@
 <!-- Encore's on-screen keyboard (mock-up 51, search): six keys to a row. `text` is what
      has been typed; `action` says "done", or "right" when the remote leaves to the right,
      or "left" to the left. -->
-<component name="Keyboard" extends="Group">
+<component name="EncoreKeyboard" extends="Group">
     <interface>
         <!-- "words" for a search, "address" for a server's address. -->
         <field id="mode" type="string" value="words" onChange="onMode" />
         <field id="text" type="string" />
         <field id="action" type="string" alwaysNotify="true" />
     </interface>
-    <script type="text/brightscript" uri="pkg:/components/Keyboard.brs" />
+    <script type="text/brightscript" uri="pkg:/components/EncoreKeyboard.brs" />
     <children>
         <Group id="keys" />
     </children>

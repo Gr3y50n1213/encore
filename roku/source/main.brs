@@ -12,6 +12,14 @@ sub Main(args as Dynamic)
     screen = CreateObject("roSGScreen")
     port = CreateObject("roMessagePort")
     screen.SetMessagePort(port)
+
+    ' What the channel keeps (the server, its sign-in, the settings): read here, on the
+    ' main thread, and written back here whenever the screens change it.
+    registry = CreateObject("roRegistrySection", "encore")
+    shared = screen.GetGlobalNode()
+    shared.AddFields({ kept: Load(registry) })
+    shared.ObserveField("kept", port)
+
     scene = screen.CreateScene("MainScene")
     screen.Show()
 
@@ -29,8 +37,34 @@ sub Main(args as Dynamic)
             if msg.IsScreenClosed() then return
         else if t = "roInputEvent"
             if msg.IsInput() then scene.command = Command(msg.GetInfo())
+        else if t = "roSGNodeEvent"
+            if msg.GetField() = "kept" then Store(registry, msg.GetData())
         end if
     end while
+end sub
+
+function Load(registry as Object) as Object
+    kept = {}
+    for each key in registry.GetKeyList()
+        kept[LCase(key)] = registry.Read(key)
+    end for
+    ' A name for this TV on the server's Devices page: random, nothing personal.
+    if not kept.DoesExist("device") then
+        info = CreateObject("roDeviceInfo")
+        kept["device"] = "encore-roku-" + info.GetRandomUUID()
+        Store(registry, kept)
+    end if
+    return kept
+end function
+
+sub Store(registry as Object, kept as Object)
+    for each key in registry.GetKeyList()
+        if not kept.DoesExist(key) then registry.Delete(key)
+    end for
+    for each key in kept
+        registry.Write(LCase(key), kept[key])
+    end for
+    registry.Flush()
 end sub
 
 ' Only the fields the phone sends, as plain strings; anything else is dropped.

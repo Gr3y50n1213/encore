@@ -9,7 +9,7 @@
 // "{relay}" in a parameter becomes the stand-in relay's address. With "server": true the
 // stand-in music server runs on 127.0.0.1:18096, where the simulator build "finds" it.
 // "expect" lists pieces of requests that must have been made, "said" pieces of the
-// channel's own messages.
+// channel's own messages. "registry": true keeps what the channel saved for a later run.
 import { spawn } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
@@ -69,6 +69,8 @@ const link = Object.entries(fill(scenario.start ?? {}))
   .join(",");
 const args = [process.execPath, cli, path.resolve(zip), "--ecp", "--snapshot", snapshot, "--colors", "0", "--debug"];
 if (link) args.push("--deep-link", link);
+// The Roku's registry, kept on disk from one run to the next.
+if (scenario.registry) args.push("--registry");
 const quote = (s) => `'${s.replaceAll("'", `'\\''`)}'`;
 const log = createWriteStream(path.join(out, "simulator.log"));
 let text = "";

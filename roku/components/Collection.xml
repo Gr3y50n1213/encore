@@ -24,8 +24,8 @@
         <Label id="by" translation="[96,700]" width="520" color="0xC3BED6FF">
             <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="28" />
         </Label>
-        <Button id="play" icon="play" text="Play" size="[200,72]" kind="primary" translation="[96,770]" />
-        <Button id="shuffle" icon="shuffle" text="Shuffle" size="[240,72]" kind="tonal" translation="[320,770]" />
+        <EncoreButton id="play" icon="play" text="Play" size="[200,72]" kind="primary" translation="[96,770]" />
+        <EncoreButton id="shuffle" icon="shuffle" text="Shuffle" size="[240,72]" kind="tonal" translation="[320,770]" />
         <Tracks id="tracks" translation="[700,96]" rows="8" wide="1124" />
         <Grid id="albums" translation="[700,96]" columns="4" rows="2" visible="false" />
         <Label id="note" translation="[700,300]" width="1100" color="0xC3BED6FF">

@@ -319,6 +319,24 @@
     },
     {
       "shot": "11-settings"
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "12-opens-now-playing"
     }
   ],
   "expect": [
@@ -340,5 +358,6 @@
     "[encore] page search",
     "[encore] page settings",
     "/universal?userId=u1"
-  ]
+  ],
+  "registry": true
 }

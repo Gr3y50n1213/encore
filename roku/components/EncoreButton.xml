@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!-- A button of Encore: a circle (88 or 112 across) or a pill, with an icon, a label or
      both, and a white ring where the remote is. -->
-<component name="Button" extends="Group">
+<component name="EncoreButton" extends="Group">
     <interface>
         <field id="size" type="vector2d" value="[88,88]" onChange="onShape" />
         <field id="icon" type="string" onChange="onShape" />
@@ -10,7 +10,7 @@
         <field id="kind" type="string" value="plain" onChange="onShape" />
         <field id="focused" type="boolean" value="false" onChange="onFocused" />
     </interface>
-    <script type="text/brightscript" uri="pkg:/components/Button.brs" />
+    <script type="text/brightscript" uri="pkg:/components/EncoreButton.brs" />
     <children>
         <Poster id="ground" />
         <Poster id="icon" />

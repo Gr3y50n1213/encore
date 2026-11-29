@@ -27,10 +27,10 @@
             <Label id="about" width="1920" horizAlign="center" translation="[0,1000]" color="0x3A362FFF"><Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="24" /></Label>
         </Group>
         <Group id="controls" visible="false">
-            <Button id="previous" icon="previous" size="[88,88]" kind="dim" translation="[610,852]" />
-            <Button id="toggle" icon="pause" size="[168,112]" kind="dim" translation="[722,840]" />
-            <Button id="next" icon="next" size="[88,88]" kind="dim" translation="[914,852]" />
-            <Button id="timer" icon="moon" text="Sleep timer off" size="[330,72]" kind="dim" translation="[1030,860]" />
+            <EncoreButton id="previous" icon="previous" size="[88,88]" kind="dim" translation="[610,852]" />
+            <EncoreButton id="toggle" icon="pause" size="[168,112]" kind="dim" translation="[722,840]" />
+            <EncoreButton id="next" icon="next" size="[88,88]" kind="dim" translation="[914,852]" />
+            <EncoreButton id="timer" icon="moon" text="Sleep timer off" size="[330,72]" kind="dim" translation="[1030,860]" />
         </Group>
         <Timer id="hide" duration="5" />
         <Timer id="drift" duration="60" repeat="true" />

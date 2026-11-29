@@ -462,7 +462,7 @@ end sub
 
 ' "Sleep mode by itself": after the chosen minutes without a key press, while music plays.
 sub onIdleTime()
-    minutes = Val(Saved("sleepAfter", "0"))
+    minutes = Val(Saved("sleepafter", "0"))
     if minutes <= 0 or m.sleepNode.visible or m.playerNode.state <> "playing" then return
     info = CreateObject("roDeviceInfo")
     if info.TimeSinceLastKeypress() >= minutes * 60 then OpenSleep()

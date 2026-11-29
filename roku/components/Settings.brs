@@ -2,7 +2,7 @@ sub init()
     holder = m.top.FindNode("lines")
     m.settings = [
         { key: "opens", name: "When Encore opens", about: "Show Home, or play what you had last", values: ["home", "playing"], words: ["Home", "Now Playing"] },
-        { key: "sleepAfter", name: "Sleep mode by itself", about: "While music plays and the remote is untouched", values: ["0", "2", "5", "15"], words: ["Off", "After 2 minutes", "After 5 minutes", "After 15 minutes"] },
+        { key: "sleepafter", name: "Sleep mode by itself", about: "While music plays and the remote is untouched", values: ["0", "2", "5", "15"], words: ["Off", "After 2 minutes", "After 5 minutes", "After 15 minutes"] },
         { key: "moving", name: "Moving background", about: "Turn off if the TV feels slow", values: ["on", "off"], words: ["On", "Off"] },
         { key: "quality", name: "Sound quality", about: "Smaller uses less of a slow network", values: ["original", "smaller"], words: ["Original", "Smaller"] },
         { key: "signout", name: "Sign out", about: "", values: [], words: [] }
@@ -61,7 +61,7 @@ sub Draw()
         row.name.text = setting.name
         row.about.text = setting.about
         if setting.key = "signout" then
-            row.about.text = "Signed in to " + Saved("serverName", "your server") + " as " + Saved("userName")
+            row.about.text = "Signed in to " + Saved("servername", "your server") + " as " + Saved("username")
             row.value.text = ""
         else
             row.value.text = setting.words[Chosen(setting)]
