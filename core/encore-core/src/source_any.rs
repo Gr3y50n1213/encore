@@ -108,6 +108,21 @@ impl AnySource {
         }
     }
 
+    /// Whether this server can approve another device's Quick Connect code.
+    pub fn approves_quick_connect(&self) -> bool {
+        matches!(self, AnySource::Jellyfin(s) if s.quick_connect)
+    }
+
+    /// Approve another device's Quick Connect code (Jellyfin only).
+    pub async fn quick_connect_authorize(&self, code: &str) -> Result<()> {
+        match self {
+            AnySource::Jellyfin(s) if s.quick_connect => {
+                s.client.quick_connect_authorize(code).await
+            }
+            _ => Err(SourceError::QuickConnectDisabled),
+        }
+    }
+
     /// End the session on the server where the protocol has one.
     pub async fn sign_out(&self) -> Result<()> {
         match self {

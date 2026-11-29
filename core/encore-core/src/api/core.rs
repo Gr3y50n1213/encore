@@ -1490,6 +1490,41 @@ impl EncoreCore {
         self.inner.cancel_quick.store(true, Ordering::SeqCst);
     }
 
+    /// "Sign in a TV": approve the six-digit Quick Connect code another device shows, so
+    /// it signs in as the open profile's user on its Jellyfin server. Async.
+    pub async fn quick_connect_authorize(&self, code: String) -> Result<(), EncoreError> {
+        let code: String = code.chars().filter(|c| !c.is_whitespace()).collect();
+        if code.len() != 6 || !code.chars().all(|c| c.is_ascii_digit()) {
+            return Err(EncoreError::NotAllowed {
+                reason: "The code is six digits".into(),
+            });
+        }
+        let inner = self.inner.clone();
+        self.spawn(async move {
+            let p = inner.profile()?;
+            let source = lock(&p.sources)?
+                .values()
+                .find(|s| s.approves_quick_connect())
+                .cloned()
+                .ok_or_else(|| EncoreError::QuickConnectDisabled {
+                    reason: "Only a Jellyfin server can sign a TV in with a code".into(),
+                })?;
+            source
+                .quick_connect_authorize(&code)
+                .await
+                .map_err(|e| match e {
+                    encore_sources::SourceError::QuickConnectExpired => {
+                        EncoreError::QuickConnectExpired {
+                            reason: "The server doesn't know that code. Check the TV and try again"
+                                .into(),
+                        }
+                    }
+                    other => other.into(),
+                })
+        })
+        .await
+    }
+
     /// Start signing in with Plex (ADR core-0023): a short code from plex.tv to show with
     /// plex.tv/link, and Plex's sign-in page with the code filled in. Then call
     /// `plex_link_wait`. Only the link calls reach plex.tv. Async.

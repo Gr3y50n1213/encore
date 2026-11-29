@@ -487,6 +487,31 @@ impl JellyfinClient {
         Self::session_from(checked.json()?)
     }
 
+    /// `POST /QuickConnect/Authorize`: approve the code another device shows, which then
+    /// signs in as this user. A code the server doesn't know has expired or was mistyped.
+    pub async fn quick_connect_authorize(&self, code: &str) -> Result<()> {
+        let user = self.user_id()?.to_owned();
+        let resp = self
+            .send(
+                Method::Post,
+                self.url(
+                    "/QuickConnect/Authorize",
+                    &[("code", code), ("userId", user.as_str())],
+                )?,
+                None,
+            )
+            .await?;
+        let approved: bool = match Self::check(resp, SourceError::SessionExpired) {
+            Err(SourceError::NotFound) => return Err(SourceError::QuickConnectExpired),
+            other => other?.json()?,
+        };
+        if approved {
+            Ok(())
+        } else {
+            Err(SourceError::QuickConnectExpired)
+        }
+    }
+
     /// `POST /Sessions/Logout`: the server forgets this device's token (board 18,
     /// "Sign out"). An already-expired session counts as signed out.
     pub async fn sign_out(&self) -> Result<()> {
