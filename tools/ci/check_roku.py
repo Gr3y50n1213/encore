@@ -108,6 +108,13 @@ def main(root):
         if component.get("name", "").lower() in ROKU_NODES:
             raise SystemExit(f"{x.name}: Roku already has a component called {component.get('name')}")
         check_threads(root, scripts, x.name, component.get("extends", ""))
+        # A plain Node has only the fields code gives it later: an animation aimed at
+        # one from the XML is refused on a real Roku (the simulator allows it).
+        plain = {n.get("id") for n in component.iter("Node") if n.get("id")}
+        for n in component.iter():
+            target = n.get("fieldToInterp", "").split(".")[0]
+            if target in plain:
+                raise SystemExit(f"{x.name}: aim the animation at {target} in code, after the field is added")
     check_names(root, [f"pkg:/source/{p.name}" for p in sorted((root / "source").glob("*.brs"))], "source")
     # Every file the channel names in full is in the package.
     for source in sorted(root.rglob("*")):

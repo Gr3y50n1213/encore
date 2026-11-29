@@ -6,6 +6,7 @@ sub init()
         m[id + "Node"] = m.top.FindNode(id)
     end for
     m.tickerNode.AddField("phase", "float", false)
+    m.top.FindNode("turn").fieldToInterp = "ticker.phase"
     m.tickerNode.ObserveField("phase", "onFrame")
     m.shift = 0.0
     ' The wave's height, 0 flat to 1 full, and its way from one to the other.
