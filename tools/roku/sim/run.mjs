@@ -8,7 +8,8 @@
 //   { "wait": ms } · { "key": "Play" } · { "input": {parameters} } · { "shot": "name" }
 //   { "hold": "Fwd", "ms": 1500 } · { "phone": "gone" } (the phone stops answering)
 // "/info/own<n>" is a song's details as a phone with the same music server sends them.
-// "never" lists pieces of requests that must not have been made.
+// "never" lists pieces of requests that must not have been made, "unsaid" messages the
+// channel must not have printed.
 // "{relay}" in a parameter becomes the stand-in relay's address. With "server": true the
 // stand-in music server runs on 127.0.0.1:18096, where the simulator build "finds" it.
 // "expect" lists pieces of requests that must have been made, "said" pieces of the
@@ -164,6 +165,11 @@ const said = text.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "");
 for (const wanted of scenario.said ?? [])
   if (!said.includes(wanted)) {
     console.log(`MISSING: the channel never said "${wanted}"`);
+    process.exitCode = 1;
+  }
+for (const unwanted of scenario.unsaid ?? [])
+  if (said.includes(unwanted)) {
+    console.log(`UNWANTED: the channel said "${unwanted}"`);
     process.exitCode = 1;
   }
 for (const wanted of scenario.expect ?? [])

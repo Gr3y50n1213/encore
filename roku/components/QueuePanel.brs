@@ -81,7 +81,7 @@ sub Draw()
             row.title.text = Words(song, "title")
             by = Words(song, "artist")
             if n = m.index then by = "Playing now"
-            if m.editing <> "" and n = m.cursor then by = "Up or down moves it · Left removes it · OK is done"
+            if m.editing <> "" and n = m.cursor then by = "Up, down: move · Left: remove · OK: done"
             row.by.text = by
             row.length.text = ""
             if song.DoesExist("ms") and song.ms > 0 then row.length.text = Clock(song.ms / 1000)

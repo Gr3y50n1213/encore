@@ -43,7 +43,9 @@
     }
   ],
   "expect": [
-    "/p/ctl/own",
-    "/Audio/s0x0/universal"
+    "/p/ctl/own"
+  ],
+  "said": [
+    "stream http://127.0.0.1:18096/Audio/s0x0/universal"
   ]
 }

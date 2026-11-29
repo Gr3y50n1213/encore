@@ -12,6 +12,12 @@ end sub
 
 sub onItem()
     item = m.top.item
+    ' The remote leaves the list that is about to change.
+    if m.tracksNode.IsInFocusChain() or m.albumsNode.IsInFocusChain() then
+        m.tracksNode.SetFocus(false)
+        m.albumsNode.SetFocus(false)
+        m.top.SetFocus(true)
+    end if
     ' A playlist's cover comes from its songs, once they're here.
     m.quartersNode.visible = false
     if item.kind = "playlist" then m.coverNode.uri = "" else m.coverNode.uri = item.art
@@ -36,6 +42,7 @@ sub onItem()
         path = "/Items?" + Me() + "&ParentId=" + item.id + "&SortBy=ParentIndexNumber%2CIndexNumber%2CSortName"
     end if
     Ask(path, "onList", m.request.ToStr())
+    Paint()
 end sub
 
 sub onList(event as Object)

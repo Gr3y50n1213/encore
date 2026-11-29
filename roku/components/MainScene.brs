@@ -11,6 +11,8 @@ sub init()
     m.songNumber = 0
     m.page = ""
     m.back = []
+    ' The albums and artists passed through on the one page that shows them, for Back.
+    m.trail = []
     m.hasSong = false
     ' A song made ready but not started yet, and where it will start.
     m.ready = false
@@ -164,6 +166,11 @@ function GoBack() as Boolean
         ShowWaiting("Waiting for the Encore app on your phone")
         return true
     end if
+    if m.page = "collection" and m.trail.Count() > 0 then
+        m.collectionNode.item = m.trail.Pop()
+        FocusPage()
+        return true
+    end if
     while m.back.Count() > 0
         page = m.back.Pop()
         if page <> m.page and page <> "setup" and page <> "waiting" then
@@ -214,8 +221,15 @@ sub Show(item as Object)
         Go("playing")
         return
     end if
-    Go("collection")
+    if m.page = "collection" then
+        m.trail.Push(m.collectionNode.item)
+        if m.trail.Count() > 8 then m.trail.Shift()
+    else
+        m.trail = []
+    end if
+    ' What it shows first: opening it hands the remote to what is there.
     m.collectionNode.item = item
+    Go("collection")
     m.collectionNode.SetFocus(true)
 end sub
 

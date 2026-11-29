@@ -98,18 +98,18 @@
     }
   ],
   "expect": [
-    "/Audio/s0x0/universal",
     "/p/ctl/own",
     "/p/ctl/finished",
-    "/Audio/s0x1/universal",
-    "/Audio/s0x2/universal",
     "POST /Sessions/Playing",
     "Ids=s0x"
   ],
   "said": [
-    "[encore] the TV carries on by itself"
+    "[encore] the TV carries on by itself",
+    "stream http://127.0.0.1:18096/Audio/s0x0/universal",
+    "stream http://127.0.0.1:18096/Audio/s0x1/universal",
+    "stream http://127.0.0.1:18096/Audio/s0x2/universal"
   ],
-  "never": [
+  "unsaid": [
     "/p/song/"
   ]
 }
