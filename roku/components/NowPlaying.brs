@@ -104,11 +104,12 @@ sub Text(node as Object, x as Float, y as Float, wide as Float, align as String)
     node.horizAlign = align
 end sub
 
+' `y` is the top of the bar's old 32 px band; the bar's handle reaches 8 px above it.
 sub Bar(x as Float, y as Float, wide as Float)
-    Place(m.barNode, x, y)
+    Place(m.barNode, x, y - 8)
     m.barNode.barWidth = wide
-    Place(m.elapsedNode, x, y + 42)
-    Place(m.lengthNode, x + wide - 200, y + 42)
+    Place(m.elapsedNode, x, y + 46)
+    Place(m.lengthNode, x + wide - 200, y + 46)
     m.lengthNode.width = 200
 end sub
 
@@ -120,6 +121,7 @@ end sub
 sub onTime()
     d = m.top.duration
     p = m.top.position
+    m.barNode.duration = d
     if d > 0 then m.barNode.progress = p / d else m.barNode.progress = 0
     m.elapsedNode.text = Clock(p)
     if d > 0 then m.lengthNode.text = Clock(d) else m.lengthNode.text = ""

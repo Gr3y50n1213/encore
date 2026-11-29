@@ -198,6 +198,46 @@ def icon(name, drawable, size=96):
     png(OUT / f"{name}.png", size, size, raster(shapes, size))
 
 
+# --- The progress bar, Material 3's wavy one as the phone shows it (2 px to a dp). ---
+HALF_WAVE = 40  # a 40 dp wavelength
+PEAK = 6.0  # 3 dp either side of the middle
+STROKE = 8  # 4 dp, round ends
+STRIP = 1120  # wide enough for the longest bar and a wavelength of sliding
+LEVELS = 8  # the wave's height in eighths, for its change between playing and paused
+
+
+def wave_y(x, peak):
+    """The middle of the line at x: Material draws each half wave as a quadratic curve
+    with its control point twice as high as the peak, which is this parabola; the first
+    half dips."""
+    half = int(x // HALF_WAVE)
+    u = x / HALF_WAVE - half
+    return (1 if half % 2 == 0 else -1) * 4 * peak * u * (1 - u)
+
+
+def squiggle():
+    height, middle, radius = 24, 12, STROKE / 2
+    for level in range(1, LEVELS + 1):
+        peak = PEAK * level / LEVELS
+        # The line's centre, finely: a pixel is part of it within half a stroke of this.
+        centre = [(i / 8, middle + wave_y(i / 8, peak)) for i in range(-40, STRIP * 8 + 40)]
+
+        def on_line(x, y):
+            at = int(x * 8) + 40
+            return any((x - px) ** 2 + (y - py) ** 2 <= radius**2 for px, py in centre[max(0, at - 40) : at + 41])
+
+        # One wavelength is drawn and repeated: the shape repeats exactly.
+        one = fill(2 * HALF_WAVE, height, on_line)
+        row = 2 * HALF_WAVE
+        alpha = [one[y * row + x % row] for y in range(height) for x in range(STRIP)]
+        png(OUT / f"wave_{level}.png", STRIP, height, alpha)
+    png(OUT / "dot.png", STROKE, STROKE, fill(STROKE, STROKE, lambda x, y: (x - 4) ** 2 + (y - 4) ** 2 <= 16))
+    # The left half of a dot: the track's round start, which mustn't overlap the track
+    # (both are see-through).
+    png(OUT / "cap_left.png", 4, STROKE, fill(4, STROKE, lambda x, y: (x - 4) ** 2 + (y - 4) ** 2 <= 16))
+    png(OUT / "handle.png", 8, 48, fill(8, 48, lambda x, y: in_round_rect(x, y, 0, 0, 8, 48, 4)))
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for name, drawable in ICONS.items():
@@ -215,15 +255,7 @@ def main():
     # The corners of a 224 px cover, painted in the ground's colour over a square picture:
     # a grid of masks is slow to draw.
     png(OUT / "corners_224.png", 224, 224, fill(224, 224, lambda x, y: not in_round_rect(x, y, 0, 0, 224, 224, 25)))
-    # The wavy part of the progress bar: whole periods, so it can slide and loop unseen.
-    period, width, height, half = 56, 56 * 18, 32, 4.0
-    centre = [(i / 4, height / 2 + 6.5 * math.sin(2 * math.pi * (i / 4) / period)) for i in range(width * 4 + 1)]
-
-    def on_wave(x, y):
-        near = int(x * 4)
-        return any((x - px) ** 2 + (y - py) ** 2 <= half**2 for px, py in centre[max(0, near - 20) : near + 21])
-
-    png(OUT / "wave.png", width, height, fill(width, height, on_wave))
+    squiggle()
     print(f"{len(list(OUT.glob('*.png')))} images in {OUT.relative_to(ROOT)}")
 
 
