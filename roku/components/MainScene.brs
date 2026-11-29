@@ -402,7 +402,8 @@ sub PlaySong(c as Object)
     m.backdropNode.uri = song.art
     m.ready = Words(c, "paused") = "1"
     m.holdPause = false
-    if m.ready then m.playerNode.control = "stop"
+    ' Always stopped first, so the player says "playing" afresh for the new song.
+    m.playerNode.control = "stop"
     m.playerNode.content = content
     m.startAt = from
     Want(not m.ready)

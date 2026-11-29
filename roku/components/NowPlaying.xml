@@ -6,9 +6,9 @@
      previous, next, like, mode, sleep, queue. -->
 <component name="NowPlaying" extends="Group">
     <interface>
-        <field id="song" type="assocarray" onChange="onSong" />
+        <field id="song" type="assocarray" onChange="onSong" alwaysNotify="true" />
         <!-- The queue, the words and the playing mode; `pending` while still on their way. -->
-        <field id="info" type="assocarray" onChange="onInfo" />
+        <field id="info" type="assocarray" onChange="onInfo" alwaysNotify="true" />
         <field id="canSkip" type="boolean" value="false" onChange="onShape" />
         <!-- The TV plays from its own sign-in: likes work. -->
         <field id="canLike" type="boolean" value="false" onChange="onShape" />

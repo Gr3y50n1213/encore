@@ -6,8 +6,8 @@
      stopmusic (the timer ran out), close. -->
 <component name="SleepView" extends="Group">
     <interface>
-        <field id="song" type="assocarray" onChange="onWords" />
-        <field id="info" type="assocarray" onChange="onWords" />
+        <field id="song" type="assocarray" onChange="onWords" alwaysNotify="true" />
+        <field id="info" type="assocarray" onChange="onWords" alwaysNotify="true" />
         <field id="position" type="float" onChange="onPosition" />
         <field id="playing" type="boolean" onChange="onPlaying" />
         <field id="canSkip" type="boolean" value="false" />

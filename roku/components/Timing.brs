@@ -80,7 +80,12 @@ sub Seek(at as Float)
 end sub
 
 sub onPosition()
-    if m.fresh then return
+    if m.fresh then
+        ' A player that didn't say "playing" afresh shows it by reporting from the start.
+        if m.playerNode.state <> "playing" or Abs(m.playerNode.position - m.reported) > 2 then return
+        TimingState(true)
+        m.beatNode.control = "start"
+    end if
     p = m.playerNode.position
     if m.seekTarget >= 0 then
         ' Still from before the seek.
