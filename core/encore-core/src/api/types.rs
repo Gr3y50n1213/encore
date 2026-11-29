@@ -22,6 +22,18 @@ pub struct CoreConfig {
     pub platform: String,
 }
 
+// ---------------------------------------------------------------- another player
+
+/// Where a song is on its Jellyfin server, so another player signed in there (the
+/// Roku app, ADR android-0010) can fetch it itself.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct SongOrigin {
+    pub song_id: i64,
+    pub server_id: String,
+    pub item_id: String,
+}
+
 // ---------------------------------------------------------------- connect
 
 #[derive(Debug, Clone, PartialEq, Eq)]
