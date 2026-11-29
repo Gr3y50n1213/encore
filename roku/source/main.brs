@@ -5,8 +5,9 @@
 ' Optional with a song: ms (its length), info (its lyrics and the queue, as JSON) and
 ' ctl (where the channel asks the phone for the next or previous song).
 ' The phone reads the playing state back with GET /query/media-player (Roku's own report).
-' Addresses come only from the phone's relay: a per-session pass that can only play
-' the queue it was made for (ADR android-0007). Nothing is stored on the Roku.
+' From a phone, addresses come only from its relay: a per-session pass that can only
+' play the queue it was made for (ADR android-0007). Signed in on its own, the channel
+' keeps the server's address, its own sign-in and the settings (ADR android-0010).
 
 sub Main(args as Dynamic)
     screen = CreateObject("roSGScreen")
