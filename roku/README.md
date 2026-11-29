@@ -19,7 +19,7 @@ Encore appears among the Roku's channels.
 ## Sign in on the TV (to use it on its own)
 
 1. Open Encore on the Roku. It looks for your Jellyfin server on the home network (or choose **Type the address instead**) and shows a six-digit code.
-2. In Jellyfin on your phone or computer, signed in as yourself, open your profile, then **Quick Connect**, and enter the code. No password is typed on the TV.
+2. In the Encore app on your phone, open Settings, Servers, **Sign in a TV**, and enter the code. (Jellyfin's own app or web page works too: your profile, then **Quick Connect**.) No password is typed on the TV.
 
 The TV keeps its own sign-in. On a home network it talks to Jellyfin over plain http, as Jellyfin's own apps do there, and the song addresses carry that sign-in's key. To end it, choose Settings, Sign out on the TV, or remove the device on Jellyfin's Devices page. Choose **Only play what my phone sends** to skip signing in.
 

@@ -289,6 +289,10 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  QueueState  queue();
 
 
+/// "Sign in a TV": approve the six-digit Quick Connect code another device shows.
+ Future<void>  quickConnectAuthorize({required String code });
+
+
  void  quickConnectCancel();
 
 

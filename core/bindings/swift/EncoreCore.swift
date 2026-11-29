@@ -1158,6 +1158,12 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
     func queue() throws  -> QueueState
     
     /**
+     * "Sign in a TV": approve the six-digit Quick Connect code another device shows, so
+     * it signs in as the open profile's user on its Jellyfin server. Async.
+     */
+    func quickConnectAuthorize(code: String) async throws 
+    
+    /**
      * Stop waiting for a Quick Connect approval (Cancel on board 21).
      */
     func quickConnectCancel() 
@@ -2842,6 +2848,26 @@ open func queue()throws  -> QueueState  {
             self.uniffiCloneHandle(),uniffiCallStatus
     )
 })
+}
+    
+    /**
+     * "Sign in a TV": approve the six-digit Quick Connect code another device shows, so
+     * it signs in as the open profile's user on its Jellyfin server. Async.
+     */
+open func quickConnectAuthorize(code: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_quick_connect_authorize(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(code)
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_void,
+            completeFunc: ffi_encore_core_rust_future_complete_void,
+            freeFunc: ffi_encore_core_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
 }
     
     /**
@@ -18717,6 +18743,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_queue() != 34348) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_quick_connect_authorize() != 34531) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_quick_connect_cancel() != 39156) {

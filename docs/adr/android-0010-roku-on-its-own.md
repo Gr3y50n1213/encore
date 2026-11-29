@@ -17,5 +17,6 @@ The owner wants the TV app to look like Encore, to play over the home network wi
 ## Consequences
 
 - On the home network the token travels in plain http, in a header and in song addresses (`ApiKey`; Roku's player sends no headers of ours). It is a separate sign-in that can be revoked on the server's Devices page. An https server address typed by hand is used as given.
-- Not built yet: sending a queue from the phone for the TV to play from its own sign-in, and approving the TV's code from the Encore phone app.
+- The phone app approves the TV's code (Settings, Servers, Sign in a TV; core `quick_connect_authorize`).
+- Not built yet: sending a queue from the phone for the TV to play from its own sign-in.
 - Tested in CI in the BrightScript simulator (a beta, silent player) with stand-ins for the phone and the server, plus `tools/ci/check_roku.py` for Roku's own rules. A real Roku is still the last check.

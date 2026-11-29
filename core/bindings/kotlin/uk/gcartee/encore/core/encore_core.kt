@@ -826,6 +826,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_queue(
     ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_quick_connect_authorize(
+    ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_quick_connect_cancel(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_quick_connect_start(
@@ -1237,6 +1239,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_queue(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_quick_connect_authorize(`ptr`: Long,`code`: RustBuffer.ByValue,
+    ): Long
     external fun uniffi_encore_core_fn_method_encorecore_quick_connect_cancel(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_encore_core_fn_method_encorecore_quick_connect_start(`ptr`: Long,`baseUrl`: RustBuffer.ByValue,
@@ -1815,6 +1819,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_queue() and 0xFFFF) != 34348) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_quick_connect_authorize() and 0xFFFF) != 34531) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_quick_connect_cancel() and 0xFFFF) != 39156) {
@@ -3397,6 +3404,12 @@ public interface EncoreCoreInterface {
     fun `profiles`(): List<ProfileSummary>
     
     fun `queue`(): QueueState
+    
+    /**
+     * "Sign in a TV": approve the six-digit Quick Connect code another device shows, so
+     * it signs in as the open profile's user on its Jellyfin server. Async.
+     */
+    suspend fun `quickConnectAuthorize`(`code`: kotlin.String)
     
     /**
      * Stop waiting for a Quick Connect approval (Cancel on board 21).
@@ -5433,6 +5446,33 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
     )
     }
     
+
+    
+    /**
+     * "Sign in a TV": approve the six-digit Quick Connect code another device shows, so
+     * it signs in as the open profile's user on its Jellyfin server. Async.
+     */
+    @Throws(EncoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `quickConnectAuthorize`(`code`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_encore_core_fn_method_encorecore_quick_connect_authorize(
+                uniffiHandle,
+                
+        FfiConverterString.lower(`code`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_encore_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_encore_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_encore_core_rust_future_free_void(future) },
+        // lift function
+        { },
+        
+        // Error FFI converter
+        EncoreException.ErrorHandler,
+    )
+    }
 
     
     /**

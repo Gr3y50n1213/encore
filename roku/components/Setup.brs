@@ -74,7 +74,7 @@ sub onCode(event as Object)
     end if
     m.secret = result.data.Secret
     code = result.data.Code
-    m.howNode.text = "In Jellyfin on your phone or computer, open your profile, then Quick Connect, and enter this code:"
+    m.howNode.text = "On your phone, open Encore, then Settings, Servers, Sign in a TV (or Quick Connect in Jellyfin), and enter this code:"
     spaced = code
     if Len(code) = 6 then spaced = Left(code, 3) + " " + Right(code, 3)
     m.codeNode.text = spaced

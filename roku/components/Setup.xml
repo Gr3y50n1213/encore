@@ -40,7 +40,7 @@
         <EncoreButton id="address" text="Type the address instead" size="[500,72]" kind="tonal" translation="[1230,400]" />
         <EncoreButton id="again" text="Search again" size="[500,72]" translation="[1230,496]" />
         <EncoreButton id="phone" text="Only play what my phone sends" size="[500,72]" translation="[1230,592]" />
-        <Label translation="[96,890]" width="1700" color="0xC3BED6FF" text="No password is typed on the TV. You can approve the code in Jellyfin's app or web page, under Quick Connect.">
+        <Label translation="[96,890]" width="1700" color="0xC3BED6FF" text="No password is typed on the TV. The code is approved from a device that is already signed in.">
             <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="24" />
         </Label>
         <Timer id="poll" duration="3" repeat="true" />
