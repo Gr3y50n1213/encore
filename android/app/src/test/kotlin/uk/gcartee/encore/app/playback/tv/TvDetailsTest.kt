@@ -63,6 +63,13 @@ class TvDetailsTest {
     }
 
     @Test
+    fun a_release_says_where_the_song_was() {
+        assertEquals(8_500L, releaseAt("release?ms=8500"))
+        assertEquals(null, releaseAt("release"))
+        assertEquals(null, releaseAt("state?ms=3"))
+    }
+
+    @Test
     fun moving_a_song_stays_in_the_queue() {
         val upNext = listOf(1L, 2L, 3L)
         val autoplay = listOf(8L, 9L)

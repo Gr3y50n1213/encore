@@ -44,7 +44,7 @@ The phone uses Roku's External Control Protocol (ECP) on port 8060:
 - `POST /input?…` drives it: a new `url=…`; `action=pause`, `play`, `stop`, `seek&pos=…`, `info&info=…` (the queue changed); `action=attach&ctl=…` (take control); `action=free` (the phone is leaving: carry on); `action=sleep`;
 - `GET /query/media-player` reads back what is playing and where.
 
-The channel answers with `GET <ctl>/…` to the phone's relay: `next`, `previous`, `jump/<entry>`, `move/<entry>/up|down`, `remove/<entry>`, `add?server=…&where=next|end&ids=…`, `release` (the TV started music of its own), `own` or `relay` (where it gets the song), `finished`, and `state?server=…&at=…&ms=…&playing=…&ids=…` (its queue, when asked to hand over). A request that gets no answer means the phone has gone: a TV playing its own copy then does the thing itself.
+Every `input` from the phone carries its `ctl`, so the channel listens only to the phone that has it. The channel answers with `GET <ctl>/…` to the phone's relay: `next`, `previous`, `jump/<entry>`, `move/<entry>/up|down`, `remove/<entry>`, `add?server=…&where=next|end&ids=…`, `release?ms=…` (the session is over: the TV started music of its own, or another phone took it; `ms` is where this phone's song was), `own` or `relay` (where it gets the song), `finished`, `alone` (it went on without the phone: be its remote again) and `state?server=…&at=…&ms=…&playing=…&ids=…` (its queue, when asked to hand over). A request that gets no answer at all means the phone has gone: a TV playing its own copy then does the thing itself, and tells the phone `alone` for five minutes.
 
 ## Testing without a Roku
 

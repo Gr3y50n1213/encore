@@ -9,16 +9,33 @@ sub StartPhone()
     m.own = ""
     ' The phone's queue as songs this TV can play, for taking over.
     m.shadow = []
+    ' Where the playing song is in `shadow` (a song can be in a queue twice).
+    m.ownAt = 0
     m.phoneSong = invalid
     m.told = []
+    ' The phone the TV went on without, and how often it has been told.
+    m.lost = ""
+    m.tries = 0
+    ' A phone whose session the TV's own music replaced.
+    m.released = ""
+    ' The phone that had the TV while another is still taking it over.
+    m.pending = ""
     m.waitNode.ObserveField("fire", "GoOnAlone")
+    m.reachNode.ObserveField("fire", "TellAlone")
 end sub
 
 ' A song from the phone.
 sub FromPhone(c as Object)
     ctl = Words(c, "ctl")
     if not PhoneAddress(ctl) then ctl = ""
+    ' Sent before the phone heard that the TV's own music had replaced it.
+    if ctl <> "" and ctl = m.released then return
+    if Rejoins(c, ctl) then return
+    ' A phone still waiting to be let go, when it isn't the one sending.
+    if m.pending <> ctl then Confirmed()
     ReleaseOther(ctl)
+    ForgetLost()
+    m.pending = ""
     StopReporting()
     m.waitNode.control = "stop"
     m.local = false
@@ -31,6 +48,38 @@ sub FromPhone(c as Object)
     if m.own <> "" then Tell("own") else Tell("relay")
     if m.page <> "playing" then Go("playing")
     AskForInfo(Words(c, "info"))
+end sub
+
+' The phone the TV went on without sends the song the TV is on already: it takes up
+' its session again, and the song isn't started over.
+function Rejoins(c as Object, ctl as String) as Boolean
+    if not m.local or ctl = "" or ctl <> m.lost then return false
+    song = CurrentSong()
+    item = OwnItem(Words(c, "own"))
+    if song = invalid or item = "" or m.playerNode.state <> "playing" then return false
+    if song.id <> item then return false
+    ToPhone(ctl)
+    m.phoneSong = c
+    Tell("own")
+    AskForInfo(Words(c, "info"))
+    return true
+end function
+
+' The TV's own queue goes into a phone's session, playing on.
+sub ToPhone(ctl as String)
+    StopReporting()
+    m.shadow = m.songs
+    m.own = CurrentSong().id
+    m.ownAt = m.at
+    m.phoneSong = invalid
+    m.local = false
+    m.control = ctl
+    m.pending = ""
+    ForgetLost()
+    m.nowPlayingNode.canLike = false
+    ' The queue shown is the phone's: empty until it arrives.
+    m.info = invalid
+    ShareInfo()
 end sub
 
 ' A phone's remote address: on the home network only.
@@ -64,8 +113,14 @@ end function
 ' Another phone's session ends when a different one takes the TV.
 sub ReleaseOther(ctl as String)
     if m.local or m.control = "" or m.control = ctl then return
-    Tell("release")
+    m.released = m.control
+    Tell(Released())
 end sub
+
+' "Your session is over", with where the song was, so it carries on there.
+function Released() as String
+    return "release?ms=" + Int(m.reported * 1000).ToStr()
+end function
 
 ' A message to the phone (GET <ctl>/<what>); `callback` hears whether it arrived.
 sub Tell(what as String, callback = "" as String)
@@ -95,7 +150,8 @@ end sub
 
 sub onCommandSent(event as Object)
     result = event.GetData()
-    if result.ok or m.local or m.control = "" then return
+    ' An answer, even a refusal, means the phone is there.
+    if result.code > 0 or m.local or m.control = "" then return
     ' Nothing about a session that has since ended.
     if Instr(1, result.url, m.control + "/") <> 1 then return
     what = Mid(result.url, Len(m.control) + 2)
@@ -108,17 +164,21 @@ sub onCommandSent(event as Object)
     end if
 end sub
 
-' The song ended. The phone sends the next one; without a phone the TV goes on.
+' The song ended. The phone is told and sends the next one; without a phone the TV
+' goes on by itself.
 sub PhoneSongEnded()
-    if m.own = "" then return
     m.waitNode.control = "stop"
+    if m.own = "" then
+        Tell("finished")
+        return
+    end if
     m.waitNode.control = "start"
     Tell("finished", "onEndTold")
 end sub
 
 sub onEndTold(event as Object)
     result = event.GetData()
-    if not result.ok then GoOnAlone()
+    if result.code <= 0 then GoOnAlone()
 end sub
 
 sub GoOnAlone()
@@ -141,24 +201,21 @@ function BackToRelay() as Boolean
 end function
 
 ' The TV takes charge of the phone's queue as it last heard it. False when it can't play
-' by itself (the music was coming through the phone).
-function TakeOver() as Boolean
+' by itself (the music was coming through the phone). `lost`: the phone didn't say it
+' was leaving, so it is told when it can be reached.
+function TakeOver(lost = true as Boolean) as Boolean
     if m.local or m.own = "" then return false
-    at = -1
-    for i = 0 to m.shadow.Count() - 1
-        if m.shadow[i].id = m.own then
-            at = i
-            exit for
-        end if
-    end for
+    at = OwnPlace()
     if at < 0 then
         m.shadow = [PlayingAlone()]
         at = 0
     end if
     m.lines = LyricLines(m.info)
     m.waitNode.control = "stop"
+    old = m.control
     m.control = ""
     m.own = ""
+    m.pending = ""
     m.local = true
     m.songs = m.shadow
     m.shadow = []
@@ -171,8 +228,82 @@ function TakeOver() as Boolean
     Remember()
     if m.playerNode.state = "playing" then Report("start")
     print "[encore] the TV carries on by itself"
+    if lost and old <> "" then
+        m.lost = old
+        m.tries = 0
+        TellAlone()
+        m.reachNode.control = "start"
+    end if
     return true
 end function
+
+' Where the song playing is in the shadow queue; -1 when it isn't there.
+function OwnPlace() as Integer
+    if m.ownAt >= 0 and m.ownAt < m.shadow.Count() then
+        if m.shadow[m.ownAt].id = m.own then return m.ownAt
+    end if
+    for i = 0 to m.shadow.Count() - 1
+        if m.shadow[i].id = m.own then return i
+    end for
+    return -1
+end function
+
+' Tells the phone the TV went on without it, so it can be its remote again; tried for
+' five minutes.
+sub TellAlone()
+    if m.lost = "" or m.tries >= 60 then
+        m.reachNode.control = "stop"
+        return
+    end if
+    m.tries = m.tries + 1
+    TellAt(m.lost + "/alone", "onAloneTold")
+end sub
+
+sub onAloneTold(event as Object)
+    if event.GetData().ok then m.reachNode.control = "stop"
+end sub
+
+sub ForgetLost()
+    m.lost = ""
+    m.reachNode.control = "stop"
+end sub
+
+' What a phone the TV went on without still sends.
+sub FromLostPhone(action as String)
+    if action = "stop" then
+        ' It took the music back: it mustn't sound here too.
+        m.playerNode.control = "pause"
+        ForgetLost()
+    else if action = "free" then
+        ForgetLost()
+    else
+        if action = "pause" then
+            m.playerNode.control = "pause"
+        else if action = "play" and m.playerNode.state = "paused" then
+            m.playerNode.control = "resume"
+        end if
+        m.tries = 0
+        TellAlone()
+    end if
+end sub
+
+' The new phone has taken over: the one before it can let go.
+sub Confirmed()
+    if m.pending = "" then return
+    m.released = m.pending
+    TellAt(m.pending + "/" + Released())
+    m.pending = ""
+end sub
+
+' The phone is leaving, or couldn't take over after all.
+sub PhoneLeaving()
+    if m.pending <> "" then
+        m.control = m.pending
+        m.pending = ""
+    else
+        TakeOver(false)
+    end if
+end sub
 
 ' The song playing, when the phone's queue never arrived.
 function PlayingAlone() as Object
@@ -200,6 +331,9 @@ sub Shadow()
         end if
     end for
     m.shadow = songs
+    for i = songs.Count() - 1 to 0 step -1
+        if songs[i].id = m.own then m.ownAt = i
+    end for
     if ids.Count() > 0 then Ask("/Items?" + Me() + "&Ids=" + ids.Join(","), "onShadow", m.songNumber.ToStr())
 end sub
 
@@ -232,23 +366,19 @@ sub Attach(c as Object)
         return
     end if
     if m.local then
-        StopReporting()
-        m.shadow = m.songs
-        m.own = CurrentSong().id
-        at = m.at
-        m.phoneSong = invalid
+        ToPhone(ctl)
+        at = m.ownAt
     else
-        ReleaseOther(ctl)
+        ' The phone that has it keeps it until this one shows it has taken over.
+        if m.control <> ctl and m.pending = "" then m.pending = m.control
         if m.shadow.Count() = 0 then m.shadow = [PlayingAlone()]
-        at = 0
-        for i = 0 to m.shadow.Count() - 1
-            if m.shadow[i].id = m.own then at = i
-        end for
+        at = OwnPlace()
+        if at < 0 then at = 0
         m.phoneSong = invalid
+        m.control = ctl
+        ForgetLost()
+        m.nowPlayingNode.canLike = false
     end if
-    m.local = false
-    m.control = ctl
-    m.nowPlayingNode.canLike = false
     first = at - 10
     if first < 0 then first = 0
     ids = []
@@ -271,4 +401,5 @@ sub EndPhone()
     m.own = ""
     m.shadow = []
     m.phoneSong = invalid
+    m.pending = ""
 end sub

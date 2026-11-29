@@ -6,7 +6,8 @@
 //
 // A scenario is { "start": {launch parameters}, "steps": [ ... ] }. Steps:
 //   { "wait": ms } · { "key": "Play" } · { "input": {parameters} } · { "shot": "name" }
-//   { "hold": "Fwd", "ms": 1500 } · { "phone": "gone" } (the phone stops answering)
+//   { "hold": "Fwd", "ms": 1500 } · { "phone": "gone" } or "back" (the phone stops or
+//   starts answering again)
 // "/info/own<n>" is a song's details as a phone with the same music server sends them.
 // "never" lists pieces of requests that must not have been made, "unsaid" messages the
 // channel must not have printed.

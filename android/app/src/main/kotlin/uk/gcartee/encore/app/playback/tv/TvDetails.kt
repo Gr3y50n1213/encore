@@ -84,6 +84,9 @@ fun parseTvState(command: String): TvState? {
     return TvState(server, items, at, f["ms"]?.toLongOrNull()?.coerceAtLeast(0) ?: 0, f["playing"] == "1")
 }
 
+/** Where the song was when the TV ended this phone's session ("release?ms=.."). */
+fun releaseAt(command: String): Long? = if (command.startsWith("release?")) fields(command)["ms"]?.toLongOrNull() else null
+
 /** "add?server=..&where=next|end&ids=..". */
 fun parseTvAdd(command: String): TvAdd? {
     if (!command.startsWith("add?")) return null

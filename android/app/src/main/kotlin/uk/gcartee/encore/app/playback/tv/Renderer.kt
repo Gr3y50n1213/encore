@@ -23,7 +23,16 @@ data class TvMeta(
 )
 
 /** What the TV says it is doing. */
-enum class RendererState { PLAYING, PAUSED, STOPPED, TRANSITIONING, NO_MEDIA }
+enum class RendererState {
+    PLAYING,
+    PAUSED,
+    STOPPED,
+    TRANSITIONING,
+    NO_MEDIA,
+
+    /** The app on the TV that was playing has been left (a Roku's channel). */
+    CLOSED,
+}
 
 data class RendererStatus(
     val state: RendererState,

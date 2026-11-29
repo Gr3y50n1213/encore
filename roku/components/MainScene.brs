@@ -2,7 +2,7 @@
 ' Local.brs; what a phone sends comes in through `command`.
 
 sub init()
-    for each id in ["backdrop", "waiting", "waitingNote", "setup", "home", "library", "search", "settings", "collection", "nowPlaying", "rail", "queue", "menu", "sleep", "player", "beat", "report", "idle", "wait", "hold", "toast", "toastText", "toastTime"]
+    for each id in ["backdrop", "waiting", "waitingNote", "setup", "home", "library", "search", "settings", "collection", "nowPlaying", "rail", "queue", "menu", "sleep", "player", "beat", "report", "idle", "wait", "reach", "hold", "toast", "toastText", "toastTime"]
         m[id + "Node"] = m.top.FindNode(id)
     end for
     m.from = "your phone"
@@ -322,8 +322,14 @@ sub onCommand()
         Attach(c)
         return
     end if
-    ' The TV is playing its own music: what the phone says is about a song that's gone.
-    if m.local then return
+    ctl = Words(c, "ctl")
+    if m.local then
+        ' The TV is on its own: only a phone it went on without still has a say.
+        if ctl <> "" and ctl = m.lost then FromLostPhone(action)
+        return
+    end if
+    ' A phone that no longer has the TV.
+    if ctl <> "" and m.control <> "" and ctl <> m.control then return
     if action = "play" then
         s = m.playerNode.state
         if s = "paused" then
@@ -342,10 +348,10 @@ sub onCommand()
         Seek(Val(c.pos) / 1000)
     else if action = "info" then
         ' The queue or the lyrics changed on the phone.
+        Confirmed()
         AskForInfo(Words(c, "info"))
     else if action = "free" then
-        ' The phone is leaving; the music stays here.
-        TakeOver()
+        PhoneLeaving()
     else if action = "sleep" and m.hasSong then
         if m.page <> "playing" then Go("playing")
         OpenSleep()

@@ -374,12 +374,15 @@ object TvOutput {
                         return@launch fail("${device.name} can't be reached")
                     }
                     // Nothing playing here and Encore playing there: control that.
-                    if (device.playing && !wasPlaying && takeControl(h, device, base, relay, onFailure)) return@launch
+                    if (device.playing && !wasPlaying) {
+                        takeControl(h, device, base, relay, onFailure)
+                        return@launch
+                    }
                     if (!h.hasSong()) {
                         relay.close()
                         return@launch fail("Play something first, then choose a TV")
                     }
-                    val renderer = RokuRenderer(base, device.name, from = phoneName(h.context))
+                    val renderer = RokuRenderer(base, device.name, phoneName(h.context), relay.controlUrl)
                     val player = TvPlayer(renderer, onLost = { lost(device.id) }, onRefused = { refused(device, onFailure) })
                     begin(device, player, relay, wasPlaying)
                 }
@@ -399,8 +402,9 @@ object TvOutput {
 
     /**
      * "Control what the TV is playing" (ADR android-0010): the Roku is asked for its queue,
-     * which becomes this phone's, and this phone its remote. False when it has nothing to
-     * hand over, so the phone's music is to be sent to it as usual.
+     * which becomes this phone's, and this phone its remote. A tap that was to control the
+     * TV never puts this phone's music on it instead: if the TV can't hand over, it keeps
+     * playing and the listener is told.
      */
     private suspend fun takeControl(
         h: Host,
@@ -408,16 +412,24 @@ object TvOutput {
         base: java.net.URL,
         relay: PhoneRelay,
         onFailure: (String) -> Unit,
-    ): Boolean {
+    ) {
         val answer = CompletableDeferred<TvState?>()
         val from = phoneName(h.context)
+        val renderer = RokuRenderer(base, device.name, from, relay.controlUrl)
         relay.onControl = { command -> if (command.startsWith("state?")) answer.complete(parseTvState(command)) }
         withContext(Dispatchers.IO) {
             runCatching { Roku.attach(base, relay.controlUrl, from) }
                 .onFailure { answer.complete(null) }
         }
-        val state = withTimeoutOrNull(ATTACH_MS) { answer.await() } ?: return false
-        val renderer = RokuRenderer(base, device.name, from)
+        val state = withTimeoutOrNull(ATTACH_MS) { answer.await() }
+        if (state == null) {
+            // Should it answer late, it is to carry on.
+            withContext(Dispatchers.IO) { runCatching { renderer.free() } }
+            relay.close()
+            _connecting.value = null
+            onFailure("${device.name} can't hand over what it's playing. To play your music on it, press play here first.")
+            return
+        }
         val player = TvPlayer(
             renderer,
             onLost = { lost(device.id) },
@@ -435,7 +447,13 @@ object TvOutput {
             _connecting.value = null
             onFailure("${device.name} is playing something this phone's library doesn't have")
         }
-        return true
+    }
+
+    /** The TV went on without this phone while it couldn't be reached: its remote again. */
+    private fun rejoin() {
+        val device = session?.device ?: return
+        playHere(play = false, leave = Leave.AS_IS)
+        playOn(device.copy(playing = true)) { Log.i(TAG, "the TV can't be controlled again") }
     }
 
     /** Makes [player] the music's; [move] puts it in place (false: it couldn't). */
@@ -459,10 +477,13 @@ object TvOutput {
                 if (session?.relay !== relay) return@launch
                 when {
                     // The TV is playing its own music now, so this session just ends.
-                    command == "release" -> playHere(play = false, leave = Leave.AS_IS)
+                    command.startsWith("release") ->
+                        playHere(play = false, leave = Leave.AS_IS, atMs = releaseAt(command))
+                    command == "alone" -> rejoin()
                     command == "own" || command == "relay" -> setOwn(command == "own")
-                    // The relay's answer is all the TV wanted to know.
-                    command == "finished" || command.startsWith("state?") -> Unit
+                    command == "finished" -> (session?.player as? TvPlayer)?.finishedOnTv()
+                    // An answer that came after it was waited for.
+                    command.startsWith("state?") -> Unit
                     else -> host?.command(command)
                 }
             }
@@ -537,13 +558,13 @@ object TvOutput {
     }
 
     /** Brings the music back to this phone at the TV's position. [play] null: as it was. */
-    fun playHere(play: Boolean? = null, leave: Leave = Leave.STOP) {
+    fun playHere(play: Boolean? = null, leave: Leave = Leave.STOP, atMs: Long? = null) {
         val s = session ?: return
         session = null
         _active.value = null
         s.player.removeListener(s.listener)
         // Before the move, whose stop must not reach a TV that is to be left alone.
-        if (leave != Leave.STOP) (s.player as? TvPlayer)?.leave(free = leave == Leave.FREE)
+        if (leave != Leave.STOP) (s.player as? TvPlayer)?.leave(free = leave == Leave.FREE, atMs = atMs)
         host?.move(null, play)
         finish(s)
     }

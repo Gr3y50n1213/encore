@@ -50,6 +50,8 @@
         <Timer id="idle" duration="15" repeat="true" />
         <!-- After a phone's song ends: how long to wait for its next one. -->
         <Timer id="wait" duration="15" />
+        <!-- Trying to tell a phone the TV went on without it. -->
+        <Timer id="reach" duration="5" repeat="true" />
         <!-- Rewind or fast forward held down. -->
         <Timer id="hold" duration="0.3" repeat="true" />
     </children>

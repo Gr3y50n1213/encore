@@ -26,8 +26,8 @@ import java.util.concurrent.TimeUnit
  * queue and lyrics, [tvDetails]), where `n` is a song this session was asked to play, and
  * `/<pass>/ctl/...` for the TV's own remote and its messages ([COMMAND]): next, previous,
  * a queue choice, moving, removing and adding songs; `release` when the TV starts music of
- * its own, `own` / `relay` for where it gets the song from, `finished`, and `state?` with
- * its queue when this phone takes control. The media server's address and key stay on the phone: the
+ * its own, `own` / `relay` for where it gets the song from, `finished`, `alone` when it
+ * went on without this phone, and `state?` with its queue when this phone takes control. The media server's address and key stay on the phone: the
  * phone fetches each song itself ([Source]) and hands the bytes on, with Range support so
  * the TV can seek.
  *
@@ -370,8 +370,8 @@ class PhoneRelay(
         private const val BUFFER = 64 * 1024
         private const val MAX_HEAD = 16 * 1024
         private val COMMAND = Regex(
-            "next|previous|release|own|relay|finished|(jump|remove)/[0-9]{1,18}|move/[0-9]{1,18}/(up|down)|" +
-                "(state|add)\\?[0-9A-Za-z=&,-]{1,8000}",
+            "next|previous|own|relay|finished|alone|release(\\?ms=[0-9]{1,18})?|(jump|remove)/[0-9]{1,18}|" +
+                "move/[0-9]{1,18}/(up|down)|(state|add)\\?[0-9A-Za-z=&,-]{1,8000}",
         )
 
         private val random = SecureRandom()

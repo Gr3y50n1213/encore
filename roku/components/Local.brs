@@ -8,6 +8,8 @@ sub StartLocal()
     m.reporting = ""
     m.named = 0
     m.lines = []
+    ' Songs in a row that wouldn't play.
+    m.errors = 0
 end sub
 
 ' The songs as entries of the TV's queue: each with a name of its own (`key`).
@@ -40,7 +42,15 @@ sub PlayList(songs as Object, from as Integer)
     list = Entries(songs)
     if list.Count() = 0 then return
     ' A phone that was playing here takes its music back, paused.
-    if not m.local then Tell("release")
+    if not m.local then
+        if m.pending <> "" then TellAt(m.pending + "/" + Released())
+        if m.control <> "" then m.released = m.control
+        Tell(Released())
+    else if m.lost <> "" then
+        m.released = m.lost
+        TellAt(m.lost + "/" + Released())
+    end if
+    ForgetLost()
     EndPhone()
     m.local = true
     m.songs = list
@@ -131,6 +141,7 @@ end sub
 
 sub LocalState(state as String)
     if state = "playing" then
+        m.errors = 0
         if m.reporting = "" then Report("start") else Report("progress")
     else if state = "paused" then
         Report("progress")
@@ -142,6 +153,13 @@ sub LocalState(state as String)
         end if
     else if state = "error" then
         StopReporting()
+        ' Past a song that won't play, but not through a whole queue of them.
+        m.errors = m.errors + 1
+        if m.errors < 3 and m.at + 1 < m.songs.Count() then
+            Toast("Skipped a song that couldn't play")
+            m.at = m.at + 1
+            PlayCurrent()
+        end if
     end if
 end sub
 

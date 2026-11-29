@@ -16,6 +16,8 @@
     <children>
         <Group translation="[96,96]">
             <Rectangle width="440" height="440" color="0x2A2738FF" />
+            <!-- Shown where there is no picture (an artist without one). -->
+            <Poster uri="pkg:/images/ui/note.png" translation="[172,172]" width="96" height="96" blendColor="0xEBE3FFFF" />
             <Poster id="cover" width="440" height="440" loadWidth="600" loadHeight="600" loadDisplayMode="scaleToZoom" />
             <!-- A playlist of four albums or more: their covers in quarters. -->
             <Group id="quarters" visible="false">

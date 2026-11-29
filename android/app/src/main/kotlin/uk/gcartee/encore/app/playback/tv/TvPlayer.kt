@@ -47,6 +47,8 @@ class TvPlayer(
     private var adoption = adopting
     /** The TV has been left to itself: nothing more is sent to it. */
     private var left = false
+    /** The TV stopped in the middle of the song: Play here tells it the song again. */
+    private var stoppedThere = false
 
     private class Item(val uid: Long, val media: MediaItem)
 
@@ -261,7 +263,7 @@ class TvPlayer(
         playWhenReadyReason = Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST
         if (playbackState == Player.STATE_IDLE || items.isEmpty()) return done()
         if (playWhenReady && playbackState == Player.STATE_ENDED) return done()
-        if (loadedUid != current()?.uid) {
+        if (loadedUid != current()?.uid || (playWhenReady && stoppedThere)) {
             loadCurrent(currentPositionMs())
             return done()
         }
@@ -347,6 +349,7 @@ class TvPlayer(
             return
         }
         loadedUid = item.uid
+        stoppedThere = false
         heardPlaying = false
         lastHeardMs = fromMs
         moving = false
@@ -391,12 +394,31 @@ class TvPlayer(
 
     /**
      * Leaves the TV to itself: it is playing music of its own, or ([free]) is to carry
-     * on without this phone. Nothing more is sent, not even on release. Main thread.
+     * on without this phone. Nothing more is sent, not even on release. [atMs]: where the
+     * TV says this phone's song was. Main thread.
      */
-    fun leave(free: Boolean) {
+    fun leave(free: Boolean, atMs: Long? = null) {
         if (left || released) return
         if (free) send(bump = false) { renderer.free() }
         left = true
+        if (atMs != null) {
+            moving = false
+            setPosition(atMs)
+            invalidateState()
+        }
+    }
+
+    /**
+     * The TV says its song ended. Its own word counts even when the length known here is
+     * longer than what it played; not for a song that has hardly begun. Main thread.
+     */
+    fun finishedOnTv() {
+        if (released || left || !heardPlaying || loadedUid == null || loadedUid != current()?.uid) return
+        val duration = current()?.media?.mediaMetadata?.durationMs ?: 0L
+        if (duration > 0 && lastHeardMs < duration / 2) return
+        moving = false
+        ended()
+        invalidateState()
     }
 
     /** Opens the TV's Sleep mode. Main thread. */
@@ -466,6 +488,8 @@ class TvPlayer(
         }
         failures = 0
         status.volume?.let { volume = it.coerceIn(0, renderer.maxVolume) }
+        // An answer to a question asked after leaving is about the TV's own music.
+        if (left) return
         if (asked != generation || playbackState == Player.STATE_IDLE || loadedUid == null) {
             // A command went out since: this answer is about before it.
             invalidateState()
@@ -473,6 +497,7 @@ class TvPlayer(
         }
         when (status.state) {
             RendererState.PLAYING -> {
+                stoppedThere = false
                 heardPlaying = true
                 lastHeardMs = status.positionMs
                 setPosition(status.positionMs)
@@ -506,20 +531,33 @@ class TvPlayer(
                     if (nearEnd) {
                         ended()
                     } else {
-                        // Stopped on the TV's own remote mid-song: paused here, told again on Play.
-                        setPosition(lastHeardMs)
-                        playWhenReady = false
-                        playWhenReadyReason = Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE
-                        playbackState = Player.STATE_READY
-                        loadedUid = null
+                        stopped()
                     }
                 } else if (playbackState == Player.STATE_BUFFERING && !playWhenReady) {
                     // Told the song and not to play it: ready, paused.
                     playbackState = Player.STATE_READY
                 }
             }
+            // Left on the TV's own remote, even near the end: never started again from here.
+            RendererState.CLOSED -> {
+                moving = false
+                if (heardPlaying && SystemClock.elapsedRealtime() >= quietUntil) stopped()
+            }
         }
         invalidateState()
+    }
+
+    /**
+     * Stopped on the TV mid-song: paused here, and told the song again on Play. The TV is
+     * still watched, so a song it starts again by itself is followed.
+     */
+    private fun stopped() {
+        setPosition(lastHeardMs)
+        playWhenReady = false
+        playWhenReadyReason = Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE
+        playbackState = Player.STATE_READY
+        stoppedThere = true
+        heardPlaying = false
     }
 
     /** The TV stopped at the end of the song: the next item, or the end. */

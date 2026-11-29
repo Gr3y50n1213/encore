@@ -27,7 +27,8 @@
     {
       "input": {
         "action": "info",
-        "info": "{relay}/info/own1"
+        "info": "{relay}/info/own1",
+        "ctl": "{relay}/ctl"
       }
     },
     {
@@ -41,7 +42,8 @@
     },
     {
       "input": {
-        "action": "pause"
+        "action": "pause",
+        "ctl": "{relay}/ctl"
       }
     },
     {
@@ -55,7 +57,8 @@
     },
     {
       "input": {
-        "action": "play"
+        "action": "play",
+        "ctl": "{relay}/ctl"
       }
     },
     {
@@ -133,7 +136,8 @@
     },
     {
       "input": {
-        "action": "sleep"
+        "action": "sleep",
+        "ctl": "{relay}/ctl"
       }
     },
     {
@@ -147,7 +151,8 @@
     },
     {
       "input": {
-        "action": "stop"
+        "action": "stop",
+        "ctl": "{relay}/ctl"
       }
     },
     {

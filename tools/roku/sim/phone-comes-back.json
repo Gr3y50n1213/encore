@@ -1,0 +1,125 @@
+{
+  "server": true,
+  "start": {},
+  "steps": [
+    {
+      "wait": 12000
+    },
+    {
+      "input": {
+        "url": "{relay}/song/0",
+        "title": "Paper Lanterns",
+        "artist": "June Avenue",
+        "album": "Low Tide",
+        "art": "{relay}/art/0",
+        "info": "{relay}/info/own0",
+        "ctl": "{relay}/ctl",
+        "ms": "30000",
+        "own": "fakeserver1:s0x0",
+        "from": "Sam's phone"
+      }
+    },
+    {
+      "wait": 4000
+    },
+    {
+      "phone": "gone"
+    },
+    {
+      "input": {
+        "action": "seek",
+        "pos": "28000",
+        "ctl": "{relay}/ctl"
+      }
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "wait": 9000
+    },
+    {
+      "shot": "01-on-its-own"
+    },
+    {
+      "phone": "back"
+    },
+    {
+      "wait": 7000
+    },
+    {
+      "input": {
+        "url": "{relay}/song/1",
+        "title": "Slow Harbor",
+        "artist": "Harbor Lights",
+        "album": "Harbor Songs",
+        "art": "{relay}/art/1",
+        "info": "{relay}/info/own1",
+        "ctl": "{relay}/ctl",
+        "ms": "30000",
+        "own": "fakeserver1:s0x1",
+        "from": "Sam's phone"
+      }
+    },
+    {
+      "wait": 2500
+    },
+    {
+      "shot": "02-taken-up-again"
+    },
+    {
+      "input": {
+        "action": "pause",
+        "ctl": "http://127.0.0.1:9/old/ctl"
+      }
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "shot": "03-an-old-phone-is-ignored"
+    },
+    {
+      "phone": "gone"
+    },
+    {
+      "input": {
+        "action": "seek",
+        "pos": "28000",
+        "ctl": "{relay}/ctl"
+      }
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "wait": 9000
+    },
+    {
+      "phone": "back"
+    },
+    {
+      "input": {
+        "action": "stop",
+        "ctl": "{relay}/ctl"
+      }
+    },
+    {
+      "wait": 1000
+    },
+    {
+      "wait": 800
+    },
+    {
+      "shot": "04-brought-back"
+    }
+  ],
+  "expect": [
+    "/p/ctl/alone",
+    "/p/ctl/own"
+  ],
+  "said": [
+    "[encore] the TV carries on by itself",
+    "stream http://127.0.0.1:18096/Audio/s0x1/universal"
+  ]
+}
