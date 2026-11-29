@@ -1344,6 +1344,10 @@ impl Encore {
     pub fn quick_connect_cancel(&self) {
         self.core.quick_connect_cancel()
     }
+    /// "Sign in a TV": approve the six-digit Quick Connect code another device shows.
+    pub async fn quick_connect_authorize(&self, code: String) -> Result<(), ApiError> {
+        Ok(self.core.quick_connect_authorize(code).await?)
+    }
 
     // profiles
     #[frb(sync)]
