@@ -148,10 +148,17 @@ sub Command(what as String)
     end if
 end sub
 
+' The phone answered, even to refuse (404): it is there. Anything else (no connection,
+' no reply) means it isn't.
+function Answered(result as Object) as Boolean
+    if result.ok or result.code = 404 then return true
+    print "[encore] no answer from the phone: "; result.code
+    return false
+end function
+
 sub onCommandSent(event as Object)
     result = event.GetData()
-    ' An answer, even a refusal, means the phone is there.
-    if result.code > 0 or m.local or m.control = "" then return
+    if Answered(result) or m.local or m.control = "" then return
     ' Nothing about a session that has since ended.
     if Instr(1, result.url, m.control + "/") <> 1 then return
     what = Mid(result.url, Len(m.control) + 2)
@@ -177,8 +184,7 @@ sub PhoneSongEnded()
 end sub
 
 sub onEndTold(event as Object)
-    result = event.GetData()
-    if result.code <= 0 then GoOnAlone()
+    if not Answered(event.GetData()) then GoOnAlone()
 end sub
 
 sub GoOnAlone()
