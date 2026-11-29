@@ -1,0 +1,202 @@
+{
+  "server": true,
+  "start": {},
+  "steps": [
+    {
+      "wait": 12000
+    },
+    {
+      "key": "Left"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "wait": 2000
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "key": "Up"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "wait": 2500
+    },
+    {
+      "shot": "01-songs-tab"
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "wait": 3000
+    },
+    {
+      "shot": "02-playing-a-song"
+    },
+    {
+      "key": "Back"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "key": "Up"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "key": "Up"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "key": "Up"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "key": "Left"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "key": "Left"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "key": "Left"
+    },
+    {
+      "wait": 700
+    },
+    {
+      "wait": 2000
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "wait": 2000
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "key": "Left"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "03-album-play-again"
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "wait": 3000
+    },
+    {
+      "shot": "04-playing-the-album"
+    }
+  ],
+  "expect": [
+    "IncludeItemTypes=Audio&SortBy=SortName",
+    "ParentId=",
+    "POST /Sessions/Playing"
+  ],
+  "said": [
+    "[encore] page library",
+    "[encore] page collection",
+    "[encore] page playing"
+  ]
+}

@@ -186,6 +186,7 @@ sub onGrid(event as Object)
         m.jumpRingNode.visible = false
         if want = -1 then
             m.at = -1
+            grid.SetFocus(false)
             m.top.SetFocus(true)
             Arrange()
             m.jumpRingNode.visible = true

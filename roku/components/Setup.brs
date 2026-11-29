@@ -65,7 +65,11 @@ sub onCode(event as Object)
     result = event.GetData()
     if not result.ok or result.data = invalid then
         m.howNode.text = "This server didn't give a code. Check that Quick Connect is turned on in Jellyfin."
-        if result.code = 0 then m.howNode.text = "That address didn't answer."
+        ' No reply at all has no status (a Roku gives zero or less).
+        if result.code <= 0 then
+            m.foundNoteNode.text = "No answer"
+            m.howNode.text = "Nothing answered at that address. Check that Jellyfin is running, then search again or type the address."
+        end if
         return
     end if
     m.secret = result.data.Secret
@@ -134,13 +138,18 @@ sub onKeyboard()
         if Instr(1, address, "://") = 0 then address = "http://" + address
         if Right(address, 1) = "/" then address = Left(address, Len(address) - 1)
         m.name = "Your server"
-        m.top.SetFocus(true)
+        FromKeyboard()
         StartCode(address)
-        Ring()
     else if a = "right" then
-        m.top.SetFocus(true)
-        Ring()
+        FromKeyboard()
     end if
+end sub
+
+' The remote goes back to the buttons: the keyboard lets go of it first.
+sub FromKeyboard()
+    m.keyboardNode.SetFocus(false)
+    m.top.SetFocus(true)
+    Ring()
 end sub
 
 sub Ring()
@@ -154,9 +163,8 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
     if m.keyboardNode.IsInFocusChain() then
         if key = "back" then
-            m.top.SetFocus(true)
+            FromKeyboard()
             Search()
-            Ring()
             return true
         end if
         return false

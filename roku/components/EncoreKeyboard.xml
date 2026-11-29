@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- Encore's on-screen keyboard (mock-up 51, search): six keys to a row. `text` is what
+<!-- Encore's on-screen keyboard (mock-up 51, search): six keys to a row (ten for an address). `text` is what
      has been typed; `action` says "done", or "right" when the remote leaves to the right,
      or "left" to the left. -->
 <component name="EncoreKeyboard" extends="Group">

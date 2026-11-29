@@ -82,6 +82,7 @@ end sub
 sub onTracks()
     a = m.tracksNode.action
     if a = "left" then
+        m.tracksNode.SetFocus(false)
         m.top.SetFocus(true)
         Paint()
     else if a = "chosen" then

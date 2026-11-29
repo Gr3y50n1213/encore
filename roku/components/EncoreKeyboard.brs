@@ -1,13 +1,15 @@
 sub init()
     m.holder = m.top.FindNode("keys")
-    m.columns = 6
     m.cursor = 0
     m.top.ObserveField("focusedChild", "Paint")
     onMode()
 end sub
 
 sub onMode()
+    ' An address has more keys and a wider card: ten to a row.
+    m.columns = 6
     if m.top.mode = "address" then
+        m.columns = 10
         keys = "1234567890.:/-abcdefghijklmnopqrstuvwxyz".Split("")
     else
         keys = "abcdefghijklmnopqrstuvwxyz1234567890".Split("")

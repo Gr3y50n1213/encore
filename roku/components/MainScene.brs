@@ -69,10 +69,19 @@ sub FocusPage()
     if m.page = "playing" then
         m.nowPlayingNode.SetFocus(true)
     else if m.page = "waiting" or m.page = "" then
+        ReleasePages()
         m.top.SetFocus(true)
     else
         m[m.page + "Node"].SetFocus(true)
     end if
+end sub
+
+' A page that is going away lets go of the remote before the scene takes it.
+sub ReleasePages()
+    for each name in ["setup", "home", "library", "search", "settings", "collection", "nowPlaying", "rail"]
+        node = m[name + "Node"]
+        if node.IsInFocusChain() then node.SetFocus(false)
+    end for
 end sub
 
 ' The colour field follows the song while one plays, and stays plain while browsing.

@@ -100,6 +100,7 @@ sub onGrid()
     if a = "left" then
         m.top.action = "rail"
     else if a = "up" then
+        m.grid.SetFocus(false)
         m.top.SetFocus(true)
         Paint()
     else if a = "end" then
@@ -115,6 +116,7 @@ sub onTracks()
     if a = "left" then
         m.top.action = "rail"
     else if a = "up" then
+        m.tracks.SetFocus(false)
         m.top.SetFocus(true)
         Paint()
     else if a = "end" then
