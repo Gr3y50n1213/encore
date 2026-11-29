@@ -10,31 +10,116 @@
     "from": "Sam's phone"
   },
   "steps": [
-    { "wait": 3000 },
-    { "input": { "action": "seek", "pos": "14000" } },
-    { "wait": 600 },
-    { "shot": "01-playing" },
-    { "wait": 400 },
-    { "shot": "02-a-moment-later" },
-    { "key": "Play" },
-    { "wait": 150 },
-    { "shot": "03-flattening" },
-    { "wait": 1200 },
-    { "shot": "04-paused-flat" },
-    { "key": "Play" },
-    { "wait": 1200 },
-    { "shot": "05-playing-again" },
-    { "key": "Play" },
-    { "wait": 800 },
-    { "input": { "action": "seek", "pos": "0" } },
-    { "wait": 800 },
-    { "shot": "06-at-the-start" },
-    { "key": "Play" },
-    { "wait": 300 },
-    { "input": { "action": "seek", "pos": "29800" } },
-    { "wait": 100 },
-    { "key": "Play" },
-    { "wait": 900 },
-    { "shot": "07-at-the-end" }
+    {
+      "wait": 3000
+    },
+    {
+      "input": {
+        "action": "seek",
+        "pos": "14000"
+      }
+    },
+    {
+      "wait": 600
+    },
+    {
+      "shot": "01-playing"
+    },
+    {
+      "wait": 400
+    },
+    {
+      "shot": "02-a-moment-later"
+    },
+    {
+      "key": "Play"
+    },
+    {
+      "wait": 150
+    },
+    {
+      "shot": "03-flattening"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "shot": "04-paused-flat"
+    },
+    {
+      "key": "Play"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "shot": "05-playing-again"
+    },
+    {
+      "key": "Play"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "input": {
+        "action": "seek",
+        "pos": "0"
+      }
+    },
+    {
+      "wait": 800
+    },
+    {
+      "shot": "06-at-the-start"
+    },
+    {
+      "input": {
+        "action": "seek",
+        "pos": "29500"
+      }
+    },
+    {
+      "wait": 800
+    },
+    {
+      "shot": "07-near-the-end-paused"
+    },
+    {
+      "input": {
+        "action": "seek",
+        "pos": "28000"
+      }
+    },
+    {
+      "wait": 300
+    },
+    {
+      "key": "Play"
+    },
+    {
+      "wait": 300
+    },
+    {
+      "shot": "08-near-the-end-playing"
+    },
+    {
+      "key": "Play"
+    },
+    {
+      "wait": 500
+    },
+    {
+      "input": {
+        "action": "seek",
+        "pos": "900"
+      }
+    },
+    {
+      "wait": 800
+    },
+    {
+      "shot": "09-just-started"
+    }
   ]
 }
