@@ -166,7 +166,7 @@ void main() {
     await _go(tester, app, '/mix/m1');
     await _tap(tester, find.byTooltip('More for Song 1'));
     await _tap(tester, find.text('Download'));
-    expect(find.bySemanticsLabel('Downloaded'), findsOneWidget);
+    expect(find.byIcon(Icons.download_done_rounded), findsOneWidget);
     await _go(tester, app, '/downloads');
     expect(find.text('1 song saved'), findsOneWidget);
     await _tap(tester, find.text('Smart downloads'));

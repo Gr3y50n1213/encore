@@ -188,6 +188,7 @@ class AppController extends Notifier<AppState> {
     // A second server joins the open profile: the music plays on.
     final joined = state.profileId == signed.profileId;
     await tokens.save(signed.credentialKey, signed.token);
+    if (!joined) _leaving();
     state = state.copyWith(
       profileId: signed.profileId,
       notice: tokens.problem,
@@ -235,6 +236,7 @@ class AppController extends Notifier<AppState> {
     if (profileId == state.profileId) return null;
     final player = ref.read(playerProvider);
     final from = state.profileId;
+    var left = false;
     var stopped = false;
     final problem = await attempt(() async {
       if (target.locked) core.unlockProfile(profileId: profileId, pin: pin);
@@ -244,6 +246,7 @@ class AppController extends Notifier<AppState> {
         return;
       }
       _leaving();
+      left = true;
       if (!keepPlaying) {
         player.shutdown();
         stopped = true;
@@ -251,7 +254,8 @@ class AppController extends Notifier<AppState> {
       await core.switchProfile(profileId: profileId, tokens: tokens, keepPlaying: keepPlaying);
     });
     if (problem != null) {
-      if (stopped) player.profileOpened();
+      // The profile that stays open carries on.
+      if (left) _profileOpened(keepPlayer: !stopped);
       return problem;
     }
     state = state.copyWith(profileId: profileId, notice: ref.read(tokenStoreProvider).problem);

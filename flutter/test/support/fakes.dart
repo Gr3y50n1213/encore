@@ -657,6 +657,11 @@ class FakeCore implements Encore {
 
   // ------------------------------------------------------------ stage D5
 
+  @override
+  StreamQuality streamQuality({required Network network}) => StreamQuality.original;
+  @override
+  void setStreamQuality({required Network network, required StreamQuality quality}) {}
+
   /// Profiles beside the first, for switching.
   List<ProfileSummary> others = [];
   bool guest = false;

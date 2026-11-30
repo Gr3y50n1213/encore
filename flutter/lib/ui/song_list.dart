@@ -237,6 +237,7 @@ class _SongBehaviourState extends ConsumerState<_SongBehaviour> {
         albumId: widget.place.albumId,
         artist: widget.place.artist,
         chosenByApp: widget.place.chosenByApp,
+        mixId: widget.place.mixId,
         extras: [...widget.place.extras, ...extras],
       ),
     );
