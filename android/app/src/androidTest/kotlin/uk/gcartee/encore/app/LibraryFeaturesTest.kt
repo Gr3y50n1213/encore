@@ -113,7 +113,8 @@ class LibraryFeaturesTest {
     /** Library's shelf button (a wide window's rail also says "Playlists", as a heading). */
     private fun shelf(name: String) {
         val button = rule.onNode(hasText(name) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
-        button.performScrollTo()
+        // The group scrolls only where the five buttons do not fit.
+        runCatching { button.performScrollTo() }
         button.performClick()
     }
 
