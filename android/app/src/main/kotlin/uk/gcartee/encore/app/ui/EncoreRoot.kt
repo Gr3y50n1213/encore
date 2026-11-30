@@ -1,6 +1,25 @@
 package uk.gcartee.encore.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import uk.gcartee.encore.app.ui.drag.DragController
+import uk.gcartee.encore.app.ui.drag.DragOverlay
+import uk.gcartee.encore.app.ui.drag.DropDialogs
+import uk.gcartee.encore.app.ui.drag.DropPlace
+import uk.gcartee.encore.app.ui.drag.DropRunner
+import uk.gcartee.encore.app.ui.drag.DropTargets
+import uk.gcartee.encore.app.ui.drag.LocalDrag
+import uk.gcartee.encore.app.ui.drag.NOW_PLAYING_LAYER
+import uk.gcartee.encore.app.ui.drag.Resolved
+import uk.gcartee.encore.app.ui.drag.dragRoot
+import uk.gcartee.encore.app.ui.drag.dragging
+import uk.gcartee.encore.app.ui.drag.dropZone
+import uk.gcartee.encore.app.ui.fold.FoldSplit
+import uk.gcartee.encore.app.ui.fold.LocalPosture
+import uk.gcartee.encore.app.ui.fold.Posture
+import uk.gcartee.encore.app.ui.fold.rememberPosture
+import uk.gcartee.encore.app.ui.input.Shortcut
+import uk.gcartee.encore.app.ui.input.Shortcuts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -279,6 +298,13 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
         AppActions(host, toaster, context, open = { route -> nowPlaying = false; nav.push(route) }, openNowPlaying = { nowPlaying = true }, openProfiles = { profiles = true })
     }
     actions.onRefused = { haptics.perform(Haptic.Reject) }
+    // Board 43: drag and drop. A mouse always drags; a long press lifts rows from 600 dp.
+    val drag = remember { DragController() }
+    drag.touchDrags = wide && !tv
+    drag.minLayer = if (nowPlaying) NOW_PLAYING_LAYER else 0
+    val drops = remember(actions) { DropRunner(actions) }
+    // Boards 29 and 36: the fold.
+    val posture = rememberPosture()
     // The download notification opens Settings › Downloads.
     val openRequest by host.openRequest.collectAsState()
     // Settings and the sleep timer's notification open the sleep timer sheet.
@@ -405,10 +431,45 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
             }
         }
     }
-    BackHandler(enabled = nowPlaying) { nowPlaying = false }
-    BackHandler(enabled = !nowPlaying && nav.canGoBack) { nav.back() }
+    // Predictive back: Now Playing starts closing under the gesture, as under a swipe down.
+    PredictiveBackHandler(enabled = nowPlaying) { events ->
+        try {
+            events.collect { e -> if (!still) expand.snapTo(1f - BACK_PEEK * e.progress) }
+            nowPlaying = false
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            morphScope.launch { expand.animateTo(1f) }
+            throw e
+        }
+    }
+    val backPreview = PagePredictiveBack(enabled = !nowPlaying && nav.canGoBack, still = still) { nav.back() }
     // Mock-up 46: picking songs ends when the page changes, Now Playing opens, or on Back.
     val selection = remember { uk.gcartee.encore.app.ui.components.SongSelection() }
+    // Board 29, "Input": the keyboard's shortcuts.
+    DisposableEffect(nav, selection, drops) {
+        val handler: (Shortcut) -> Boolean = { shortcut ->
+            // The recap story and Sleep mode cover the app and read keys themselves.
+            if (recapYear != 0 || sleepMode) false else when (shortcut) {
+                Shortcut.PlayPause -> (PlaybackHub.isConnected.value != null || uk.gcartee.encore.app.playback.RemoteControl.active)
+                    .also { if (it) PlaybackHub.togglePlay(context) }
+                Shortcut.Next -> { PlaybackHub.next(context); true }
+                Shortcut.Previous -> { PlaybackHub.previous(context); true }
+                Shortcut.Search -> {
+                    nowPlaying = false
+                    if (nav.tab != Tab.Search || nav.top != null) {
+                        nav.select(Tab.Search)
+                        if (nav.top != null) nav.select(Tab.Search)
+                    }
+                    Shortcuts.searchRequests++
+                    true
+                }
+                Shortcut.SelectAll -> (selection.available.isNotEmpty() && !nowPlaying)
+                    .also { if (it) { selection.start(); selection.selectAll() } }
+                Shortcut.Undo -> drops.undoLast()
+            }
+        }
+        Shortcuts.handler = handler
+        onDispose { if (Shortcuts.handler === handler) Shortcuts.handler = null }
+    }
     LaunchedEffect(nav.tab, nav.top, nowPlaying, switches) { selection.clear() }
     // Mock-up 47: the last playlist added to, for the swipe that can add to it.
     LaunchedEffect(actions.playlistMemory, switches) {
@@ -417,6 +478,8 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
     BackHandler(enabled = selection.active) { selection.clear() }
 
     CompositionLocalProvider(
+        LocalDrag provides if (tv) null else drag,
+        LocalPosture provides posture,
         LocalAppActions provides actions,
         uk.gcartee.encore.app.ui.components.LocalDownloads provides downloadView,
         uk.gcartee.encore.app.ui.components.LocalDownloadProgress provides downloadProgress,
@@ -448,7 +511,7 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
             })
             return@CompositionLocalProvider
         }
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).dragRoot(drag, drops::drop)) {
             Row(Modifier.fillMaxSize().let { if (tv) it.padding(horizontal = TV_OVERSCAN_X_DP.dp, vertical = TV_OVERSCAN_Y_DP.dp) else it }) {
                 if (railLabelled) {
                     // Board 29, item 1: the expanded rail, 240 dp, labels beside the icons, on Large windows.
@@ -487,8 +550,34 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                             // Owner, 24 November 2026: a field near the bottom (the companion
                             // server's address) was typed into behind the keyboard. Pages end
                             // above the keyboard, so the focused field scrolls into view.
-                            modifier = Modifier.imePadding(),
+                            modifier = Modifier.imePadding().then(backPreview.modifier()),
                         ) { (tab, route) ->
+                            // Board 29, item 10: in book posture the list is on one side of the
+                            // hinge and the detail on the other.
+                            val fold = LocalPosture.current
+                            if (fold is Posture.Book && tab == Tab.Library && route !is Route.Settings) {
+                                FoldSplit(
+                                    fold,
+                                    Modifier.fillMaxSize(),
+                                    first = {
+                                        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxSize().topBarsPadding().testTag("book-list")) {
+                                            LibraryScreen(host, actions.open, playingSongId, inner)
+                                        }
+                                    },
+                                    second = {
+                                        Box(Modifier.fillMaxSize().topBarsPadding().testTag("book-detail"), contentAlignment = Alignment.Center) {
+                                            if (route == null) {
+                                                Text("Choose something from your library", style = type.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            } else {
+                                                CompositionLocalProvider(uk.gcartee.encore.app.ui.components.LocalInPane provides true) {
+                                                    Page(route, host, playingSongId, nav::back, inner, onProfiles = { profiles = true }, onAddServer = { if (demo) addingAccount = true else addingServer = true })
+                                                }
+                                            }
+                                        }
+                                    },
+                                )
+                                return@AnimatedContent
+                            }
                             // Board 29, item 2: on expanded windows Library is a 340 dp list with the
                             // chosen album, artist or playlist open beside it, two panes 12 dp apart.
                             if (expanded && tab == Tab.Library && route != null && route !is Route.Settings) {
@@ -785,6 +874,8 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                 )
             }
         }
+        DragOverlay(drag, host, needsShelf = !railLabelled)
+        DropDialogs(drops, host)
         switchTo?.let { target ->
             ProfileSwitcher(host, target, playing = player.isPlaying) { switched ->
                 switchTo = null
@@ -833,7 +924,10 @@ private fun Page(route: Route, host: CoreHost, playingSongId: Long?, onBack: () 
 @Composable
 private fun ExpandedRail(host: CoreHost, tab: Tab, onTab: (Tab) -> Unit, onOpen: (Route) -> Unit, onProfile: () -> Unit) {
     val type = LocalEncoreType.current
-    val playlists = remember { runCatching { host.core.playlists(0u, 8u) }.getOrDefault(emptyList()) }
+    val dragging = dragging()
+    // Read again when a drop makes or changes a playlist.
+    val changes by host.remoteChanges.collectAsState()
+    val playlists = remember(changes) { runCatching { host.core.playlists(0u, 8u) }.getOrDefault(emptyList()) }
     val profile = remember { runCatching { host.core.profiles().firstOrNull { it.active } }.getOrNull() }
     androidx.compose.material3.PermanentDrawerSheet(
         Modifier.width(EXPANDED_RAIL_DP.dp).statusBarsPadding().testTag("nav-rail"),
@@ -849,6 +943,9 @@ private fun ExpandedRail(host: CoreHost, tab: Tab, onTab: (Tab) -> Unit, onOpen:
                     onClick = { onTab(t) },
                 )
             }
+            // Board 43: while something is dragged, the queue, Liked Songs and New playlist
+            // are here too.
+            if (dragging) item { Column { DropTargets(emptyList(), 0) } }
             if (playlists.isNotEmpty()) {
                 item { Text("Playlists", style = type.groupLabel, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp)) }
                 items(playlists.size) { i ->
@@ -857,6 +954,8 @@ private fun ExpandedRail(host: CoreHost, tab: Tab, onTab: (Tab) -> Unit, onOpen:
                         label = { Text(p.name, style = type.listRowTitle, maxLines = 1) },
                         selected = false,
                         onClick = { onTab(Tab.Library); onOpen(Route.Playlist(p.id)) },
+                        // Board 43: dropped songs are added to this playlist.
+                        modifier = Modifier.dropZone("rail-${p.id}") { _, _ -> Resolved(DropPlace.Playlist(p.id, p.name)) },
                     )
                 }
             }
@@ -991,6 +1090,8 @@ private fun NotificationPrimer(forSleepTimer: Boolean, onDone: () -> Unit) {
     }
 }
 
+/** How far Now Playing closes under a back gesture before it commits. */
+private const val BACK_PEEK = 0.2f
 private const val BANNER_MS = 280
 private const val GUEST_CHECK_MS = 60_000L
 private const val BANNER_LIFT_DP = 3

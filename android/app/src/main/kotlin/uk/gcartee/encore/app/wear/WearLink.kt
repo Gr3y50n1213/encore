@@ -72,6 +72,9 @@ object WearLink {
     @Volatile private var attached = false
     @Volatile private var watchNearby = false
 
+    /** A Wear OS watch with Encore is in reach: menus offer "Keep on watch". */
+    val watchReachable: Boolean get() = watchNearby
+
     /** A Wear OS watch with Encore is reachable, or the Pebble watchapp is open. */
     private fun anyWatch(): Boolean = watchNearby || PebbleLink.active
 

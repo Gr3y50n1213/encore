@@ -11,6 +11,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import uk.gcartee.encore.app.ui.drag.DragPayload
+import uk.gcartee.encore.app.ui.drag.LocalDrag
+import uk.gcartee.encore.app.ui.drag.dragSource
+import uk.gcartee.encore.app.ui.input.onRightClick
 import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -77,6 +86,9 @@ fun SongRow(
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     secondaryColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     selection: SongSelection? = null,
+    // Board 43: what dragging this row carries, when it isn't just this song (a playlist
+    // row, a queue row).
+    drag: (() -> DragPayload)? = null,
 ) {
     val type = LocalEncoreType.current
     val haptics = rememberHaptics()
@@ -109,6 +121,12 @@ fun SongRow(
     val saved = song.id in downloads.saved
     val shake = rememberShake()
     val actions = LocalAppActions.current
+    val holdAction: (() -> Unit)? =
+        if (picking) ({ selection?.toggle(song); haptics.perform(Haptic.ToggleOn); Unit }) else onLongClick
+    // Where rows can be lifted (large windows), the long press is the drag's: letting go
+    // without moving still opens the menu (dragSource).
+    val lifts = LocalDrag.current?.touchDrags == true
+    val keys = LocalWindowInfo.current
     Row(
         Modifier
             .fillMaxWidth()
@@ -126,9 +144,25 @@ fun SongRow(
             .selectableRow(selection, song)
             .clip(rowShape)
             .background(pickedTint)
+            .onRightClick(holdAction)
+            .dragSource(
+                payload = {
+                    when {
+                        !playable -> null
+                        picking && picked && selection != null -> DragPayload.Songs(selection.songs())
+                        else -> drag?.invoke() ?: DragPayload.Songs(listOf(song))
+                    }
+                },
+                onHold = holdAction,
+            )
             .combinedClickable(
                 onClick = {
-                    if (picking) {
+                    // Board 43, item 2: Ctrl picks or unpicks a row, Shift picks a run.
+                    if (selection != null && keys.keyboardModifiers.isCtrlPressed) {
+                        if (picking) selection.toggle(song) else selection.start(song)
+                    } else if (selection != null && picking && keys.keyboardModifiers.isShiftPressed) {
+                        selection.extendTo(song)
+                    } else if (picking) {
                         selection?.toggle(song)
                         haptics.perform(Haptic.ToggleOn)
                     } else if (playable) {
@@ -139,10 +173,12 @@ fun SongRow(
                         actions.toaster.show(NOT_DOWNLOADED)
                     }
                 },
-                onLongClick = if (picking) ({ selection?.toggle(song); haptics.perform(Haptic.ToggleOn) }) else onLongClick?.let { { haptics.perform(Haptic.LongPress); it() } },
-                onLongClickLabel = if (picking) "Select" else onLongClick?.let { "More options" },
+                onLongClick = if (lifts) null else if (picking) holdAction else onLongClick?.let { { haptics.perform(Haptic.LongPress); it() } },
+                onLongClickLabel = if (lifts) null else if (picking) "Select" else onLongClick?.let { "More options" },
             )
             .semantics {
+                // TalkBack keeps the long-press action where the drag has taken the gesture.
+                if (lifts) holdAction?.let { hold -> this.onLongClick(if (picking) "Select" else "More options") { hold(); true } }
                 if (picking) stateDescription = if (picked) "Selected" else "Not selected"
                 else if (playing) stateDescription = "Playing"
                 else if (!playable) stateDescription = "Not downloaded"
@@ -268,6 +304,9 @@ fun AlbumTile(album: AlbumSummary, onClick: () -> Unit, onLongClick: (() -> Unit
     val press = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed = press.collectIsPressedAsState().value
     val scale = androidx.compose.animation.core.animateFloatAsState(if (pressed) TILE_PRESSED else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = androidx.compose.animation.core.Spring.StiffnessMedium), label = "press").value
+    // Board 29 "Input": a pointer over a tile shows it, as a ripple would.
+    val hovered = press.collectIsHoveredAsState().value
+    val lifts = LocalDrag.current?.touchDrags == true
     Column(
         modifier
             .graphicsLayer {
@@ -275,13 +314,20 @@ fun AlbumTile(album: AlbumSummary, onClick: () -> Unit, onLongClick: (() -> Unit
                 scaleY = scale
                 alpha = if (dim) OFFLINE_DIM else 1f
             }
+            .background(
+                if (hovered) MaterialTheme.colorScheme.onSurface.copy(alpha = HOVER_TINT) else Color.Transparent,
+                androidx.compose.foundation.shape.RoundedCornerShape(TILE_RADIUS_DP.dp),
+            )
+            .onRightClick(onLongClick)
+            .dragSource({ DragPayload.Album(album.id, album.title, album.artist) }, onHold = onLongClick)
             .combinedClickable(
                 interactionSource = press,
                 // A press scales the tile; on a TV the remote's focus ring shows too.
                 indication = tvIndication(),
                 onClick = onClick,
-                onLongClick = onLongClick?.let { { haptics.perform(Haptic.LongPress); it() } },
-            ),
+                onLongClick = if (lifts) null else onLongClick?.let { { haptics.perform(Haptic.LongPress); it() } },
+            )
+            .semantics { if (lifts) onLongClick?.let { hold -> this.onLongClick("More options") { hold(); true } } },
     ) {
         if (card) {
             // The Library grid: a tonal card, the cover inset with concentric corners and
@@ -332,15 +378,19 @@ private const val PHONE_MARK_DP = 16
 
 /** A plain list row: artists, playlists, genres. */
 @Composable
-fun ListRow(title: String, subtitle: String?, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, leading: @Composable (() -> Unit)? = null) {
+fun ListRow(title: String, subtitle: String?, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, drag: DragPayload? = null, leading: @Composable (() -> Unit)? = null) {
     val type = LocalEncoreType.current
+    val lifts = drag != null && LocalDrag.current?.touchDrags == true
     // A rounded press highlight inset from the edges, larger type, room to breathe.
     Row(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = Grid.base.dp)
             .clip(androidx.compose.foundation.shape.RoundedCornerShape(LIST_ROW_RADIUS_DP.dp))
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .onRightClick(onLongClick)
+            .let { if (drag == null) it else it.dragSource({ drag }, onHold = onLongClick) }
+            .combinedClickable(onClick = onClick, onLongClick = if (lifts) null else onLongClick)
+            .semantics { if (lifts) onLongClick?.let { hold -> this.onLongClick("More options") { hold(); true } } }
             .heightIn(min = LIST_ROW_DP.dp)
             .padding(horizontal = Grid.base.dp, vertical = Grid.base.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -359,6 +409,7 @@ fun ListRow(title: String, subtitle: String?, onClick: () -> Unit, onLongClick: 
 // Sizes measured from boards 06 and 08 (Android phone).
 const val ROW_ART_DP = 48
 private const val PICKED_TINT = 0.12f
+private const val HOVER_TINT = 0.08f
 private const val PICKED_RADIUS_DP = 22
 private const val JOIN_RADIUS_DP = 6
 private const val PICK_TINT_MS = 180

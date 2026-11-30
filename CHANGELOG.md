@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Tablets, foldables and keyboards:** drag songs and albums onto playlists and the queue; fold layouts; keyboard shortcuts, right-click menus and predictive back; a touch that wakes the screen does nothing.
+- **Watch:** "Play on" from the watch, and songs the phone has downloaded can be kept on the watch and played without it.
 - **Web, LG and Samsung:** a player for a browser, LG webOS TVs and Samsung Tizen TVs, signed in to Jellyfin or Emby itself, with history and mixes through the companion server. The server can serve it at `/web/` (`ENCORE_WEB_DIR`, off unless set). Not yet tried on a real TV.
 - **Recap:** turning it off now holds on every device and on the companion server; past recaps can be deleted (also when clearing listening history); years the server keeps are listed; monthly recaps and the household card show.
 - **Made for you** can be turned off, and its refresh time chosen.

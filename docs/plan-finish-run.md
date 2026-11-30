@@ -58,8 +58,8 @@ An audit compared the plans with the code. Each item is checked again before it 
 - [x] Plays made on the TV reach Encore's history; Encore's mixes on the TV (ADR android-0014, passes CI, e345b1a). Needs the new companion server and phone app; not yet tried end to end.
 
 **Tablets, foldables, watch** (after the above)
-- [ ] Drag and drop; fold postures; keyboard, mouse and large-window layout; predictive back; touches just after waking.
-- [ ] Watch: "Play on" and songs kept on the watch.
+- [x] Drag and drop; fold postures; keyboard, mouse and large-window layout; predictive back; touches just after waking (ADR android-0017, passes CI, 62f1ec9). Partly: no modifier keys while dragging, nothing from a page into Now Playing's queue, sheets don't avoid the hinge.
+- [x] Watch: "Play on" and songs kept on the watch (downloaded songs only; plays on the watch aren't recorded). Compiled and tested without a watch.
 
 **Tests and documents** (before the release)
 - [ ] Section 24 checks that need no hardware (control states, right to left, large text, reduced motion, inset lint, swipes, recap snapshots, licences, reproducible builds).

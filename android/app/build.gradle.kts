@@ -372,6 +372,8 @@ dependencies {
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
+    // Boards 29 and 36: the fold (ADR android-0017).
+    implementation(libs.window)
     implementation(libs.core.ktx)
     implementation(libs.jna) { artifact { type = "aar" } }
     implementation(libs.coroutines.android)
