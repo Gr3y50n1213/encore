@@ -15,7 +15,7 @@
   { "shot": "02-gliding" },
   { "key": "Up" },
   { "wait": 500 },
-  { "key": "OK" },
+  { "key": "Select" },
   { "wait": 3000 },
   { "shot": "03-sleep-without-words" },
   { "key": "Back" },
