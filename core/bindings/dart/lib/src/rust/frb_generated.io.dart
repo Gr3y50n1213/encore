@@ -3,6 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/audio.dart';
 import 'api/core.dart';
 import 'api/hello.dart';
 import 'dart:async';
@@ -22,17 +23,27 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
                     required super.portManager,
                   });
 
-                  CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_EncorePtr => wire._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncorePtr;
+                  CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_AudioPlayerPtr => wire._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioPlayerPtr;
+
+CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_EncorePtr => wire._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncorePtr;
 
 
 
                   @protected AnyhowException dco_decode_AnyhowException(dynamic raw);
 
+@protected AudioPlayer dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioPlayer(dynamic raw);
+
 @protected Encore dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(dynamic raw);
+
+@protected AudioPlayer dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioPlayer(dynamic raw);
 
 @protected Encore dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(dynamic raw);
 
+@protected AudioPlayer dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioPlayer(dynamic raw);
+
 @protected Encore dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(dynamic raw);
+
+@protected RustStreamSink<AudioEvent> dco_decode_StreamSink_audio_event_Sse(dynamic raw);
 
 @protected RustStreamSink<CoreEvent> dco_decode_StreamSink_core_event_Sse(dynamic raw);
 
@@ -58,6 +69,16 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected ArtworkRequest dco_decode_artwork_request(dynamic raw);
 
+@protected AudioEvent dco_decode_audio_event(dynamic raw);
+
+@protected AudioEventKind dco_decode_audio_event_kind(dynamic raw);
+
+@protected AudioFailKind dco_decode_audio_fail_kind(dynamic raw);
+
+@protected AudioOutput dco_decode_audio_output(dynamic raw);
+
+@protected AudioStatus dco_decode_audio_status(dynamic raw);
+
 @protected bool dco_decode_bool(dynamic raw);
 
 @protected AlbumSummary dco_decode_box_autoadd_album_summary(dynamic raw);
@@ -65,6 +86,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected ArtistSummary dco_decode_box_autoadd_artist_summary(dynamic raw);
 
 @protected ArtworkPalette dco_decode_box_autoadd_artwork_palette(dynamic raw);
+
+@protected AudioFailKind dco_decode_box_autoadd_audio_fail_kind(dynamic raw);
+
+@protected AudioStatus dco_decode_box_autoadd_audio_status(dynamic raw);
 
 @protected CoreConfig dco_decode_box_autoadd_core_config(dynamic raw);
 
@@ -139,6 +164,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected SoundStop dco_decode_box_autoadd_sound_stop(dynamic raw);
 
 @protected SourceToken dco_decode_box_autoadd_source_token(dynamic raw);
+
+@protected StreamInfo dco_decode_box_autoadd_stream_info(dynamic raw);
 
 @protected SyncStatus dco_decode_box_autoadd_sync_status(dynamic raw);
 
@@ -396,6 +423,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected ArtworkPalette? dco_decode_opt_box_autoadd_artwork_palette(dynamic raw);
 
+@protected AudioFailKind? dco_decode_opt_box_autoadd_audio_fail_kind(dynamic raw);
+
+@protected AudioStatus? dco_decode_opt_box_autoadd_audio_status(dynamic raw);
+
 @protected DownloadProgress? dco_decode_opt_box_autoadd_download_progress(dynamic raw);
 
 @protected DownloadStop? dco_decode_opt_box_autoadd_download_stop(dynamic raw);
@@ -638,11 +669,19 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
 
+@protected AudioPlayer sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioPlayer(SseDeserializer deserializer);
+
 @protected Encore sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(SseDeserializer deserializer);
+
+@protected AudioPlayer sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioPlayer(SseDeserializer deserializer);
 
 @protected Encore sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(SseDeserializer deserializer);
 
+@protected AudioPlayer sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioPlayer(SseDeserializer deserializer);
+
 @protected Encore sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(SseDeserializer deserializer);
+
+@protected RustStreamSink<AudioEvent> sse_decode_StreamSink_audio_event_Sse(SseDeserializer deserializer);
 
 @protected RustStreamSink<CoreEvent> sse_decode_StreamSink_core_event_Sse(SseDeserializer deserializer);
 
@@ -668,6 +707,16 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected ArtworkRequest sse_decode_artwork_request(SseDeserializer deserializer);
 
+@protected AudioEvent sse_decode_audio_event(SseDeserializer deserializer);
+
+@protected AudioEventKind sse_decode_audio_event_kind(SseDeserializer deserializer);
+
+@protected AudioFailKind sse_decode_audio_fail_kind(SseDeserializer deserializer);
+
+@protected AudioOutput sse_decode_audio_output(SseDeserializer deserializer);
+
+@protected AudioStatus sse_decode_audio_status(SseDeserializer deserializer);
+
 @protected bool sse_decode_bool(SseDeserializer deserializer);
 
 @protected AlbumSummary sse_decode_box_autoadd_album_summary(SseDeserializer deserializer);
@@ -675,6 +724,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected ArtistSummary sse_decode_box_autoadd_artist_summary(SseDeserializer deserializer);
 
 @protected ArtworkPalette sse_decode_box_autoadd_artwork_palette(SseDeserializer deserializer);
+
+@protected AudioFailKind sse_decode_box_autoadd_audio_fail_kind(SseDeserializer deserializer);
+
+@protected AudioStatus sse_decode_box_autoadd_audio_status(SseDeserializer deserializer);
 
 @protected CoreConfig sse_decode_box_autoadd_core_config(SseDeserializer deserializer);
 
@@ -749,6 +802,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected SoundStop sse_decode_box_autoadd_sound_stop(SseDeserializer deserializer);
 
 @protected SourceToken sse_decode_box_autoadd_source_token(SseDeserializer deserializer);
+
+@protected StreamInfo sse_decode_box_autoadd_stream_info(SseDeserializer deserializer);
 
 @protected SyncStatus sse_decode_box_autoadd_sync_status(SseDeserializer deserializer);
 
@@ -1006,6 +1061,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected ArtworkPalette? sse_decode_opt_box_autoadd_artwork_palette(SseDeserializer deserializer);
 
+@protected AudioFailKind? sse_decode_opt_box_autoadd_audio_fail_kind(SseDeserializer deserializer);
+
+@protected AudioStatus? sse_decode_opt_box_autoadd_audio_status(SseDeserializer deserializer);
+
 @protected DownloadProgress? sse_decode_opt_box_autoadd_download_progress(SseDeserializer deserializer);
 
 @protected DownloadStop? sse_decode_opt_box_autoadd_download_stop(SseDeserializer deserializer);
@@ -1248,11 +1307,19 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected void sse_encode_AnyhowException(AnyhowException self, SseSerializer serializer);
 
+@protected void sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioPlayer(AudioPlayer self, SseSerializer serializer);
+
 @protected void sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(Encore self, SseSerializer serializer);
+
+@protected void sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioPlayer(AudioPlayer self, SseSerializer serializer);
 
 @protected void sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(Encore self, SseSerializer serializer);
 
+@protected void sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioPlayer(AudioPlayer self, SseSerializer serializer);
+
 @protected void sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(Encore self, SseSerializer serializer);
+
+@protected void sse_encode_StreamSink_audio_event_Sse(RustStreamSink<AudioEvent> self, SseSerializer serializer);
 
 @protected void sse_encode_StreamSink_core_event_Sse(RustStreamSink<CoreEvent> self, SseSerializer serializer);
 
@@ -1278,6 +1345,16 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected void sse_encode_artwork_request(ArtworkRequest self, SseSerializer serializer);
 
+@protected void sse_encode_audio_event(AudioEvent self, SseSerializer serializer);
+
+@protected void sse_encode_audio_event_kind(AudioEventKind self, SseSerializer serializer);
+
+@protected void sse_encode_audio_fail_kind(AudioFailKind self, SseSerializer serializer);
+
+@protected void sse_encode_audio_output(AudioOutput self, SseSerializer serializer);
+
+@protected void sse_encode_audio_status(AudioStatus self, SseSerializer serializer);
+
 @protected void sse_encode_bool(bool self, SseSerializer serializer);
 
 @protected void sse_encode_box_autoadd_album_summary(AlbumSummary self, SseSerializer serializer);
@@ -1285,6 +1362,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected void sse_encode_box_autoadd_artist_summary(ArtistSummary self, SseSerializer serializer);
 
 @protected void sse_encode_box_autoadd_artwork_palette(ArtworkPalette self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_audio_fail_kind(AudioFailKind self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_audio_status(AudioStatus self, SseSerializer serializer);
 
 @protected void sse_encode_box_autoadd_core_config(CoreConfig self, SseSerializer serializer);
 
@@ -1359,6 +1440,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected void sse_encode_box_autoadd_sound_stop(SoundStop self, SseSerializer serializer);
 
 @protected void sse_encode_box_autoadd_source_token(SourceToken self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_stream_info(StreamInfo self, SseSerializer serializer);
 
 @protected void sse_encode_box_autoadd_sync_status(SyncStatus self, SseSerializer serializer);
 
@@ -1615,6 +1698,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected void sse_encode_opt_box_autoadd_artist_summary(ArtistSummary? self, SseSerializer serializer);
 
 @protected void sse_encode_opt_box_autoadd_artwork_palette(ArtworkPalette? self, SseSerializer serializer);
+
+@protected void sse_encode_opt_box_autoadd_audio_fail_kind(AudioFailKind? self, SseSerializer serializer);
+
+@protected void sse_encode_opt_box_autoadd_audio_status(AudioStatus? self, SseSerializer serializer);
 
 @protected void sse_encode_opt_box_autoadd_download_progress(DownloadProgress? self, SseSerializer serializer);
 
@@ -1875,6 +1962,28 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
             RustLibWire(ffi.DynamicLibrary dynamicLibrary)
                 : _lookup = dynamicLibrary.lookup;
 
+            
+            void rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioPlayer(
+              ffi.Pointer<ffi.Void> ptr,
+            ) {
+              return _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioPlayer(
+                ptr,
+              );
+            }
+
+            late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioPlayerPtr = _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>('frbgen_encore_core_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioPlayer');
+            late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioPlayer = _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioPlayerPtr.asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+            
+            void rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioPlayer(
+              ffi.Pointer<ffi.Void> ptr,
+            ) {
+              return _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioPlayer(
+                ptr,
+              );
+            }
+
+            late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioPlayerPtr = _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>('frbgen_encore_core_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioPlayer');
+            late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioPlayer = _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioPlayerPtr.asFunction<void Function(ffi.Pointer<ffi.Void>)>();
             
             void rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(
               ffi.Pointer<ffi.Void> ptr,

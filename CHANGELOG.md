@@ -8,6 +8,7 @@
 - **Lyrics:** Search again on "No lyrics", when Find lyrics online is on.
 - **Several servers:** a song that fails moves to its copy on another server. Swipe a server left to remove it.
 - **Music on the device:** ReplayGain tags are applied, and WAV files keep their tags. Files are read once more at the next look.
+- **Windows and Linux, the first two stages:** the app's foundations (it starts the core and shows its words) and the desktop audio engine (gapless playback, seeking, volume and ReplayGain, from a server or a file). Not yet a player you can use.
 - **Roku on its own:** connected to the companion server (Settings on the TV), its plays join Encore's history under your privacy choices, and your mixes show on Home. Needs the updated server and phone app.
 
 ## 1.0.0 (2026)

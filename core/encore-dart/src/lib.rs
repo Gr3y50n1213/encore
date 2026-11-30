@@ -4,6 +4,7 @@
 //! `flutter_rust_bridge_codegen` (run `make bindings` in `core/`) and never edited by hand.
 
 pub mod api;
+mod listener;
 
 // Generated code: rustfmt leaves it as frb wrote it, so `make check` can compare it
 // byte for byte with a fresh run, and the workspace's own lints do not apply to it.

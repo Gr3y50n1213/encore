@@ -463,6 +463,19 @@ The server's lock also gained three crates that the apps' lock already had:
 
 **The sound model.** `core/encore-analysis/model/yamnet-v1.bin` (3.9 MB) is Google's YAMNet, licensed Apache-2.0, converted from the file MediaPipe publishes (int8 weights, a scale per channel; the format changed, not the weights). It is data, not code. It ships inside the Android app (`android/THIRD_PARTY_LICENSES.md`); the Apple and Windows and Linux apps have not built the analysis yet, and the server does not use the file. Its NOTICE (`core/encore-analysis/model/NOTICE`) travels with it and names the source, the conversion script and the licence. The NOTICE gives the licence's address; the Apache-2.0 text itself is not in this repository. `core/encore-analysis/model/yamnet-reference.json` holds outputs of the original network on a generated waveform, for a test.
 
+## Added with the desktop audio engine (stage D2, encore-audio)
+
+cpal was approved with the Windows and Linux plan on 27 November 2026 (docs/adr/windows-0001). It is a dependency on Windows and Linux only; the Android and Apple apps do not build it. Licences as each crate declares them on crates.io (read 30 November 2026); the licence texts were not read.
+
+| Crate | Version | Licence (as declared by the crate) | Where |
+| --- | --- | --- | --- |
+| cpal | 0.18.2 | Apache-2.0 | Windows, Linux |
+| alsa | 0.11.0 | Apache-2.0/MIT | Linux |
+| alsa-sys | 0.4.0 | MIT | Linux (links the system's libasound, LGPL-2.1, dynamically; it is not shipped with the app) |
+| windows, windows-collections, windows-core, windows-future, windows-implement, windows-interface, windows-numerics, windows-result, windows-strings, windows-threading | 0.62 line and its companions | MIT OR Apache-2.0 | Windows |
+
+The lock file also names what cpal would use on systems Encore does not build it for (Apple, Android and the web); the CI licence check covers those too.
+
 ## Build and test tools (not shipped in any app or server image)
 
 | Tool | Version | Licence | Where it runs |
