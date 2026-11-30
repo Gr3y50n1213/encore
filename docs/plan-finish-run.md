@@ -44,7 +44,8 @@ An audit compared the plans with the code. Each item is checked again before it 
 - [x] Liked Songs page; playlist reordering; Genres; "How suggestions are doing"; Smart shuffle; full "Why this song" and Not interested; radio from albums, artists and playlists; the mix page's menu; the artist page; Share; library sorts and fast scroll. (passes CI, 17ee802; the parts below wait for core calls)
 - [x] The core calls the library screens needed: rename and refresh one mix, sorts by plays and skips, artist top songs and similar artists, Remove from Library, smart shuffle of Up Next (CORE-API 16).
 - [ ] The Android screens for them, time capsules, several servers in a profile, finding the companion by itself, household learning, the recap's household card.
-- [ ] Volume normalisation; the missing playback, lyrics and mix settings; sharing a lyric and full-screen lyrics; like on the notification and in the car.
+- [x] Volume normalisation; the playback and lyrics settings; sharing a lyric and full-screen lyrics; like on the notification and in the car (ADR android-0012, passes CI, 60e317d). The crossfade test that failed now and then is fixed.
+- [ ] Needs core work first: turn Made for you mixes off, set when mixes refresh, loudness for music on the device, search for lyrics again.
 - [ ] Recap: past years, square sharing, off and delete, monthly; the recap widget. A demo library and "Choose what to include" on Welcome.
 - [x] Android TV: Sleep mode after a while untouched (off until chosen, on Playback and quality).
 
