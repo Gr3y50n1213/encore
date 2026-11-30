@@ -198,6 +198,7 @@ object RecapText {
         "mostReplayedDay" -> "Most replayed day"
         "moodArc" -> "Mood arc"
         "mostSungLine" -> "Most-sung line"
+        "householdDeepCut" -> "Household deep cut"
         else -> "Your year"
     }
 
@@ -290,6 +291,10 @@ object RecapText {
                 parts += "${c(d.jumps)} times back to line ${d.lineIndex + 1} of ${d.song.title} by ${d.song.artist}."
                 parts += beat.text
             }
+            is BeatData.HouseholdDeepCut -> {
+                parts += "${d.song.title} by ${d.song.artist}, ${plays(d.song.plays)}."
+                parts += beat.text
+            }
             is BeatData.Unknown -> parts += beat.text
         }
         if (recap.soFar) parts += "So far."
@@ -316,6 +321,7 @@ object RecapText {
             is BeatData.SongOfEachSeason -> d.seasons.forEach { song(it.song) }
             is BeatData.MostReplayedDay -> song(d.song)
             is BeatData.MostSungLine -> song(d.song)
+            is BeatData.HouseholdDeepCut -> song(d.song)
             else -> Unit
         }
         recap.detail?.let { det ->

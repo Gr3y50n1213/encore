@@ -85,6 +85,9 @@ pub(crate) struct LookupBody {
     album: Option<String>,
     #[serde(default)]
     duration_ms: u64,
+    /// "Search again": a kept "none found" is asked again.
+    #[serde(default)]
+    again: bool,
 }
 
 /// The answer: `found` (with `synced` LRC and/or `plain` text, or `instrumental`),
@@ -279,6 +282,7 @@ pub(crate) async fn lookup(
     let now = now_ms();
     if let Some(json) = state.db.cached_lyrics(&key, now)?
         && let Ok(r) = serde_json::from_str::<LookupReply>(&json)
+        && !(body.again && r.status == "none")
     {
         return Ok(Json(r));
     }

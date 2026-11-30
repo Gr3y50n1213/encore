@@ -498,6 +498,19 @@ impl Store {
                             )?;
                         }
                     }
+                    // A synced profile choice (Recap off, Made for you).
+                    "profileChoice" => {
+                        if let Some(name) = e.payload["name"].as_str() {
+                            a.recs |=
+                                s.apply_choice(name, &e.payload["value"], &e.hlc, &e.device_id)?;
+                        }
+                    }
+                    // Delete past recaps: a tombstone, like Clear listening history.
+                    "recapDelete" => {
+                        if let Some(y) = e.payload["throughYear"].as_i64() {
+                            a.recs |= s.delete_recaps_through(y.clamp(0, 9999) as i32)?;
+                        }
+                    }
                     "playlistCreate" => a.new_playlists = true,
                     k if k.starts_with("playlist") => match s.playlist_named_by(&e.payload)? {
                         Some(id) => {

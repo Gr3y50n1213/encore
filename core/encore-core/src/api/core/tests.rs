@@ -10,6 +10,7 @@ use super::*;
 
 // Phase 10.
 mod analysis;
+mod choices;
 mod downloads;
 // ADR core-0026.
 mod explicit;
@@ -573,6 +574,14 @@ fn emby_flow_over_http() {
     let list = find_list("From CI")
         .expect("the playlist came back from Emby")
         .id;
+    // Emby can list a new playlist a moment before its songs: sync again until they're in.
+    for _ in 0..10 {
+        if !titles(list).is_empty() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        block(core.sync_library()).unwrap();
+    }
     assert_eq!(titles(list), ["Opening", "Middle", "Closing"]);
 
     // 11. A move and, at once, a removal: Emby may renumber its entry IDs after a move
@@ -1503,12 +1512,20 @@ fn lyrics_are_read_cached_and_shown_offline() {
 
     // A song the server says has no lyrics: None, without asking.
     assert_eq!(block(core.lyrics(without)).unwrap(), None);
+    // Searching again asks now and gives the same lines.
+    let again = block(core.refresh_lyrics(l.song_id)).unwrap().unwrap();
+    assert_eq!(again.lines, l.lines);
+    let l = again;
 
     // Offline (reopened without a token, so the server can't be asked): the kept
     // copy still shows.
     core.close_profile().unwrap();
     core.open_profile(s.profile_id, vec![]).unwrap();
     assert_eq!(block(core.lyrics(l.song_id)).unwrap(), Some(l.clone()));
+    assert_eq!(
+        block(core.refresh_lyrics(l.song_id)).unwrap(),
+        Some(l.clone())
+    );
     assert!(matches!(
         block(core.lyrics(999_999)),
         Err(EncoreError::NotFound { .. })

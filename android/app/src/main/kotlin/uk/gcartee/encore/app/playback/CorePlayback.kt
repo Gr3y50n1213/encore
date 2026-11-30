@@ -30,6 +30,7 @@ import uk.gcartee.encore.app.playback.audio.EncoreAudioProcessor
 import uk.gcartee.encore.app.playback.audio.Loudness
 import uk.gcartee.encore.app.playback.audio.SongGains
 import uk.gcartee.encore.app.playback.tv.TvTarget
+import uk.gcartee.encore.core.StreamInfo
 import uk.gcartee.encore.core.ArtworkOf
 import uk.gcartee.encore.core.CoreEvent
 import uk.gcartee.encore.core.EndReason
@@ -97,6 +98,8 @@ class CorePlayback(
     /** Just after a move: the new player's first position report isn't a seek by the listener. */
     private var movedAt = 0L
     private val clock = ListenClock { SystemClock.elapsedRealtime() }
+    /** Songs that failed and moved to their copy on another server. */
+    private val copies = CopyChoices<StreamInfo> { it.url }
     /** The play the core was told about (`playback_started`), by queue uid. */
     private var startedUid: Long? = null
     private var ownSeek = false
@@ -864,7 +867,15 @@ class CorePlayback(
             return
         }
         val uid = currentUid()
-        val action = problems.failed(uid, exo.currentPosition.coerceAtLeast(0), canRetry = output == null)
+        val copy = if (output == null) untriedCopy(uid) else null
+        val action = problems.failed(uid, exo.currentPosition.coerceAtLeast(0), canRetry = output == null, otherCopy = copy != null)
+        if (action == PlaybackProblems.Action.MOVE && uid != null && copy != null) {
+            Log.i(TAG, "uid $uid failed (${error.errorCodeName}); moving to its copy on another server")
+            copies.move(uid, copy)
+            // Not inside the player's own callback.
+            main.post { reopenCopy(uid) }
+            return
+        }
         if (action == PlaybackProblems.Action.RETRY) {
             Log.i(TAG, "uid $uid failed (${error.errorCodeName}); trying it once more")
             // Not inside the player's own callback.
@@ -893,6 +904,25 @@ class CorePlayback(
         val status = (error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode
         host.playbackProblem.value = playbackProblemText(title, playbackReason(error.errorCode, status, host.connectivity.offline.value), stopped)
         publish()
+    }
+
+    /** A copy of the song under [uid] on another server that hasn't been tried, best first. */
+    private fun untriedCopy(uid: Long?): StreamInfo? {
+        val song = songOfUid[uid ?: return null] ?: return null
+        val others = runCatching { core.streamFallbacks(song, host.network()) }.getOrDefault(emptyList())
+        return copies.next(uid, others)
+    }
+
+    /** Opens the current song again from the copy it moved to, where it had got to. */
+    private fun reopenCopy(uid: Long) {
+        if (currentUid() != uid) return
+        val entry = runCatching { core.queue().current }.getOrNull()?.takeIf { it.uid == uid } ?: return
+        val item = mediaItem(entry) ?: return
+        val at = exo.currentPosition.coerceAtLeast(0)
+        exo.setMediaItem(item, at)
+        exo.prepare()
+        tidy()
+        publish(entry)
     }
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -1233,7 +1263,8 @@ class CorePlayback(
     // --- Helpers. ---
 
     private fun mediaItem(entry: QueueEntry): MediaItem? {
-        val info = runCatching { core.streamFor(entry.song.id, host.network()) }.getOrElse {
+        // A song that moved to another server's copy stays on it.
+        val info = copies.of(entry.uid) ?: runCatching { core.streamFor(entry.song.id, host.network()) }.getOrElse {
             // SessionExpired and the like: the core says why on the next call; skip it.
             return null
         }

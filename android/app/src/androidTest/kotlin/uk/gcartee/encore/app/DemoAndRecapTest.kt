@@ -85,10 +85,16 @@ class DemoAndRecapTest {
 
         // Recap off: nothing is built.
         val profile = host.core.currentProfile()!!
-        RecapSwitch.set(context, profile, false)
+        RecapSwitch.set(host, false).getOrThrow()
+        assertEquals(false, host.core.recapEnabled())
         assertEquals("off", runBlocking { RecapStore.load(host, YEAR) }.getOrThrow().noneReason)
         assertTrue(runBlocking { RecapStore.pastYears(host) }.isEmpty())
-        RecapSwitch.set(context, profile, true)
+        RecapSwitch.set(host, true).getOrThrow()
+
+        // Made for you is the core's too.
+        assertEquals(false, host.core.setMixSettings(false, 21u).enabled)
+        assertEquals(21u, host.core.mixSettings().refreshHour)
+        host.core.setMixSettings(true, 6u)
 
         // The widget's data is the core's: this year, in the profile's snapshot file.
         waitFor("the snapshot file carries the recap") {

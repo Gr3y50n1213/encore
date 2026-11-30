@@ -83,6 +83,12 @@ pub(super) fn widget_recap(
     })
 }
 
+fn deleted() -> EncoreError {
+    EncoreError::NotFound {
+        reason: "That year's recap was deleted".into(),
+    }
+}
+
 /// What the engine needs from this device: the input and the context the server gets.
 #[allow(clippy::too_many_arguments)]
 fn input_of(
@@ -152,8 +158,8 @@ fn input_of(
         &past,
         &ctx,
         store.state_number(encore_store::CLEARED_KEY)?,
-        // Guest records nothing, so it has no recap (board 41, states).
-        guest,
+        // Guest records nothing, and Recap off shows nothing (board 41, states).
+        guest || !store.recap_enabled()?,
         now,
     );
     Ok((input, ctx))
@@ -252,13 +258,20 @@ impl EncoreCore {
             let p = inner.profile()?;
             let guest = lock(&p.playback)?.log.mode() == ListeningMode::Guest;
             let has_companion = lock(&p.companion)?.is_some() && inner.syncs_listening(&p)?;
-            let (kept, from_server) = {
+            let (kept, from_server, enabled) = {
                 let store = lock(&p.store)?;
+                if year <= store.recaps_deleted_through()? {
+                    return Err(deleted());
+                }
+                let enabled = store.recap_enabled()?;
                 (
-                    store.recs_state(&kept_key(year))?,
+                    store.recs_state(&kept_key(year))?.filter(|_| enabled),
                     store.recs_state(&kept_from_key(year))?.as_deref() == Some("server"),
+                    enabled,
                 )
             };
+            // Nothing is asked, kept or drawn: with Recap off the engine says `none`.
+            let quiet = guest || !enabled;
             if let Some(k) = &kept
                 && (from_server || !has_companion)
             {
@@ -277,7 +290,7 @@ impl EncoreCore {
                     now_ms(),
                 )?
             };
-            if !guest && let Some(doc) = inner.server_recap(&p, year, &ctx).await {
+            if !quiet && let Some(doc) = inner.server_recap(&p, year, &ctx).await {
                 {
                     let store = lock(&p.store)?;
                     if is_locked(&doc) {
@@ -296,12 +309,12 @@ impl EncoreCore {
             let json = data.to_json();
             // A device keeps its own lock only without a companion server, whose final
             // recap counts every device's late plays.
-            if data.locked && !guest && !has_companion {
+            if data.locked && !quiet && !has_companion {
                 let store = lock(&p.store)?;
                 store.set_recs_state(&kept_key(year), Some(&json))?;
                 store.set_recs_state(&kept_from_key(year), Some("device"))?;
             }
-            if !guest {
+            if !quiet {
                 keep_look(&*lock(&p.store)?, year, &json)?;
                 inner.widgets_soon();
             }
@@ -331,6 +344,9 @@ impl EncoreCore {
         self.spawn(async move {
             let p = inner.profile()?;
             let guest = lock(&p.playback)?.log.mode() == ListeningMode::Guest;
+            if year <= lock(&p.store)?.recaps_deleted_through()? {
+                return Err(deleted());
+            }
             let (mut input, _) = input_of(
                 &*lock(&p.store)?,
                 &p.id,
@@ -356,6 +372,9 @@ impl EncoreCore {
             .parse()
             .unwrap_or(2026);
         let mut years = Vec::new();
+        if !store.recap_enabled()? {
+            return Ok(years);
+        }
         for y in (2020..=this_year).rev() {
             if store.recs_state(&kept_key(y))?.is_some() {
                 years.push(y);

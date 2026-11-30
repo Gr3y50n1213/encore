@@ -24,7 +24,15 @@ data class Recap(
     val beats: List<Beat>,
     val detail: RecapDetail?,
     val logHash: String,
+    /** 1 to 12 in a monthly recap (`recap_month`); null for a year's. */
+    val month: Int? = null,
 ) {
+    /** What it is a recap of, for "Your ...": "2026", or "November". */
+    val label: String get() = month?.let(RecapPeriod::monthName) ?: year.toString()
+
+    /** "year" or "month", for "this ...". */
+    val span: String get() = if (month == null) "year" else "month"
+
     /** The beats this app draws, in story order. */
     val story: List<Beat> get() = beats.filter { it.data !is BeatData.Unknown }
 
@@ -143,6 +151,8 @@ sealed interface BeatData {
     data class MostReplayedDay(val song: SongEntry, val day: String, val plays: Long) : BeatData
     data class MoodArc(val months: List<SoundPoint>, val firstHalfEnergy: Long, val secondHalfEnergy: Long) : BeatData
     data class MostSungLine(val song: SongEntry, val lineIndex: Int, val lineStartMs: Long, val jumps: Long) : BeatData
+    /** A song few others at home played (household learning): [listeners] of the [others] counted. */
+    data class HouseholdDeepCut(val song: SongEntry, val others: Long, val listeners: Long) : BeatData
     /** A beat type this app does not draw (a newer core); left out of the story. */
     data class Unknown(val type: String) : BeatData
 }
@@ -202,6 +212,7 @@ fun parseRecap(json: String): Recap {
             )
         },
         logHash = root.str("logHash").orEmpty(),
+        month = root.int("month")?.takeIf { it in 1..12 },
     )
 }
 
@@ -294,6 +305,7 @@ private fun readData(type: String, d: JsonObj): BeatData = when (type) {
         secondHalfEnergy = d.long("secondHalfEnergy") ?: 0L,
     )
     "mostSungLine" -> BeatData.MostSungLine(readSong(d.needObj("song")), d.int("lineIndex") ?: 0, d.long("lineStartMs") ?: 0L, d.need("jumps"))
+    "householdDeepCut" -> BeatData.HouseholdDeepCut(readSong(d.needObj("song")), d.need("others"), d.need("listeners"))
     else -> BeatData.Unknown(type)
 }
 
