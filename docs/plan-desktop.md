@@ -35,7 +35,7 @@ As everywhere in this run, every build and test happens in CI: on Windows and Li
   - resizable layouts in the four size classes;
   - drag and drop.
 - [ ] **D5. Profiles, sync, mixes, handoff, downloads, the recap (Phases 4 to 11):** each on the core calls Android already uses.
-- [ ] **D6. Release:** a Windows installer and a Linux bundle on the GitHub release, built in `release.yml`.
+- [x] **D6. Release:** a Windows installer and a Linux bundle on the GitHub release, built in `release.yml` (docs/adr/windows-0004, docs/windows-linux/INSTALL.md).
 
 D1 to D4 are built and pass CI (docs/adr/windows-0001 to windows-0003). Notes for D5:
 

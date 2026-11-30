@@ -11,6 +11,9 @@ What `flutter/` adds to the core's list (`core/THIRD_PARTY_LICENSES.md`). Kept c
 | Inter 4.1 (`assets/fonts/InterVariable.ttf`) | Type | SIL Open Font License 1.1 (`assets/licenses/Inter-OFL.txt`) |
 | Material Icons (Flutter's own font) | Icons, until Material Symbols is bundled | Apache-2.0 |
 | integration_test, flutter_test (Flutter SDK) | Tests only, not shipped | BSD-3-Clause |
+| Inno Setup 6.7.4 (its setup and uninstall programs) | The Windows installer | Inno Setup licence |
+| AppImage type2-runtime 20251108 (the start of the `.AppImage` file) | The AppImage | MIT; built with libfuse (LGPL-2.1), squashfuse, zlib and zstd (their own licences) |
+| appimagetool 1.9.1 | Packs the AppImage, not shipped | MIT |
 
 Stage D3 added no Dart package. What it added is in the core (`core/THIRD_PARTY_LICENSES.md`, "Added with sign in and play"): `zbus` and `secret-service` on Linux, the `windows` and `windows-sys` crates on Windows.
 
