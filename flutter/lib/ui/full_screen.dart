@@ -387,7 +387,13 @@ class _SleepModeScreenState extends ConsumerState<SleepModeScreen> {
         child: Text(
           text,
           textAlign: TextAlign.center,
-          style: type.collectionTitle.copyWith(fontSize: size, height: 1.2, color: color),
+          style: type.collectionTitle.copyWith(
+            fontSize: size,
+            height: 1.2,
+            color: color,
+            fontWeight: FontWeight.w700,
+            fontVariations: const [FontVariation('wght', 700)],
+          ),
         ),
       );
 

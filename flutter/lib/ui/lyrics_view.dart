@@ -240,8 +240,12 @@ class _From extends StatelessWidget {
       );
 }
 
-TextStyle _lineStyle(BuildContext context, bool large) =>
-    EncoreType.of(context).collectionTitle.copyWith(fontSize: large ? 40 : 26, height: 1.25);
+TextStyle _lineStyle(BuildContext context, bool large) => EncoreType.of(context).collectionTitle.copyWith(
+      fontSize: large ? 40 : 26,
+      height: 1.25,
+      fontWeight: FontWeight.w700,
+      fontVariations: const [FontVariation('wght', 700)],
+    );
 
 /// Three dots that fill one by one through a silence.
 class LyricDots extends StatelessWidget {
@@ -300,6 +304,7 @@ class _SyncedState extends State<_Synced> with SingleTickerProviderStateMixin {
   late final Ticker _ticker = createTicker((_) => _tick());
   late final ValueNotifier<int> _position = ValueNotifier(widget.player.smoothPositionMs);
   late final List<GlobalKey> _keys = [for (final _ in widget.lyrics.lines) GlobalKey()];
+  final _scroll = ScrollController();
   int _current = -1;
   LyricGap? _gap;
   Timer? _handTimer;
@@ -389,6 +394,7 @@ class _SyncedState extends State<_Synced> with SingleTickerProviderStateMixin {
     _handTimer?.cancel();
     _backTimer?.cancel();
     _position.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -409,13 +415,17 @@ class _SyncedState extends State<_Synced> with SingleTickerProviderStateMixin {
     return Stack(
       children: [
         LayoutBuilder(builder: (context, box) {
-          return NotificationListener<UserScrollNotification>(
+          return ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+            child: NotificationListener<UserScrollNotification>(
             onNotification: (n) {
               if (n.direction != ScrollDirection.idle) _scrolledByHand();
               return false;
             },
             child: SingleChildScrollView(
               key: const Key('lyrics'),
+              // The lines move by themselves: no bar beside them.
+              controller: _scroll,
               padding: EdgeInsets.only(
                 left: 12,
                 right: 12,
@@ -444,6 +454,7 @@ class _SyncedState extends State<_Synced> with SingleTickerProviderStateMixin {
                   if (lyrics.provider case final p?) _From(p),
                 ],
               ),
+            ),
             ),
           );
         }),
