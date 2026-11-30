@@ -45,7 +45,7 @@ export function waveShape(width: number, progress: number, unit: number, risen: 
   const eased = smooth((to - from - length / 2) / (length * 1.5)) * smooth((width - 2 * u - head) / (length * 1.5));
   const amplitude = 3 * u * Math.max(0, Math.min(1, risen)) * eased;
   let played = "";
-  if (to - from >= 4 * u) {
+  if (to - from >= 6 * u) {
     const at = (x: number) => middle + amplitude * Math.sin((2 * Math.PI * (x + shift * u)) / length);
     if (amplitude < 0.05) {
       played = "M" + px(from) + " " + px(middle) + "L" + px(to) + " " + px(middle);

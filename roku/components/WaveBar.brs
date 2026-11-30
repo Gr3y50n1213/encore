@@ -123,9 +123,9 @@ sub Draw()
     m.handleNode.translation = [head - 4, 0]
 
     ' The played part runs from one round end (centre at 4) to the other, 4 px short of
-    ' the handle. Under 12 px of it there is none: a dot or a stub reads as a fault.
+    ' the handle. Under 20 px of it there is none: a dot or a stub reads as a fault.
     last = head - 12
-    played = last >= 8
+    played = last >= 16
     ' The wave lies flat in a song's first moments, rises as the played part grows (from
     ' half a wavelength to two) and settles again before the end.
     risen = m.height * Smooth((last - 44) / 120) * Smooth((full - 8 - head) / 120)

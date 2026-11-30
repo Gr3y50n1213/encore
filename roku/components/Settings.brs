@@ -29,7 +29,9 @@ sub init()
         value.horizAlign = "right"
         if m.settings[i].key = "encore" then
             ' Room for what the server says, on two lines.
-            about.translation = [40, 54]
+            name.translation = [40, 10]
+            about.translation = [40, 48]
+            about.lineSpacing = 0
             about.wrap = true
             about.maxLines = 2
         end if
