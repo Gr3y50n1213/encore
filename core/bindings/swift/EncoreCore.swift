@@ -1216,6 +1216,16 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
     func recentSearches() throws  -> [String]
     
     /**
+     * A play made away from this device's player and delivered afterwards (a song
+     * kept on a watch, ADR android-0018): it joins the history, counts and syncs
+     * like any other. `started_utc_ms` and `utc_offset_minutes` are when and where
+     * it happened. False when nothing was written: Private listening, Guest or
+     * Learning off now, or this play is already there. `NotFound` for a song no
+     * longer in the library. The caller drops plays made while nothing was recorded.
+     */
+    func recordOfflinePlay(songId: Int64, startedUtcMs: Int64, utcOffsetMinutes: Int32, listenedMs: Int64, reason: EndReason) throws  -> Bool
+    
+    /**
      * Look for a song's lyrics again, now ("Search again" on "No lyrics"): the media
      * server is asked even if it said it had none, and, when "Find lyrics online" is
      * ready, the provider too, even if the companion server remembers finding nothing.
@@ -2256,6 +2266,14 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
      * rows' red dots, with the reason in words (board 18, item 3).
      */
     func serverProblems() throws  -> [ServerProblem]
+    
+    /**
+     * The listed songs nothing can stream now, because every server that has them
+     * didn't answer (unreachable, certificate not trusted, sign-in ended) or is signed
+     * out: lists dim them (board 18, item 3). Downloaded ones still play, which the
+     * caller knows from `download_marks`. The device's own files are never listed.
+     */
+    func songsOutOfReach() throws  -> [Int64]
     
     /**
      * Cancel timer (no confirmation): returns the timer it cancelled, for the
@@ -3388,6 +3406,28 @@ open func recentSearches()throws  -> [String]  {
         uniffiCallStatus in
     uniffi_encore_core_fn_method_encorecore_recent_searches(
             self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * A play made away from this device's player and delivered afterwards (a song
+     * kept on a watch, ADR android-0018): it joins the history, counts and syncs
+     * like any other. `started_utc_ms` and `utc_offset_minutes` are when and where
+     * it happened. False when nothing was written: Private listening, Guest or
+     * Learning off now, or this play is already there. `NotFound` for a song no
+     * longer in the library. The caller drops plays made while nothing was recorded.
+     */
+open func recordOfflinePlay(songId: Int64, startedUtcMs: Int64, utcOffsetMinutes: Int32, listenedMs: Int64, reason: EndReason)throws  -> Bool  {
+    return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_record_offline_play(
+            self.uniffiCloneHandle(),
+        FfiConverterInt64.lower(songId),
+        FfiConverterInt64.lower(startedUtcMs),
+        FfiConverterInt32.lower(utcOffsetMinutes),
+        FfiConverterInt64.lower(listenedMs),
+        FfiConverterTypeEndReason_lower(reason),uniffiCallStatus
     )
 })
 }
@@ -5954,6 +5994,21 @@ open func serverProblems()throws  -> [ServerProblem]  {
     return try  FfiConverterSequenceTypeServerProblem.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
         uniffiCallStatus in
     uniffi_encore_core_fn_method_encorecore_server_problems(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The listed songs nothing can stream now, because every server that has them
+     * didn't answer (unreachable, certificate not trusted, sign-in ended) or is signed
+     * out: lists dim them (board 18, item 3). Downloaded ones still play, which the
+     * caller knows from `download_marks`. The device's own files are never listed.
+     */
+open func songsOutOfReach()throws  -> [Int64]  {
+    return try  FfiConverterSequenceInt64.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_songs_out_of_reach(
             self.uniffiCloneHandle(),uniffiCallStatus
     )
 })
@@ -22207,6 +22262,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_encore_core_checksum_method_encorecore_recent_searches() != 18607) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_encore_core_checksum_method_encorecore_record_offline_play() != 17418) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_encore_core_checksum_method_encorecore_refresh_lyrics() != 63294) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -22718,6 +22776,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_server_problems() != 30111) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_songs_out_of_reach() != 47061) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_cancel_sleep_timer() != 59983) {

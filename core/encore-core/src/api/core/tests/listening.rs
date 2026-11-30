@@ -122,7 +122,7 @@ fn a_play_delivered_later_is_written_once() {
     block(core.sync_library()).unwrap();
     let song = core.songs(SongSort::Title, 0, 1).unwrap().remove(0);
     let then = 1_700_000_000_000;
-    let record = |at: i64| core.record_offline_play(song.id, at, 60, 60_000, EndReason::Finished);
+    let record = |at: i64| core.record_offline_play(song.id, at, 60, 60_000, OfflineEnd::Finished);
     assert!(record(then).unwrap());
     assert!(!record(then).unwrap());
     core.set_private_listening(true).unwrap();
@@ -130,7 +130,7 @@ fn a_play_delivered_later_is_written_once() {
     core.set_private_listening(false).unwrap();
     assert!(record(then + 100_000).unwrap());
     assert!(matches!(
-        core.record_offline_play(-1, then, 0, 1, EndReason::Finished),
+        core.record_offline_play(-1, then, 0, 1, OfflineEnd::Skipped),
         Err(EncoreError::NotFound { .. })
     ));
 }

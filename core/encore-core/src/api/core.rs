@@ -3284,7 +3284,7 @@ impl EncoreCore {
         started_utc_ms: i64,
         utc_offset_minutes: i32,
         listened_ms: i64,
-        reason: EndReason,
+        end: OfflineEnd,
     ) -> Result<bool, EncoreError> {
         let p = self.inner.profile()?;
         let written = {
@@ -3308,8 +3308,12 @@ impl EncoreCore {
                 utc_offset_minutes,
                 carried_listened_ms: 0,
             };
-            pb.log
-                .record_past(&store, &start, listened, reason.into())?
+            let reason = match end {
+                OfflineEnd::Finished => crate::playlog::EndReason::Finished,
+                OfflineEnd::Skipped => crate::playlog::EndReason::Skipped,
+                OfflineEnd::Stopped => crate::playlog::EndReason::EndedBySystem,
+            };
+            pb.log.record_past(&store, &start, listened, reason)?
         };
         if written {
             self.inner.widgets_soon();

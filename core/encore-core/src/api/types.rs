@@ -540,6 +540,18 @@ pub enum ListeningMode {
     LearningOff,
 }
 
+/// How a play delivered afterwards ended (`record_offline_play`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+pub enum OfflineEnd {
+    /// Played to the end.
+    Finished,
+    /// Moved on from to another song.
+    Skipped,
+    /// Stopped: the player closed or another list was chosen.
+    Stopped,
+}
+
 /// How a play ended, as the platform's player saw it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]

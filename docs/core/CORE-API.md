@@ -302,7 +302,7 @@ The platform's own player plays the audio; the core owns the queue and the play 
 
 | Call | Notes |
 | --- | --- |
-| `record_offline_play(song_id, started_utc_ms, utc_offset_minutes, listened_ms, reason)` | bool. A play delivered afterwards (a song kept on a watch): written once and synced like any other. False in Private listening, Guest and Learning off, or when already there; `NotFound` for a song that has left the library. |
+| `record_offline_play(song_id, started_utc_ms, utc_offset_minutes, listened_ms, end)` | bool. `end` is `OfflineEnd`: Finished, Skipped or Stopped. A play delivered afterwards (a song kept on a watch): written once and synced like any other. False in Private listening, Guest and Learning off, or when already there; `NotFound` for a song that has left the library. |
 | `lyric_line_tapped(line_index, line_start_ms)` | Logged with the current play (a section 5 field). |
 | `playback_interrupted(kind)` | `InterruptionKind`: HeadphonesUnplugged, OutputChanged, Call, Assistant. A skip in the next 3 s (`smartPicks.interruptionWindowSeconds`) reads as an interruption, never a skip. |
 | `playback_seeked(from_ms, to_ms)` | Dragging the progress bar: counted, never a skip. Seeking back before the preload point lets `Preload` come again. |

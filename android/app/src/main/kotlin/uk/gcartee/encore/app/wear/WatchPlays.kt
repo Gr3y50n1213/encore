@@ -8,7 +8,7 @@ import com.google.android.gms.wearable.Wearable
 import java.io.File
 import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.core.EncoreException
-import uk.gcartee.encore.core.EndReason
+import uk.gcartee.encore.core.OfflineEnd
 import uk.gcartee.encore.wearlink.KeptSong
 import uk.gcartee.encore.wearlink.Paths
 import uk.gcartee.encore.wearlink.ForgetCodec
@@ -115,12 +115,12 @@ object WatchPlays {
             if (Unrecorded.overlaps(off, play.startedUtcMs, play.startedUtcMs + play.listenedMs)) return@filter false
             if (!recording) return@filter true
             val song = KeptSong.songOf(play.key) ?: return@filter false
-            val reason = when (play.end) {
-                WatchPlay.Ending.FINISHED -> EndReason.FINISHED
-                WatchPlay.Ending.SKIPPED -> EndReason.SKIPPED
-                WatchPlay.Ending.STOPPED -> EndReason.ENDED_BY_SYSTEM
+            val end = when (play.end) {
+                WatchPlay.Ending.FINISHED -> OfflineEnd.FINISHED
+                WatchPlay.Ending.SKIPPED -> OfflineEnd.SKIPPED
+                WatchPlay.Ending.STOPPED -> OfflineEnd.STOPPED
             }
-            runCatching { host.core.recordOfflinePlay(song, play.startedUtcMs, play.utcOffsetMinutes, play.listenedMs, reason) }
+            runCatching { host.core.recordOfflinePlay(song, play.startedUtcMs, play.utcOffsetMinutes, play.listenedMs, end) }
                 .fold(
                     onSuccess = {
                         written = written || it
