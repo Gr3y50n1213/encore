@@ -122,8 +122,8 @@ fn a_mix_can_be_renamed_and_refreshed_and_is_swapped_after_three_skips() {
         let p = core.inner.profile().unwrap();
         let store = p.store.lock().unwrap();
         let open = store.recent_play_events(1).unwrap().remove(0);
-        for n in 1..=3 {
-            let song = store.track(after[n]).unwrap();
+        for (n, &id) in after.iter().enumerate().skip(1).take(3) {
+            let song = store.track(id).unwrap();
             store
                 .insert_play_event(&PlayEventRecord {
                     id: format!("skip-{n}"),
