@@ -13,7 +13,7 @@ Encore is a music player for your own music. The project runs no servers and col
 
   Each profile keeps its own history, likes and taste. Android protects them with its file encryption. Sign-ins are kept in the Android Keystore, never in plain files or logs. Nothing is backed up to Google's cloud or copied to a new phone. The Windows and Linux apps keep their data in your user folder and their sign-ins in Windows Credential Manager or the Linux keyring. The web, TV and Roku apps are described below.
 - **On your media server** (Jellyfin, Emby, Navidrome or another OpenSubsonic server, or Plex): what any player of that server sends, such as what is playing, play counts and likes. That server is yours.
-- **On your companion server**, if you run one: your profiles' history, likes, mixes, year recaps, devices and sound analysis, so your devices can share them. That server is also yours. It never stores music or your media-server password. You can see your devices there and sign one out.
+- **On your companion server**, if you run one: your profiles' history, likes, mixes, year recaps, devices and sound analysis, so your devices can share them. That server is also yours. It never stores music or your media-server password. You can see your devices there and sign one out. Before a newer version upgrades its database, it keeps a copy of it beside it; history or profiles deleted later stay in that copy until the next upgrade or until you delete the file.
 
 ## What Encore connects to
 

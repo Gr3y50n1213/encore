@@ -28,6 +28,9 @@ services:
       # the address this container reaches the server at: its container name on a shared
       # network, or the host's address.
       ENCORE_MEDIA_URLS: "http://jellyfin:8096"
+      # Encore in a browser, at http://<this machine>:8097/web/ (the image carries the
+      # player). Remove the "#" to serve it.
+      # ENCORE_WEB_DIR: /usr/share/encore/web
     ports:
       - "8097:8097"
       # Lets apps on the home network find this server by themselves.

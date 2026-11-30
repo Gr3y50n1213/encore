@@ -11,7 +11,7 @@ New to this? You need a computer that stays on (the one running your music serve
 ## 1. Get it
 
 - **Docker (any system, NAS):** the image is `ghcr.io/gr3y50n1213/encore-server` (amd64 and arm64), tagged with each release's version and `latest`. `server/compose.yaml` uses it: set your music server's address there, then run `docker compose -f server/compose.yaml up -d`. To build the image yourself instead, follow the comment in that file.
-- **Windows, macOS, Linux:** download `encore-server-<version>-<system>` from the [Releases page](https://github.com/Gr3y50n1213/encore/releases): Windows x64, macOS on Apple silicon, Linux x64 and arm64. The files are under **Assets**. Unpack yours: inside are the program (`encore-server`, with `.exe` on Windows), its licence and this guide. The programs are not code-signed, so Windows or macOS may warn about them or block them the first time. The Linux builds are made on Ubuntu 24.04; if one doesn't start on an older system, use Docker. Check the download against `SHA256SUMS` on the same page. Or build it yourself: `cd server && cargo build --release --locked`.
+- **Windows, macOS, Linux:** download `encore-server-<version>-<system>` from the [Releases page](https://github.com/Gr3y50n1213/encore/releases): Windows x64, macOS on Apple silicon, Linux x64 and arm64. The files are under **Assets**. Unpack yours: inside are the program (`encore-server`, with `.exe` on Windows), its licence, the licences of the libraries built into it (`THIRD_PARTY_LICENSES.txt`; in the Docker image they are in `/usr/share/doc/encore-server/`) and this guide. The programs are not code-signed, so Windows or macOS may warn about them or block them the first time. The Linux builds are made on Ubuntu 24.04; if one doesn't start on an older system, use Docker. Check the download against `SHA256SUMS` on the same page. Or build it yourself: `cd server && cargo build --release --locked`.
 
 ## 2. Settings
 
@@ -82,13 +82,21 @@ On the home network the app can find the server by itself (allow UDP port 8097 i
 
 ## The web player
 
+The Docker image carries the web player: set `ENCORE_WEB_DIR` to `/usr/share/encore/web` (the line is in `server/compose.yaml`). With the plain program, unpack `encore-web-<version>.zip` from the Releases page into a folder and set `ENCORE_WEB_DIR` to it.
+
 `ENCORE_WEB_DIR` serves Encore in a browser: open `http://<the server's address>:8097/web/` (or the `https://` address you use in step 4). The page signs in to your Jellyfin or Emby itself, from the browser, so the browser must reach the media server too; a page opened over `https://` can only use a media server that also has an `https://` address. Connect it to this server in its Settings, "Listening history and mixes": it suggests this server's address, and needs no further setting.
 
 The TV apps for LG webOS and Samsung Tizen come from their own packages (see `web/README.md`). If one of them can't connect to this server, set `ENCORE_PLAYER_ORIGINS=*`: a player signs in with its own key, never a cookie, so this gives other web pages nothing beyond what anything on your network can already ask.
 
 ## 6. Back it up
 
-`encore-server backup <file>` writes a consistent copy of the database while it runs. Copy that file somewhere safe (a nightly task is enough). To restore, stop the server and put the copy back as `encore-server.sqlite` in the data folder.
+`encore-server backup <file>` writes a consistent copy of the database while it runs. Copy that file somewhere safe (a nightly task is enough). To restore, stop the server, remove `encore-server.sqlite-wal` and `encore-server.sqlite-shm` from the data folder if they are there, and put the copy back as `encore-server.sqlite`.
+
+### The copy made before an upgrade
+
+When a newer server finds a database that it has to upgrade, it first copies it to `encore-server.before-upgrade-v<number>.sqlite` in the data folder (the number is the old database's version), and says so in its log. If the copy can't be made (a full disk, say), the database is left as it was and the server doesn't start. Only the latest such copy is kept. It is a whole copy: it still holds anything cleared or deleted since, so delete it once you are happy with the new version. It doesn't replace your own backups, which should live somewhere else.
+
+To go back to the older server: stop the server, move `encore-server.sqlite` (and its `-wal` and `-shm` files, if there) out of the data folder, rename the copy to `encore-server.sqlite`, and start the older program. What happened since the upgrade is not in it; devices send again what they had not yet synced.
 
 ## 7. A lost device
 
@@ -117,7 +125,7 @@ From 1 December the server builds each profile's recap "so far" once a day, runs
 
 ## 10. Updating
 
-1. Back up first (step 6). A newer server may upgrade the database when it starts, and an older one then refuses to open it.
+1. Back up first (step 6). A newer server may upgrade the database when it starts, and an older one then refuses to open it. (It also keeps a copy of the database as it was: see step 6.)
 2. Docker, with the published image: keep `latest` (or set the new version tag), then run `docker compose -f server/compose.yaml pull` and `docker compose -f server/compose.yaml up -d`.
 3. Otherwise: stop the service, replace the program with the new one and start it again. Settings and data stay where they are.
 4. Check it with `encore-server health`.

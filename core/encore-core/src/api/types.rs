@@ -2578,8 +2578,35 @@ impl SongLyrics {
     }
 }
 
+/// The loudness in a stored sound profile, LUFS.
+fn profile_lufs(profile: &[u8]) -> Option<f32> {
+    encore_analysis::SoundProfile::decode(profile).map(|p| p.lufs)
+}
+
+/// An album's loudness from its songs' profiles (hex, comma-separated): the mean of their
+/// power. `None` unless every one of them reads.
+fn album_lufs(profiles: &str) -> Option<f32> {
+    let mut power = 0.0f64;
+    let mut songs = 0u32;
+    for hex in profiles.split(',') {
+        let bytes = (0..hex.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok())
+            .collect::<Option<Vec<u8>>>()?;
+        power += 10f64.powf(f64::from(profile_lufs(&bytes)?) / 10.0);
+        songs += 1;
+    }
+    (songs > 0).then(|| (10.0 * (power / f64::from(songs)).log10()) as f32)
+}
+
 impl From<TrackRow> for Song {
     fn from(t: TrackRow) -> Self {
+        // A song the source gives no ReplayGain gets the loudness the sound analysis
+        // measured, on this device or on another through the companion (plan section 8).
+        // The store hands over profiles only for such a song.
+        let gain = |lufs: f32| encore_analysis::SoundProfile::replay_gain_db(lufs);
+        let measured = t.measured_profile.as_deref().and_then(profile_lufs);
+        let album = t.measured_album.as_deref().and_then(album_lufs);
         Song {
             id: t.id,
             source_id: t.source_id,
@@ -2594,8 +2621,8 @@ impl From<TrackRow> for Song {
             year: t.year,
             container: t.container,
             has_lyrics: t.has_lyrics,
-            track_gain_db: t.track_gain_db,
-            album_gain_db: t.album_gain_db,
+            track_gain_db: t.track_gain_db.or(measured.map(gain)),
+            album_gain_db: t.album_gain_db.or(measured.and(album).map(gain)),
         }
     }
 }
@@ -2698,5 +2725,76 @@ impl From<EndReason> for crate::playlog::EndReason {
             EndReason::Error => E::Error,
             EndReason::EndedBySystem => E::EndedBySystem,
         }
+    }
+}
+
+#[cfg(test)]
+mod measured_gain_tests {
+    use super::*;
+
+    fn profile(lufs: f32) -> Vec<u8> {
+        encore_analysis::SoundProfile {
+            bpm: 120.0,
+            beat_strength: 0.5,
+            key: None,
+            lufs,
+            energy: 0.5,
+            brightness: 0.5,
+            dynamics: 0.5,
+            texture: [0; encore_analysis::TEXTURE_LEN],
+        }
+        .encode()
+    }
+
+    fn hex(bytes: &[u8]) -> String {
+        bytes.iter().map(|b| format!("{b:02X}")).collect()
+    }
+
+    fn row(track: Option<f64>, measured: Option<f32>, album: Option<String>) -> TrackRow {
+        TrackRow {
+            id: 1,
+            source_id: 1,
+            source_item_id: "t1".into(),
+            title: "Slow Tide".into(),
+            artist: "Ember Cove".into(),
+            album_artist: "Ember Cove".into(),
+            album_id: Some(1),
+            album_title: Some("Golden Hour Static".into()),
+            disc_number: Some(1),
+            track_number: Some(1),
+            duration_ms: 200_000,
+            year: None,
+            container: None,
+            bitrate: None,
+            has_lyrics: false,
+            song_key: "k".into(),
+            track_gain_db: track,
+            album_gain_db: None,
+            explicit: false,
+            measured_profile: measured.map(profile),
+            measured_album: album,
+        }
+    }
+
+    #[test]
+    fn measured_loudness_stands_in_for_missing_replay_gain() {
+        // -13 LUFS measured in mono is about -9.99 in stereo: 8.01 dB above -18.
+        let s = Song::from(row(None, Some(-13.0), None));
+        assert_eq!((s.track_gain_db, s.album_gain_db), (Some(-8.01), None));
+
+        // The album's is the mean of its songs' power: -13 and -23 make -15.6 LUFS.
+        let album = format!("{},{}", hex(&profile(-13.0)), hex(&profile(-23.0)));
+        let s = Song::from(row(None, Some(-13.0), Some(album)));
+        let gain = s.album_gain_db.unwrap();
+        assert!((gain - -5.41).abs() < 0.05, "{gain}");
+
+        // A source's own gain stays, and a profile that doesn't read gives nothing.
+        let s = Song::from(row(Some(-6.5), None, None));
+        assert_eq!((s.track_gain_db, s.album_gain_db), (Some(-6.5), None));
+        let mut bad = row(None, Some(-13.0), Some("01AB,zz".into()));
+        let s = Song::from(bad.clone());
+        assert_eq!(s.album_gain_db, None);
+        bad.measured_profile = Some(vec![9, 9]);
+        assert_eq!(Song::from(bad).track_gain_db, None);
     }
 }

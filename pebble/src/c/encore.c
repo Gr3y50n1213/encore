@@ -29,6 +29,11 @@
 // One pixel of slant for every SLANT rows up a line.
 #define SLANT 4
 
+// From the top of the rule to the top of the lyric.
+#define RULE_SPACE 4
+// What a font draws below the height it reports for a text.
+#define DESCENDER_ROOM 6
+
 // The "cmd" values, as the phone reads them (PebbleCommand in PebbleProtocol.kt).
 enum {
   CMD_HELLO = 1,
@@ -232,17 +237,31 @@ static void prv_content_update(Layer *layer, GContext *ctx) {
   if (s_lyric[0] == '\0') {
     return;
   }
+  const int16_t bottom = area.origin.y + area.size.h;
+  const int16_t line_h = prv_line_height(small, area.size.w);
+  const int16_t max_shift = line_h / SLANT;
+#if !defined(PBL_ROUND)
+  // As in the mock-up, the rule and the line sit at the foot of a rectangular screen. A
+  // long title or line leaves no room to spare, and they follow the title.
+  const int16_t room = bottom - y - RULE_SPACE;
+  if (room >= small_line) {
+    const int16_t lyric_h = graphics_text_layout_get_content_size(
+        s_lyric, small, GRect(0, 0, area.size.w - max_shift, room),
+        GTextOverflowModeTrailingEllipsis, prv_alignment()).h + DESCENDER_ROOM;
+    if (lyric_h < room) {
+      y = bottom - lyric_h - RULE_SPACE;
+    }
+  }
+#endif
+
   // The rule, then the line being sung.
   graphics_context_set_fill_color(ctx, COLOR_FALLBACK(GColorImperialPurple, GColorBlack));
   graphics_fill_rect(ctx, GRect(area.origin.x, y, area.size.w, 2), 0, GCornerNone);
-  y += 4;
+  y += RULE_SPACE;
 
-  const int16_t bottom = area.origin.y + area.size.h;
   if (bottom - y < small_line) {
     return;
   }
-  const int16_t line_h = prv_line_height(small, area.size.w);
-  const int16_t max_shift = line_h / SLANT;
   const GRect lyric_box = GRect(area.origin.x, y, area.size.w, bottom - y);
   graphics_context_set_text_color(ctx, COLOR_FALLBACK(GColorImperialPurple, GColorBlack));
   graphics_draw_text(ctx, s_lyric, small,

@@ -1,18 +1,21 @@
-"""Gather the licence texts of every Rust crate linked into the desktop app.
+"""Gather the licence texts of every Rust crate linked into the desktop app or the
+companion server.
 
     python3 -I -B tools/desktop/rust_licences.py core encore-dart OUT.txt
+    python3 -I -B tools/desktop/rust_licences.py server encore-server OUT.txt [TARGET]
 
-Reads `cargo metadata --locked` for this computer's target, follows the normal
+Reads `cargo metadata --locked` for the target (this computer's unless one is named), follows the normal
 dependencies of the named package (not build or test ones: they aren't shipped), and
 takes the LICENSE, COPYING, COPYRIGHT, NOTICE and UNLICENSE files each registry or git
 crate carries. Crates with the same text share one entry. A crate that ships no such
 file gets the standard text of a licence it declares, taken from another crate (MIT
 from the text below, with the crate's authors), and the run fails if there is none.
 
-The output is what the app's licence page reads: entries divided by a line of
-equals signs, each a "crates:" line, an empty line and the text. The CMake build
-writes it into the app's data folder (flutter/encore_core.cmake). Standard library
-only.
+The output is entries divided by a line of equals signs, each a "crates:" line, an
+empty line and the text, as the desktop app's licence page reads it. The CMake build
+writes it into the app's data folder (flutter/encore_core.cmake); the server's release
+files and its Docker image carry it as THIRD_PARTY_LICENSES.txt (server/Dockerfile,
+release.yml). Standard library only.
 """
 
 import json
@@ -93,17 +96,17 @@ def texts_of_all(folder):
 
 
 def main():
-    if len(sys.argv) != 4:
+    if len(sys.argv) not in (4, 5):
         sys.exit(__doc__)
-    workspace, root_name, out = sys.argv[1:]
-    host = next(
+    workspace, root_name, out = sys.argv[1:4]
+    target = sys.argv[4] if len(sys.argv) == 5 else next(
         line.split()[1]
         for line in subprocess.check_output(["rustc", "-vV"], text=True).splitlines()
         if line.startswith("host:")
     )
     metadata = json.loads(
         subprocess.check_output(
-            ["cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", host],
+            ["cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", target],
             cwd=workspace,
         )
     )

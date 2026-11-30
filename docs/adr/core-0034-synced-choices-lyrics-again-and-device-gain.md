@@ -16,7 +16,7 @@ The Android recap had a Recap off switch on one device only, so the companion se
 - **Device files:** `REPLAYGAIN_TRACK_GAIN` and `REPLAYGAIN_ALBUM_GAIN` (-60 to 60 dB) become the song's gains. Symphonia 0.6.1's WAV reader parses LIST/INFO and then drops it, so the core reads those chunks itself (title, artist, album, date, genre, track), wherever they are in the file; other tags win. The device index numbers what a build reads, so older entries are read once more.
 
 ## Not done
-- Opus `R128_*` gains.
+- Opus `R128_*` gains (done since: ADR core-0035).
 - The Dart bridge has no new calls; the desktop track adds the ones it shows.
 
 ## Unverified

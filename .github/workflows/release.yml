@@ -165,13 +165,20 @@ jobs:
           kill "$pid" 2>/dev/null || true
           test -n "$ok"
 
+      - name: The licence texts of everything linked in
+        run: |
+          py=python3
+          "$py" -c '' >/dev/null 2>&1 || py=python
+          "$py" -I -B tools/desktop/rust_licences.py server encore-server server/target/THIRD_PARTY_LICENSES.txt
+
       - name: Pack
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           dir="encore-server-$VERSION-${{ matrix.name }}"
           mkdir -p "$dir" out
-          cp "server/target/release/${{ matrix.exe }}" server/LICENSE docs/server/INSTALL.md "$dir/"
+          cp "server/target/release/${{ matrix.exe }}" server/LICENSE docs/server/INSTALL.md \
+            server/target/THIRD_PARTY_LICENSES.txt "$dir/"
           if [ "${{ matrix.name }}" = windows-x64 ]; then
             7z a -tzip "out/$dir.zip" "$dir" > /dev/null
           else
@@ -303,6 +310,8 @@ jobs:
             sleep 1
           done
           test -n "$ok" || { docker logs check; exit 1; }
+          docker exec check test -s /usr/share/encore/web/app.js
+          docker exec check test -s /usr/share/doc/encore-server/THIRD_PARTY_LICENSES.txt
           docker rm -f check
           docker buildx build -f server/Dockerfile --platform linux/amd64,linux/arm64 \
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
