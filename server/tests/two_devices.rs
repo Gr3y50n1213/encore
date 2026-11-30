@@ -368,6 +368,19 @@ fn a_like_on_the_phone_shows_on_the_mac_within_a_second() {
         )
         .unwrap();
     assert_eq!(phone.sync_status().unwrap().state, SyncState::SignedOut);
+
+    // It can't sign itself back in with the media sign-in it still holds; once the Mac
+    // forgets it (it was found), it can.
+    assert!(block(phone.connect_companion(url.clone())).is_err());
+    block(mac.forget_device(phone_device.device_id.clone())).unwrap();
+    assert!(
+        block(mac.companion_devices())
+            .unwrap()
+            .iter()
+            .all(|d| d.device_id != phone_device.device_id)
+    );
+    block(phone.connect_companion(url)).unwrap();
+    assert_ne!(phone.sync_status().unwrap().state, SyncState::SignedOut);
 }
 
 /// Replace the files of `to` with those of `from` (the server must be stopped).

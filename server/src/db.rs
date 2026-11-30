@@ -522,6 +522,77 @@ impl Db {
         Ok(mine)
     }
 
+    /// Whether this app install was signed out of the profile (revoked). It can't sign
+    /// itself in again: a lost phone still holds a media-server token, so signing in
+    /// again would undo the revocation. Forgetting the device (`forget_device`) allows it.
+    pub(crate) fn is_revoked(&self, profile_id: i64, client_device_id: &str) -> Result<bool> {
+        Ok(self
+            .conn()
+            .query_row(
+                "SELECT revoked_utc_ms IS NOT NULL FROM devices
+                 WHERE profile_id = ?1 AND client_device_id = ?2",
+                params![profile_id, client_device_id],
+                |r| r.get(0),
+            )
+            .optional()?
+            .unwrap_or(false))
+    }
+
+    /// Remove a signed-out device's record, so that install may sign in again. Only a
+    /// revoked device of this profile (`profile_id` None: any profile, for the server's
+    /// owner). False when there is no such revoked device.
+    pub(crate) fn forget_device(&self, profile_id: Option<i64>, device_id: &str) -> Result<bool> {
+        let n = self.conn().execute(
+            "DELETE FROM devices WHERE id = ?1 AND revoked_utc_ms IS NOT NULL
+                 AND (?2 IS NULL OR profile_id = ?2)",
+            params![device_id, profile_id],
+        )?;
+        Ok(n > 0)
+    }
+
+    /// Every device of every profile, for the server's owner (`encore-server devices`):
+    /// (profile ID, the profile's user name, the device).
+    pub(crate) fn all_devices(&self) -> Result<Vec<(i64, String, DeviceRow)>> {
+        let c = self.conn();
+        let mut st = c.prepare(
+            "SELECT p.id, p.user_name, d.id, d.name, d.platform, d.created_utc_ms,
+                    d.last_seen_utc_ms, d.revoked_utc_ms IS NOT NULL
+             FROM devices d JOIN profiles p ON p.id = d.profile_id
+             ORDER BY p.id, d.created_utc_ms, d.id",
+        )?;
+        st.query_map([], |r| {
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                DeviceRow {
+                    id: r.get(2)?,
+                    name: r.get(3)?,
+                    platform: r.get(4)?,
+                    created_utc_ms: r.get(5)?,
+                    last_seen_utc_ms: r.get(6)?,
+                    revoked: r.get(7)?,
+                },
+            ))
+        })?
+        .collect()
+    }
+
+    /// Revoke any device, for the server's owner. False when there is no such device.
+    pub(crate) fn revoke_any_device(&self, device_id: &str, now: i64) -> Result<bool> {
+        let mut c = self.conn();
+        let tx = c.transaction()?;
+        let found: bool = tx.query_row(
+            "SELECT count(*) > 0 FROM devices WHERE id = ?1",
+            [device_id],
+            |r| r.get(0),
+        )?;
+        if found {
+            revoke(&tx, device_id, now)?;
+        }
+        tx.commit()?;
+        Ok(found)
+    }
+
     /// Board 19: delete the profile and everything synced for it, on the server.
     pub(crate) fn delete_profile(&self, profile_id: i64) -> Result<()> {
         self.conn()

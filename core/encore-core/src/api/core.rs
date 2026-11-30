@@ -2086,8 +2086,32 @@ impl EncoreCore {
         .await
     }
 
+    /// A signed-out device (`CompanionDevice.signed_out`) may sign in again: its record
+    /// goes from the list (it was found, say). Until then the companion refuses it, even
+    /// with a valid media-server sign-in. `NotFound` for a device that is still signed in.
+    /// Async.
+    pub async fn forget_device(&self, device_id: String) -> Result<(), EncoreError> {
+        let inner = self.inner.clone();
+        self.spawn(async move {
+            let p = inner.profile()?;
+            let s = lock(&p.companion)?
+                .clone()
+                .ok_or_else(|| EncoreError::NotFound {
+                    reason: "This profile isn't connected to a companion server".into(),
+                })?;
+            sync_loop::signed(&inner, &s, |a| {
+                let (s, id) = (&s, &device_id);
+                async move { s.client.forget(&a, id).await }
+            })
+            .await
+            .map_err(sync_loop::into_error)
+        })
+        .await
+    }
+
     /// Sign one of the profile's devices out everywhere (a lost phone, plan section
-    /// 12). Async.
+    /// 12): its requests stop at once, its live link closes, and it can't sign itself
+    /// in again until it is forgotten (`forget_device`). Async.
     pub async fn revoke_device(&self, device_id: String) -> Result<(), EncoreError> {
         let inner = self.inner.clone();
         self.spawn(async move {

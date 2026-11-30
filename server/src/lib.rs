@@ -152,6 +152,70 @@ impl Drop for JobGuard {
     }
 }
 
+/// `encore-server devices`, `revoke-device <id>` and `forget-device <id>`: the server's
+/// owner lists every profile's devices and signs one out (a lost phone), or forgets a
+/// signed-out one so it may sign in again, from the machine itself, with no sign-in.
+/// A running server stops the revoked device's requests at once (its tokens are gone)
+/// and closes its live link within a minute. Returns the lines to print.
+pub fn devices_command(data_dir: &Path, args: &[String]) -> Result<Vec<String>, String> {
+    let path = data_dir.join(DB_FILE);
+    if !path.exists() {
+        return Err(format!("no database at {}", path.display()));
+    }
+    let db = db::Db::open(&path).map_err(|e| e.to_string())?;
+    devices_command_on(&db, args, now_ms())
+}
+
+pub(crate) fn devices_command_on(
+    db: &db::Db,
+    args: &[String],
+    now: i64,
+) -> Result<Vec<String>, String> {
+    let id = || {
+        args.get(1)
+            .map(String::as_str)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| format!("usage: encore-server {} <device-id>", args[0]))
+    };
+    match args.first().map(String::as_str) {
+        Some("devices") => {
+            let rows = db.all_devices().map_err(|e| e.to_string())?;
+            let mut out =
+                vec!["profile\tuser\tdevice\tname\tplatform\tlast seen (UTC ms)\tstate".into()];
+            for (profile, user, d) in rows {
+                out.push(format!(
+                    "{profile}\t{user}\t{}\t{}\t{}\t{}\t{}",
+                    d.id,
+                    d.name,
+                    d.platform,
+                    d.last_seen_utc_ms,
+                    if d.revoked { "signed out" } else { "signed in" }
+                ));
+            }
+            Ok(out)
+        }
+        Some("revoke-device") => {
+            let id = id()?;
+            if db.revoke_any_device(id, now).map_err(|e| e.to_string())? {
+                Ok(vec![format!(
+                    "signed {id} out: it can't sign in again until forgotten"
+                )])
+            } else {
+                Err(format!("no device {id}"))
+            }
+        }
+        Some("forget-device") => {
+            let id = id()?;
+            if db.forget_device(None, id).map_err(|e| e.to_string())? {
+                Ok(vec![format!("forgot {id}: it may sign in again")])
+            } else {
+                Err(format!("no signed-out device {id}"))
+            }
+        }
+        _ => Err("usage: encore-server devices | revoke-device <id> | forget-device <id>".into()),
+    }
+}
+
 /// `encore-server backup <file>`: a consistent copy of the database in
 /// `data_dir`, safe while the server runs (the database is in WAL mode).
 pub fn backup_database(data_dir: &Path, dest: &Path) -> Result<(), String> {

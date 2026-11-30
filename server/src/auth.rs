@@ -495,6 +495,16 @@ pub(crate) async fn exchange(
     let profile = state
         .db
         .upsert_profile(media_server_id, &user.user_id, &user.user_name, now)?;
+    // A device signed out from another device (a lost phone) can't undo that with the
+    // media-server token it still holds: it signs in again only once it is forgotten.
+    if state.db.is_revoked(profile, &body.device_id)? {
+        return Err(ApiError::Forbidden(
+            "This device was signed out of your profile from another device. To sign it in \
+             again, remove it from the Devices list there (or run encore-server forget-device \
+             on the server)."
+                .into(),
+        ));
+    }
     // Each sign-in from a new install adds a device, and every device gets live-link
     // messages: a cap keeps one account from piling them up.
     if !state.db.has_device(profile, &body.device_id)?
@@ -622,12 +632,27 @@ pub(crate) async fn rename(
 }
 
 /// `DELETE /devices/{id}`: sign that device out everywhere (plan section 12, "Lost
-/// phone").
+/// phone"): its tokens stop working at once and its live link closes. It can't sign
+/// itself in again. `DELETE /devices/{id}?forget=true` removes a signed-out device's
+/// record, so that install may sign in again (it was found, say).
 pub(crate) async fn revoke(
     State(state): State<Arc<AppState>>,
     Device(d): Device,
     Path(id): Path<String>,
+    axum::extract::RawQuery(query): axum::extract::RawQuery,
 ) -> Result<StatusCode, ApiError> {
+    let forget = url::form_urlencoded::parse(query.unwrap_or_default().as_bytes())
+        .any(|(k, v)| k == "forget" && (v == "true" || v == "1"));
+    if forget {
+        return if state.db.forget_device(Some(d.profile_id), &id)? {
+            state.live.devices_changed(d.profile_id);
+            Ok(StatusCode::NO_CONTENT)
+        } else {
+            Err(ApiError::NotFound(
+                "No signed-out device of this profile has that ID.".into(),
+            ))
+        };
+    }
     if state.db.revoke_device(d.profile_id, &id, now_ms())? {
         state.live.kick(d.profile_id, Some(&id));
         state.live.devices_changed(d.profile_id);

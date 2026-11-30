@@ -388,6 +388,78 @@ async fn a_revoked_device_and_a_deleted_profile_stop_working() {
     );
 }
 
+/// A lost phone: signed out from the Mac, it can't sign itself in again with the media
+/// token it still holds; once forgotten (it was found), it can. The server's owner does
+/// the same from the machine.
+#[tokio::test]
+async fn a_signed_out_phone_stays_out_until_it_is_forgotten() {
+    let (app, state) = server();
+    let phone = sign_in(&app, "good-sam", "phone").await;
+    let mac = sign_in(&app, "good-sam", "mac").await;
+    let mac_t = mac["access_token"].as_str().unwrap();
+    let id = phone["device_id"].as_str().unwrap();
+    let path = format!("/devices/{id}");
+    assert_eq!(
+        call(&app, "DELETE", &path, Some(mac_t), None).await.0,
+        StatusCode::NO_CONTENT
+    );
+    let again = json!({
+        "server_id": "srv", "media_token": "good-sam", "device_id": "phone",
+        "device_name": "phone", "platform": "ios"
+    });
+    let (s, v) = call(&app, "POST", "/auth/exchange", None, Some(again.clone())).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
+    assert!(v["reason"].as_str().unwrap().contains("signed out"));
+    // Forgetting a device that is still signed in does nothing.
+    let mac_path = format!(
+        "/devices/{}?forget=true",
+        mac["device_id"].as_str().unwrap()
+    );
+    assert_eq!(
+        call(&app, "DELETE", &mac_path, Some(mac_t), None).await.0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        call(
+            &app,
+            "DELETE",
+            &format!("{path}?forget=true"),
+            Some(mac_t),
+            None
+        )
+        .await
+        .0,
+        StatusCode::NO_CONTENT
+    );
+    let (s, v) = call(&app, "POST", "/auth/exchange", None, Some(again)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    // The owner, on the server's machine: list, revoke, forget.
+    let lines = crate::devices_command_on(&state.db, &["devices".into()], 1).unwrap();
+    assert_eq!(lines.len(), 3, "{lines:?}");
+    assert!(lines.iter().skip(1).all(|l| l.ends_with("signed in")));
+    let phone_id = v["device_id"].as_str().unwrap().to_owned();
+    crate::devices_command_on(&state.db, &["revoke-device".into(), phone_id.clone()], 2).unwrap();
+    let t = v["access_token"].as_str().unwrap();
+    assert_eq!(
+        call(&app, "GET", "/sync/pull", Some(t), None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (s, _) = call(
+        &app,
+        "POST",
+        "/auth/refresh",
+        None,
+        Some(json!({ "refresh_token": v["refresh_token"] })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    assert!(
+        crate::devices_command_on(&state.db, &["revoke-device".into(), "nope".into()], 3).is_err()
+    );
+    crate::devices_command_on(&state.db, &["forget-device".into(), phone_id], 4).unwrap();
+}
+
 #[tokio::test]
 async fn pushes_are_validated_and_bounded() {
     let (app, _) = server();

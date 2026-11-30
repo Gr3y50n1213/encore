@@ -573,6 +573,20 @@ impl Client {
         .map(drop)
     }
 
+    /// `DELETE /devices/{id}?forget=true`: a signed-out device may sign in again.
+    pub(crate) async fn forget(&self, access: &str, id: &str) -> Result<(), CompanionError> {
+        let id: String = url::form_urlencoded::byte_serialize(id.as_bytes()).collect();
+        self.send(
+            Method::Delete,
+            &format!("/devices/{id}?forget=true"),
+            Some(access),
+            None,
+            Self::QUICK,
+        )
+        .await
+        .map(drop)
+    }
+
     /// `DELETE /profile`: everything of this profile on the server (board 19's
     /// delete, called by `delete_profile_everywhere`).
     pub(crate) async fn delete_profile(&self, access: &str) -> Result<(), CompanionError> {

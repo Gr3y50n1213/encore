@@ -7,6 +7,9 @@
 //!   while the server runs.
 //! - `encore-server health` asks the running server's `/health` (the container's
 //!   health check; the image has no curl).
+//! - `encore-server devices` lists every profile's devices; `revoke-device <id>` signs
+//!   one out (a lost phone) and `forget-device <id>` lets a signed-out one sign in again.
+//!   On the server's own machine only: they read the data folder, with no sign-in.
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
@@ -94,8 +97,25 @@ async fn main() -> ExitCode {
                 }
             };
         }
+        Some("devices" | "revoke-device" | "forget-device") => {
+            return match encore_server::devices_command(&config.data_dir, &args) {
+                Ok(lines) => {
+                    for l in lines {
+                        println!("{l}");
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("encore-server: {e}");
+                    ExitCode::FAILURE
+                }
+            };
+        }
         Some(other) => {
-            eprintln!("encore-server: unknown command {other:?} (serve, health or backup)");
+            eprintln!(
+                "encore-server: unknown command {other:?} (serve, health, backup, devices, \
+                 revoke-device or forget-device)"
+            );
             return ExitCode::from(2);
         }
     }
