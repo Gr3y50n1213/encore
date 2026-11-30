@@ -2,10 +2,13 @@
 // made-up music. integration_test/ runs the real ones.
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data' show Int32List;
 
 import 'package:encore/app.dart';
 import 'package:encore/core/app_controller.dart';
 import 'package:encore/core/bridge.dart';
+import 'package:encore/core/downloads.dart';
+import 'package:encore/core/folders.dart';
 import 'package:encore/core/preferences.dart';
 import 'package:encore/core/token_store.dart';
 import 'package:encore/desktop/media_bridge.dart';
@@ -134,15 +137,16 @@ class FakeCore implements Encore {
   @override
   List<ProfileSummary> profiles() => [
         if (signedInAlready)
-          const ProfileSummary(
+          ProfileSummary(
             profileId: 'p1',
             displayName: 'Listener',
-            credentials: [CredentialKey(sourceId: 1, key: 'p1/1')],
+            credentials: const [CredentialKey(sourceId: 1, key: 'p1/1')],
             initials: 'L',
             locked: false,
-            active: true,
+            active: openId == 'p1',
             needsSignIn: false,
           ),
+        ...others,
       ];
   @override
   void openProfile({required String profileId, required List<SourceToken> tokens}) {
@@ -651,6 +655,315 @@ class FakeCore implements Encore {
   @override
   void playbackInterrupted({required InterruptionKind kind}) => log.add('interrupted ${kind.name}');
 
+  // ------------------------------------------------------------ stage D5
+
+  @override
+  StreamQuality streamQuality({required Network network}) => StreamQuality.original;
+  @override
+  void setStreamQuality({required Network network, required StreamQuality quality}) {}
+
+  /// Profiles beside the first, for switching.
+  List<ProfileSummary> others = [];
+  bool guest = false;
+  bool learning = true;
+  bool privateListening = false;
+  bool syncMine = true;
+  ExplicitFilter explicit = const ExplicitFilter(
+    hideExplicit: false,
+    pinNeededToTurnOff: false,
+    markedSongs: 0,
+    sources: [],
+  );
+  SyncStatus companion = const SyncStatus(state: SyncState.notConnected, pending: 0);
+  List<CompanionDevice> devices = const [];
+  List<FoundCompanion> found = const [];
+  OutputDevices outputs = const OutputDevices(state: OutputState.noCompanion, devices: []);
+  Set<int> savedSongs = {};
+  final List<DownloadTarget> kept = [];
+  List<MixSummary> capsules = const [];
+  List<RemovedSong> removed = [];
+  bool mixesOn = true;
+  int mixHour = 6;
+  bool recapOn = true;
+  String recapJson = '{"kind":"none","noneReason":"notEnoughPlays","beats":[]}';
+  String pin = '1234';
+  String openId = 'p1';
+  bool connected = true;
+
+  DownloadedItem _item(DownloadTarget t) => DownloadedItem(
+        target: t,
+        title: 'Song ${t.id}',
+        subtitle: '',
+        state: DownloadState.saved,
+        saved: 1,
+        total: 1,
+        failed: 0,
+        bytes: BigInt.from(1 << 20),
+        auto: false,
+        addedUtcMs: 0,
+      );
+
+  DownloadSettings settings = DownloadSettings(
+    quality: StreamQuality.original,
+    wifiOnly: true,
+    removeUnplayed: false,
+    likedSongs: false,
+    smartDownloads: false,
+    cacheLimitBytes: BigInt.from(1 << 30),
+  );
+
+  @override
+  int removeUnplayedDownloads() => 0;
+  @override
+  int refreshSmartDownloads() => 0;
+  @override
+  void setConnectivity({required bool online, required Network network, required List<String> cachedKeys}) =>
+      connected = online;
+  @override
+  void stopDownloads() {}
+  @override
+  DownloadMarks downloadMarks() => DownloadMarks(
+        savedSongIds: Int64List.fromList(savedSongs.toList()),
+        pendingSongIds: Int64List(0),
+        failedSongIds: Int64List(0),
+        playableOfflineSongIds: Int64List.fromList(savedSongs.toList()),
+        items: [for (final t in kept) _item(t)],
+        online: connected,
+      );
+  @override
+  DownloadedItem download({required DownloadTarget target}) {
+    log.add('download ${target.kind.name} ${target.mixId ?? target.id}');
+    kept.add(target);
+    if (target.kind == DownloadKind.song) savedSongs.add(target.id);
+    return _item(target);
+  }
+
+  @override
+  void removeDownload({required DownloadTarget target}) {
+    log.add('removeDownload ${target.kind.name} ${target.id}');
+    kept.remove(target);
+    savedSongs.remove(target.id);
+  }
+
+  @override
+  DownloadsOverview downloadsOverview() => DownloadsOverview(
+        usedBytes: BigInt.from(kept.length << 20),
+        songCount: savedSongs.length,
+        items: [for (final t in kept) _item(t)],
+        queued: 0,
+        failed: 0,
+        settings: settings,
+      );
+  @override
+  void setDownloadSettings({required DownloadSettings settings}) {
+    log.add('downloadSettings smart=${settings.smartDownloads}');
+    this.settings = settings;
+  }
+
+  @override
+  OutputDevices outputDevices() => outputs;
+  @override
+  Future<void> handOffTo({required String deviceId}) async => log.add('handOff $deviceId');
+  @override
+  Future<void> pullFrom({required String deviceId}) async => log.add('pull $deviceId');
+  @override
+  void dismissContinue({required String deviceId}) => log.add('dismiss $deviceId');
+  @override
+  OutputDevice? controlOnly({required String deviceId}) =>
+      outputs.devices.where((d) => d.deviceId == deviceId).firstOrNull;
+  @override
+  void stopRemoteControl() => log.add('stopRemote');
+  @override
+  Future<void> remoteCommand({required String deviceId, required RemoteCommand command}) async =>
+      log.add('remote $deviceId ${command.kind.name} ${command.songIds.join(',')}');
+  @override
+  int handoffReady({required String transferId}) {
+    log.add('handoffReady $transferId');
+    return 42000;
+  }
+
+  @override
+  void handoffFailed({required String transferId, required String reason}) => log.add('handoffFailed $transferId');
+
+  @override
+  List<PendingDelete> pendingProfileDeletes() => const [];
+  @override
+  ListeningState listeningState() => ListeningState(
+        mode: guest ? ListeningMode.guest : ListeningMode.normal,
+        learning: learning,
+        privateListening: privateListening,
+        guest: guest,
+      );
+  @override
+  ListeningState setLearning({required bool on_}) {
+    log.add('learning $on_');
+    learning = on_;
+    return listeningState();
+  }
+
+  @override
+  ListeningState setPrivateListening({required bool on_}) {
+    log.add('private $on_');
+    privateListening = on_;
+    return listeningState();
+  }
+
+  @override
+  bool syncListening() => syncMine;
+  @override
+  void setSyncListening({required bool on_}) => syncMine = on_;
+  @override
+  Future<HouseholdLearning> householdLearning() async =>
+      const HouseholdLearning(available: false, enabled: false, others: 0, privacy: '');
+  @override
+  ExplicitFilter explicitFilter() => explicit;
+  @override
+  ExplicitFilter setHideExplicit({required bool hide_, String? pin}) {
+    log.add('explicit $hide_ ${pin ?? ''}');
+    return explicit = ExplicitFilter(
+      hideExplicit: hide_,
+      pinNeededToTurnOff: explicit.pinNeededToTurnOff,
+      markedSongs: explicit.markedSongs,
+      sources: explicit.sources,
+    );
+  }
+
+  @override
+  List<ContactedAddress> connections() => const [];
+  @override
+  int clearListeningHistory() {
+    log.add('clearHistory');
+    return 3;
+  }
+
+  @override
+  void deletePastRecaps() => log.add('deletePastRecaps');
+  @override
+  Future<void> backupProfile({required String profileId, required String destPath}) async =>
+      log.add('backup $profileId');
+
+  @override
+  void unlockProfile({required String profileId, String? pin}) {
+    if (pin != this.pin) throw const ApiError(kind: ErrorKind.notAllowed, message: 'Wrong PIN');
+    log.add('unlock $profileId');
+  }
+
+  @override
+  Future<QueueState> switchProfile({
+    required String profileId,
+    required List<SourceToken> tokens,
+    required bool keepPlaying,
+  }) async {
+    log.add('switch $profileId keep=$keepPlaying');
+    openId = profileId;
+    openedWith = profileId;
+    return state;
+  }
+
+  @override
+  QueueState startGuest() {
+    log.add('startGuest');
+    guest = true;
+    return state;
+  }
+
+  @override
+  QueueState endGuest() {
+    log.add('endGuest');
+    guest = false;
+    return state;
+  }
+
+  @override
+  SyncStatus syncStatus() => companion;
+  @override
+  Future<List<FoundCompanion>> discoverCompanions({required int timeoutMs}) async => found;
+  @override
+  Future<SyncStatus> connectCompanion({required String url}) async {
+    log.add('connectCompanion $url');
+    return companion = SyncStatus(state: SyncState.idle, pending: 0, serverUrl: url);
+  }
+
+  @override
+  Future<List<CompanionDevice>> companionDevices() async => devices;
+  @override
+  Future<void> revokeDevice({required String deviceId}) async => log.add('revoke $deviceId');
+  @override
+  List<ServerProblem> serverProblems() => const [];
+
+  @override
+  MixSettings mixSettings() => MixSettings(enabled: mixesOn, refreshHour: mixHour);
+  @override
+  MixSettings setMixSettings({required bool enabled, required int refreshHour}) {
+    log.add('mixSettings $enabled $refreshHour');
+    mixesOn = enabled;
+    mixHour = refreshHour;
+    return mixSettings();
+  }
+
+  @override
+  Adventurousness adventurousness() => Adventurousness.balanced;
+  @override
+  SuggestionStats suggestionStats() => const SuggestionStats(sinceUtcMs: 0, shelves: []);
+  @override
+  List<NotInterestedItem> notInterestedList() => const [];
+  @override
+  List<RemovedSong> removedFromLibrary() => removed;
+  @override
+  int restoreToLibrary({required List<String> songKeys}) {
+    log.add('restore ${songKeys.join(',')}');
+    removed = [for (final r in removed) if (!songKeys.contains(r.songKey)) r];
+    return songKeys.length;
+  }
+
+  @override
+  List<MixSummary> timeCapsules({required bool southern}) => capsules;
+
+  MixSummary mixSummary(String id, {String title = 'Evening Mix', MixKind kind = MixKind.strongest}) => MixSummary(
+        mixId: id,
+        kind: kind,
+        title: title,
+        subtitle: 'The Examples',
+        coverSongIds: Int64List.fromList([1]),
+        songCount: songsList.length,
+        pinned: false,
+        madeUtcMs: 0,
+      );
+
+  @override
+  MixPage mix({required String mixId}) => MixPage(
+        summary: mixSummary(mixId),
+        songs: [for (final s in songsList) MixSong(song: s, newToYou: false)],
+      );
+  @override
+  void pinMix({required String mixId, required bool pinned}) => log.add('pin $mixId $pinned');
+  @override
+  void renameMix({required String mixId, required String title}) => log.add('renameMix $mixId $title');
+  @override
+  void notInThisMix({required String mixId, required int songId}) => log.add('notInMix $mixId $songId');
+
+  @override
+  bool recapEnabled() => recapOn;
+  @override
+  void setRecapEnabled({required bool enabled}) => recapOn = enabled;
+  @override
+  Future<Int32List> recapKeptYears() async => Int32List.fromList([2025]);
+  @override
+  Future<String> recap({
+    required int year,
+    required List<String> packs,
+    required bool southern,
+    required int utcOffsetMinutes,
+  }) async =>
+      recapJson;
+  @override
+  RecapProgress? recapProgress({required int year}) => null;
+  @override
+  RecapProgress setRecapProgress({required int year, required int card, required bool finished}) {
+    log.add('recapProgress $year $card $finished');
+    return RecapProgress(year: year, card: card, finished: finished, updatedUtcMs: 0);
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -831,6 +1144,8 @@ class Harness {
         audioBackendProvider.overrideWithValue(() => audio),
         mediaBackendProvider.overrideWithValue(null),
         preferencesProvider.overrideWithValue(Preferences.inMemory()),
+        networkProbeProvider.overrideWithValue(null),
+        foldersProvider.overrideWithValue(UserFolders(base: Directory.systemTemp)),
         urlOpenerProvider.overrideWithValue((url) async => opened.add(url)),
       ],
     );

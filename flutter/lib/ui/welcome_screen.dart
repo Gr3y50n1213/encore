@@ -181,7 +181,13 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> with TickerProvid
   }
 
   Future<void> _openExisting() async {
-    if (await ref.read(appProvider.notifier).openExisting() && mounted) context.go('/home');
+    final opened = await ref.read(appProvider.notifier).openExisting();
+    if (!mounted) return;
+    if (opened) {
+      context.go('/home');
+    } else {
+      unawaited(context.push('/profiles'));
+    }
   }
 
   ButtonStyle encoreWelcomeButton(Color background, Color foreground) => ButtonStyle(

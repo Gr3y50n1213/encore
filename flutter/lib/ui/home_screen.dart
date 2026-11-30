@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:encore_core/encore_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +9,9 @@ import '../theme/encore_theme.dart';
 import '../theme/size_class.dart';
 import 'components.dart';
 import 'material.dart';
+import 'menus.dart';
+import 'mix_page.dart';
+import 'recap_pages.dart' show RecapEntry;
 
 /// Home's data (`home()`), read again after every library sync.
 final homeProvider = FutureProvider.autoDispose<Home>((ref) {
@@ -97,6 +102,7 @@ class HomeScreen extends ConsumerWidget {
       shelf('Recently added', home.recentlyAdded),
       shelf('Most played', home.mostPlayed),
       if (nothing) const EmptyState('Play something to train your mixes', 'Your library is in the Library tab.'),
+      const RecapEntry(),
     ];
   }
 }
@@ -119,7 +125,6 @@ class MadeForYou extends ConsumerWidget {
       default:
         break;
     }
-    final player = ref.watch(playerProvider);
     const tile = 160.0;
     return SizedBox(
       height: tile + 52,
@@ -130,14 +135,15 @@ class MadeForYou extends ConsumerWidget {
         separatorBuilder: (_, _) => SizedBox(width: EncoreSpace.grid),
         itemBuilder: (context, i) {
           final m = shelf.mixes[i];
-          return MediaTile(
+          return ContextMenuRegion(
+            actions: (context) => mixActions(context, ref, m),
+            child: MediaTile(
             title: m.title,
             subtitle: m.subtitle,
             size: tile,
-            // The mix page arrives with stage D5; until then a mix plays from here.
-            onTap: () => player.playMix(m.mixId),
+            onTap: () => unawaited(context.push(mixPath(m.mixId))),
             art: Mosaic(songIds: [for (final id in m.coverSongIds) id.toInt()], size: tile),
-          );
+          ));
         },
       ),
     );

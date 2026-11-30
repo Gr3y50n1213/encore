@@ -37,6 +37,11 @@ class Preferences {
 
   set normalise(bool on) => _put('normalise', on);
 
+  /// "system", "light" or "dark".
+  String get theme => _values['theme'] is String ? _values['theme'] as String : 'system';
+
+  set theme(String v) => _put('theme', v);
+
   /// The playlists the profile added to last, newest first.
   List<int> recentPlaylists(String profile) {
     final v = _values['recentPlaylists $profile'];

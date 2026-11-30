@@ -466,6 +466,20 @@ class _ServersDialogState extends ConsumerState<_ServersDialog> {
                 title: Text('Add server', style: type.listRowTitle),
                 onTap: _connect,
               ),
+              for (final (label, icon, path) in const [
+                ('Settings', Icons.settings_outlined, '/settings'),
+                ('Profiles', Icons.people_alt_outlined, '/settings/profiles'),
+              ])
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(icon, color: scheme.onSurfaceVariant),
+                  title: Text(label, style: type.listRowTitle),
+                  onTap: () {
+                    final router = GoRouter.of(context);
+                    Navigator.of(context).pop();
+                    unawaited(router.push(path));
+                  },
+                ),
             ],
           ),
         ),

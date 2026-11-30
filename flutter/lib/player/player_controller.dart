@@ -258,6 +258,22 @@ class PlayerController {
         _show(queue, play: true, reload: true);
       });
 
+  /// The list shuffled with suggestions between (board 35).
+  void smartShuffle(List<Song> songs, StartedFrom from, {String? contextId}) {
+    if (songs.isEmpty) return;
+    _guard(() {
+      final queue = _core.smartShuffle(
+        songIds: Int64List.fromList([for (final s in songs) s.id]),
+        startedFrom: from,
+        contextId: contextId,
+      );
+      _failures = 0;
+      _show(queue, play: true, reload: true);
+    });
+  }
+
+  bool smartShuffleUpNext() => _edit(_core.smartShuffleUpNext);
+
   void jumpTo(int uid) => _guard(() {
         _failures = 0;
         _show(_core.jumpTo(uid: uid), play: true);
@@ -267,6 +283,73 @@ class PlayerController {
         _failures = 0;
         _show(_core.replayFromHistory(uid: uid), play: true);
       });
+
+  // ------------------------------------------------------------ handoff
+
+  /// Another device's music arrives (`HandoffIncoming`): the queue is already in
+  /// place; the song is loaded, and starts where the core says.
+  void takeOver(HandoffInfo handoff) {
+    if (_disposed) return;
+    try {
+      final queue = _core.queue();
+      final entry = handoff.entry ?? queue.current;
+      if (entry == null) {
+        _core.handoffFailed(transferId: handoff.transferId, reason: "Those songs aren't in this library");
+        return;
+      }
+      final stream = _core.streamFor(songId: entry.song.id, network: Network.wifi);
+      final startMs = _core.handoffReady(transferId: handoff.transferId);
+      _forget();
+      _now = _now.copyWith(queue: queue, clearProblem: true);
+      _open(entry, stream, play: handoff.playing, startMs: startMs);
+    } on ApiError catch (e) {
+      _guard(() => _core.handoffFailed(transferId: handoff.transferId, reason: e.message));
+    }
+  }
+
+  /// A controlling device's button, done as if pressed here. Queue edits are the
+  /// core's own.
+  void obey(RemoteCommand command) {
+    switch (command.kind) {
+      case RemoteCommandKind.play:
+        play();
+      case RemoteCommandKind.pause:
+        pause();
+      case RemoteCommandKind.next:
+        next();
+      case RemoteCommandKind.previous:
+        previous();
+      case RemoteCommandKind.seekTo:
+        final to = command.positionMs;
+        if (to != null) seek(to);
+      case RemoteCommandKind.setVolume:
+        final level = command.level;
+        if (level != null) setVolume(level);
+      default:
+        break;
+    }
+  }
+
+  /// A profile switch that kept the music: the queue moved over, the sound carries on,
+  /// and the rest of the song counts for the new profile.
+  void keptThroughSwitch() {
+    final loaded = _loaded;
+    _guard(() {
+      _core.setPlaybackCapabilities(
+        directPlayContainers: _audio.directPlayContainers,
+        transcodeCodec: TranscodeCodec.aac,
+      );
+      _core.setVolumeLevel(level: _now.volume);
+      _onQueue(_core.queue());
+      if (loaded != null && identical(loaded, _loaded) && loaded.started) {
+        // Counting starts again from here.
+        loaded.listenedBefore -= loaded.listenedMs;
+        loaded.listenedMs = 0;
+        loaded.reportedListenedMs = 0;
+        _core.playbackStarted(uid: loaded.entry.uid, utcOffsetMinutes: _utcOffset());
+      }
+    });
+  }
 
   // ------------------------------------------------------------ transport
 

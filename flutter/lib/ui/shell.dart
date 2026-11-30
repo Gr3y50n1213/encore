@@ -9,6 +9,8 @@ import '../library/actions.dart';
 import '../theme/encore_theme.dart';
 import '../theme/size_class.dart';
 import 'components.dart';
+import 'devices.dart';
+import 'downloads_page.dart' show OfflineBanner;
 import 'drag.dart';
 import 'material.dart';
 import 'menus.dart';
@@ -80,7 +82,9 @@ class _AppShellState extends ConsumerState<AppShell> {
     final page = Column(
       children: [
         const _Notice(),
+        const OfflineBanner(),
         Expanded(child: widget.child),
+        const HandoffBars(),
         const MiniPlayer(),
       ],
     );
@@ -276,6 +280,11 @@ class _ExpandedRail extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: type.listRowTitle.copyWith(color: scheme.onSurface),
                   ),
+                ),
+                IconButton(
+                  tooltip: 'Settings',
+                  onPressed: () => unawaited(context.push('/settings')),
+                  icon: const Icon(Icons.settings_outlined),
                 ),
               ],
             ),

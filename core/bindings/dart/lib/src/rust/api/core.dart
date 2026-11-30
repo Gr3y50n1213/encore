@@ -116,6 +116,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  String?  currentProfile();
 
 
+ void  deletePastRecaps();
+
+
 /// Delete a playlist, here at once and on the server when it can be reached.
 /// No Undo: ask first.
  EditResult  deletePlaylist({required PlatformInt64 playlistId });
@@ -241,6 +244,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  MixPage  mix({required String mixId });
+
+
+ MixSettings  mixSettings();
 
 
  List<MoodTile>  moods();
@@ -374,6 +380,12 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  Future<String>  recap({required int year , required List<String> packs , required bool southern , required int utcOffsetMinutes });
+
+
+ bool  recapEnabled();
+
+
+ Future<Int32List>  recapKeptYears();
 
 
  Future<String>  recapMonth({required int year , required int month , required List<String> packs , required bool southern , required int utcOffsetMinutes });
@@ -545,6 +557,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  void  setListeningMode({required ListeningMode mode });
 
 
+ MixSettings  setMixSettings({required bool enabled , required int refreshHour });
+
+
  OnlineLyrics  setOnlineLyrics({required bool enabled });
 
 
@@ -558,6 +573,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  void  setProfilePin({required String profileId , required String pin });
+
+
+ void  setRecapEnabled({required bool enabled });
 
 
  RecapProgress  setRecapProgress({required int year , required int card , required bool finished });
@@ -2068,6 +2086,30 @@ nextUp,
                     ;
                     
                 }
+
+class MixSettings  {
+                final bool enabled;
+final int refreshHour;
+
+                const MixSettings({required this.enabled ,required this.refreshHour ,});
+
+
+
+
+
+        @override
+        int get hashCode => enabled.hashCode^refreshHour.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is MixSettings &&
+                runtimeType == other.runtimeType
+                && enabled == other.enabled&& refreshHour == other.refreshHour;
+
+            }
 
 class MixShelf  {
                 final MixState state;

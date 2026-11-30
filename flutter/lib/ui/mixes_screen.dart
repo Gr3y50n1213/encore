@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:encore_core/encore_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../core/app_controller.dart';
 import '../theme/encore_theme.dart';
@@ -7,6 +10,9 @@ import '../theme/size_class.dart';
 import 'components.dart';
 import 'home_screen.dart';
 import 'material.dart';
+import 'menus.dart';
+import 'mix_page.dart';
+import 'toast.dart';
 
 /// Board 23, the Mixes tab: today's mixes as a grid, or how far learning has got.
 class MixesScreen extends ConsumerWidget {
@@ -18,13 +24,84 @@ class MixesScreen extends ConsumerWidget {
     final compact = SizeClass.of(context) == SizeClass.compact;
     final title = PageTitleRow(title: 'Mixes', showProfile: compact);
     return switch (home) {
-      AsyncData(:final value) when value.madeForYou.mixes.isEmpty => ListView(children: [title, _Learning(shelf: value.madeForYou)]),
+      AsyncData(:final value) when value.madeForYou.mixes.isEmpty =>
+        ListView(children: [title, _Learning(shelf: value.madeForYou), const _Capsules()]),
       AsyncData(:final value) => _Grid(title: title, shelf: value.madeForYou),
       AsyncError(:final error) => ListView(
           children: [title, EmptyState("Mixes couldn't load", error is ApiError ? error.message : 'Try again in a moment.')],
         ),
       _ => ListView(children: [title, const Padding(padding: EdgeInsets.all(48), child: Center(child: CircularProgressIndicator()))]),
     };
+  }
+}
+
+/// Time capsules: past seasons and years (plan section 7).
+class _Capsules extends ConsumerWidget {
+  const _Capsules();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(syncProvider.select((s) => s.generation));
+    var capsules = const <MixSummary>[];
+    try {
+      capsules = ref.watch(coreProvider).timeCapsules(southern: false);
+    } on ApiError {
+      capsules = const [];
+    }
+    if (capsules.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SectionTitle('Time capsules'),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: EncoreSpace.grid * 2),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [for (final m in capsules) _MixTile(mix: m, size: 180)],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A mix: its tile opens it, its button plays it, a right click gives its menu.
+class _MixTile extends ConsumerWidget {
+  const _MixTile({required this.mix, required this.size});
+
+  final MixSummary mix;
+  final double size;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final player = ref.watch(playerProvider);
+    return ContextMenuRegion(
+      actions: (context) => mixActions(context, ref, mix),
+      child: SizedBox(
+        width: size,
+        child: Stack(
+          children: [
+            MediaTile(
+              title: mix.title,
+              subtitle: mix.subtitle,
+              size: size,
+              onTap: () => unawaited(context.push(mixPath(mix.mixId))),
+              art: Mosaic(songIds: [for (final id in mix.coverSongIds) id.toInt()], size: size),
+            ),
+            Positioned(
+              right: 8,
+              top: size - 56,
+              child: IconButton.filled(
+                tooltip: 'Play ${mix.title}',
+                onPressed: () => player.playMix(mix.mixId),
+                icon: const Icon(Icons.play_arrow_rounded),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -38,7 +115,6 @@ class _Grid extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final type = EncoreType.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final player = ref.watch(playerProvider);
     final count = shelf.mixes.length;
     return CustomScrollView(
       slivers: [
@@ -46,9 +122,30 @@ class _Grid extends ConsumerWidget {
         SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.fromLTRB(EncoreSpace.grid * 2, 0, EncoreSpace.grid * 2, EncoreSpace.grid * 2),
-            child: Text(
-              '${count == 1 ? 'One new mix' : '$count new mixes'} today, made on ${shelf.fromCompanion ? 'your server' : 'this device'}',
-              style: type.body.copyWith(color: scheme.onSurfaceVariant),
+            child: Wrap(
+              spacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  '${count == 1 ? 'One new mix' : '$count new mixes'} today, made on ${shelf.fromCompanion ? 'your server' : 'this device'}',
+                  style: type.body.copyWith(color: scheme.onSurfaceVariant),
+                ),
+                if (shelf.state == MixState.outOfDate) Text('Out of date', style: type.body.copyWith(color: scheme.error)),
+                TextButton.icon(
+                  onPressed: () async {
+                    final sync = ref.read(syncProvider.notifier);
+                    final toast = ref.read(toastProvider);
+                    try {
+                      await ref.read(coreProvider).regenerateMixes();
+                      sync.changed();
+                    } on ApiError catch (e) {
+                      toast.show(e.message);
+                    }
+                  },
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Regenerate'),
+                ),
+              ],
             ),
           ),
         ),
@@ -63,35 +160,13 @@ class _Grid extends ConsumerWidget {
             ),
             delegate: SliverChildBuilderDelegate(
               childCount: count,
-              (context, i) {
-                final m = shelf.mixes[i];
-                return LayoutBuilder(builder: (context, c) {
-                  return Stack(
-                    children: [
-                      MediaTile(
-                        title: m.title,
-                        subtitle: m.subtitle,
-                        size: c.maxWidth,
-                        // The mix page comes with stage D5.
-                        onTap: () => player.playMix(m.mixId),
-                        art: Mosaic(songIds: [for (final id in m.coverSongIds) id.toInt()], size: c.maxWidth),
-                      ),
-                      Positioned(
-                        right: 8,
-                        top: c.maxWidth - 56,
-                        child: IconButton.filled(
-                          tooltip: 'Play ${m.title}',
-                          onPressed: () => player.playMix(m.mixId),
-                          icon: const Icon(Icons.play_arrow_rounded),
-                        ),
-                      ),
-                    ],
-                  );
-                });
-              },
+              (context, i) => LayoutBuilder(
+                builder: (context, c) => _MixTile(mix: shelf.mixes[i], size: c.maxWidth),
+              ),
             ),
           ),
         ),
+        const SliverToBoxAdapter(child: _Capsules()),
       ],
     );
   }

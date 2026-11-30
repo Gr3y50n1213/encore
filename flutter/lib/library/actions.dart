@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Int64List;
 
 import '../core/app_controller.dart';
+import '../core/downloads.dart';
+import '../core/handoff.dart';
 import '../player/player_controller.dart';
 import '../ui/dialogs.dart';
 import '../ui/material.dart';
@@ -97,9 +99,43 @@ class LibraryActions {
 
   // ------------------------------------------------------------ the queue
 
-  void playNext(List<Song> songs) => _queued('Playing next', _player.playNext(songs));
+  void playNext(List<Song> songs) {
+    if (_remotely(RemoteCommandKind.playNext, songs, 'Playing next')) return;
+    _queued('Playing next', _player.playNext(songs));
+  }
 
-  void addToQueue(List<Song> songs) => _queued('Added to Up Next', _player.addToQueue(songs));
+  void addToQueue(List<Song> songs) {
+    if (_remotely(RemoteCommandKind.addToUpNext, songs, 'Added to Up Next')) return;
+    _queued('Added to Up Next', _player.addToQueue(songs));
+  }
+
+  /// While another device is controlled, the queue meant is that device's.
+  bool _remotely(RemoteCommandKind kind, List<Song> songs, String done) {
+    final name = _ref.read(handoffProvider).controlled?.name;
+    if (name == null) return false;
+    _ref.read(handoffProvider.notifier).send(kind, songIds: [for (final s in songs) s.id]);
+    _toast.show('$done on $name');
+    return true;
+  }
+
+  // ------------------------------------------------------------ downloads and mixes
+
+  void download(List<DownloadTarget> targets, {required bool remove, required DownloadsController downloads}) {
+    for (final t in targets) {
+      final problem = remove ? downloads.remove(t) : downloads.add(t);
+      if (problem != null) {
+        _toast.show(problem);
+        return;
+      }
+    }
+    _toast.show(remove ? 'Download removed' : 'Downloading');
+  }
+
+  void notInMix(String mixId, Song song) {
+    if (!_try(() => _core.notInThisMix(mixId: mixId, songId: song.id))) return;
+    _ref.read(syncProvider.notifier).changed();
+    _toast.show('Removed from this mix');
+  }
 
   void _queued(String message, bool done) {
     if (done) {

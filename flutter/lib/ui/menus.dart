@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/app_controller.dart';
+import '../core/downloads.dart';
 import '../library/actions.dart';
 import '../theme/encore_theme.dart';
 import 'dialogs.dart';
@@ -141,7 +142,11 @@ class SongPlace {
     this.artist,
     this.chosenByApp = false,
     this.extras = const [],
+    this.mixId,
   });
+
+  /// The mix page the song is on: "Not in this mix" there.
+  final String? mixId;
 
   /// The album page the song is on: no "Go to album" there.
   final int? albumId;
@@ -201,6 +206,11 @@ List<MenuAction> songActions(
   final liked = songs.every((s) => actions.isLiked(s.id));
   final last = actions.lastPlaylist();
   final albumId = one?.albumId;
+  final mixId = place.mixId;
+  final downloads = ref.read(downloadsProvider.notifier);
+  final marks = ref.read(downloadsProvider);
+  final targets = [for (final s in songs) DownloadTarget(kind: DownloadKind.song, id: s.id)];
+  final kept = targets.every((t) => marks.item(t) != null);
   final artistId = one == null || one.artist == place.artist ? null : artistIdFor(doing.core, one.artist);
   return [
     MenuAction(one == null ? 'Play$count next' : 'Play next', () => actions.playNext(songs)),
@@ -216,6 +226,11 @@ List<MenuAction> songActions(
     if (albumId != null && albumId != place.albumId) MenuAction('Go to album', () => doing.open('/album/$albumId')),
     if (artistId != null) MenuAction('Go to artist', () => doing.open('/artist/$artistId')),
     if (one != null && place.chosenByApp) MenuAction('Why this song', () => showWhyThisSong(doing.host, one)),
+    MenuAction(
+      kept ? 'Remove download$count' : 'Download$count',
+      () => actions.download(targets, remove: kept, downloads: downloads),
+    ),
+    if (one != null && mixId != null) MenuAction('Not in this mix', () => actions.notInMix(mixId, one)),
     ...place.extras.where((a) => !a.destructive),
     ...place.extras.where((a) => a.destructive),
     if (one != null) MenuAction('Not interested', () => showNotInterested(doing.host, one), destructive: true),
@@ -262,7 +277,22 @@ List<MenuAction> _collection(
     MenuAction('Add to queue', () => actions.addToQueue(songs())),
     MenuAction('Add to playlist…', () => showAddToPlaylist(doing.host, songs())),
     MenuAction('Start radio', () => actions.startRadio(seed, id, name)),
+    if (from != StartedFrom.artist)
+      _downloadLine(
+        ref,
+        actions,
+        DownloadTarget(kind: from == StartedFrom.album ? DownloadKind.album : DownloadKind.playlist, id: id),
+      ),
   ];
+}
+
+MenuAction _downloadLine(WidgetRef ref, LibraryActions actions, DownloadTarget target) {
+  final downloads = ref.read(downloadsProvider.notifier);
+  final kept = ref.read(downloadsProvider).item(target) != null;
+  return MenuAction(
+    kept ? 'Remove download' : 'Download',
+    () => actions.download([target], remove: kept, downloads: downloads),
+  );
 }
 
 List<MenuAction> albumActions(BuildContext context, WidgetRef ref, AlbumSummary album, {bool onPage = false}) {

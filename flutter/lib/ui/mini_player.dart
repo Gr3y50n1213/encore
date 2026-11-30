@@ -12,6 +12,7 @@ import '../player/player_controller.dart';
 import '../theme/encore_theme.dart';
 import '../theme/size_class.dart';
 import 'components.dart';
+import 'devices.dart';
 import 'drag.dart';
 import 'material.dart';
 import 'player_pane.dart';
@@ -208,6 +209,7 @@ class _WideBar extends StatelessWidget {
                     ),
             ),
             if (constraints.maxWidth >= 1000) VolumeControl(player: player, state: state, width: 120),
+            const PlayOnButton(),
             if (SizeClass.of(context) != SizeClass.large)
               IconButton(
                 tooltip: 'Queue',
