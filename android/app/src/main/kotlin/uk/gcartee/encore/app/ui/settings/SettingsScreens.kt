@@ -305,6 +305,7 @@ fun SettingsScreen(host: CoreHost, page: String, onBack: () -> Unit, onProfiles:
         "playback" -> PlaybackPage(host, onBack, contentPadding)
         "equalizer" -> EqualizerPage(onBack, contentPadding) // ADR android-0011
         "suggestions" -> SuggestionsPage(host, onBack, contentPadding)
+        "suggestion-stats" -> SuggestionStatsPage(host, onBack, contentPadding)
         "sound" -> uk.gcartee.encore.app.ui.sound.SoundAnalysisPage(host, onBack, contentPadding) // Phase 10
         "appearance" -> AppearancePage(host, onBack, contentPadding)
         "servers" -> ServersPage(host, onBack, onAddServer, contentPadding)
@@ -508,6 +509,7 @@ private fun SuggestionsPage(host: CoreHost, onBack: () -> Unit, contentPadding: 
     var version by remember { mutableIntStateOf(0) }
     val notInterested = remember(version) { runCatching { host.core.notInterestedList() }.getOrDefault(emptyList()) }
     var confirmReset by remember { mutableStateOf(false) }
+    var confirmClearList by remember { mutableStateOf(false) }
     val sound by uk.gcartee.encore.app.ui.sound.rememberSoundStatus(host)
     val context = LocalContext.current
     Page("Mixes and suggestions", onBack, contentPadding) {
@@ -520,12 +522,34 @@ private fun SuggestionsPage(host: CoreHost, onBack: () -> Unit, contentPadding: 
         if (!uk.gcartee.encore.app.ui.tv.isTv(context)) group(null, listOf(Row0("Sound analysis", "What your songs sound like, for better suggestions", { Icons.spark() }, right = uk.gcartee.encore.app.ui.sound.soundSummary(sound)) {
             actions.open(Route.Settings("sound"))
         }))
+        // Board 38, note 7.
+        group(null, listOf(Row0("How suggestions are doing", "The last 4 weeks, on this device only", { Icons.info() }) {
+            actions.open(Route.Settings("suggestion-stats"))
+        }))
         group("Not interested", notInterested.map { item ->
             Row0(item.label, null, { Icons.block() }, trailing = {
                 TextButton(onClick = { runCatching { host.core.removeNotInterested(item) }.onSuccess { version++ } }) { Text("Remove") }
             })
         })
+        // Board 38, note 5: Not interested has its own Clear list.
+        if (notInterested.isNotEmpty()) group(null, listOf(Row0("Clear list", "Everything here may be suggested again", { Icons.delete() }, destructive = true) { confirmClearList = true }))
         group(null, listOf(Row0("Reset what the app learned", "Likes, playlists and history stay", { Icons.refresh() }, destructive = true) { confirmReset = true }))
+    }
+    if (confirmClearList) {
+        AlertDialog(
+            onDismissRequest = { confirmClearList = false },
+            title = { Text("Clear the Not interested list?") },
+            text = { Text("These songs and artists can be suggested again. This can't be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmClearList = false
+                    runCatching { host.core.clearNotInterested() }
+                        .onSuccess { version++; haptics.perform(Haptic.Confirm); actions.toaster.show("Not interested list cleared") }
+                        .onFailure { actions.toaster.show(it.userMessage()) }
+                }) { Text("Clear list", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmClearList = false }) { Text("Cancel") } },
+        )
     }
     if (confirmReset) {
         AlertDialog(

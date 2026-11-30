@@ -417,6 +417,8 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                                 is Route.Artist -> ArtistScreen(host, route.id, playingSongId, onBack = { nav.back() }, contentPadding = inner)
                                 is Route.Playlist -> PlaylistScreen(host, route.id, playingSongId, onBack = { nav.back() }, contentPadding = inner)
                                 is Route.Mix -> MixScreen(host, route.id, playingSongId, onBack = { nav.back() }, contentPadding = inner)
+                                Route.Liked -> uk.gcartee.encore.app.ui.library.LikedScreen(host, playingSongId, onBack = { nav.back() }, contentPadding = inner)
+                                is Route.Genre -> uk.gcartee.encore.app.ui.library.GenreScreen(host, route.name, playingSongId, onBack = { nav.back() }, contentPadding = inner)
                                 is Route.Settings -> SettingsScreen(host, route.page, onBack = { nav.back() }, onProfiles = { profiles = true }, onAddServer = { addingAccount = true }, contentPadding = inner)
                                 null -> when (tab) {
                                     Tab.Home -> HomeScreen(host, homeData, onProfile = { profiles = true }, reselect = nav.reselect, contentPadding = inner)
@@ -707,6 +709,8 @@ private fun Page(route: Route, host: CoreHost, playingSongId: Long?, onBack: () 
         is Route.Artist -> ArtistScreen(host, route.id, playingSongId, onBack = onBack, contentPadding = inner)
         is Route.Playlist -> PlaylistScreen(host, route.id, playingSongId, onBack = onBack, contentPadding = inner)
         is Route.Mix -> MixScreen(host, route.id, playingSongId, onBack = onBack, contentPadding = inner)
+        Route.Liked -> uk.gcartee.encore.app.ui.library.LikedScreen(host, playingSongId, onBack = onBack, contentPadding = inner)
+        is Route.Genre -> uk.gcartee.encore.app.ui.library.GenreScreen(host, route.name, playingSongId, onBack = onBack, contentPadding = inner)
         is Route.Settings -> SettingsScreen(host, route.page, onBack = onBack, onProfiles = onProfiles, onAddServer = onAddServer, contentPadding = inner)
     }
 }

@@ -135,6 +135,8 @@ fun PlaylistMenu(host: CoreHost, playlist: PlaylistSummary, onDismiss: () -> Uni
         val downloadIcon = if (download == null) Icons.download() else Icons.delete()
         val edit = Icons.edit()
         val delete = Icons.delete()
+        val radio = Icons.radio()
+        val spark = Icons.spark()
         ActionSheet(
             // The sheet closes first and its action runs straight after; the menu ends once
             // nothing it opened is still showing (the effect below).
@@ -152,6 +154,8 @@ fun PlaylistMenu(host: CoreHost, playlist: PlaylistSummary, onDismiss: () -> Uni
             groups = listOf(
                 listOfNotNull(
                     if (empty) null else SheetAction("Add to queue", queue) { actions.addToQueue(list) },
+                    if (empty) null else SheetAction("Start radio", radio) { actions.startRadio(uk.gcartee.encore.core.RadioSeed.PLAYLIST, playlist.id, playlist.name) },
+                    if (empty) null else SheetAction("Smart shuffle", spark) { actions.smartShuffle(ids, StartedFrom.PLAYLIST, playlist.id.toString(), playlist.name) },
                     if (empty) null else SheetAction("Add all to another playlist", add) { addAll = list },
                     if (empty) null else SheetAction(if (download == null) "Download" else "Remove download", downloadIcon) {
                         if (download == null) actions.download(target, playlist.name) else actions.removeDownload(target, playlist.name)
