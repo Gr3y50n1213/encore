@@ -205,8 +205,13 @@ private fun Display(env: CardEnv, text: String, size: TextUnit, modifier: Modifi
             tried
         }
         // One line does not wrap: right to left, Android may otherwise cut a line that fits.
+        // A name still too long at its smallest ends in an ellipsis instead of running off
+        // the card.
         val one = maxLines == 1
-        Text(text, style = fitted, color = color, maxLines = maxLines, softWrap = !one, overflow = if (one) TextOverflow.Visible else TextOverflow.Ellipsis)
+        val runsOff = one && bounded && remember(text, fitted, width, measurer) {
+            measurer.measure(text, fitted, softWrap = false, maxLines = 1).size.width > width
+        }
+        Text(text, style = fitted, color = color, maxLines = maxLines, softWrap = !one, overflow = if (one && !runsOff) TextOverflow.Visible else TextOverflow.Ellipsis)
     }
 }
 
