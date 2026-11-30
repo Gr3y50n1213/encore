@@ -13,8 +13,7 @@ name: flutter
 
 on:
   push:
-    # finish-desktop5: temporary, removed before the stage ends.
-    branches: [main, finish-desktop5]
+    branches: [main]
     paths:
       - "flutter/**"
       - "!flutter/**/*.md"

@@ -244,7 +244,7 @@ class _PrivacyPageState extends ConsumerState<PrivacyPage> {
             onChanged: (on) => unawaited(_explicit(filter, on)),
           ),
           for (final s in filter.sources)
-            if (s.note case final note?) SettingsNote('${s.name}: $note'),
+            if (s.note case final note?) SettingsNote(note),
         ],
         const SettingsGroup('Your data'),
         SettingsRow('What this app connects to', icon: Icons.language_rounded, onTap: () => unawaited(_connections())),
