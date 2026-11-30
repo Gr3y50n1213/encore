@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app
 
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
@@ -121,7 +122,8 @@ class SignInAndBrowseTest {
         shot("06-queue")
         // Back closes Now Playing (board 09, item 1); the compact queue view has no arrow.
         Espresso.pressBack()
-        rule.waitUntilDoesNotExist(hasText("Familiar to adventurous"), TIMEOUT)
+        // A Large window docks the queue beside the page (board 29): that one stays.
+        rule.waitUntilDoesNotExist(hasText("Familiar to adventurous") and !hasAnyAncestor(hasTestTag("supporting-pane")), TIMEOUT)
 
         // The owner (8 November 2026): closed from the queue while paused, Now Playing came
         // back as a grey scrim with nothing on it. It must open again and show.

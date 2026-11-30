@@ -1,5 +1,13 @@
 package uk.gcartee.encore.app.ui.player
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -23,13 +31,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.app.playback.PlaybackHub
 import uk.gcartee.encore.app.playback.PlayerState
-import uk.gcartee.encore.app.ui.components.ConnectedButtons
-import uk.gcartee.encore.app.ui.components.GroupButton
 import uk.gcartee.encore.app.ui.components.fadingEdges
 import uk.gcartee.encore.app.ui.components.formatDuration
 import uk.gcartee.encore.app.ui.theme.LocalEncoreType
@@ -43,6 +48,7 @@ enum class PaneView(val label: String) { UpNext("Up next"), Lyrics("Lyrics"), In
  * docked in a 340 dp pane beside the page, on the album's colours. Songs dragged from the
  * page drop straight into its queue (board 43).
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SupportingPane(host: CoreHost, state: PlayerState, modifier: Modifier = Modifier) {
     val entry = state.entry ?: return
@@ -57,18 +63,29 @@ fun SupportingPane(host: CoreHost, state: PlayerState, modifier: Modifier = Modi
         AlbumField(colours, Modifier.matchParentSize())
         FieldSheetTheme(colours) {
             Column(Modifier.fillMaxSize().padding(Grid.base.dp)) {
-                ConnectedButtons(
-                    PaneView.entries.map { v ->
-                        val on = v == view
-                        GroupButton(
-                            v.label,
-                            container = if (on) content else content.copy(alpha = 0.16f),
-                            content = if (on) colours.base else content,
-                        ) { view = v }
-                    },
-                    height = TOGGLE_DP.dp,
-                    modifier = Modifier.semantics { stateDescription = "${view.label} shown" },
-                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+                    PaneView.entries.forEachIndexed { i, v ->
+                        ToggleButton(
+                            checked = v == view,
+                            onCheckedChange = { view = v },
+                            shapes = when (i) {
+                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                PaneView.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                            },
+                            colors = ToggleButtonDefaults.colors(
+                                containerColor = content.copy(alpha = 0.12f),
+                                contentColor = content,
+                                checkedContainerColor = content.copy(alpha = 0.3f),
+                                checkedContentColor = content,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 4.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = TOGGLE_DP.dp),
+                        ) {
+                            Text(v.label, style = type.buttonLabel, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
                 val rest = Modifier.weight(1f).fillMaxWidth().padding(top = Grid.base.dp)
                 when (view) {
                     PaneView.UpNext -> remote?.let { d -> RemoteQueuePanel(host, d, content, rest.fadingEdges()) }

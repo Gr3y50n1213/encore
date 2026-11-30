@@ -1,5 +1,7 @@
 package uk.gcartee.encore.app.ui.components
 
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.MarqueeSpacing
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.height
@@ -29,9 +31,13 @@ fun SongName(
     color: Color = Color.Unspecified,
 ) {
     val moves = !reduceMotion() && !LocalCovered.current
-    // A name in another script can ask for a taller line; the style's line height holds.
-    val line = if (style.lineHeight.isSp) with(LocalDensity.current) { style.lineHeight.toDp() } else null
-    val fixed = if (line != null) modifier.height(line) else modifier
+    // A name in another script can ask for a taller line. Every name gets the line a plain
+    // one needs at this size (large text included), so the height never follows the name.
+    val merged = LocalTextStyle.current.merge(style)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val line = remember(merged, density) { with(density) { measurer.measure(PLAIN, merged, maxLines = 1).size.height.toDp() } }
+    val fixed = modifier.height(line)
     Text(
         text,
         style = style,
@@ -53,6 +59,8 @@ fun SongName(
     )
 }
 
+/** A name with a tall letter and a deep one. */
+private const val PLAIN = "Ág"
 private const val HOLD_MS = 2_000
 private const val GLIDE_DP = 30
 private const val GAP_DP = 48
