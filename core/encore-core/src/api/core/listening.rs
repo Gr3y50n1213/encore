@@ -40,6 +40,13 @@ impl Inner {
         Ok(lock(&p.store)?.setting(LEARNING_OFF_KEY)?.as_deref() == Some("1"))
     }
 
+    /// A Guest session (`start_guest`) is going.
+    fn guest_session(&self) -> Result<bool, EncoreError> {
+        Ok(lock(&self.registry)?
+            .state(super::profiles::GUEST_STARTED)?
+            .is_some())
+    }
+
     fn in_guest(&self, p: &Profile) -> Result<bool, EncoreError> {
         Ok(lock(&p.playback)?.log.mode() == LogMode::Guest
             || lock(&self.registry)?
@@ -215,7 +222,9 @@ impl EncoreCore {
     /// `set_private_listening`.
     pub(super) fn change_listening_mode(&self, mode: ListeningMode) -> Result<(), EncoreError> {
         let p = self.inner.profile()?;
-        if mode != ListeningMode::Guest && self.inner.in_guest(&p)? {
+        // `set_listening_mode(Guest)` alone can be left the same way; a Guest session
+        // can't (only `end_guest` ends it).
+        if mode != ListeningMode::Guest && self.inner.guest_session()? {
             return Err(not_allowed(
                 "Guest is on: nothing is recorded until Guest ends",
             ));
