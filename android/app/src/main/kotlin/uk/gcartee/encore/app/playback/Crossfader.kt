@@ -216,6 +216,7 @@ internal class Crossfader(
             // It starts late by about the same each time: seek that much ahead of here.
             leadMs -= delta
             tries++
+            Log.i(TAG, "lining up: the helper is $delta ms off; seeking it $leadMs ms ahead")
             t.player.seekTo(pos + leadMs)
             steppedAt = SystemClock.elapsedRealtime()
             schedule(SETTLE_MS)
@@ -265,6 +266,9 @@ internal class Crossfader(
         phase = Phase.FADING
         fadeEndsAt = SystemClock.elapsedRealtime() + fadeMs + FADE_GRACE_MS
         if (host.switchToNext(fadeMs)) {
+            // The seek to the next song is on its way, and flushes what this player still holds
+            // of the old one; its curve goes now, so it can never apply to the next song's audio.
+            mediaId?.let(mainEffects.fades::remove)
             completed++
             Log.i(TAG, "crossfade: the next song is fading in")
         } else {

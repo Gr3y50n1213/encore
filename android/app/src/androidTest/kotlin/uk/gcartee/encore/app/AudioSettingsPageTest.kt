@@ -73,11 +73,12 @@ class AudioSettingsPageTest {
 
             // The equalizer page.
             rule.onNodeWithTag(PLAYBACK_PAGE).performScrollToNode(hasText("Equalizer"))
-            rule.onNodeWithText("Equalizer").performClick()
+            rule.onNode(hasText("Equalizer") and hasAnyAncestor(hasTestTag(PLAYBACK))).performSemanticsAction(SemanticsActions.OnClick)
             step("the equalizer page opens", TIMEOUT) { has("Presets") }
             if (!AudioEffects.eq.value.on) toggleNamed(EQ_PAGE, "Equalizer")
             step("the equalizer is on", TIMEOUT) { AudioEffects.eq.value.on }
-            rule.onNodeWithText("Rock").performClick()
+            rule.onNodeWithTag(EQ_PAGE).performScrollToNode(hasText("Rock"))
+            rule.onNodeWithText("Rock").performSemanticsAction(SemanticsActions.OnClick)
             step("Rock is chosen", TIMEOUT) { AudioEffects.eq.value.preset == EqPreset.ROCK }
             assertEquals(EqPreset.ROCK.gainsDb, AudioEffects.eqNow.gainsDb)
             shot("21-equalizer")
@@ -106,7 +107,11 @@ class AudioSettingsPageTest {
      * the page tagged [pageTag]: on a tablet the Settings root, with its own Crossfade switch, is beside it.
      */
     private fun toggleNamed(pageTag: String, title: String) {
-        rule.onNode(isToggleable() and hasContentDescription(title) and hasAnyAncestor(hasTestTag(pageTag))).performClick()
+        // By its click action, not a tap: the row can sit under the player bar or the screen's edge.
+        // The switch is its own node inside the row's named box.
+        val named = hasContentDescription(title) or hasAnyAncestor(hasContentDescription(title))
+        rule.onNode(isToggleable() and named and hasAnyAncestor(hasTestTag(pageTag)))
+            .performSemanticsAction(SemanticsActions.OnClick)
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences("audio-effects", Context.MODE_PRIVATE)

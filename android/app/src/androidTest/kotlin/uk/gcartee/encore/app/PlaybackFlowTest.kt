@@ -301,7 +301,8 @@ class PlaybackFlowTest {
             step("the album's first song plays", TIMEOUT) { host.core.queue().current?.song?.id == first[0].id && playing() }
             step("its length is known", TIMEOUT) { onMain { controller.duration } > 0 }
             Thread.sleep(SETTLE_MS)
-            onMain { controller.seekTo((onMain { controller.duration } - CROSSFADE_FROM_END_MS).coerceAtLeast(0)) }
+            val albumLength = onMain { controller.duration }
+            onMain { controller.seekTo((albumLength - CROSSFADE_FROM_END_MS).coerceAtLeast(0)) }
             step("the album's second song plays after the first ends", END_TIMEOUT) {
                 host.core.queue().current?.song?.id == first[1].id && playing()
             }
