@@ -179,12 +179,8 @@ pub(crate) fn open(
             headers,
             certificate_sha256,
         } => {
-            let (reader, mime) = HttpSource::open(
-                url,
-                headers,
-                certificate_sha256.as_deref(),
-                Arc::clone(ctl),
-            )?;
+            let (reader, mime) =
+                HttpSource::open(url, headers, certificate_sha256.as_deref(), Arc::clone(ctl))?;
             let hint = FormatHint {
                 extension: extension_of_url(url).or_else(|| {
                     mime.as_deref()

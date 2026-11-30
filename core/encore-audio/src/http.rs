@@ -203,7 +203,13 @@ impl HttpSource {
                     )));
                 }
                 Ok(Err(_)) => {
-                    if self.rejected.lock().ok().and_then(|mut r| r.take()).is_some() {
+                    if self
+                        .rejected
+                        .lock()
+                        .ok()
+                        .and_then(|mut r| r.take())
+                        .is_some()
+                    {
                         return Err(Attempt::GiveUp(Failure::new(
                             FailKind::Certificate,
                             "The server's certificate isn't trusted",

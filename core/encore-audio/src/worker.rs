@@ -605,7 +605,11 @@ impl Worker {
         if timeline.epoch != self.epoch {
             return;
         }
-        if let Some(s) = timeline.segments.iter_mut().find(|s| s.ticket == lane.ticket) {
+        if let Some(s) = timeline
+            .segments
+            .iter_mut()
+            .find(|s| s.ticket == lane.ticket)
+        {
             s.end = Some(end);
         }
     }
@@ -654,7 +658,11 @@ impl Worker {
         if timeline.epoch != self.epoch {
             return;
         }
-        if let Some(s) = timeline.segments.iter_mut().find(|s| s.ticket == lane.ticket) {
+        if let Some(s) = timeline
+            .segments
+            .iter_mut()
+            .find(|s| s.ticket == lane.ticket)
+        {
             s.end = Some(end.max(s.start));
             s.failure = Some(failure);
         }

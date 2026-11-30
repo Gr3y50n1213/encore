@@ -24,7 +24,9 @@ const BAD_PACKETS: u32 = 200;
 /// What one step gave.
 pub(crate) enum Step {
     /// Samples (perhaps none this time) at this rate.
-    Audio { rate: u32 },
+    Audio {
+        rate: u32,
+    },
     End,
 }
 

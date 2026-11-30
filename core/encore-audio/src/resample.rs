@@ -76,8 +76,7 @@ impl Resampler {
     /// Adds interleaved input frames and appends every output frame they make ready.
     pub(crate) fn process(&mut self, input: &[f32], out: &mut Vec<f32>) {
         let frames = input.len() / self.channels;
-        self.buf
-            .extend_from_slice(&input[..frames * self.channels]);
+        self.buf.extend_from_slice(&input[..frames * self.channels]);
         self.in_total += frames as u64;
         self.produce(out, false);
     }
@@ -218,10 +217,20 @@ mod tests {
 
     #[test]
     fn up_and_down_the_tone_stays_the_same_tone() {
-        for (from, to) in [(44_100, 48_000), (48_000, 44_100), (22_050, 48_000), (96_000, 48_000), (8_000, 44_100)] {
+        for (from, to) in [
+            (44_100, 48_000),
+            (48_000, 44_100),
+            (22_050, 48_000),
+            (96_000, 48_000),
+            (8_000, 44_100),
+        ] {
             let input = sine(1_000.0, from, from as usize);
             let out = resample_all(&input, from, to, 1);
-            assert_eq!(out.len() as u64, out_frames(input.len() as u64, from, to), "{from} to {to}");
+            assert_eq!(
+                out.len() as u64,
+                out_frames(input.len() as u64, from, to),
+                "{from} to {to}"
+            );
             let err = error_from_ideal(&out, 1_000.0, to);
             assert!(err < 2e-3, "{from} to {to}: error {err}");
         }
@@ -235,7 +244,11 @@ mod tests {
         assert_eq!(out_frames(1_000, 48_000, 48_000), 1_000);
         for n in [1usize, 2, 17, 999, 4_410] {
             let out = resample_all(&vec![0.25; n], 44_100, 48_000, 1);
-            assert_eq!(out.len() as u64, out_frames(n as u64, 44_100, 48_000), "{n} frames");
+            assert_eq!(
+                out.len() as u64,
+                out_frames(n as u64, 44_100, 48_000),
+                "{n} frames"
+            );
         }
     }
 
@@ -269,7 +282,11 @@ mod tests {
         let left = sine(500.0, 44_100, 4_410);
         let input: Vec<f32> = left.iter().flat_map(|s| [*s, 0.0]).collect();
         let out = resample_all(&input, 44_100, 48_000, 2);
-        let right_peak = out.iter().skip(1).step_by(2).fold(0f32, |m, s| m.max(s.abs()));
+        let right_peak = out
+            .iter()
+            .skip(1)
+            .step_by(2)
+            .fold(0f32, |m, s| m.max(s.abs()));
         let left_peak = out.iter().step_by(2).fold(0f32, |m, s| m.max(s.abs()));
         assert!(right_peak < 1e-6, "the silent channel got {right_peak}");
         assert!((left_peak - 0.5).abs() < 0.01, "left peak {left_peak}");
@@ -281,7 +298,8 @@ mod tests {
         let input = sine(30_000.0, 96_000, 96_000);
         let out = resample_all(&input, 96_000, 48_000, 1);
         let body = &out[500..out.len() - 500];
-        let rms = (body.iter().map(|s| f64::from(*s).powi(2)).sum::<f64>() / body.len() as f64).sqrt();
+        let rms =
+            (body.iter().map(|s| f64::from(*s).powi(2)).sum::<f64>() / body.len() as f64).sqrt();
         let input_rms = 0.5 / 2f64.sqrt();
         let db = 20.0 * (rms / input_rms).log10();
         assert!(db < -40.0, "only {db:.1} dB down");

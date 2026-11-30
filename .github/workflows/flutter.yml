@@ -1,49 +1,169 @@
-# Temporary: makes the Flutter tool write the platform folders and the lock file,
-# which are then committed. Replaced by the real workflow.
+# CI for the Windows and Linux app (flutter/; docs/plan-desktop.md). On each system:
+# dependencies exactly as locked, analysis, widget tests, the release build (CMake builds
+# the Rust core and the audio engine into the bundle), the built app run once (the first
+# screen shows the core's words and the engine plays with no sound device), and the app
+# uploaded as an artifact. The engine's own tests run in core.yml, on both systems.
+#
+# Flutter is the official release archive, checked against its published SHA-256
+# (storage.googleapis.com/flutter_infra_release/releases/releases_<system>.json).
+# Actions are pinned to commit SHAs; the comment names the release.
 name: flutter
 
 on:
   push:
-    branches: [finish-desktop]
+    # finish-desktop is here while that branch is being built: take it out before merging.
+    branches: [main, finish-desktop]
     paths:
       - "flutter/**"
+      - "!flutter/**/*.md"
+      - "core/**"
+      - "!core/**/*.md"
+      - "design/tokens.json"
       - ".github/workflows/flutter.yml"
+  pull_request:
+    paths:
+      - "flutter/**"
+      - "!flutter/**/*.md"
+      - "core/**"
+      - "!core/**/*.md"
+      - "design/tokens.json"
+      - ".github/workflows/flutter.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: flutter-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 env:
-  FLUTTER_VERSION: 3.50.1
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
 
 jobs:
-  scaffold:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+  app:
+    name: "${{ matrix.name }}: analyze, test, build and run the app"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-24.04
+            platform: linux
+            # Flutter 3.50.1 (revision ae9b586f34a8443573f82ef57c3bf914a908cbf7).
+            archive: stable/linux/flutter_linux_3.50.1-stable.tar.xz
+            sha256: 4ad17fc8462fbcef2ba19ff4a78c0a16b7147fde1add8578e267ea62cdb92678
+          - name: Windows
+            os: windows-latest
+            platform: windows
+            archive: stable/windows/flutter_windows_3.50.1-stable.zip
+            sha256: 33c1e3d4dd08f1136ddb9c7976cfd2b0ab20296f1565b78ba176a4cbb4e140eb
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Rust (stable)
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            core/target
+          key: flutter-${{ matrix.platform }}-core-${{ hashFiles('core/Cargo.lock') }}
+          restore-keys: flutter-${{ matrix.platform }}-core-
+
+      # Flutter's desktop build tools, ALSA for the audio engine, and a virtual screen.
+      - name: Linux packages
+        if: ${{ matrix.platform == 'linux' }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libasound2-dev \
+            xvfb xauth libgl1-mesa-dri >/dev/null
+
       - name: Flutter
+        env:
+          ARCHIVE: ${{ matrix.archive }}
+          SHA256: ${{ matrix.sha256 }}
         run: |
           cd "$RUNNER_TEMP"
-          curl -fsSL --retry 3 -o flutter.tar.xz "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
-          echo "4ad17fc8462fbcef2ba19ff4a78c0a16b7147fde1add8578e267ea62cdb92678  flutter.tar.xz" | sha256sum -c -
-          tar -xJf flutter.tar.xz
-          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          file="${ARCHIVE##*/}"
+          curl -fsSL --retry 3 -o "$file" "https://storage.googleapis.com/flutter_infra_release/releases/$ARCHIVE"
+          echo "$SHA256  $file" | sha256sum -c -
+          case "$file" in
+            *.zip) 7z x -bso0 -bsp0 "$file" && cygpath -w "$PWD/flutter/bin" >> "$GITHUB_PATH" ;;
+            *) tar -xJf "$file" && echo "$PWD/flutter/bin" >> "$GITHUB_PATH" ;;
+          esac
 
-      - name: Platform folders and lock file
+      - name: Dependencies, as locked
+        working-directory: flutter
         run: |
           flutter --disable-analytics >/dev/null
-          out="$RUNNER_TEMP/scaffold"
-          mkdir -p "$out"
-          flutter create --no-pub --platforms=windows,linux --org uk.gcartee --project-name encore "$RUNNER_TEMP/fresh/encore" >/dev/null
-          cp -r "$RUNNER_TEMP/fresh/encore/windows" "$RUNNER_TEMP/fresh/encore/linux" "$RUNNER_TEMP/fresh/encore/.metadata" "$out/"
-          (cd flutter && flutter pub get | tail -n 25)
-          cp flutter/pubspec.lock "$out/"
+          flutter --version
+          flutter pub get --enforce-lockfile | tail -n 5
+
+      - name: Analyze
+        working-directory: flutter
+        run: flutter analyze
+
+      - name: Widget tests
+        working-directory: flutter
+        run: flutter test
+
+      - name: Build the release app
+        working-directory: flutter
+        run: flutter build ${{ matrix.platform }} --release
+
+      - name: Run the app (Linux, on a virtual screen)
+        if: ${{ matrix.platform == 'linux' }}
+        working-directory: flutter
+        run: xvfb-run -a flutter test integration_test -d linux
+
+      - name: Run the app (Windows)
+        if: ${{ matrix.platform == 'windows' }}
+        working-directory: flutter
+        run: flutter test integration_test -d windows
+
+      # A tar file keeps the executable bit, which a plain artifact would lose.
+      - name: Linux bundle
+        if: ${{ matrix.platform == 'linux' }}
+        run: |
+          bundle=flutter/build/linux/x64/release/bundle
+          test -x "$bundle/encore"
+          test -f "$bundle/lib/libencore_dart.so"
+          tar -czf encore-linux-x64.tar.gz --transform 's,^\.,encore,' -C "$bundle" .
+          ls -l encore-linux-x64.tar.gz
+
+      - name: Windows build
+        if: ${{ matrix.platform == 'windows' }}
+        run: |
+          out=flutter/build/windows/x64/runner/Release
+          test -f "$out/encore.exe"
+          test -f "$out/encore_dart.dll"
+          ls -l "$out"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ matrix.platform == 'linux' }}
         with:
-          name: flutter-scaffold
-          path: ${{ runner.temp }}/scaffold
-          include-hidden-files: true
-          retention-days: 3
+          name: encore-linux-x64
+          path: encore-linux-x64.tar.gz
+          retention-days: 14
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ matrix.platform == 'windows' }}
+        with:
+          name: encore-windows-x64
+          path: flutter/build/windows/x64/runner/Release
+          retention-days: 14
           if-no-files-found: error

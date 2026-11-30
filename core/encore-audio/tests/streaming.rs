@@ -22,7 +22,12 @@ fn a_stream_plays_bit_for_bit_with_the_headers() {
     let ticket = engine.load(item(server.url()), true);
     log.ready(ticket);
     assert_same(&drain(&output, &mut log, ticket), &samples, 0.0);
-    assert!(server.asked().iter().all(|a| a.token.as_deref() == Some("abc")));
+    assert!(
+        server
+            .asked()
+            .iter()
+            .all(|a| a.token.as_deref() == Some("abc"))
+    );
 }
 
 #[test]
@@ -32,7 +37,15 @@ fn a_seek_asks_for_the_bytes_it_needs() {
     let ticket = engine.load(item(server.url()), true);
     log.ready(ticket);
     engine.seek(8_000);
-    log.wait(|e| matches!(e, Event::Position { position_ms: 8_000, .. }));
+    log.wait(|e| {
+        matches!(
+            e,
+            Event::Position {
+                position_ms: 8_000,
+                ..
+            }
+        )
+    });
     let heard = output.pull(100, Duration::from_secs(10));
     assert_eq!(frame_of(heard[0]), 8 * 48_000);
     assert!(

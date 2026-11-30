@@ -5,16 +5,14 @@
 //! player does (docs/core/CORE-API.md, "Playback reporting"). Every `load` and
 //! `set_next` returns a ticket, and every event about a song carries it.
 
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex};
 
 use encore_audio::{Engine, EngineConfig, Event, FailKind, Item, OutputKind, Source};
 use flutter_rust_bridge::frb;
 
 use crate::api::core::StreamInfo;
 use crate::frb_generated::StreamSink;
-
-/// Events kept for a listener that hasn't come yet.
-const BACKLOG: usize = 64;
+use crate::listener::{Listener, held};
 
 /// Where the sound goes.
 pub enum AudioOutput {
@@ -79,35 +77,6 @@ pub struct AudioStatus {
     pub duration_ms: Option<i64>,
     pub playing: bool,
     pub buffering: bool,
-}
-
-#[derive(Default)]
-struct Listener {
-    sink: Option<StreamSink<AudioEvent>>,
-    waiting: Vec<AudioEvent>,
-}
-
-impl Listener {
-    fn tell(&mut self, event: AudioEvent) {
-        match &self.sink {
-            // A closed stream (the app stopped listening) is not an error.
-            Some(sink) => {
-                let _ = sink.add(event);
-            }
-            None => {
-                if self.waiting.len() >= BACKLOG {
-                    self.waiting.remove(0);
-                }
-                self.waiting.push(event);
-            }
-        }
-    }
-}
-
-fn held(listener: &Mutex<Listener>) -> MutexGuard<'_, Listener> {
-    listener
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// One per app. `dispose` in Dart stops the sound.

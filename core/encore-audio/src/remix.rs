@@ -89,7 +89,10 @@ mod tests {
         assert_eq!(run(&[0.0, 0.0, 0.0, 1.0, 0.0, 0.0], 6, 2), vec![0.0, 0.0]);
         // The same level on every channel stays at that level.
         let out = run(&[0.3; 6], 6, 2);
-        assert!((out[0] - 0.3).abs() < 1e-6 && (out[1] - 0.3).abs() < 1e-6, "{out:?}");
+        assert!(
+            (out[0] - 0.3).abs() < 1e-6 && (out[1] - 0.3).abs() < 1e-6,
+            "{out:?}"
+        );
     }
 
     #[test]

@@ -29,7 +29,16 @@ fn a_file_plays_bit_for_bit_and_says_how_far_it_is() {
         }
     );
     let mut out = output.pull(4_800, Duration::from_secs(5));
-    log.wait(|e| matches!(e, Event::Position { position_ms: 100, listened_ms: 100, .. }));
+    log.wait(|e| {
+        matches!(
+            e,
+            Event::Position {
+                position_ms: 100,
+                listened_ms: 100,
+                ..
+            }
+        )
+    });
     out.extend(drain(&output, &mut log, ticket));
     assert_same(&out, &samples, 0.0);
     let started = log.started_at(ticket).expect("started");
@@ -78,7 +87,11 @@ fn the_next_song_follows_without_a_gap() {
         log.started_at(b),
         log.ended_at(b),
     ];
-    assert!(order.iter().all(Option::is_some) && order.is_sorted(), "{:?}", log.seen);
+    assert!(
+        order.iter().all(Option::is_some) && order.is_sorted(),
+        "{:?}",
+        log.seen
+    );
 }
 
 #[test]
@@ -364,7 +377,13 @@ fn the_system_output_plays() {
     let ticket = engine.load(folder.item(1, &tone(24_000, 48_000), 48_000), true);
     let event = log.wait(|e| matches!(e, Event::Output { .. }));
     assert!(
-        matches!(event, Event::Output { available: true, .. }),
+        matches!(
+            event,
+            Event::Output {
+                available: true,
+                ..
+            }
+        ),
         "{event:?}"
     );
     log.wait(|e| matches!(e, Event::Ended { ticket: t, .. } if *t == ticket));

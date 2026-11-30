@@ -151,7 +151,11 @@ mod tests {
     fn samples_come_out_in_order_and_whole_frames_only() {
         let ring = Ring::new(4, 2);
         assert_eq!(ring.free_frames(), 4);
-        assert_eq!(ring.push(&[1.0, 2.0, 3.0, 4.0, 5.0]), 4, "half a frame waits");
+        assert_eq!(
+            ring.push(&[1.0, 2.0, 3.0, 4.0, 5.0]),
+            4,
+            "half a frame waits"
+        );
         let mut out = [0.0; 3];
         assert_eq!(ring.pop(&mut out), 2);
         assert_eq!(&out[..2], &[1.0, 2.0]);

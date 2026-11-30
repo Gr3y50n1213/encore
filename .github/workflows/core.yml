@@ -120,8 +120,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends libasound2-dev >/dev/null
 
-      # A dependency added to a manifest gets into the lock file here (nothing already
-      # locked moves), so the --locked steps below work.
+      # A dependency added to a manifest gets into the lock file here (what is locked
+      # already moves only where the new one needs it), so the --locked steps below work.
       - name: Lock any new dependency
         run: cargo metadata --manifest-path core/Cargo.toml --format-version 1 >/dev/null
 
