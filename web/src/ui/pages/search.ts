@@ -18,7 +18,16 @@ export function searchPage(ctx: Context): Page {
     h("div", { class: "searchbar" }, [icon("search"), input]),
     content,
   ]);
-  const page: Page = { section: "search", el: el, first: () => input, destroy: () => window.clearTimeout(timer) };
+  const page: Page = {
+    section: "search",
+    el: el,
+    first: () => input,
+    // Ready to type (on a TV the frame sees to the focus).
+    shown: () => {
+      if (!ctx.app.tv && input.value === "") input.focus();
+    },
+    destroy: () => window.clearTimeout(timer),
+  };
   let timer = 0;
   let asked = "";
 

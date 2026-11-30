@@ -51,6 +51,14 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npx playwright install --with-deps chromium firefox > /dev/null
 
+      # A sound card that plays into nothing: Firefox needs one to play at all.
+      - name: A silent sound card
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq pulseaudio pulseaudio-utils > /dev/null
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=silent > /dev/null
+          pactl set-default-sink silent
+
       - name: Run them
         run: npm run e2e
 

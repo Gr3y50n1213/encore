@@ -167,7 +167,8 @@ export function mediaServer(kind, port, log) {
     if (/^\/Playlists\/\w+\/Items$/.test(path)) return list(songs.filter((_, i) => i % 7 === 0));
     if (/^\/Items\/\w+\/InstantMix$/.test(path)) return list(songs.filter((_, i) => i % 5 === 3));
     if (!emby && /^\/Audio\/\w+\/Lyrics$/.test(path)) {
-      if (!path.includes("/s0x")) return empty(404);
+      // One album has no words.
+      if (path.includes("/s13x")) return empty(404);
       return json({ Lyrics: words.map((Text, i) => ({ Text, Start: i * 40_000_000 })) });
     }
     if (emby && /^\/Items\/\w+\/src-\w+\/Subtitles\/2\/Stream\.js$/.test(path)) {

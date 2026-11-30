@@ -66,19 +66,29 @@ async function setUp(base, emby) {
   await call("POST", "/Library/VirtualFolders?name=Music&collectionType=music&refreshLibrary=true&paths=%2Fmusic", { LibraryOptions: { EnableRealtimeMonitor: false } }, token);
   const user = await call("POST", "/Users/AuthenticateByName", { Username: "listener", Pw: userPassword });
   const items = (query) => call("GET", `/Items?userId=${made.Id}&Recursive=true&${query}`, undefined, user.AccessToken);
-  // Listed first by file name; their tags (and the words beside one) are read a moment later.
+  await until(async () => (await items("IncludeItemTypes=Audio")).Items.length === SONGS, `${base}'s ${SONGS} songs`, 180000);
+  if (!emby) {
+    // Jellyfin lists them by file name at first: have it read each file's tags (and the
+    // words beside one) again.
+    for (const song of (await items("IncludeItemTypes=Audio")).Items) {
+      await call("POST", `/Items/${song.Id}/Refresh?metadataRefreshMode=FullRefresh&imageRefreshMode=Default&replaceAllMetadata=true`, undefined, token);
+    }
+  }
+  let seen = [];
   await until(
     async () => {
-      const found = (await items("IncludeItemTypes=Audio")).Items;
+      seen = (await items("IncludeItemTypes=Audio")).Items;
       return (
-        found.length === SONGS &&
-        found.every((s) => !/^\d/.test(s.Name) && s.Artists?.length > 0 && s.RunTimeTicks > 0) &&
-        (emby || found.some((s) => s.Name === "Opening" && s.HasLyrics))
+        seen.every((s) => !/^\d/.test(s.Name) && s.Artists?.length > 0 && s.RunTimeTicks > 0) &&
+        (emby || seen.some((s) => s.Name === "Opening" && s.HasLyrics))
       );
     },
-    `${base}'s ${SONGS} songs, read`,
-    240000,
-  );
+    `${base}'s songs read`,
+    180000,
+  ).catch((error) => {
+    console.log(seen.map((s) => `${s.Name} | ${s.Artists} | lyrics ${s.HasLyrics}`).join("\n"));
+    throw error;
+  });
   await call("POST", emby ? `/Playlists?Name=Evenings&MediaType=Audio&UserId=${made.Id}` : "/Playlists", emby ? undefined : { Name: "Evenings", UserId: made.Id, MediaType: "Audio", Ids: [] }, user.AccessToken);
   console.log(`${base} is set up`);
   return { call, items, userId: made.Id, token: user.AccessToken, adminToken: token };
