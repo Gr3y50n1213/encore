@@ -1,12 +1,14 @@
 # A release on GitHub (owner, 27 November 2026: GitHub Releases only). Pushing a tag such
 # as v1.0.0 builds, from that tag:
-#   apks          the phone app and Encore TV, signed with the owner's key, four ABIs
+#   apks          the phone app, Encore TV and the Wear OS app, signed with the owner's key
+#   roku          the Roku channel's zip, as roku.yml packs it
 #   server-files  the companion server for Windows, Linux (x64 and arm64) and macOS
 #   server-image  the companion server's image for amd64 and arm64, pushed to GHCR
 #   pebble        the Pebble watchapp (.pbw), built as pebble.yml builds it
 #   publish       a draft release with every file, their SHA-256 sums and the notes in
 #                 docs/releases/<tag>.md; the owner (or the lead) checks it, then publishes
-# The tag must match the version in android/app/build.gradle.kts and server/Cargo.toml.
+# The tag must match the version in android/app/build.gradle.kts, android/wear/build.gradle.kts
+# and server/Cargo.toml.
 # core.yml and android.yml test the same commit on main; this file only builds and ships.
 #
 # Actions are pinned to commit SHAs; the comment names the release.
@@ -42,13 +44,14 @@ jobs:
         run: |
           version="${TAG#v}"
           app="$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' android/app/build.gradle.kts)"
+          wear="$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' android/wear/build.gradle.kts)"
           server="$(sed -n '0,/^version = /s/^version = "\(.*\)"/\1/p' server/Cargo.toml)"
-          echo "tag $version, app $app, server $server"
-          test "$version" = "$app" && test "$version" = "$server"
+          echo "tag $version, app $app, watch $wear, server $server"
+          test "$version" = "$app" && test "$version" = "$wear" && test "$version" = "$server"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   apks:
-    name: "Android: the phone app and Encore TV, signed"
+    name: "Android: the phone app, Encore TV and the watch app, signed"
     needs: version
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -88,7 +91,7 @@ jobs:
 
       - name: Build
         working-directory: android
-        run: ./gradlew --stacktrace -Pencore.signReleaseWithDebugKey=true assemblePhoneRelease assembleTvRelease
+        run: ./gradlew --stacktrace -Pencore.signReleaseWithDebugKey=true assemblePhoneRelease assembleTvRelease :wear:assembleRelease
 
       - name: Check alignment and the signature, and name the files
         env:
@@ -98,6 +101,7 @@ jobs:
           mkdir -p out
           cp android/app/build/outputs/apk/phone/release/app-phone-release.apk "out/encore-$VERSION.apk"
           cp android/app/build/outputs/apk/tv/release/app-tv-release.apk "out/encore-tv-$VERSION.apk"
+          cp android/wear/build/outputs/apk/release/wear-release.apk "out/encore-wear-$VERSION.apk"
           for apk in out/*.apk; do
             "$bt/zipalign" -c -P 16 4 "$apk"
             # Signed with the owner's key, not Android's debug key.
@@ -203,6 +207,34 @@ jobs:
           path: out/*.pbw
           if-no-files-found: error
 
+  roku:
+    name: "Roku channel: the zip"
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Make the font weights
+        run: |
+          python3 -m venv out/venv
+          echo "fonttools==4.68.0 --hash=sha256:d76f8fdcb6936f5e1045a0c9dd721a4bf11112e60d1e243bfa1d39f06a8b3104" > out/fonttools.txt
+          out/venv/bin/pip install --quiet --require-hashes --only-binary=:all: --no-deps -r out/fonttools.txt
+          out/venv/bin/python -I -B tools/roku/fonts.py
+
+      - name: Check the channel and pack it
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          python3 -I -B tools/ci/check_roku.py roku
+          (cd roku && zip -q -r -X "../out/encore-roku-$VERSION.zip" manifest source components images fonts)
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-roku
+          path: out/*.zip
+          if-no-files-found: error
+
   server-image:
     name: "Server image: amd64 and arm64, to GHCR"
     needs: version
@@ -241,7 +273,7 @@ jobs:
 
   publish:
     name: "A draft release with every file"
-    needs: [version, apks, server-files, pebble, server-image]
+    needs: [version, apks, server-files, pebble, roku, server-image]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
