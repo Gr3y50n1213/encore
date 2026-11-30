@@ -512,8 +512,9 @@ class _TableHeader extends ConsumerWidget {
               clipBehavior: Clip.none,
               children: [
                 SizedBox(width: double.infinity, child: child),
+                // Inside the cell: what lies outside it can't be clicked.
                 Positioned(
-                  right: -5,
+                  right: 0,
                   top: 0,
                   bottom: 0,
                   width: 10,
@@ -525,7 +526,10 @@ class _TableHeader extends ConsumerWidget {
                       onHorizontalDragUpdate: (d) =>
                           ref.read(columnSharesProvider.notifier).drag(left, d.delta.dx, flexible, album: album),
                       onHorizontalDragEnd: (_) => ref.read(columnSharesProvider.notifier).keep(),
-                      child: Center(child: Container(width: 1, height: 16, color: scheme.outlineVariant)),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: Container(width: 1, height: 16, color: scheme.outlineVariant),
+                      ),
                     ),
                   ),
                 ),

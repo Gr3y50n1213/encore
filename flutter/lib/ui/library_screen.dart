@@ -100,8 +100,11 @@ class LibraryScreen extends ConsumerWidget {
           child: Row(
             children: [
               // Item 2: the order is its own menu, named by what it is.
-              if (sortable)
-                PopupMenuButton<SortChoice>(
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: sortable
+                      ? PopupMenuButton<SortChoice>(
                   tooltip: 'Sort',
                   initialValue: sort,
                   onSelected: (c) => set(prefs.shelf == Shelf.songs ? prefs.copyWith(songSort: c) : prefs.copyWith(albumSort: c)),
@@ -115,19 +118,26 @@ class LibraryScreen extends ConsumerWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(sort.label, style: type.groupLabel.copyWith(color: scheme.onSurfaceVariant)),
+                        Flexible(
+                          child: Text(
+                            sort.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: type.groupLabel.copyWith(color: scheme.onSurfaceVariant),
+                          ),
+                        ),
                         const SizedBox(width: 4),
                         Icon(Icons.expand_more_rounded, size: 18, color: scheme.onSurfaceVariant),
                       ],
                     ),
                   ),
                 )
-              else
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                  child: Text(_shelfLabels[prefs.shelf]!, style: type.groupLabel.copyWith(color: scheme.onSurfaceVariant)),
+                      : Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                          child: Text(_shelfLabels[prefs.shelf]!, style: type.groupLabel.copyWith(color: scheme.onSurfaceVariant)),
+                        ),
                 ),
-              const Spacer(),
+              ),
               // Item 3: grid or list, a compact connected pair.
               if (prefs.shelf == Shelf.albums)
                 ChoiceGroup<bool>(

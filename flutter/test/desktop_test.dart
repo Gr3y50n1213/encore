@@ -154,7 +154,7 @@ void main() {
     final app = await _open(tester, '/queue', size: const Size(1000, 800));
     app.container.read(playerProvider).playSongs([app.core.songsList.first], 0, StartedFrom.songs);
     await Harness.settle(tester);
-    app.container.read(playerProvider).addToQueue([app.core.songsList[1]]);
+    app.container.read(playerProvider).playNext([app.core.songsList[1]]);
     app.container.read(newRowsProvider).mark(NewRows.queue, [2]);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));

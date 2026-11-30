@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -11,37 +12,60 @@ import 'shortcuts.dart' show searchAskedProvider;
 
 /// Puts the app's title bar over the pages where the system leaves that to it
 /// (board 30, item 1). Full screen and the mini player have none.
-class WindowFrame extends ConsumerWidget {
+class WindowFrame extends ConsumerStatefulWidget {
   const WindowFrame({required this.router, required this.child, super.key});
 
   final GoRouter router;
   final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final window = ref.watch(windowControlProvider);
-    return ListenableBuilder(
-      listenable: Listenable.merge([window.features, window.fullScreen, window.mini]),
-      builder: (context, _) {
-        final shown = window.features.value.frame && !window.fullScreen.value && !window.mini.value;
-        // The runner watches the maximise button only while there is one.
-        unawaited(window.setTitleBar(shown));
-        final media = MediaQuery.of(context);
-        // The same tree either way, so nothing below starts over.
-        return Column(
-          children: [
-            if (shown) TitleBar(router: router) else const SizedBox.shrink(),
-            Expanded(
-              child: MediaQuery(
-                data: shown
-                    ? media.copyWith(size: Size(media.size.width, media.size.height - TitleBar.height))
-                    : media,
-                child: child,
-              ),
-            ),
-          ],
-        );
-      },
+  ConsumerState<WindowFrame> createState() => _WindowFrameState();
+}
+
+class _WindowFrameState extends ConsumerState<WindowFrame> {
+  late final WindowControl _window = ref.read(windowControlProvider);
+  late final Listenable _changes = Listenable.merge([_window.features, _window.fullScreen, _window.mini]);
+
+  @override
+  void initState() {
+    super.initState();
+    _changes.addListener(_changed);
+  }
+
+  /// A page can ask for full screen while it is being built: then a frame later.
+  void _changed() {
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _changes.removeListener(_changed);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = _window.features.value.frame && !_window.fullScreen.value && !_window.mini.value;
+    // The runner watches the maximise button only while there is one.
+    unawaited(_window.setTitleBar(shown));
+    final media = MediaQuery.of(context);
+    // The same tree either way, so nothing below starts over.
+    return Column(
+      children: [
+        if (shown) TitleBar(router: widget.router) else const SizedBox.shrink(),
+        Expanded(
+          child: MediaQuery(
+            data: shown ? media.copyWith(size: Size(media.size.width, media.size.height - TitleBar.height)) : media,
+            child: widget.child,
+          ),
+        ),
+      ],
     );
   }
 }

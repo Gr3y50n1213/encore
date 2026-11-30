@@ -66,7 +66,7 @@ HICON GlyphIcon(Glyph glyph) {
   HBITMAP colour =
       ::CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
   if (colour == nullptr || bits == nullptr) return nullptr;
-  const uint32_t shade = LightTaskbar() ? 0x1B : 0xFF;
+  const uint32_t shade = LightTaskbar() ? 0x1Bu : 0xFFu;
   auto* pixels = static_cast<uint32_t*>(bits);
   constexpr int kSamples = 4;
   for (int row = 0; row < side; row++) {

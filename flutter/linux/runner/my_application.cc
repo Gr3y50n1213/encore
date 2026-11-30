@@ -257,7 +257,11 @@ static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
 
 static gboolean window_closing_cb(GtkWidget* window, GdkEvent* event,
                                   gpointer data) {
-  save_window(MY_APPLICATION(data));
+  MyApplication* self = MY_APPLICATION(data);
+  if (self->mini) {
+    gtk_window_get_position(self->window, &self->mini_x, &self->mini_y);
+  }
+  save_window(self);
   return FALSE;
 }
 

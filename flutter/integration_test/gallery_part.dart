@@ -160,9 +160,89 @@ Future<void> _gallery(WidgetTester tester) async {
     router.pop();
     await _frames(tester, 600);
   }
+  // The table sorted, and the keyboard's ring on it.
+  tester.view.physicalSize = const Size(1280, 800);
+  await _frames(tester, 600);
+  router.go('/album/1');
+  await _frames(tester, 800);
+  await tester.tap(find.byKey(const Key('sort-title')));
+  for (var i = 0; i < 3; i++) {
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await _frames(tester, 200);
+  }
+  await _shot(tester, '56-table-sorted-ring');
+
+  // The mini player at its window's size.
+  router.push('/mini').ignore();
+  await _frames(tester, 600);
+  tester.view.physicalSize = const Size(360, 136);
+  await _frames(tester, 600);
+  await _shot(tester, '57-mini-player');
+  tester.view.physicalSize = const Size(1280, 800);
+  router.pop();
+  await _frames(tester, 600);
+
+  // A picture of two lyric lines.
+  app.core.words = _galleryWords;
+  await play(0);
+  router.push('/lyrics').ignore();
+  await _frames(tester, 800);
+  await tester.longPress(find.text('First made-up line'));
+  await _frames(tester, 300);
+  await tester.tap(find.text('Second made-up line'));
+  await _frames(tester, 300);
+  await _shot(tester, '58-lyric-picking');
+  await tester.tap(find.text('Make picture'));
+  await _frames(tester, 600);
+  await _shot(tester, '59-lyric-picture');
+  await tester.tap(find.text('Close'));
+  await _frames(tester, 300);
+  router.pop();
+  await _frames(tester, 600);
   player.pause();
+
+  // The recap's four packs.
+  tester.view.physicalSize = const Size(1280, 1100);
+  final grid = [for (var i = 0; i < 168; i++) (i * 7 + i ~/ 24) % 11].join(',');
+  final cards = _Sheet();
+  for (final pack in const ['editorial', 'tide', 'bloom', 'glass']) {
+    app.core.recapJson = '{"kind":"short","pack":{"id":"$pack","version":1},'
+        '"palette":{"lead":"#eb77b3","colours":["#eb77b3","#2fa7a0","#f2c14e","#0e3b5c"]},"beats":['
+        '{"id":"topSong","text":"You played it 82 times.","shapeSeed":2,"data":{"top":['
+        '{"title":"Song 1","artist":"The Examples","plays":82},{"title":"Song 2","artist":"The Examples","plays":40}]},'
+        '"math":{"counts":[],"rule":"Ranked by plays."}},'
+        '{"id":"listeningClock","text":"Mostly late at night.","data":{"grid":[$grid],"peakWeekday":4,"peakHour":22},'
+        '"math":{"counts":[],"rule":""}}]}';
+    router.go('/home');
+    await _frames(tester, 400);
+    router.go('/recap/story?year=2025');
+    await _frames(tester, 1200);
+    await cards.add('$pack, a song', find.byKey(const Key('recap-topSong')), tester);
+    await tester.tap(find.byTooltip('Next card'));
+    await _frames(tester, 1200);
+    await cards.add('$pack, the clock', find.byKey(const Key('recap-listeningClock')), tester);
+  }
+  await cards.write('60-recap-packs');
+  router.go('/home');
+  await _frames(tester, 400);
   await tester.pumpWidget(const SizedBox.shrink());
 }
+
+const _galleryWords = SongLyrics(
+  songId: 1,
+  syncLevel: LyricsSync.line,
+  origin: LyricsOrigin.mediaServer,
+  format: LyricsFormat.lrc,
+  lines: [
+    LyricLine(text: 'An earlier made-up line', startMs: 0, endMs: 1000, words: [], side: LyricSide.main, background: [], confidence: 1),
+    LyricLine(text: 'First made-up line', startMs: 1000, endMs: 4000, words: [], side: LyricSide.main, background: [], confidence: 1),
+    LyricLine(text: 'Second made-up line', startMs: 4000, endMs: 9000, words: [], side: LyricSide.main, background: [], confidence: 1),
+  ],
+  singers: [],
+  gaps: [],
+  instrumental: false,
+  fetchedUtcMs: 0,
+);
 
 void _galleryTest() {
   testWidgets('pictures of the progress line and long names', _gallery, timeout: const Timeout(Duration(minutes: 5)));

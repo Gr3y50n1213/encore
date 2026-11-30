@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Windows and Linux, polish:** a cleaner wavy progress line; a player bar that never moves with a song's name, with long names scrolling; far less work while playing and idle; a table that sorts and sizes its columns, box selection, a keyboard focus ring, softer past lyric lines and lyric pictures; a mini player; the recap's four design packs; the system's file chooser. On Windows also the app's own title bar, one copy at a time, taskbar buttons, progress and Jump List, an optional notification area icon and Windows Hello for PIN profiles.
+
 ## 1.1.0 (2026)
 
 The release notes are `docs/releases/v1.1.0.md`. Upgrading from 1.0.0: `docs/install/upgrading.md`.

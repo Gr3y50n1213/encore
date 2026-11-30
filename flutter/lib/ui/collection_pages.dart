@@ -95,8 +95,11 @@ class CollectionHeader extends StatelessWidget {
         const SizedBox(height: 4),
         Text(meta, style: type.body.copyWith(color: tint.secondary)),
         SizedBox(height: g * 2),
-        Row(
-          mainAxisSize: MainAxisSize.min,
+        // Side by side, or one under the other where there isn't room.
+        Wrap(
+          spacing: 2,
+          runSpacing: 4,
+          alignment: wide ? WrapAlignment.start : WrapAlignment.center,
           children: [
             FilledButton.icon(
               style: encoreButtonStyle(background: scheme.primary, foreground: scheme.onPrimary).copyWith(
@@ -108,7 +111,6 @@ class CollectionHeader extends StatelessWidget {
               icon: const Icon(Icons.play_arrow_rounded),
               label: const Text('Play'),
             ),
-            const SizedBox(width: 2),
             FilledButton.icon(
               style: encoreButtonStyle(background: scheme.secondaryContainer, foreground: scheme.onSecondaryContainer).copyWith(
                 shape: const WidgetStatePropertyAll(
