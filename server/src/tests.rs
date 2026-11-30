@@ -2172,7 +2172,7 @@ async fn a_plex_sign_in_is_checked_on_its_trusted_server_and_never_on_an_open_on
     );
 }
 
-/// A TV on its own (ADR android-0012): nothing is recorded until a phone has told the
+/// A TV on its own (ADR android-0013): nothing is recorded until a phone has told the
 /// profile's choices, a play is stored once as a phone would write it, the choices are
 /// followed, mixes come as the media server's items, and the TV can remove itself.
 #[tokio::test]

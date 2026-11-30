@@ -1485,7 +1485,7 @@ fn catalog_payload(store: &Store) -> Result<(serde_json::Value, String), EncoreE
     let (catalog, _, _) = inputs_with(store, true, false)?;
     let mut songs = serde_json::to_value(catalog.songs()).map_err(EncoreError::internal)?;
     // Each song's items on the Jellyfin servers, so a TV signed in to one can play a mix
-    // (ADR android-0012).
+    // (ADR android-0013).
     let mut items: HashMap<String, std::collections::BTreeMap<String, String>> = HashMap::new();
     for (key, server, item) in store.jellyfin_items()? {
         items.entry(key).or_default().entry(server).or_insert(item);

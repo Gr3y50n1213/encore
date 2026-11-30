@@ -57,7 +57,7 @@ fun tvLines(lyrics: SongLyrics?): List<TvLine> {
  * lyrics. Words and the queue's own entry numbers; and, for a song on a Jellyfin server,
  * that [server]'s id and each queue song's item there ([items], by song id), so a TV
  * signed in to it can play the songs itself (ADR android-0010). [listener] is the user name
- * on that server while plays are recorded (ADR android-0012). Never an address or a key.
+ * on that server while plays are recorded (ADR android-0013). Never an address or a key.
  */
 fun tvDetails(
     queue: List<TvQueueSong>,
@@ -77,7 +77,7 @@ fun tvDetails(
     val from = server?.let { """"server":${quoted(it)},""" }.orEmpty()
     val how = mode?.let { """"mode":${quoted(it)},""" }.orEmpty()
     // Who is listening, said only while the plays are recorded: a Roku signed in as the
-    // same user may record the ones it takes over (ADR android-0012).
+    // same user may record the ones it takes over (ADR android-0013).
     val who = listener?.let { """"listener":${quoted(it)},""" }.orEmpty()
     return """{$from$how$who"index":0,"next":$next,"queue":[$songs],"lyrics":[$words]}"""
 }
