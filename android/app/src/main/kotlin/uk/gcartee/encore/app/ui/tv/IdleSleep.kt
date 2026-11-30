@@ -23,6 +23,9 @@ import kotlinx.coroutines.delay
 import uk.gcartee.encore.app.ui.library.ChoiceGroup
 import uk.gcartee.encore.tokens.EncoreTokens.Grid
 
+/** How often the wait is looked at. */
+private const val CHECK_MS = 5_000L
+
 /**
  * "Sleep mode by itself" on Encore TV: after the chosen minutes with the remote untouched,
  * while music plays. Off until chosen, as on Encore for Roku.
