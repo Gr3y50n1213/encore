@@ -23,16 +23,16 @@ class QueueView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final player = ref.watch(playerProvider);
-    return ValueListenableBuilder<PlaybackState>(
-      valueListenable: player.state,
-      builder: (context, state, _) => _body(context, player, state),
+    return PlayerSelect<QueueState?>(
+      player: player,
+      select: (state) => state.queue,
+      builder: (context, queue) => _body(context, player, queue),
     );
   }
 
-  Widget _body(BuildContext context, PlayerController player, PlaybackState state) {
+  Widget _body(BuildContext context, PlayerController player, QueueState? queue) {
     final type = EncoreType.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final queue = state.queue;
     final current = queue?.current;
     final history = queue?.history ?? const <QueueEntry>[];
     final shown = history.length > historyShown ? history.sublist(history.length - historyShown) : history;

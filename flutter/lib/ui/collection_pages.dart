@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/app_controller.dart';
-import '../player/player_controller.dart';
 import '../theme/encore_theme.dart';
 import '../theme/size_class.dart';
 import 'components.dart';
@@ -163,13 +162,14 @@ class _SongList extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final wide = SizeClass.of(context) != SizeClass.compact;
     final manyDiscs = discs && songs.map((s) => s.discNumber ?? 1).toSet().length > 1;
-    return ValueListenableBuilder<PlaybackState>(
-      valueListenable: player.state,
-      builder: (context, state, _) {
+    return PlayerSelect<int?>(
+      player: player,
+      select: (state) => state.current?.song.id,
+      builder: (context, playingId) {
         final children = <Widget>[];
         if (wide) {
           children.add(Padding(
-            padding: const EdgeInsets.fromLTRB(32, 8, 32, 4),
+            padding: const EdgeInsets.fromLTRB(32, 8, 16, 4),
             child: DefaultTextStyle(
               style: type.tableHeader.copyWith(color: scheme.onSurfaceVariant),
               child: const Row(
@@ -194,7 +194,7 @@ class _SongList extends ConsumerWidget {
               child: Semantics(header: true, child: Text('Disc ${disc ?? 1}', style: type.groupLabel.copyWith(color: scheme.onSurfaceVariant))),
             ));
           }
-          final playing = state.current?.song.id == s.id;
+          final playing = playingId == s.id;
           final number = numbered ? (s.trackNumber ?? i + 1) : i + 1;
           children.add(wide
               ? SongContextMenu(song: s, child: _TableRow(song: s, number: number, playing: playing, onTap: () => onPlay(i)))

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/app_controller.dart';
+import '../player/player_controller.dart';
 import '../theme/encore_theme.dart';
 import 'material.dart';
 
@@ -25,6 +26,54 @@ String formatTime(int ms) {
 }
 
 String songsCount(int n) => n == 1 ? '1 song' : '$n songs';
+
+/// Builds again only when the part of the player's state it shows changes: the
+/// position moves twice a second, and a long list needn't follow it.
+class PlayerSelect<T> extends StatefulWidget {
+  const PlayerSelect({required this.player, required this.select, required this.builder, super.key});
+
+  final PlayerController player;
+  final T Function(PlaybackState state) select;
+  final Widget Function(BuildContext context, T value) builder;
+
+  @override
+  State<PlayerSelect<T>> createState() => _PlayerSelectState<T>();
+}
+
+class _PlayerSelectState<T> extends State<PlayerSelect<T>> {
+  late T _shown;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.player.state.addListener(_changed);
+  }
+
+  @override
+  void didUpdateWidget(PlayerSelect<T> old) {
+    super.didUpdateWidget(old);
+    if (old.player != widget.player) {
+      old.player.state.removeListener(_changed);
+      widget.player.state.addListener(_changed);
+    }
+  }
+
+  void _changed() {
+    if (widget.select(widget.player.state.value) != _shown) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    widget.player.state.removeListener(_changed);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _shown = widget.select(widget.player.state.value);
+    return widget.builder(context, _shown);
+  }
+}
 
 /// A cover as a file on this computer, read again after a library sync.
 final artworkProvider = FutureProvider.autoDispose.family<File?, ({ArtworkOf of, int id, int px})>(

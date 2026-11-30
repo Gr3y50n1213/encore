@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/app_controller.dart';
-import '../player/player_controller.dart';
 import '../theme/encore_theme.dart';
 import '../theme/size_class.dart';
 import 'components.dart';
@@ -256,10 +255,10 @@ class _Results extends ConsumerWidget {
       player.playSongs(list, i < 0 ? 0 : i, StartedFrom.search);
     }
 
-    return ValueListenableBuilder<PlaybackState>(
-      valueListenable: player.state,
-      builder: (context, state, _) {
-        final playingId = state.current?.song.id;
+    return PlayerSelect<int?>(
+      player: player,
+      select: (state) => state.current?.song.id,
+      builder: (context, playingId) {
         return ListView(
           padding: EdgeInsets.only(bottom: EncoreSpace.grid * 2),
           children: [

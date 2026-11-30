@@ -1,5 +1,6 @@
 // The player against a stand-in core and engine: what it loads, what it tells the
 // core, and what it does when songs end or fail.
+import 'package:encore/core/artwork_store.dart';
 import 'package:encore/core/token_store.dart';
 import 'package:encore/desktop/media_bridge.dart';
 import 'package:encore/player/loudness.dart';
@@ -221,6 +222,13 @@ void main() {
     expect(core.log, contains('skipNext keyboard'));
     expect(audio.volume, 0.5);
     bridge.dispose();
+  });
+
+  test("a cover's file name follows the picture, not the sign-in", () {
+    String mark(String url) => ArtworkStore.pictureMark(url);
+    const base = 'https://music.example.test/rest/getCoverArt?id=al-1&size=320';
+    expect(mark('$base&t=one&s=two'), mark('$base&t=three&s=four'));
+    expect(mark(base), isNot(mark(base.replaceFirst('al-1', 'al-2'))));
   });
 
   test('tokens go to the secret store; without one the person is told', () async {

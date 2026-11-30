@@ -296,7 +296,7 @@ class _UpNextPane extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Container(
       key: const Key('up-next-pane'),
-      width: 360,
+      width: 320,
       margin: const EdgeInsets.fromLTRB(0, 12, 12, 12),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(color: scheme.surfaceContainerLow, borderRadius: BorderRadius.circular(EncoreSpace.pane)),

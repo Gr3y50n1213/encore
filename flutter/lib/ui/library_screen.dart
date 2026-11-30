@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/app_controller.dart';
-import '../player/player_controller.dart';
 import '../theme/encore_theme.dart';
 import '../theme/size_class.dart';
 import 'components.dart';
@@ -332,9 +331,10 @@ class _SongsViewState extends ConsumerState<_SongsView> {
     final player = ref.watch(playerProvider);
     final items = _songs.items;
     if (items.isEmpty) return _empty('songs');
-    return ValueListenableBuilder<PlaybackState>(
-      valueListenable: player.state,
-      builder: (context, state, _) => ListView.builder(
+    return PlayerSelect<int?>(
+      player: player,
+      select: (state) => state.current?.song.id,
+      builder: (context, playingId) => ListView.builder(
         itemCount: items.length,
         itemBuilder: (context, i) {
           if (i >= items.length - 20 && !_songs.done) {
@@ -345,7 +345,7 @@ class _SongsViewState extends ConsumerState<_SongsView> {
           final s = items[i];
           return SongRow(
             song: s,
-            playing: state.current?.song.id == s.id,
+            playing: playingId == s.id,
             // The songs loaded so far play from this one, as on Android.
             onTap: () => player.playSongs(List.of(items), i, StartedFrom.songs),
           );

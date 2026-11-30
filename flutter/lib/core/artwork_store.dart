@@ -25,16 +25,23 @@ class ArtworkStore {
   Future<File?> file(ArtworkOf of, int id, int size) {
     final profile = _core.currentProfile();
     if (profile == null) return Future.value();
-    final name = '$profile/${of.name}-$id-$size';
-    return _pending[name] ??= _get(name, of, id, size).whenComplete(() {
+    final ArtworkRequest request;
+    try {
+      request = _core.artwork(of: of, id: id, sizePx: size);
+    } on ApiError {
+      return Future.value();
+    }
+    // The picture's own address is part of the name: the library's number for an
+    // album can come to mean another one after a server is removed.
+    final name = '$profile/${of.name}-$id-$size-${pictureMark(request.url)}';
+    return _pending[name] ??= _get(name, request).whenComplete(() {
       // A block, so the removed future isn't waited for (it is this one).
       _pending.remove(name);
     });
   }
 
-  Future<File?> _get(String name, ArtworkOf of, int id, int size) async {
+  Future<File?> _get(String name, ArtworkRequest request) async {
     try {
-      final request = _core.artwork(of: of, id: id, sizePx: size);
       final address = Uri.parse(request.url);
       // A downloaded cover, or a picture of the device's own.
       if (address.scheme == 'file') return File.fromUri(address);
@@ -58,6 +65,18 @@ class ArtworkStore {
     } on FormatException {
       return null;
     }
+  }
+
+  /// A short mark of which picture an address names: its path and the parts of the
+  /// query that say which item, never the sign-in (which can change on its own).
+  static String pictureMark(String url) {
+    final address = Uri.tryParse(url);
+    final what = '${address?.path}|${address?.queryParameters['id']}|${address?.queryParameters['url']}';
+    var mark = 0x811c9dc5;
+    for (final unit in what.codeUnits) {
+      mark = ((mark ^ unit) * 0x01000193) & 0xffffffff;
+    }
+    return mark.toRadixString(16);
   }
 
   Future<void> _turn() async {
