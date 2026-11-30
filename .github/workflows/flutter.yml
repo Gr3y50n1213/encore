@@ -21,6 +21,9 @@ on:
       - "!core/**/*.md"
       - "design/tokens.json"
       - "tools/ci/replay*"
+      - "tools/ci/companion*"
+      - "server/**"
+      - "!server/**/*.md"
       - "tools/fixtures/jellyfin/**"
       - "tools/desktop/**"
       - "tools/roku/images.py"
@@ -35,6 +38,9 @@ on:
       - "!core/**/*.md"
       - "design/tokens.json"
       - "tools/ci/replay*"
+      - "tools/ci/companion*"
+      - "server/**"
+      - "!server/**/*.md"
       - "tools/fixtures/jellyfin/**"
       - "tools/desktop/**"
       - "tools/roku/images.py"
@@ -89,25 +95,38 @@ jobs:
         working-directory: flutter
         run: flutter build ${{ matrix.platform }} --release
 
+      # This commit's companion server, for the two-computer test.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: server/target
+          key: flutter-${{ matrix.platform }}-server-${{ hashFiles('server/Cargo.lock') }}
+          restore-keys: flutter-${{ matrix.platform }}-server-
+
+      - name: Build the companion server
+        working-directory: server
+        run: cargo build --locked -p encore-server
+
       # A session bus of its own, with a keyring unlocked on it: the Secret Service
       # and MPRIS are the real ones.
       - name: Run the app (Linux, on a virtual screen)
         if: ${{ matrix.platform == 'linux' }}
         working-directory: flutter
         run: |
-          source ../tools/ci/replay.sh && start_replay
+          source ../tools/ci/companion.sh && start_companion
           dbus-run-session -- bash -c 'printf ci | gnome-keyring-daemon --unlock --components=secrets >/dev/null &&
             xvfb-run -a -s "-screen 0 1600x1000x24" flutter test integration_test -d linux \
               --dart-define=ENCORE_REPLAY_URL="$ENCORE_REPLAY_URL" \
+              --dart-define=ENCORE_COMPANION_URL="$ENCORE_COMPANION_URL" \
               --dart-define=ENCORE_SHOTS="$GITHUB_WORKSPACE/shots"'
 
       - name: Run the app (Windows)
         if: ${{ matrix.platform == 'windows' }}
         working-directory: flutter
         run: |
-          source ../tools/ci/replay.sh && start_replay
+          source ../tools/ci/companion.sh && start_companion
           flutter test integration_test -d windows \
             --dart-define=ENCORE_REPLAY_URL="$ENCORE_REPLAY_URL" \
+            --dart-define=ENCORE_COMPANION_URL="$ENCORE_COMPANION_URL" \
             --dart-define=ENCORE_SHOTS="$(cygpath -m "$GITHUB_WORKSPACE")/shots"
 
       - name: The window is remembered (Linux)
