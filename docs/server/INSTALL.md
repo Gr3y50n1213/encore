@@ -20,6 +20,7 @@ Everything is set with environment variables.
 | `ENCORE_MEDIA_URLS` | Your media server's address as this machine reaches it, for example `http://127.0.0.1:8096` (Jellyfin or Emby), `http://127.0.0.1:4533` (Navidrome) or `http://127.0.0.1:32400` (Plex). Several, comma-separated, of any kind. Required (the older name `ENCORE_JELLYFIN_URLS` still works). Devices can only sign in with an account on one of these. | none |
 | `ENCORE_SERVER_BIND` | Where it listens. | `127.0.0.1:8097` (this machine only) |
 | `ENCORE_DATA_DIR` | The database folder. Back this up. | Windows `C:\ProgramData\Encore Server`, macOS `~/Library/Application Support/Encore Server`, Linux `/var/lib/encore-server`, Docker `/data` |
+| `ENCORE_ONLINE_LYRICS` | `off` stops this server looking lyrics up on LRCLIB for devices that turned "Find lyrics online" on (it is off on every profile until someone turns it on). When on, the server sends LRCLIB only a song's title, artist, album and length, as `Encore/<version>`, one request at a time, and keeps the answers. | on |
 
 Listening on `127.0.0.1` is the safe start: nothing on the network can reach it until you put Tailscale, a tunnel or a LAN address in front of it (step 4).
 
@@ -75,3 +76,17 @@ Settings › Servers and sources › Companion server address, then Connect. Eac
 ## 6. Back it up
 
 `encore-server backup <file>` writes a consistent copy of the database while it runs. Copy that file somewhere safe (a nightly task is enough). To restore, stop the server and put the copy back as `encore-server.sqlite` in the data folder.
+
+## 7. A lost device
+
+From any other signed-in device: Settings > Devices > Sign out. On this machine, without signing in:
+
+- `encore-server devices` lists every profile's devices (ID, name, last seen, signed in or out);
+- `encore-server revoke-device <id>` signs one out: its requests stop at once, its live link within a minute;
+- `encore-server forget-device <id>` lets a signed-out device sign in again (it was found). Until then it can't, even with a valid media-server sign-in.
+
+Also sign it out of your media server, which the companion can't do for you.
+
+## 8. The year recap
+
+From 1 December the server builds each profile's recap "so far" once a day, runs the final build from 1 January (again whenever a device syncs plays it missed), and locks it on 8 January. Every year is kept in the database (and so in its backups).
