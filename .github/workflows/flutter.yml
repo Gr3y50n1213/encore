@@ -1,0 +1,49 @@
+# Temporary: makes the Flutter tool write the platform folders and the lock file,
+# which are then committed. Replaced by the real workflow.
+name: flutter
+
+on:
+  push:
+    branches: [finish-desktop]
+    paths:
+      - "flutter/**"
+      - ".github/workflows/flutter.yml"
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: 3.50.1
+
+jobs:
+  scaffold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Flutter
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o flutter.tar.xz "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          echo "4ad17fc8462fbcef2ba19ff4a78c0a16b7147fde1add8578e267ea62cdb92678  flutter.tar.xz" | sha256sum -c -
+          tar -xJf flutter.tar.xz
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Platform folders and lock file
+        run: |
+          flutter --disable-analytics >/dev/null
+          out="$RUNNER_TEMP/scaffold"
+          mkdir -p "$out"
+          flutter create --no-pub --platforms=windows,linux --org uk.gcartee --project-name encore "$RUNNER_TEMP/fresh/encore" >/dev/null
+          cp -r "$RUNNER_TEMP/fresh/encore/windows" "$RUNNER_TEMP/fresh/encore/linux" "$RUNNER_TEMP/fresh/encore/.metadata" "$out/"
+          (cd flutter && flutter pub get | tail -n 25)
+          cp flutter/pubspec.lock "$out/"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flutter-scaffold
+          path: ${{ runner.temp }}/scaffold
+          include-hidden-files: true
+          retention-days: 3
+          if-no-files-found: error
