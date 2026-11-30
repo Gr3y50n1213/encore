@@ -37,6 +37,7 @@ This file is the only thing the platform tracks may rely on. Every public call, 
 | 16 | 3 | Added, nothing removed (request android-0001). `AlbumSort` and `SongSort` gain `MostPlayed` and `FewestSkips`, from this profile's play log (a play: 30 seconds heard or to the end; a skip: one that reads as "less like this"; ties by title). `media_libraries(source_id)` (async) and `set_included_libraries(source_id, ids)` (`MediaLibrary`): which of a server's music libraries the next sync mirrors, all by default. A platform that switches over every `AlbumSort` or `SongSort` adds the two. |
 | 16 | 5 | Added, nothing removed (ADR core-0029). `rename_mix(mix_id, title)` (empty brings the old name back) and `refresh_mix(mix_id)` (other songs for one mix). Mixes answer to what is skipped: three early skips in a row inside a mix quietly swap what is left of it in Up Next (a `QueueChanged`), a song skipped within 30 s inside a mix stays out of mixes for two weeks, a mood played through (over 70%) counts for more, and one skipped through (60% or more) rests for two weeks. |
 | 16 | 11 | No call changed. `export_profile` writes the locked year recaps under `recaps` (docs/core/EXPORT-FORMAT.md); it used to write an empty list. |
+| 16 | 11 | Added, nothing removed (ADR core-0030). The recap now says "since" in the year a profile began. `recap_month(year, month, packs, southern, utc_offset_minutes)` (async): the monthly recap, the same document with `month`. Household learning, opt-in: `household_learning()` / `set_household_learning(on)` (async, `HouseholdLearning`), a new rotating beat `householdDeepCut` (`song`, `others`, `listeners`) in the server's recap, and co-listen counts in smart picks. `WidgetSnapshot` gains `recap` (`WidgetRecap`; the file's `recap` is no longer always null). A platform that builds `WidgetSnapshot` itself adds the field; one that draws recap beats adds `householdDeepCut`. Server: `GET`/`PUT /household`, `GET /household/co-listens`. |
 
 ## How every platform gets the core
 
@@ -197,6 +198,9 @@ The engine is the crate `encore-recap`: the same plays, year and packs give the 
 | Call | Returns | Notes |
 | --- | --- | --- |
 | `recap(year, packs, southern, utc_offset_minutes)` async | `String` (JSON) | The open profile's recap of `year`, counted through now. `packs` are the design packs the app draws (`editorial`, `tide`, `bloom`, `glass`). `southern` turns the seasons round. `utc_offset_minutes` is the device's offset now, which dates a Clear listening history ("Since 3 Aug"). Kind `none` for Guest and under 10 plays. A year built on or after 8 January is locked: it is kept and given back unchanged from then on. |
+| `recap_month(year, month, packs, southern, utc_offset_minutes)` async | JSON | API 16. The monthly recap (month 1 to 12): the same document with `month`, `kind` `short` (minutes, top song, top artist, top album) or `none` under 10 plays; `soFar` while the month runs. Built on the device, never kept. `NotAllowed` for another month number. |
+| `household_learning()` async | `HouseholdLearning` | API 16, opt-in household learning (ADR core-0030): `available` (a companion server is connected), `enabled`, `others` (profiles on the same media server that turned it on; 0 while off), `privacy` (the text to show beside the switch). |
+| `set_household_learning(on)` async | `HouseholdLearning` | API 16. For the profile, on every device. `NotAllowed` without a companion and in Guest; `Unreachable` when it doesn't answer. While on, the server's recap may hold the `householdDeepCut` beat and smart picks learn from the shared counts. |
 | `recap_years()` | `[i32]` | The years with a kept recap on this device, newest first. |
 | `recap_progress(year)` | `RecapProgress?` | API 15. Where the profile stopped: `card`, `finished`, `updated_utc_ms` (resume only within `recap.taps.resumeWithinDays`). Synced, so the Mac resumes where the phone stopped. |
 | `set_recap_progress(year, card, finished)` | `RecapProgress` | On every card change and at the end. The latest change wins; `finished` stays (the "new" dot clears on every device). `NotAllowed` in Guest. |
@@ -453,7 +457,7 @@ A widget never opens the database, never calls the network and never starts the 
 - **Clear listening history** empties the song and the recent albums at once.
 - The file is the profile's own: another profile's listening is never in it. The lock-screen rules (history never on a locked screen, "Hide listening history while locked") are the platform's, from `privacy`, `song.now_playing` and its own setting.
 
-**Format (schema 1).** UTF-8 JSON, camelCase keys. Covers are file names in `art/` beside the file. `recap` is reserved for the Recap widget (Phase 11) and is always null for now. A widget that finds a `schema` above 1 shows Open Encore. Made-up example:
+**Format (schema 1).** UTF-8 JSON, camelCase keys. Covers are file names in `art/` beside the file. `recap` (API 16) is the Recap widget's data, null under `locked` and `guest`: `{"year", "ready", "topArtist", "minutes", "plays", "pack", "colors"}`. Under 10 plays this year `ready` is false ("Your recap builds as you listen"); `pack` and `colors` are those of the recap the app last opened this year, null and empty before that. A widget that finds a `schema` above 1 shows Open Encore. Made-up example:
 
 ```json
 {
@@ -576,7 +580,7 @@ All are plain records and enums. IDs and times are 64-bit signed integers (milli
 | `SleepTimer` | `mode`, `set_utc_ms`, `ends_at_utc_ms` (exact for Minutes, estimated for EndOfSong and EndOfAlbum), `stop_after_uid?` (EndOfSong and EndOfAlbum), `fade_ms` |
 | `SleepTimerSpec` / `SleepTimerMode` | `mode`, `minutes` (Minutes only) / Minutes, EndOfSong, EndOfAlbum |
 | `SleepFadePlan` / `SleepFadeAction` | `action`, `fade_from_ms`, `fade_ms` / KeepPlaying, StopAtSongEnd, FadeNow |
-| `WidgetSnapshot` | `schema` (1), `profile_id`, `privacy`, `song?`, `is_playing`, `position_ms`, `position_at_utc_ms`, `pinned_mixes`, `next_up?`, `recent_albums`, `reachable`, `written_at_utc_ms`; see "Widgets" (the file has the same fields in camelCase, plus `recap: null`) |
+| `WidgetSnapshot` | `schema` (1), `profile_id`, `privacy`, `song?`, `is_playing`, `position_ms`, `position_at_utc_ms`, `pinned_mixes`, `next_up?`, `recent_albums`, `recap?`, `reachable`, `written_at_utc_ms`; see "Widgets" (the file has the same fields in camelCase, plus `recap`) |
 | `WidgetSong` / `WidgetMix` / `WidgetAlbum` | `song_id?`, `title`, `artist`, `album_id?`, `album_title?`, `cover?`, `palette?`, `duration_ms`, `now_playing` / `mix_id`, `title`, `cover?`, `palette?`, `pinned` / `album_id`, `title`, `artist`, `cover?`, `palette?` (`cover` is a file name in the profile's `art/` folder; `palette` is the album's colors, null until made) |
 | `WidgetPalette` | `scheme` (`PaletteScheme`), `base`, `stops` (four), `text`: `RRGGBB` hex, the album's `ArtworkPalette` without `lowest_contrast` and `sampled` |
 | `WidgetPrivacy` | Normal, Locked (a PIN), Guest |

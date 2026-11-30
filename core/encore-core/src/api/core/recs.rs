@@ -268,6 +268,7 @@ fn inputs_with(
         epoch_start_utc_ms: store
             .state_number(encore_store::EPOCH_KEY)?
             .unwrap_or(i64::MIN),
+        household: super::household::household_pairs(store)?,
     };
     Ok((catalog, history, ids))
 }
@@ -281,7 +282,7 @@ impl Inner {
         ))
     }
 
-    fn utc_offset(&self, p: &Profile) -> i32 {
+    pub(super) fn utc_offset(&self, p: &Profile) -> i32 {
         lock(&p.playback)
             .map(|pb| pb.utc_offset_minutes)
             .unwrap_or(0)
@@ -1487,6 +1488,8 @@ async fn server_set(inner: &Arc<Inner>, regenerate: bool) -> Option<recs::MixSet
         return None;
     }
     let s = lock(&p.companion).ok()?.clone()?;
+    // The household's counts for this device's own ranking, once a day (best effort).
+    let _ = inner.refresh_household(&p, &s, None).await;
     let (offset, playing) = {
         let pb = lock(&p.playback).ok()?;
         (

@@ -147,6 +147,7 @@ fn history_before(h: &History, t: i64) -> History {
             .collect(),
         likes: h.likes.iter().filter(|(_, at)| *at < t).cloned().collect(),
         added: h.added.iter().filter(|(_, at)| *at < t).cloned().collect(),
+        household: h.household.clone(),
         mix_plays: h
             .mix_plays
             .iter()

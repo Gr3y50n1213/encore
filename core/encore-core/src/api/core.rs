@@ -3692,6 +3692,7 @@ mod analysis;
 mod downloads;
 // ADR core-0026: hide explicit songs.
 mod explicit;
+mod household;
 // What is recorded: learning, Private listening, Guest.
 mod libraries;
 mod listening;

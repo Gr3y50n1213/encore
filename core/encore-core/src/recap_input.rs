@@ -58,6 +58,10 @@ pub struct RecapContext {
     /// nights).
     #[serde(default)]
     pub kid: bool,
+    /// When this device added the profile's first server or music folder, for "Since
+    /// 14 Jun" in a year the profile began. An older play in the log counts instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub joined_utc_ms: Option<i64>,
     /// Album colours by recap album key (`album_key`), most prominent first.
     #[serde(default)]
     pub album_palettes: BTreeMap<String, Vec<String>>,
@@ -262,6 +266,7 @@ pub fn recap_input(
         .map(|(y, json)| past_of(*y, json))
         .collect();
     past.sort_by_key(|p| p.year);
+    let no_past = past.is_empty();
     RecapInput {
         year,
         profile_id: ctx.profile_id.clone(),
@@ -271,7 +276,17 @@ pub fn recap_input(
         cleared_since: cleared_utc_ms
             .filter(|&t| t > from)
             .map(|t| day_of(t, ctx.utc_offset_minutes)),
-        joined_day: None,
+        // "Since 14 Jun" only for a profile that began inside the span: nothing heard
+        // before it, no earlier recap, and the first of its first play and the day this
+        // device added it.
+        joined_day: ctx
+            .joined_utc_ms
+            .filter(|_| before.is_empty() && no_past)
+            .map(|added| out.iter().map(|p| p.started_utc_ms).fold(added, i64::min))
+            .filter(|&t| t > from)
+            .map(|t| day_of(t, ctx.utc_offset_minutes)),
+        month: None,
+        household: None,
         packs: ctx
             .packs
             .iter()

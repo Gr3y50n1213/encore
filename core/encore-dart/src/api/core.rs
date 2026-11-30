@@ -46,7 +46,26 @@ pub use encore_core::api::{
 };
 pub use encore_core::api::{PowerState, SoundRun, SoundSettings, SoundStatus, SoundStop};
 // API 16.
-pub use encore_core::api::MediaLibrary;
+pub use encore_core::api::{HouseholdLearning, MediaLibrary, WidgetRecap};
+
+#[frb(mirror(HouseholdLearning))]
+pub struct _HouseholdLearning {
+    pub available: bool,
+    pub enabled: bool,
+    pub others: u32,
+    pub privacy: String,
+}
+
+#[frb(mirror(WidgetRecap))]
+pub struct _WidgetRecap {
+    pub year: i32,
+    pub ready: bool,
+    pub top_artist: Option<String>,
+    pub minutes: i64,
+    pub plays: i64,
+    pub pack: Option<String>,
+    pub colors: Vec<String>,
+}
 // API 15.
 pub use encore_core::api::{
     ExplicitFilter, ExplicitSource, ListeningState, OnlineLyrics, OnlineLyricsState, PendingDelete,
@@ -1346,6 +1365,7 @@ pub struct _WidgetSnapshot {
     pub pinned_mixes: Vec<WidgetMix>,
     pub next_up: Option<WidgetMix>,
     pub recent_albums: Vec<WidgetAlbum>,
+    pub recap: Option<WidgetRecap>,
     pub reachable: bool,
     pub written_at_utc_ms: i64,
 }
@@ -2097,6 +2117,25 @@ impl Encore {
             .core
             .recap(year, packs, southern, utc_offset_minutes)
             .await?)
+    }
+    pub async fn recap_month(
+        &self,
+        year: i32,
+        month: u32,
+        packs: Vec<String>,
+        southern: bool,
+        utc_offset_minutes: i32,
+    ) -> Result<String, ApiError> {
+        Ok(self
+            .core
+            .recap_month(year, month, packs, southern, utc_offset_minutes)
+            .await?)
+    }
+    pub async fn household_learning(&self) -> Result<HouseholdLearning, ApiError> {
+        Ok(self.core.household_learning().await?)
+    }
+    pub async fn set_household_learning(&self, on: bool) -> Result<HouseholdLearning, ApiError> {
+        Ok(self.core.set_household_learning(on).await?)
     }
     #[frb(sync)]
     pub fn recap_years(&self) -> Result<Vec<i32>, ApiError> {

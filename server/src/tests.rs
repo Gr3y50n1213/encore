@@ -886,6 +886,54 @@ fn play_event(id: usize, key: &str, at: i64) -> Value {
             "listenedMs": 200000, "signal": "finished", "chosenBy": "user", "startedFrom": "album" } })
 }
 
+/// Household learning (ADR core-0030): nothing flows until both profiles opted in, and
+/// what flows is counts of songs heard together, with no name.
+#[tokio::test]
+async fn household_counts_flow_only_between_profiles_that_both_opted_in() {
+    let (app, _) = server();
+    let sam = sign_in(&app, "good-sam", "phone").await["access_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let alex = sign_in(&app, "good-alex", "tablet").await["access_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let now = now_ms();
+    let plays: Vec<Value> = ["a", "b"]
+        .iter()
+        .enumerate()
+        .map(|(i, key)| play_event(i, key, now - 1_000_000 + i as i64 * 200_000))
+        .collect();
+    call(
+        &app,
+        "POST",
+        "/sync/push",
+        Some(&alex),
+        Some(json!({ "events": plays })),
+    )
+    .await;
+
+    let on = Some(json!({ "optedIn": true }));
+    let (s, v) = call(&app, "PUT", "/household", Some(&sam), on.clone()).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v, json!({ "optedIn": true, "others": 0 }));
+    let (_, v) = call(&app, "GET", "/household/co-listens", Some(&sam), None).await;
+    assert_eq!(v, json!({ "others": 0, "pairs": [] }));
+
+    call(&app, "PUT", "/household", Some(&alex), on).await;
+    let (_, v) = call(&app, "GET", "/household/co-listens", Some(&sam), None).await;
+    assert_eq!(v, json!({ "others": 1, "pairs": [["a", "b", 1]] }));
+    assert!(!v.to_string().contains("Alex"));
+
+    let off = Some(json!({ "optedIn": false }));
+    call(&app, "PUT", "/household", Some(&alex), off).await;
+    let (_, v) = call(&app, "GET", "/household", Some(&sam), None).await;
+    assert_eq!(v["others"], 0);
+    let (s, _) = call(&app, "GET", "/household", None, None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+}
+
 /// Phase 5: the server builds the mixes from the synced plays and the song list a
 /// device sent, keeps them until a new set is due, and Clear history clears them.
 #[tokio::test]

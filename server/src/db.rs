@@ -569,6 +569,22 @@ impl Db {
         Ok(())
     }
 
+    /// The other profiles of this one's media server whose `key` is "1", oldest first;
+    /// none unless this profile's is too.
+    pub(crate) fn household_others(&self, profile_id: i64, key: &str) -> Result<Vec<i64>> {
+        let c = self.conn();
+        let mut st = c.prepare(
+            "SELECT p.id FROM profiles me
+             JOIN profile_state mine ON mine.profile_id = me.id AND mine.key = ?2
+                 AND mine.value = '1'
+             JOIN profiles p ON p.media_server_id = me.media_server_id AND p.id <> me.id
+             JOIN profile_state s ON s.profile_id = p.id AND s.key = ?2 AND s.value = '1'
+             WHERE me.id = ?1 ORDER BY p.id",
+        )?;
+        st.query_map(params![profile_id, key], |r| r.get(0))?
+            .collect()
+    }
+
     /// The profiles with this value set.
     pub(crate) fn profiles_with(&self, key: &str) -> Result<Vec<i64>> {
         let c = self.conn();

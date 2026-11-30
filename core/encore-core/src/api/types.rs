@@ -1647,10 +1647,43 @@ pub struct WidgetSnapshot {
     pub next_up: Option<WidgetMix>,
     /// Up to 8, newest first, from this profile's play log.
     pub recent_albums: Vec<WidgetAlbum>,
+    /// This year so far, for the Recap widget; None when locked or in Guest.
+    pub recap: Option<WidgetRecap>,
     /// The media server could be reached when this was written: false shows
     /// "Saved mixes / Server not reachable".
     pub reachable: bool,
     pub written_at_utc_ms: i64,
+}
+
+/// The Recap widget (PLAN-UX section 20): the top artist and minutes of this year so far,
+/// in the year's design pack.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct WidgetRecap {
+    pub year: i32,
+    /// Enough plays for a recap (10): otherwise show "Your recap builds as you listen".
+    pub ready: bool,
+    /// The most played artist this year; None before the first play of the year.
+    pub top_artist: Option<String>,
+    pub minutes: i64,
+    pub plays: i64,
+    /// The design pack and colors ("#rrggbb", the lead first) of this year's recap, as the
+    /// app last opened it; None and empty before that.
+    pub pack: Option<String>,
+    pub colors: Vec<String>,
+}
+
+/// Household learning (opt-in): the profile's switch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct HouseholdLearning {
+    /// This profile has a companion server, which it needs.
+    pub available: bool,
+    pub enabled: bool,
+    /// Other profiles of the same media server that turned it on; 0 while this one is off.
+    pub others: u32,
+    /// What to show beside the switch.
+    pub privacy: String,
 }
 
 /// Which mix `play_mix` starts.

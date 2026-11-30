@@ -34,7 +34,7 @@ pub use mixes::{
     Mix, MixSet, MixSlot, Previous, Shelves, build_mixes, build_mood_mix, build_shelves, remix,
     subtitle_of,
 };
-pub use model::Model;
+pub use model::{Model, co_listens};
 pub use rank::{Context, Pick, Reason, autoplay, radio, score_of, smart_shuffle, sounds_like, why};
 pub use sound::Sound;
 pub use stats::{ShelfStats, Stats, stats};
@@ -270,6 +270,10 @@ pub struct History {
     /// The plays among `plays` that were started from a mix.
     #[serde(default)]
     pub mix_plays: Vec<MixPlay>,
+    /// Household learning (opt-in): songs other profiles heard in one session, as
+    /// (song key, song key, sessions). Empty unless this profile opted in.
+    #[serde(default)]
+    pub household: Vec<(String, String, u32)>,
     /// Reset suggestions starts a new learning epoch: plays and feedback before
     /// this are not learned from (likes, playlists and Not interested still count).
     pub epoch_start_utc_ms: i64,

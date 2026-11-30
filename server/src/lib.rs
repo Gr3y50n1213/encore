@@ -7,6 +7,7 @@ mod auth;
 mod config;
 mod db;
 mod error;
+mod household;
 mod limit;
 mod live;
 mod lyrics;
@@ -300,6 +301,8 @@ pub fn app(state: Arc<AppState>) -> Router {
         .route("/lyrics/lookup", post(lyrics::lookup))
         .route("/recap/context", axum::routing::put(recap::put_context))
         .route("/recap/{year}", get(recap::get))
+        .route("/household", get(household::get).put(household::put))
+        .route("/household/co-listens", get(household::co_listens))
         .layer(DefaultBodyLimit::max(4 * 1024 * 1024))
         // A big library's song list is larger than any other request.
         .route(

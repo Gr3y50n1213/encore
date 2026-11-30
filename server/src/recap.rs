@@ -174,6 +174,9 @@ pub(crate) async fn build_and_keep(
             });
     };
     let events = state.db.all_events(profile)?;
+    // Household learning: the other opted-in profiles' logs (none unless this one opted
+    // in too).
+    let household = crate::household::others_events(state, profile)?;
     let songs: Vec<encore_recs::Song> = state
         .db
         .catalog(profile)?
@@ -197,9 +200,11 @@ pub(crate) async fn build_and_keep(
             let plays = plays_of(&events);
             let (from, _) = recap_input::year_span(year);
             let before = recap_input::artists_before(&plays, from);
-            let input = recap_input::recap_input(
+            let mut input = recap_input::recap_input(
                 year, &plays, &before, &songs, &past, &ctx, cleared, false, now,
             );
+            let (_, to) = recap_input::year_span(year);
+            input.household = crate::household::recap_household(&household, &plays, from, to);
             encore_recap::build_recap(&input).map(|d| (d.locked, d.to_json()))
         }),
     )

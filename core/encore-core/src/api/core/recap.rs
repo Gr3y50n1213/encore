@@ -32,6 +32,57 @@ pub(super) fn progress_key(year: i32) -> String {
     format!("recap.progress.{year}")
 }
 
+/// The pack and colors of a year's recap as it was last opened, for the widget.
+fn look_key(year: i32) -> String {
+    format!("recap.widgetLook.{year}")
+}
+
+/// Plays before a recap says anything (the engine's own floor).
+const READY_PLAYS: i64 = 10;
+
+fn keep_look(store: &Store, year: i32, document: &str) -> Result<(), EncoreError> {
+    let Ok(doc) = serde_json::from_str::<serde_json::Value>(document) else {
+        return Ok(());
+    };
+    let Some(pack) = doc["pack"]["id"].as_str() else {
+        return Ok(());
+    };
+    let look = serde_json::json!({ "pack": pack, "colors": doc["palette"]["colours"] });
+    Ok(store.set_recs_state(&look_key(year), Some(&look.to_string()))?)
+}
+
+/// The Recap widget's data: this year so far at the device's offset.
+pub(super) fn widget_recap(
+    store: &Store,
+    now: i64,
+    utc_offset_minutes: i32,
+) -> Result<WidgetRecap, EncoreError> {
+    let local = now + i64::from(utc_offset_minutes) * 60_000;
+    let year: i32 = recap_input::day_of(local, 0)[..4].parse().unwrap_or(2026);
+    let h = store.recap_headline(
+        recap_input::utc_ms_of_day(year, 1, 1),
+        recap_input::utc_ms_of_day(year + 1, 1, 1),
+    )?;
+    let look = store
+        .recs_state(&look_key(year))?
+        .and_then(|j| serde_json::from_str::<serde_json::Value>(&j).ok())
+        .unwrap_or_default();
+    Ok(WidgetRecap {
+        year,
+        ready: h.plays >= READY_PLAYS,
+        top_artist: h.top_artist,
+        minutes: h.listened_ms / 60_000,
+        plays: h.plays,
+        pack: look["pack"].as_str().map(str::to_owned),
+        colors: look["colors"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|c| c.as_str().map(str::to_owned))
+            .collect(),
+    })
+}
+
 /// What the engine needs from this device: the input and the context the server gets.
 #[allow(clippy::too_many_arguments)]
 fn input_of(
@@ -90,6 +141,7 @@ fn input_of(
         // A profile that hides explicit songs gets the kid's recap (plan section 25).
         kid: store.hides_explicit(),
         album_palettes,
+        joined_utc_ms: store.sources()?.iter().map(|s| s.created_utc_ms).min(),
     };
     let library = super::recs::library_songs(store)?;
     let input = recap_input::recap_input(
@@ -222,11 +274,15 @@ impl EncoreCore {
                 )?
             };
             if !guest && let Some(doc) = inner.server_recap(&p, year, &ctx).await {
-                if is_locked(&doc) {
+                {
                     let store = lock(&p.store)?;
-                    store.set_recs_state(&kept_key(year), Some(&doc))?;
-                    store.set_recs_state(&kept_from_key(year), Some("server"))?;
+                    if is_locked(&doc) {
+                        store.set_recs_state(&kept_key(year), Some(&doc))?;
+                        store.set_recs_state(&kept_from_key(year), Some("server"))?;
+                    }
+                    keep_look(&store, year, &doc)?;
                 }
+                inner.widgets_soon();
                 return Ok(doc);
             }
             if let Some(k) = kept {
@@ -241,7 +297,49 @@ impl EncoreCore {
                 store.set_recs_state(&kept_key(year), Some(&json))?;
                 store.set_recs_state(&kept_from_key(year), Some("device"))?;
             }
+            if !guest {
+                keep_look(&*lock(&p.store)?, year, &json)?;
+                inner.widgets_soon();
+            }
             Ok(json)
+        })
+        .await
+    }
+
+    /// The monthly recap (plan section 10) of `month` (1 to 12) in `year`: the same
+    /// engine and document, kind `short` (minutes, top song, top artist, top album) with
+    /// `month` set, or `none` under 10 plays. Built here from this device's copy of the
+    /// log, never kept. Async.
+    pub async fn recap_month(
+        &self,
+        year: i32,
+        month: u32,
+        packs: Vec<String>,
+        southern: bool,
+        utc_offset_minutes: i32,
+    ) -> Result<String, EncoreError> {
+        if !(1..=12).contains(&month) {
+            return Err(EncoreError::NotAllowed {
+                reason: "A month is 1 to 12".into(),
+            });
+        }
+        let inner = self.inner.clone();
+        self.spawn(async move {
+            let p = inner.profile()?;
+            let guest = lock(&p.playback)?.log.mode() == ListeningMode::Guest;
+            let (mut input, _) = input_of(
+                &*lock(&p.store)?,
+                &p.id,
+                year,
+                &packs,
+                southern,
+                utc_offset_minutes,
+                guest,
+                now_ms(),
+            )?;
+            input.month = Some(month);
+            let data = encore_recap::build_recap(&input).map_err(EncoreError::internal)?;
+            Ok(data.to_json())
         })
         .await
     }

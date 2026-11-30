@@ -35,7 +35,7 @@ pub use edits::{EventRecord, OutboxRow, PlaylistItemRow, PlaylistRecord, UndoRow
 pub use export::{EXPORT_FORMAT, EXPORT_VERSION, ExportCounts, ExportHeader};
 pub use mirror::{ApplyStats, LOCAL_ITEM_PREFIX};
 pub use playlog::*;
-pub use recap::{ArtistBeforeRow, RecapPlayRow};
+pub use recap::{ArtistBeforeRow, RecapHeadline, RecapPlayRow};
 pub use recs::{FeedbackRow, NotInterestedRow, RecsPlayRow, RecsSongRow};
 pub use registry::{
     DownloadFileRecord, PendingDeleteRecord, PinRecord, Registry, RegistryProfile, SleepTimerRecord,

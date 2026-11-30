@@ -87,6 +87,56 @@ pub struct Model {
     pub(crate) mix_plays: Vec<crate::MixPlay>,
 }
 
+/// One shared session of another profile, against one of this person's own (weight 1).
+const HOUSEHOLD_WEIGHT: f64 = 0.2;
+/// Sessions counted per pair.
+const HOUSEHOLD_CAP: u32 = 10;
+/// The most pairs a household hands out.
+const HOUSEHOLD_PAIRS: usize = 5_000;
+
+/// What other profiles heard together (plan section 7, opt-in): for each pair of songs
+/// enjoyed close together in one session, how many sessions of all the given histories held
+/// it, the most shared first. Song keys only; nothing says whose session it was.
+pub fn co_listens(histories: &[History], p: &Params) -> Vec<(String, String, u32)> {
+    let gap = p.session_gap_minutes * 60_000;
+    let mut count: HashMap<(&str, &str), u32> = HashMap::new();
+    for h in histories {
+        let mut sessions: Vec<Vec<&str>> = Vec::new();
+        let mut last: Option<i64> = None;
+        for play in &h.plays {
+            if play.started_utc_ms < h.epoch_start_utc_ms {
+                continue;
+            }
+            if last.is_none_or(|l| play.started_utc_ms - l > gap) {
+                sessions.push(Vec::new());
+            }
+            last = Some(play.started_utc_ms);
+            let enjoyed = play.outcome.is_some_and(Outcome::enjoyed) || play.strong_intent;
+            if enjoyed && let Some(s) = sessions.last_mut() {
+                s.push(&play.song_key);
+            }
+        }
+        for songs in &sessions {
+            let mut seen: HashSet<(&str, &str)> = HashSet::new();
+            for (x, &a) in songs.iter().enumerate() {
+                for &b in songs.iter().skip(x + 1).take(5) {
+                    let pair = if a < b { (a, b) } else { (b, a) };
+                    if a != b && seen.insert(pair) {
+                        *count.entry(pair).or_default() += 1;
+                    }
+                }
+            }
+        }
+    }
+    let mut out: Vec<(String, String, u32)> = count
+        .into_iter()
+        .map(|((a, b), n)| (a.to_owned(), b.to_owned(), n))
+        .collect();
+    out.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| (&a.0, &a.1).cmp(&(&b.0, &b.1))));
+    out.truncate(HOUSEHOLD_PAIRS);
+    out
+}
+
 fn add_pair(pairs: &mut HashMap<(usize, usize), f64>, a: usize, b: usize, w: f64) {
     if a != b {
         *pairs.entry((a.min(b), a.max(b))).or_default() += w;
@@ -222,6 +272,15 @@ impl Model {
                 for (d, b) in songs.iter().enumerate().skip(x + 1).take(5) {
                     add_pair(&mut pairs, *a, *b, w / (d - x) as f64);
                 }
+            }
+        }
+        // Household learning: what others heard together counts too, at a fraction of
+        // this person's own sessions and capped, so it helps a thin history without
+        // outweighing it.
+        for (a, b, sessions) in &history.household {
+            if let (Some(a), Some(b)) = (catalog.find(a), catalog.find(b)) {
+                let w = HOUSEHOLD_WEIGHT * f64::from((*sessions).min(HOUSEHOLD_CAP));
+                add_pair(&mut pairs, a, b, w);
             }
         }
         let mut colisten: Vec<Vec<(usize, f64)>> = vec![Vec::new(); n];
