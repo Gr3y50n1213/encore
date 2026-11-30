@@ -1,0 +1,129 @@
+package uk.gcartee.encore.app
+
+import android.app.UiAutomation
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.printToString
+import androidx.test.espresso.Espresso
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import uk.gcartee.encore.app.core.CoreHost
+import uk.gcartee.encore.core.AlbumSort
+
+/**
+ * Library's newer pages as a person reaches them: Liked Songs, the Genres shelf, Shuffle
+ * held for Smart shuffle, and a playlist's reorder screen. Runs after the sign-in test,
+ * against the Jellyfin replay (tools/ci/replay_jellyfin.py).
+ */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+class LibraryFeaturesTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<MainActivity>()
+
+    private val replayUrl: String? = InstrumentationRegistry.getArguments().getString("replayUrl")
+    private val automation: UiAutomation get() = InstrumentationRegistry.getInstrumentation().uiAutomation
+
+    @Test
+    fun likedSongsGenresSmartShuffleAndReorder() {
+        assumeTrue("needs the Jellyfin replay (replayUrl)", replayUrl != null)
+        val host = CoreHost.get(rule.activity)
+        rule.waitUntil(TIMEOUT) { host.profileOpen.value }
+        val album = host.core.albums(AlbumSort.TITLE, 0u, 200u).first { it.songCount >= 2u }
+        val song = host.core.album(album.id).songs.first()
+        host.core.like(listOf(song.id))
+        try {
+            rule.waitUntilAtLeastOneExists(hasText("Library"), TIMEOUT)
+            rule.onNodeWithText("Library").performClick()
+
+            // Liked Songs: first among the playlists, with the song just liked.
+            tap("Playlists")
+            rule.waitUntilAtLeastOneExists(hasText("Liked Songs"), TIMEOUT)
+            tap("Liked Songs")
+            rule.waitUntilAtLeastOneExists(hasText(song.title), TIMEOUT)
+            shot("30-liked-songs")
+
+            // Shuffle held: the choice of Smart shuffle.
+            rule.onNodeWithText("Shuffle").performTouchInput { longClick() }
+            rule.waitUntilAtLeastOneExists(hasText("Smart shuffle"), TIMEOUT)
+            shot("31-shuffle-choice")
+            Espresso.pressBack()
+            rule.waitUntilDoesNotExist(hasText("Smart shuffle"), TIMEOUT)
+            Espresso.pressBack()
+
+            // Genres.
+            rule.waitUntilAtLeastOneExists(hasText("Genres"), TIMEOUT)
+            tap("Genres")
+            val genre = host.core.genres().firstOrNull()
+            if (genre != null) {
+                rule.waitUntilAtLeastOneExists(hasText(genre.name), TIMEOUT)
+                rule.onAllNodesWithText(genre.name).onFirst().performClick()
+                rule.waitUntilAtLeastOneExists(hasText("Shuffle"), TIMEOUT)
+                shot("32-genre")
+                Espresso.pressBack()
+            }
+
+            // A playlist's reorder screen, opened from More.
+            val playlist = host.core.playlists(0u, 50u).firstOrNull { it.songCount > 1u }
+            if (playlist != null) {
+                rule.waitUntilAtLeastOneExists(hasText("Playlists"), TIMEOUT)
+                tap("Playlists")
+                rule.waitUntilAtLeastOneExists(hasText(playlist.name), TIMEOUT)
+                rule.onAllNodesWithText(playlist.name).onFirst().performClick()
+                rule.waitUntilAtLeastOneExists(hasContentDescription("More"), TIMEOUT)
+                rule.onNodeWithContentDescription("More").performClick()
+                rule.waitUntilAtLeastOneExists(hasText("Reorder songs"), TIMEOUT)
+                rule.onNodeWithText("Reorder songs").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+                rule.waitUntilAtLeastOneExists(hasText("Done"), TIMEOUT)
+                shot("33-reorder")
+                rule.onNodeWithText("Done").performClick()
+                rule.waitUntilAtLeastOneExists(hasText("Shuffle"), TIMEOUT)
+            }
+        } finally {
+            host.core.unlike(listOf(song.id))
+        }
+    }
+
+    /** Click the first [text] that can be brought on screen (the shelves scroll sideways). */
+    private fun tap(text: String) {
+        val all = rule.onAllNodesWithText(text)
+        val count = all.fetchSemanticsNodes().size
+        val node = (0 until count).map { all[it] }
+            .firstOrNull { n -> runCatching { n.performScrollTo() }; runCatching { n.assertIsDisplayed() }.isSuccess }
+            ?: throw AssertionError("\"$text\" isn't on screen.\n" + rule.onRoot().printToString(maxDepth = 30))
+        node.performClick()
+    }
+
+    /** A screenshot for the review; android/ci/device-check.sh pulls them. */
+    private fun shot(name: String) {
+        rule.mainClock.advanceTimeBy(SETTLE_MS)
+        rule.waitForIdle()
+        Thread.sleep(SHOT_MS)
+        val pfd = automation.executeShellCommand("screencap -p /data/local/tmp/encore-shot-$name.png")
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).use { it.readBytes() }
+    }
+
+    private companion object {
+        const val TIMEOUT = 20_000L
+        const val SHOT_MS = 400L
+        const val SETTLE_MS = 600L
+    }
+}
