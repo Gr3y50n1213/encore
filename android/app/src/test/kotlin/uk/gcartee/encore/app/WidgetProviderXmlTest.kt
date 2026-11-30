@@ -26,7 +26,7 @@ class WidgetProviderXmlTest {
 
     @Test
     fun mixesAndRecentlyPlayedAreNeverOnTheLockScreen() {
-        for (name in listOf("mixes_widget_info.xml", "recent_widget_info.xml")) {
+        for (name in listOf("mixes_widget_info.xml", "recent_widget_info.xml", "recap_widget_info.xml")) {
             val c = category(name)
             assertTrue("$name declares not_keyguard", "not_keyguard" in c)
             assertTrue("$name is a home screen widget", "home_screen" in c)
@@ -46,6 +46,7 @@ class WidgetProviderXmlTest {
         for ((receiver, info) in listOf(
             ".widgets.MixesWidgetReceiver" to "@xml/mixes_widget_info",
             ".widgets.RecentWidgetReceiver" to "@xml/recent_widget_info",
+            ".widgets.RecapWidgetReceiver" to "@xml/recap_widget_info",
         )) {
             val block = manifest.substringAfter("android:name=\"$receiver\"").substringBefore("</receiver>")
             assertTrue("$receiver is exported", block.contains("android:exported=\"true\""))

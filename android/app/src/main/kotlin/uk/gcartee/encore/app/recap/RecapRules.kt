@@ -13,6 +13,16 @@ import uk.gcartee.encore.tokens.EncoreTokens.Recap.Timeline
  * The story's rules (board 39, items 4 and 6; plan section 25, "Story rules"), as plain
  * Kotlin so they are tested on the JVM. The numbers come from design/tokens.json `recap`.
  */
+/** The two pictures a card exports as (board 39, item 8: 9:16 and 1:1). */
+enum class ShareShape(val label: String, val widthPx: Int, val heightPx: Int) {
+    TALL("Tall, 9:16", 1080, 1920),
+    SQUARE("Square, 1:1", 1080, 1080),
+    ;
+
+    /** The 9:16 card inside the picture: all of the tall one, and as tall as the square one. */
+    val cardWidthPx: Int get() = minOf(widthPx, heightPx * 9 / 16)
+}
+
 object RecapRules {
     enum class Tap { BACK, FORWARD }
 

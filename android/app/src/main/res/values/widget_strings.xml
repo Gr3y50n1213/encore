@@ -67,4 +67,16 @@
     <!-- A start from a widget that didn't end up playing: shown for an instant at most. -->
     <string name="playback_start_channel">Starting playback</string>
     <string name="playback_starting">Starting playback</string>
+
+    <!-- The Recap widget (board 34, item 3). -->
+    <string name="recap_widget_label">Recap</string>
+    <string name="recap_widget_description">See your year in music as it builds</string>
+    <string name="widget_recap_so_far">Your %1$d so far</string>
+    <string name="widget_recap_minutes">minutes</string>
+    <string name="widget_recap_minutes_label">%1$s minutes</string>
+    <string name="widget_recap_top_artist">Top artist: %1$s</string>
+    <string name="widget_recap_not_yet">Your recap builds as you listen</string>
+    <string name="widget_recap_off">Recap is off</string>
+    <string name="widget_preview_recap_title">Your year so far</string>
+    <string name="widget_preview_recap_minutes">1,206</string>
 </resources>

@@ -931,6 +931,7 @@ private fun PrivacyPage(host: CoreHost, onBack: () -> Unit, contentPadding: Padd
         })))
         item { HouseholdLearningSetting(host) }
         item { SyncListeningSetting(host, companion) }
+        item { RecapSetting(host) }
         item { OnlineLyricsSetting(host) }
         // Item 3: what this app connects to.
         group("What this app connects to", connections.map { Row0(it.title, it.detail) })
@@ -973,7 +974,11 @@ private fun PrivacyPage(host: CoreHost, onBack: () -> Unit, contentPadding: Padd
                     confirmClear = false
                     scope.launch {
                         runCatching { withContext(Dispatchers.IO) { host.core.clearListeningHistory() } }
-                            .onSuccess { n -> haptics.perform(Haptic.Confirm); actions.toaster.show("Cleared $n plays") }
+                            .onSuccess { n ->
+                                uk.gcartee.encore.app.recap.RecapStore.forget()
+                                haptics.perform(Haptic.Confirm)
+                                actions.toaster.show("Cleared $n plays")
+                            }
                             .onFailure { actions.toaster.show(it.userMessage()) }
                     }
                 }) { Text("Clear history", color = MaterialTheme.colorScheme.error) }

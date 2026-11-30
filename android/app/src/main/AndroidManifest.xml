@@ -178,6 +178,19 @@
                 android:resource="@xml/recent_widget_info" />
         </receiver>
 
+        <!-- Board 34, item 3: the Recap widget, never on the lock screen (not_keyguard). -->
+        <receiver
+            android:name=".widgets.RecapWidgetReceiver"
+            android:exported="true"
+            android:label="@string/recap_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/recap_widget_info" />
+        </receiver>
+
         <!-- Phase 9 (WP6): a widget's Profile setting. Exported for the widget host; it
              checks the widget ID is one of ours before doing anything. -->
         <activity

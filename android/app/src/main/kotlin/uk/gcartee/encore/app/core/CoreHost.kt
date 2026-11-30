@@ -188,6 +188,20 @@ class CoreHost private constructor(val context: Context) {
         tokens.read(key.key)?.let { SourceToken(key.sourceId, it) }
     }
 
+    /** Board 21: the server just signed in to, whose libraries setup asks about before the first sync. */
+    val chooseLibraries = kotlinx.coroutines.flow.MutableStateFlow<Long?>(null)
+
+    /**
+     * A sign-in from the Connect screen: a server's libraries are asked about first (the
+     * sync follows the answer); the device's own music syncs at once.
+     */
+    fun signedInFromSetup(signed: SignedIn) {
+        val server = signed.token.isNotEmpty()
+        chooseLibraries.value = signed.sourceId.takeIf { server }
+        signedIn(signed)
+        if (!server) sync.syncNow()
+    }
+
     /** After sign-in: the token goes to the Keystore; the core already opened the profile. */
     fun signedIn(signed: SignedIn) {
         tokens.save(signed.credentialKey, signed.token)

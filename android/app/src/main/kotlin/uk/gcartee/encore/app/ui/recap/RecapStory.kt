@@ -38,6 +38,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -48,6 +50,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -119,10 +123,16 @@ import uk.gcartee.encore.app.recap.Recap
 import uk.gcartee.encore.app.recap.RecapColour
 import uk.gcartee.encore.app.recap.RecapFormat
 import uk.gcartee.encore.app.recap.RecapKind
-import uk.gcartee.encore.app.recap.RecapProgress
 import uk.gcartee.encore.app.recap.RecapRules
+import uk.gcartee.encore.app.recap.RecapSeen
+import uk.gcartee.encore.app.recap.RecapSnippets
+import uk.gcartee.encore.app.recap.RecapSound
 import uk.gcartee.encore.app.recap.RecapStore
 import uk.gcartee.encore.app.recap.RecapText
+import uk.gcartee.encore.app.recap.ShareShape
+import uk.gcartee.encore.app.recap.SnippetRules
+import uk.gcartee.encore.app.recap.SnippetState
+import uk.gcartee.encore.app.recap.StoryPlace
 import uk.gcartee.encore.app.ui.components.Haptic
 import uk.gcartee.encore.app.ui.components.Icons
 import uk.gcartee.encore.app.ui.components.LocalToaster
@@ -145,7 +155,13 @@ val LocalOpenRecap = staticCompositionLocalOf<(Int) -> Unit> { {} }
 @Composable
 fun RecapStory(host: CoreHost, year: Int, onClose: () -> Unit) {
     var result by remember(year) { mutableStateOf<Result<Recap>?>(null) }
-    LaunchedEffect(year) { result = RecapStore.load(host, year) }
+    // Where this profile stopped, on any device: read before the story is drawn.
+    var place by remember(year) { mutableStateOf<StoryPlace?>(null) }
+    LaunchedEffect(year) {
+        val loaded = RecapStore.load(host, year)
+        place = RecapStore.progress(host, year)
+        result = loaded
+    }
     BackHandler(onBack = onClose)
     val r = result
     val recap = r?.getOrNull()
@@ -156,10 +172,10 @@ fun RecapStory(host: CoreHost, year: Int, onClose: () -> Unit) {
         recap == null -> Plain("Your $year couldn't be made", r.exceptionOrNull()?.userMessage() ?: "Try again later.", onClose)
         recap.kind == RecapKind.NONE || recap.story.isEmpty() -> Plain(
             "Your $year builds as you listen",
-            if (recap.noneReason == "off") "Recap is off in Settings, so nothing is counted." else "Play a few more songs and your recap appears here.",
+            if (recap.noneReason == "off") "Recap is off. Turn it on in Settings, Privacy and data." else "Play a few more songs and your recap appears here.",
             onClose,
         )
-        else -> Story(host, recap, onClose)
+        else -> Story(host, recap, place, onClose)
     }
 }
 
@@ -218,11 +234,10 @@ private class StoryController(val count: Int, start: Int) {
 }
 
 /** A card being made into a picture for sharing. */
-private data class Capture(val index: Int, val hideNames: Boolean)
+private data class Capture(val index: Int, val hideNames: Boolean, val shape: ShareShape)
 
-/** The export's size: a 9:16 still (board 39, item 8). */
-private const val EXPORT_W_PX = 1080
-private const val EXPORT_H_PX = 1920
+/** The Sound button and the note under it. */
+private class SoundControl(val on: Boolean, val note: String?, val toggle: () -> Unit)
 
 /** Held this long, the controls hide (board 39, item 6: hold pauses and hides the controls). */
 private const val HOLD_HIDES_MS = 250L
@@ -232,7 +247,7 @@ private const val CLOSE_PULL_DP = 96
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Story(host: CoreHost, recap: Recap, onClose: () -> Unit) {
+private fun Story(host: CoreHost, recap: Recap, place: StoryPlace?, onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val toaster = LocalToaster.current
@@ -242,8 +257,13 @@ private fun Story(host: CoreHost, recap: Recap, onClose: () -> Unit) {
     val grounds = remember(recap) { beats.map(theme::ground) }
     val profile = remember { runCatching { host.core.currentProfile() }.getOrNull().orEmpty() }
     val profileName = remember { runCatching { host.core.profiles().firstOrNull { it.active }?.displayName }.getOrNull().orEmpty() }
-    val progressStore = remember(profile) { RecapProgress(context, profile) }
-    val controller = remember(recap) { StoryController(beats.size, progressStore.resumeIndex(recap.year, beats.size)) }
+    val seenStore = remember(profile) { RecapSeen(context, profile) }
+    val controller = remember(recap) {
+        val start = place?.let {
+            RecapRules.resumeIndex(it.card, it.updatedUtcMs, System.currentTimeMillis(), it.finished && it.card >= beats.size - 1, beats.size)
+        } ?: 0
+        StoryController(beats.size, start)
+    }
     val resumedAt = remember(recap) { controller.index }
     val talkBack = rememberTalkBack()
     val still = reduceMotion() || talkBack
@@ -262,11 +282,10 @@ private fun Story(host: CoreHost, recap: Recap, onClose: () -> Unit) {
     val introFirst = beats.firstOrNull()?.data is BeatData.Intro
 
     // Board 41: the plays seen, for the final run's "more plays since you last looked".
-    LaunchedEffect(recap) { progressStore.setSeenPlays(recap.year, recap.totals.plays) }
-    // Resume where it was left (30 days); the last card marks the story finished.
+    LaunchedEffect(recap) { seenStore.setPlays(recap.year, recap.totals.plays) }
+    // Every card is kept, so another device resumes here (30 days); the last one finishes it.
     LaunchedEffect(controller.index) {
-        progressStore.save(recap.year, controller.index)
-        if (controller.index == beats.lastIndex) progressStore.markFinished(recap.year)
+        RecapStore.saveProgress(host, recap.year, controller.index, controller.index == beats.lastIndex)
     }
 
     // Auto-advance by each beat's seconds; off with TalkBack (board 39, item 11), while held,
@@ -290,10 +309,31 @@ private fun Story(host: CoreHost, recap: Recap, onClose: () -> Unit) {
         reveal = true
     }
 
-    fun close() {
-        progressStore.save(recap.year, controller.index)
-        onClose()
-    }
+    // Board 39, item 5: a song card plays 12 s of its song; a hold pauses the sound too.
+    val snippets = remember { RecapSnippets(host) }
+    DisposableEffect(snippets) { onDispose { snippets.close() } }
+    var soundOn by remember { mutableStateOf(RecapSound.on(context)) }
+    val sound by snippets.state.collectAsState()
+    val ask = remember(controller.index, beats) { SnippetRules.ask(beats[controller.index].data) }
+    val hush = detail || shareSheet || capture != null || !resumed || controller.held || controller.userPaused
+    LaunchedEffect(hush) { snippets.setPaused(hush) }
+    // With a screen reader the cards are read out, so nothing plays over it.
+    LaunchedEffect(ask, soundOn, talkBack) { snippets.show(ask.takeIf { soundOn && !talkBack }) }
+    val soundControl = SoundControl(
+        on = soundOn,
+        note = when {
+            !soundOn || ask == null -> null
+            sound == SnippetState.OFFLINE -> "Sound off, you are offline"
+            sound == SnippetState.GONE -> "This song isn't in your library now"
+            else -> null
+        },
+        toggle = {
+            soundOn = !soundOn
+            RecapSound.set(context, soundOn)
+        },
+    )
+
+    fun close() = onClose()
     val closeNow by rememberUpdatedState(::close)
 
     fun env(i: Int, export: Boolean = false, hide: Boolean = false) = CardEnv(
@@ -374,7 +414,7 @@ private fun Story(host: CoreHost, recap: Recap, onClose: () -> Unit) {
 
         // The share picture is drawn first, under everything, and recorded.
         capture?.let { cap ->
-            CaptureCard(env(cap.index, export = true, hide = cap.hideNames), recap) { bitmap ->
+            CaptureCard(env(cap.index, export = true, hide = cap.hideNames), recap, cap.shape) { bitmap ->
                 capture = null
                 if (bitmap == null) {
                     toaster.show("Couldn't make the picture")
@@ -401,6 +441,7 @@ private fun Story(host: CoreHost, recap: Recap, onClose: () -> Unit) {
                 ambient = { ambient.value },
                 closer = closer,
                 resumedAt = resumedAt,
+                sound = soundControl,
                 onClose = { closeNow() },
                 modifier = Modifier.fillMaxSize(),
             )
@@ -431,6 +472,7 @@ private fun Story(host: CoreHost, recap: Recap, onClose: () -> Unit) {
                     ambient = { ambient.value },
                     closer = closer,
                     resumedAt = resumedAt,
+                    sound = soundControl,
                     onClose = { closeNow() },
                     modifier = Modifier.size(cardW.dp, cardH.dp).clip(RoundedCornerShape((CARD_RADIUS_DP * cardW / DESIGN_WIDTH).dp)),
                 )
@@ -446,9 +488,9 @@ private fun Story(host: CoreHost, recap: Recap, onClose: () -> Unit) {
         ShareSheet(
             hide = hideNames,
             onHide = { hideNames = it },
-            onShare = {
+            onShare = { shape ->
                 shareSheet = false
-                capture = Capture(controller.index, hideNames)
+                capture = Capture(controller.index, hideNames, shape)
             },
             onDismiss = { shareSheet = false },
         )
@@ -481,6 +523,7 @@ private fun CardFrame(
     ambient: () -> Float,
     closer: CloserActions,
     resumedAt: Int,
+    sound: SoundControl,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -616,6 +659,7 @@ private fun CardFrame(
                 talkBack = talkBack,
                 resumedAt = resumedAt,
                 onClose = onClose,
+                sound = sound,
             )
         }
     }
@@ -635,6 +679,7 @@ private fun Chrome(
     resumedAt: Int,
     onClose: () -> Unit,
     export: Boolean = false,
+    sound: SoundControl? = null,
 ) {
     val alpha by animateFloatAsState(if (controller.hidden) 0f else 1f, tween(200), label = "chrome")
     val fg = ground.fg
@@ -670,10 +715,14 @@ private fun Chrome(
                     ChromeButton(fg, "Previous card", onClick = { controller.prev() }) { Icon(Icons.previous(), null, tint = fg, modifier = Modifier.size(14.dp)) }
                     ChromeButton(fg, "Next card", onClick = { controller.next() }) { Icon(Icons.next(), null, tint = fg, modifier = Modifier.size(14.dp)) }
                 }
-                // Song snippets (board 39, item 5) come later, so there is no Sound button yet.
+                if (sound != null) {
+                    val label = if (sound.on) "Sound on" else "Sound off"
+                    ChromeButton(fg, label, onClick = sound.toggle) { Text(label, style = type.label, color = fg) }
+                }
                 ChromeButton(fg, "Close your ${recap.year}", onClick = onClose) { Icon(Icons.close(), null, tint = fg, modifier = Modifier.size(14.dp)) }
             }
         }
+        sound?.note?.let { Text(it, style = type.label, color = fg, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().padding(end = 6.dp)) }
     }
 }
 
@@ -742,15 +791,17 @@ private fun DetailsPanel(recap: Recap, beat: uk.gcartee.encore.app.recap.Beat, o
 }
 
 /**
- * Draws [env]'s card at 1080 by 1920 pixels under the story, records it into a layer and
- * hands the picture over once it has been drawn (board 39, item 8: made on the device).
+ * Draws [env]'s card at [shape]'s size under the story, records it into a layer and hands
+ * the picture over once it has been drawn (board 39, item 8: made on the device). The square
+ * picture is the whole 9:16 card, as tall as the square, on the card's own background.
  */
 @Composable
-private fun CaptureCard(env: CardEnv, recap: Recap, onDone: (Bitmap?) -> Unit) {
+private fun CaptureCard(env: CardEnv, recap: Recap, shape: ShareShape, onDone: (Bitmap?) -> Unit) {
     val layer = rememberGraphicsLayer()
     val density = LocalDensity.current
-    val w: Dp = with(density) { EXPORT_W_PX.toDp() }
-    val h: Dp = with(density) { EXPORT_H_PX.toDp() }
+    val w: Dp = with(density) { shape.widthPx.toDp() }
+    val h: Dp = with(density) { shape.heightPx.toDp() }
+    val cardW: Dp = with(density) { shape.cardWidthPx.toDp() }
     val done by rememberUpdatedState(onDone)
     Box(
         Modifier
@@ -763,10 +814,12 @@ private fun CaptureCard(env: CardEnv, recap: Recap, onDone: (Bitmap?) -> Unit) {
             },
     ) {
         Canvas(Modifier.fillMaxSize()) { drawGround(env.theme, env.ground, env.beat.shapeSeed, tideLevel(env.beat), 0f) }
-        DesignScale(w.value) {
-            BeatCard(env, PaddingValues(0.dp), closer = null)
-            val still = remember(env.index) { StoryController(env.count, env.index) }
-            Chrome(env.theme, env.ground, recap, still, PaddingValues(0.dp), talkBack = false, resumedAt = 0, onClose = {}, export = true)
+        Box(Modifier.align(Alignment.Center).requiredSize(cardW, h)) {
+            DesignScale(cardW.value) {
+                BeatCard(env, PaddingValues(0.dp), closer = null)
+                val still = remember(env.index) { StoryController(env.count, env.index) }
+                Chrome(env.theme, env.ground, recap, still, PaddingValues(0.dp), talkBack = false, resumedAt = 0, onClose = {}, export = true)
+            }
         }
     }
     LaunchedEffect(env.index, env.hideNames) {
@@ -782,8 +835,9 @@ private fun CaptureCard(env: CardEnv, recap: Recap, onDone: (Bitmap?) -> Unit) {
 /** Share: hide names first if wanted, then the system share sheet (board 39, item 8). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ShareSheet(hide: Boolean, onHide: (Boolean) -> Unit, onShare: () -> Unit, onDismiss: () -> Unit) {
+private fun ShareSheet(hide: Boolean, onHide: (Boolean) -> Unit, onShare: (ShareShape) -> Unit, onDismiss: () -> Unit) {
     val type = LocalEncoreType.current
+    var shape by rememberSaveable { mutableStateOf(ShareShape.TALL) }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 8.dp)) {
             Text("Share this card", style = type.sheetTitle, modifier = Modifier.semantics { heading() })
@@ -800,8 +854,21 @@ private fun ShareSheet(hide: Boolean, onHide: (Boolean) -> Unit, onShare: () -> 
                 }
                 Switch(checked = hide, onCheckedChange = null)
             }
+            Spacer(Modifier.height(8.dp))
+            Column(Modifier.selectableGroup()) {
+                ShareShape.entries.forEach { s ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected = shape == s, role = Role.RadioButton) { shape = s },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = shape == s, onClick = null)
+                        Spacer(Modifier.width(12.dp))
+                        Text(s.label, style = type.listRowTitle)
+                    }
+                }
+            }
             Spacer(Modifier.height(16.dp))
-            Button(onClick = onShare, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Share") }
+            Button(onClick = { onShare(shape) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Share") }
             Spacer(Modifier.height(16.dp))
         }
     }
