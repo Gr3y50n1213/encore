@@ -222,19 +222,24 @@ internal class EqualizerDsp(val sampleRate: Int, val channels: Int) {
     private var crossfadeLeft = 0
     private val limiter = PeakLimiter(sampleRate)
     private val frame = DoubleArray(channels)
+    /** A new stretch of audio: its first settings apply whole, with nothing older to move from. */
+    private var fresh = false
 
     /** Nothing to do: off (or flat), no change still crossfading, the limiter at rest. */
     val isBypassed: Boolean get() = current == null && previous == null && limiter.idle
 
     /** The settings to sound like from now on; a change crossfades over 30 ms. */
     fun setTarget(settings: EqSettings) {
+        val snap = fresh
+        fresh = false
         if (settings == target && (current != null || settings.isFlat)) return
         target = settings
         val next = if (settings.isFlat) null else EqChain(EqCurve(settings, sampleRate), channels).also { it.takeStateFrom(current) }
         if (next == null && current == null) return
-        previous = current
+        // The next song's own loudness gain starts with its first sample.
+        previous = if (snap) null else current
         current = next
-        crossfadeLeft = crossfadeFrames
+        crossfadeLeft = if (snap) 0 else crossfadeFrames
     }
 
     /** [frames] interleaved frames in [buf], in place, on the audio thread. */
@@ -266,8 +271,10 @@ internal class EqualizerDsp(val sampleRate: Int, val channels: Int) {
     /** A seek or a new stream: the filters forget the old sound (the limiter too). */
     fun clear() {
         current?.clear()
-        previous?.clear()
+        previous = null
+        crossfadeLeft = 0
         limiter.clear()
+        fresh = true
     }
 
     companion object {

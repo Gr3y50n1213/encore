@@ -92,6 +92,7 @@ class PlaybackService : MediaLibraryService() {
         val dataSource = dataSourceFactory()
         // ADR android-0011: the equalizer and crossfade settings, before the first player.
         AudioEffects.load(this)
+        PlaybackPrefs.load(this)
         val effects = EncoreAudioProcessor()
         val exo = ExoPlayer.Builder(this, renderers(effects))
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource, extractors()).setLoadErrorHandlingPolicy(PatientRetries()))
@@ -103,10 +104,12 @@ class PlaybackService : MediaLibraryService() {
                     .build(),
                 /* handleAudioFocus = */ true,
             )
-            .setHandleAudioBecomingNoisy(true)
+            .setHandleAudioBecomingNoisy(PlaybackPrefs.choice.value.pauseOnUnplug)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         this.exo = exo
+        // Board 17: "Pause when headphones unplug", changed at once.
+        scope.launch { PlaybackPrefs.choice.collect { exo.setHandleAudioBecomingNoisy(it.pauseOnUnplug) } }
         // Debug builds (and CI's emulators) log every player event: no addresses, no titles.
         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             exo.addAnalyticsListener(EventLogger("EncorePlayer"))
@@ -133,6 +136,9 @@ class PlaybackService : MediaLibraryService() {
             // measured on the Desktop Head Unit, 26 November 2026.)
             .setPeriodicPositionUpdateEnabled(false)
             .build()
+
+        // The Like button on the notification, the lock screen and in the car (ADR android-0012).
+        session?.let { followLike(host, scope, core.state, it) }
 
         // The playing song's cover is this app's own address (ArtworkProvider): the car,
         // Bluetooth and the system's media controls read it themselves, so each is allowed

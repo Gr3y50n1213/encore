@@ -27,6 +27,12 @@ import uk.gcartee.encore.app.playback.PlaybackHub
 import uk.gcartee.encore.app.playback.PlaybackService
 import uk.gcartee.encore.app.playback.SleepTimerNotifier
 import uk.gcartee.encore.app.playback.audio.AudioEffects
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import androidx.media3.session.SessionCommand
+import uk.gcartee.encore.app.playback.LikeButton
+import uk.gcartee.encore.app.playback.PlaybackPrefs
+import uk.gcartee.encore.app.playback.audio.SongGains
 import uk.gcartee.encore.app.playback.audio.CrossfadeChoice
 import uk.gcartee.encore.core.AlbumSort
 import uk.gcartee.encore.core.SleepTimerMode
@@ -311,6 +317,68 @@ class PlaybackFlowTest {
         } finally {
             rule.runOnUiThread { AudioEffects.setCrossfade(context, was) }
             host.core.setStreamQuality(network, quality)
+            onMain { controller.release() }
+        }
+    }
+
+    /**
+     * ADR android-0012: the session's heart likes the playing song and then offers to take it
+     * back. With loudness normalisation on, the loaded song's gain is known to the audio step.
+     * And with "Resume after interruptions" off, another app's short sound leaves the music
+     * paused; with it on, it carries on.
+     */
+    @Test
+    fun theHeartLikesTheSongAndAnInterruptionPausesAsChosen() {
+        assumeTrue("needs the Jellyfin replay (replayUrl)", replayUrl != null)
+        val host = CoreHost.get(rule.activity)
+        step("the profile from the sign-in test is open", TIMEOUT) { host.profileOpen.value }
+        val context = rule.activity
+        val was = PlaybackPrefs.choice.value
+        val song = albumSongs(host).first()
+        val liked = host.core.areLiked(listOf(song.id)).first()
+        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        val controller = onMain { MediaController.Builder(context, token).buildAsync() }.get(TIMEOUT, TimeUnit.MILLISECONDS)
+        val audio = context.getSystemService(AudioManager::class.java)
+        val other = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setOnAudioFocusChangeListener { }.build()
+        try {
+            if (liked) host.core.unlike(listOf(song.id))
+            host.likesTouched()
+            rule.runOnUiThread { PlaybackPrefs.set(context, was.copy(normalise = true, resumeAfterInterruption = false)) }
+            host.core.play(listOf(song.id), 0u, StartedFrom.ALBUM, null)
+            rule.runOnUiThread { PlaybackHub.playCurrent(rule.activity) }
+            step("the song plays", TIMEOUT) { host.core.queue().current?.song?.id == song.id && playing() }
+            val mediaId = onMain { controller.currentMediaItem?.mediaId }!!
+            assertTrue("the song's gain is ready", SongGains.knownDb(mediaId) != null)
+
+            fun offers(command: SessionCommand) = onMain { controller.mediaButtonPreferences.any { it.sessionCommand == command } }
+            step("the session offers Like", TIMEOUT) { offers(LikeButton.LIKE) }
+            onMain { controller.sendCustomCommand(LikeButton.LIKE, android.os.Bundle.EMPTY) }
+            step("the song is liked", TIMEOUT) { host.core.areLiked(listOf(song.id)).first() }
+            step("the heart offers to take it back", TIMEOUT) { offers(LikeButton.UNLIKE) }
+            onMain { controller.sendCustomCommand(LikeButton.UNLIKE, android.os.Bundle.EMPTY) }
+            step("the like is gone", TIMEOUT) { !host.core.areLiked(listOf(song.id)).first() }
+            step("the heart offers Like again", TIMEOUT) { offers(LikeButton.LIKE) }
+
+            // Not resuming: paused, and still paused once the other sound is over.
+            assertEquals(AudioManager.AUDIOFOCUS_REQUEST_GRANTED, audio.requestAudioFocus(other))
+            step("paused for good", TIMEOUT) { onMain { !controller.playWhenReady } }
+            audio.abandonAudioFocusRequest(other)
+            Thread.sleep(SETTLE_MS)
+            assertTrue("stays paused", onMain { !controller.playWhenReady })
+
+            // Resuming: it waits, then carries on.
+            rule.runOnUiThread { PlaybackPrefs.set(context, was.copy(resumeAfterInterruption = true)) }
+            onMain { controller.play() }
+            step("playing again", TIMEOUT) { playing() }
+            assertEquals(AudioManager.AUDIOFOCUS_REQUEST_GRANTED, audio.requestAudioFocus(other))
+            step("quiet during the other sound", TIMEOUT) { !playing() }
+            audio.abandonAudioFocusRequest(other)
+            step("carries on after it", TIMEOUT) { playing() }
+        } finally {
+            audio.abandonAudioFocusRequest(other)
+            rule.runOnUiThread { PlaybackPrefs.set(context, was) }
+            runCatching { if (liked) host.core.like(listOf(song.id)) else host.core.unlike(listOf(song.id)) }
+            host.likesTouched()
             onMain { controller.release() }
         }
     }

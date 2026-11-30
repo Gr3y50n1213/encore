@@ -93,6 +93,13 @@ class CoreHost private constructor(val context: Context) {
     /** Bumped when another device's likes or playlists arrive (`RemoteChange`). */
     val remoteChanges = MutableStateFlow(0)
 
+    /** Counts likes and unlikes made on this device, so every heart reads again. */
+    val likesChanged = MutableStateFlow(0)
+
+    fun likesTouched() {
+        likesChanged.value++
+    }
+
     fun refreshQueue() {
         _queue.value = runCatching { core.queue() }.getOrNull()
     }
