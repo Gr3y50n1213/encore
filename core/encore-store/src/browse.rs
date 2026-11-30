@@ -24,6 +24,8 @@ pub struct TrackRow {
     pub song_key: String,
     pub track_gain_db: Option<f64>,
     pub album_gain_db: Option<f64>,
+    /// Its source marks it explicit (ADR core-0026).
+    pub explicit: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -101,7 +103,7 @@ pub struct Page {
 const TRACK_COLS: &str =
     "t.id, t.source_id, t.source_item_id, t.title, t.artist_display, t.album_artist_display,
      t.album_id, t.album_title, t.disc_number, t.track_number, t.duration_ms, t.year, t.container,
-     t.bitrate, t.has_lyrics, t.song_key, t.track_gain_db, t.album_gain_db";
+     t.bitrate, t.has_lyrics, t.song_key, t.track_gain_db, t.album_gain_db, t.explicit";
 
 fn track_row(r: &Row<'_>) -> rusqlite::Result<TrackRow> {
     Ok(TrackRow {
@@ -123,14 +125,21 @@ fn track_row(r: &Row<'_>) -> rusqlite::Result<TrackRow> {
         song_key: r.get(15)?,
         track_gain_db: r.get(16)?,
         album_gain_db: r.get(17)?,
+        explicit: r.get(18)?,
     })
 }
 
-const ALBUM_COLS: &str = "a.id, a.source_id, a.source_item_id, a.title, a.artist_display, a.year,
-     (SELECT count(*) FROM tracks t WHERE t.album_id = a.id),
-     (SELECT coalesce(sum(t.duration_ms), 0) FROM tracks t WHERE t.album_id = a.id),
+/// An album's columns; with `clean` (" AND t.explicit = 0" while explicit songs are hidden)
+/// its song count and length count only the songs shown.
+fn album_cols(clean: &str) -> String {
+    format!(
+        "a.id, a.source_id, a.source_item_id, a.title, a.artist_display, a.year,
+     (SELECT count(*) FROM tracks t WHERE t.album_id = a.id{clean}),
+     (SELECT coalesce(sum(t.duration_ms), 0) FROM tracks t WHERE t.album_id = a.id{clean}),
      a.date_added_utc_ms, a.has_artwork,
-     (SELECT s.kind = 'local' FROM sources s WHERE s.id = a.source_id)";
+     (SELECT s.kind = 'local' FROM sources s WHERE s.id = a.source_id)"
+    )
+}
 
 fn album_row(r: &Row<'_>) -> rusqlite::Result<AlbumRow> {
     Ok(AlbumRow {
@@ -162,11 +171,50 @@ fn artist_row(r: &Row<'_>) -> rusqlite::Result<ArtistRow> {
     })
 }
 
-const PLAYLIST_COLS: &str = "p.id, p.source_id, p.source_item_id, p.name,
-     (SELECT count(*) FROM playlist_items i WHERE i.playlist_id = p.id),
+/// A playlist's columns; while explicit songs are hidden, its count and length leave
+/// them out.
+fn playlist_cols(hide: bool) -> String {
+    let (count_clean, clean) = if hide {
+        (
+            " AND NOT EXISTS (SELECT 1 FROM tracks t WHERE t.source_id = p.source_id
+               AND t.source_item_id = i.track_item_id AND t.explicit = 1)",
+            " AND t.explicit = 0",
+        )
+    } else {
+        ("", "")
+    };
+    format!(
+        "p.id, p.source_id, p.source_item_id, p.name,
+     (SELECT count(*) FROM playlist_items i WHERE i.playlist_id = p.id{count_clean}),
      (SELECT coalesce(sum(t.duration_ms), 0) FROM playlist_items i
       JOIN tracks t ON t.source_id = p.source_id AND t.source_item_id = i.track_item_id
-      WHERE i.playlist_id = p.id)";
+      WHERE i.playlist_id = p.id{clean})"
+    )
+}
+
+/// While explicit songs are hidden: an album shows only when it has a song that shows.
+fn album_shown(hide: bool) -> &'static str {
+    if hide {
+        " AND EXISTS (SELECT 1 FROM tracks t WHERE t.album_id = a.id AND t.explicit = 0)"
+    } else {
+        ""
+    }
+}
+
+/// While explicit songs are hidden: an artist shows only when a song that shows credits
+/// them, or they are the album artist of an album that shows.
+fn artist_shown(hide: bool) -> &'static str {
+    if hide {
+        " AND (EXISTS (SELECT 1 FROM track_artists ta JOIN tracks t ON t.id = ta.track_id
+                       WHERE ta.source_item_id = ar.source_item_id AND t.source_id = ar.source_id
+                         AND t.explicit = 0)
+               OR EXISTS (SELECT 1 FROM album_artists aa JOIN tracks t ON t.album_id = aa.album_id
+                          WHERE aa.source_item_id = ar.source_item_id AND t.source_id = ar.source_id
+                            AND t.explicit = 0))"
+    } else {
+        ""
+    }
+}
 
 fn playlist_row(r: &Row<'_>) -> rusqlite::Result<PlaylistRow> {
     Ok(PlaylistRow {
@@ -180,6 +228,38 @@ fn playlist_row(r: &Row<'_>) -> rusqlite::Result<PlaylistRow> {
 }
 
 impl Store {
+    /// A song by ID only if it shows (not hidden as explicit), for lists built from IDs.
+    pub(crate) fn shown_track_row(&self, id: i64) -> Result<Option<TrackRow>> {
+        Ok(self
+            .track_row(id)?
+            .filter(|t| !(t.explicit && self.hides_explicit())))
+    }
+
+    /// An album by ID only if it shows.
+    pub(crate) fn shown_album_row(&self, id: i64) -> Result<Option<AlbumRow>> {
+        Ok(self
+            .conn
+            .prepare_cached(&format!(
+                "SELECT {} FROM albums a WHERE a.id = ?1{}",
+                album_cols(&self.clean("t")),
+                album_shown(self.hides_explicit())
+            ))?
+            .query_row([id], album_row)
+            .optional()?)
+    }
+
+    /// An artist by ID only if they show.
+    pub(crate) fn shown_artist_row(&self, id: i64) -> Result<Option<ArtistRow>> {
+        Ok(self
+            .conn
+            .prepare_cached(&format!(
+                "SELECT {ARTIST_COLS} FROM artists ar WHERE ar.id = ?1{}",
+                artist_shown(self.hides_explicit())
+            ))?
+            .query_row([id], artist_row)
+            .optional()?)
+    }
+
     pub(crate) fn track_row(&self, id: i64) -> Result<Option<TrackRow>> {
         Ok(self
             .conn
@@ -194,7 +274,8 @@ impl Store {
         Ok(self
             .conn
             .prepare_cached(&format!(
-                "SELECT {ALBUM_COLS} FROM albums a WHERE a.id = ?1"
+                "SELECT {} FROM albums a WHERE a.id = ?1",
+                album_cols(&self.clean("t"))
             ))?
             .query_row([id], album_row)
             .optional()?)
@@ -214,7 +295,8 @@ impl Store {
         Ok(self
             .conn
             .prepare_cached(&format!(
-                "SELECT {PLAYLIST_COLS} FROM playlists p WHERE p.id = ?1"
+                "SELECT {} FROM playlists p WHERE p.id = ?1",
+                playlist_cols(self.hides_explicit())
             ))?
             .query_row([id], playlist_row)
             .optional()?)
@@ -261,7 +343,9 @@ impl Store {
             AlbumSort::RecentlyAdded => "a.date_added_utc_ms DESC NULLS LAST, a.id DESC",
         };
         let mut st = self.conn.prepare_cached(&format!(
-            "SELECT {ALBUM_COLS} FROM albums a ORDER BY {order} LIMIT ?1 OFFSET ?2"
+            "SELECT {} FROM albums a WHERE 1{} ORDER BY {order} LIMIT ?1 OFFSET ?2",
+            album_cols(&self.clean("t")),
+            album_shown(self.hides_explicit())
         ))?;
         let rows = st.query_map(params![page.limit, page.offset], album_row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -270,8 +354,9 @@ impl Store {
     /// An album's songs in disc and track order.
     pub fn album_tracks(&self, album_id: i64) -> Result<Vec<TrackRow>> {
         let mut st = self.conn.prepare_cached(&format!(
-            "SELECT {TRACK_COLS} FROM tracks t WHERE t.album_id = ?1
-             ORDER BY coalesce(t.disc_number, 1), t.track_number NULLS LAST, t.sort_title COLLATE NOCASE"
+            "SELECT {TRACK_COLS} FROM tracks t WHERE t.album_id = ?1{}
+             ORDER BY coalesce(t.disc_number, 1), t.track_number NULLS LAST, t.sort_title COLLATE NOCASE",
+            self.clean("t")
         ))?;
         let rows = st.query_map([album_id], track_row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -287,7 +372,8 @@ impl Store {
             TrackSort::RecentlyAdded => "t.date_added_utc_ms DESC NULLS LAST, t.id DESC",
         };
         let mut st = self.conn.prepare_cached(&format!(
-            "SELECT {TRACK_COLS} FROM tracks t ORDER BY {order} LIMIT ?1 OFFSET ?2"
+            "SELECT {TRACK_COLS} FROM tracks t WHERE 1{} ORDER BY {order} LIMIT ?1 OFFSET ?2",
+            self.clean("t")
         ))?;
         let rows = st.query_map(params![page.limit, page.offset], track_row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -295,7 +381,9 @@ impl Store {
 
     pub fn artists(&self, page: Page) -> Result<Vec<ArtistRow>> {
         let mut st = self.conn.prepare_cached(&format!(
-            "SELECT {ARTIST_COLS} FROM artists ar ORDER BY ar.sort_name COLLATE NOCASE, ar.id LIMIT ?1 OFFSET ?2"
+            "SELECT {ARTIST_COLS} FROM artists ar WHERE 1{}
+             ORDER BY ar.sort_name COLLATE NOCASE, ar.id LIMIT ?1 OFFSET ?2",
+            artist_shown(self.hides_explicit())
         ))?;
         let rows = st.query_map(params![page.limit, page.offset], artist_row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -304,11 +392,13 @@ impl Store {
     /// Albums an artist is credited on as album artist, newest first.
     pub fn artist_albums(&self, artist_id: i64) -> Result<Vec<AlbumRow>> {
         let mut st = self.conn.prepare_cached(&format!(
-            "SELECT {ALBUM_COLS} FROM albums a
+            "SELECT {} FROM albums a
              WHERE a.id IN (SELECT aa.album_id FROM album_artists aa JOIN artists ar
                             ON ar.source_item_id = aa.source_item_id WHERE ar.id = ?1)
-               AND a.source_id = (SELECT source_id FROM artists WHERE id = ?1)
-             ORDER BY a.year DESC NULLS LAST, a.sort_title COLLATE NOCASE"
+               AND a.source_id = (SELECT source_id FROM artists WHERE id = ?1){}
+             ORDER BY a.year DESC NULLS LAST, a.sort_title COLLATE NOCASE",
+            album_cols(&self.clean("t")),
+            album_shown(self.hides_explicit())
         ))?;
         let rows = st.query_map([artist_id], album_row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -320,9 +410,10 @@ impl Store {
             "SELECT {TRACK_COLS} FROM tracks t
              WHERE t.id IN (SELECT ta.track_id FROM track_artists ta JOIN artists ar
                             ON ar.source_item_id = ta.source_item_id WHERE ar.id = ?1)
-               AND t.source_id = (SELECT source_id FROM artists WHERE id = ?1)
+               AND t.source_id = (SELECT source_id FROM artists WHERE id = ?1){}
              ORDER BY t.album_title COLLATE NOCASE, t.disc_number, t.track_number, t.id
-             LIMIT ?2 OFFSET ?3"
+             LIMIT ?2 OFFSET ?3",
+            self.clean("t")
         ))?;
         let rows = st.query_map(params![artist_id, page.limit, page.offset], track_row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -330,7 +421,8 @@ impl Store {
 
     pub fn playlists(&self, page: Page) -> Result<Vec<PlaylistRow>> {
         let mut st = self.conn.prepare_cached(&format!(
-            "SELECT {PLAYLIST_COLS} FROM playlists p ORDER BY p.name COLLATE NOCASE, p.id LIMIT ?1 OFFSET ?2"
+            "SELECT {} FROM playlists p ORDER BY p.name COLLATE NOCASE, p.id LIMIT ?1 OFFSET ?2",
+            playlist_cols(self.hides_explicit())
         ))?;
         let rows = st.query_map(params![page.limit, page.offset], playlist_row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -352,6 +444,11 @@ impl Store {
                 Some(id) => self.track_row(id)?,
                 None => None,
             };
+            // Hidden as explicit: the entry isn't listed at all (not even as "left the
+            // library"); the others keep their positions, so edits still find them.
+            if self.hides_explicit() && track.as_ref().is_some_and(|t| t.explicit) {
+                continue;
+            }
             out.push(PlaylistEntryRow {
                 position,
                 track_item_id,
@@ -362,9 +459,12 @@ impl Store {
     }
 
     pub fn genres(&self) -> Result<Vec<GenreRow>> {
-        let mut st = self.conn.prepare_cached(
-            "SELECT name, count(*) FROM track_genres GROUP BY name COLLATE NOCASE ORDER BY name COLLATE NOCASE",
-        )?;
+        let mut st = self.conn.prepare_cached(if self.hides_explicit() {
+            "SELECT g.name, count(*) FROM track_genres g JOIN tracks t ON t.id = g.track_id
+             WHERE t.explicit = 0 GROUP BY g.name COLLATE NOCASE ORDER BY g.name COLLATE NOCASE"
+        } else {
+            "SELECT name, count(*) FROM track_genres GROUP BY name COLLATE NOCASE ORDER BY name COLLATE NOCASE"
+        })?;
         let rows = st.query_map([], |r| {
             Ok(GenreRow {
                 name: r.get(0)?,
@@ -379,9 +479,10 @@ impl Store {
             // EXISTS, not IN: SQLite then walks tracks_by_artist in order and checks
             // each song's genres by primary key, instead of sorting the whole genre.
             "SELECT {TRACK_COLS} FROM tracks t
-             WHERE EXISTS (SELECT 1 FROM track_genres g WHERE g.track_id = t.id AND g.name = ?1 COLLATE NOCASE)
+             WHERE EXISTS (SELECT 1 FROM track_genres g WHERE g.track_id = t.id AND g.name = ?1 COLLATE NOCASE){}
              ORDER BY t.artist_display COLLATE NOCASE, t.album_title COLLATE NOCASE, t.disc_number, t.track_number, t.id
-             LIMIT ?2 OFFSET ?3"
+             LIMIT ?2 OFFSET ?3",
+            self.clean("t")
         ))?;
         let rows = st.query_map(params![genre, page.limit, page.offset], track_row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -423,6 +524,62 @@ mod tests {
         assert_eq!(albums[0].artist, "Ember Cove");
         assert_eq!(albums[0].track_count, 3);
         assert_eq!(albums[0].duration_ms, 201_000 + 202_000 + 203_000);
+    }
+
+    /// ADR core-0026: a song marked explicit leaves every list while the profile hides
+    /// them, counts included; a mark on a full sync that no longer says so goes.
+    #[test]
+    fn songs_marked_explicit_are_left_out_of_every_list() {
+        let (s, src) = store();
+        let mut d = crate::mirror::tests::sample_delta();
+        d.full = true;
+        for t in &mut d.tracks {
+            t.explicit = t.source_item_id == "t3";
+        }
+        s.apply_delta(src, &d).unwrap();
+        let marked = s.track_by_item(src, "t3").unwrap().unwrap();
+        assert!(marked.explicit);
+        assert_eq!(s.explicit_track_ids().unwrap().len(), 1);
+        // Shown while the profile doesn't hide them.
+        assert_eq!(s.tracks(TrackSort::Title, ALL).unwrap().len(), 3);
+        s.set_hide_explicit(true);
+        let album = &s.albums(AlbumSort::Title, ALL).unwrap()[0];
+        assert_eq!(album.track_count, 2);
+        let titles = |rows: Vec<TrackRow>| rows.into_iter().map(|t| t.id).collect::<Vec<_>>();
+        assert!(!titles(s.album_tracks(album.id).unwrap()).contains(&marked.id));
+        assert!(!titles(s.tracks(TrackSort::Title, ALL).unwrap()).contains(&marked.id));
+        assert!(!titles(s.genre_tracks("Ambient", ALL).unwrap()).contains(&marked.id));
+        assert_eq!(s.genres().unwrap()[0].track_count, 2);
+        let pl = &s.playlists(ALL).unwrap()[0];
+        assert!(
+            s.playlist_entries(pl.id)
+                .unwrap()
+                .iter()
+                .all(|e| e.track.as_ref().is_none_or(|t| t.id != marked.id))
+        );
+        let found = s
+            .search(
+                "count the",
+                &crate::SearchLimits {
+                    songs: 5,
+                    albums: 5,
+                    artists: 5,
+                    playlists: 5,
+                    lyrics: 5,
+                },
+                2,
+            )
+            .unwrap();
+        assert!(found.songs.iter().all(|t| t.id != marked.id));
+        s.like(&marked.song_key, 1).unwrap();
+        assert!(s.liked_songs(0, 10).unwrap().is_empty());
+        // A full sync that no longer marks it: shown again.
+        for t in &mut d.tracks {
+            t.explicit = false;
+        }
+        s.apply_delta(src, &d).unwrap();
+        assert!(s.explicit_track_ids().unwrap().is_empty());
+        assert_eq!(s.liked_songs(0, 10).unwrap().len(), 1);
     }
 
     #[test]

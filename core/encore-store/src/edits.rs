@@ -205,12 +205,14 @@ impl Store {
     /// Liked songs, newest like first; a song on several albums appears once.
     pub fn liked_songs(&self, offset: u32, limit: u32) -> Result<Vec<TrackRow>> {
         let ids: Vec<i64> = {
-            let mut st = self.conn.prepare_cached(
-                "SELECT (SELECT min(t.id) FROM tracks t WHERE t.song_key = l.song_key)
+            // Songs hidden as explicit (ADR core-0026) are left out.
+            let clean = self.clean("t");
+            let mut st = self.conn.prepare_cached(&format!(
+                "SELECT (SELECT min(t.id) FROM tracks t WHERE t.song_key = l.song_key{clean})
                  FROM likes l
-                 WHERE EXISTS (SELECT 1 FROM tracks t WHERE t.song_key = l.song_key)
-                 ORDER BY l.liked_utc_ms DESC, l.song_key LIMIT ?1 OFFSET ?2",
-            )?;
+                 WHERE EXISTS (SELECT 1 FROM tracks t WHERE t.song_key = l.song_key{clean})
+                 ORDER BY l.liked_utc_ms DESC, l.song_key LIMIT ?1 OFFSET ?2"
+            ))?;
             let rows = st.query_map(params![limit, offset], |r| r.get(0))?;
             rows.collect::<rusqlite::Result<_>>()?
         };

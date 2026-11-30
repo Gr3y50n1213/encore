@@ -140,6 +140,8 @@ pub(crate) fn to_track(m: &Metadata) -> Option<Track> {
         has_lyrics: true,
         track_gain_db: audio.and_then(|s| s.gain),
         album_gain_db: audio.and_then(|s| s.album_gain),
+        // Plex Media Server's API has no explicit mark for tracks (ADR core-0026).
+        explicit: false,
     })
 }
 

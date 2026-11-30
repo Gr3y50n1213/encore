@@ -36,7 +36,9 @@ pub use mirror::{ApplyStats, LOCAL_ITEM_PREFIX};
 pub use playlog::*;
 pub use recap::{ArtistBeforeRow, RecapPlayRow};
 pub use recs::{FeedbackRow, NotInterestedRow, RecsPlayRow, RecsSongRow};
-pub use registry::{DownloadFileRecord, PinRecord, Registry, RegistryProfile, SleepTimerRecord};
+pub use registry::{
+    DownloadFileRecord, PendingDeleteRecord, PinRecord, Registry, RegistryProfile, SleepTimerRecord,
+};
 pub use search::{LyricHit, SearchLimits, SearchResults, TopResult, fold_for_search};
 pub use sound::{PendingSound, SoundCounts, SoundRow};
 pub use sync::{
@@ -65,6 +67,10 @@ pub type Result<T> = std::result::Result<T, StoreError>;
 #[derive(Debug)]
 pub struct Store {
     conn: Connection,
+    /// The profile hides songs marked explicit (ADR core-0026): every list this store
+    /// gives (browse, search, playlists, liked songs, the smart-picks catalog) leaves
+    /// them out. Single songs by ID (`track`) are still found, for the play log.
+    hide_explicit: std::cell::Cell<bool>,
 }
 
 /// A media server this profile signs in to.
@@ -119,7 +125,46 @@ impl Store {
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         schema::migrate_with(&mut conn, migrations)?;
-        Ok(Store { conn })
+        Ok(Store {
+            conn,
+            hide_explicit: std::cell::Cell::new(false),
+        })
+    }
+
+    /// Hide songs marked explicit from every list (ADR core-0026).
+    pub fn set_hide_explicit(&self, hide: bool) {
+        self.hide_explicit.set(hide);
+    }
+
+    pub fn hides_explicit(&self) -> bool {
+        self.hide_explicit.get()
+    }
+
+    /// `AND <alias>.explicit = 0` while explicit songs are hidden, else nothing.
+    pub(crate) fn clean(&self, alias: &str) -> String {
+        if self.hide_explicit.get() {
+            format!(" AND {alias}.explicit = 0")
+        } else {
+            String::new()
+        }
+    }
+
+    /// The songs marked explicit (whether hidden or not).
+    pub fn explicit_track_ids(&self) -> Result<std::collections::HashSet<i64>> {
+        let mut st = self
+            .conn
+            .prepare_cached("SELECT id FROM tracks WHERE explicit = 1")?;
+        let rows = st.query_map([], |r| r.get::<_, i64>(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// How many songs each source marks explicit, by source ID.
+    pub fn explicit_counts(&self) -> Result<std::collections::HashMap<i64, u32>> {
+        let mut st = self.conn.prepare_cached(
+            "SELECT source_id, count(*) FROM tracks WHERE explicit = 1 GROUP BY source_id",
+        )?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, u32>(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     /// The schema version this database is at.
@@ -190,6 +235,9 @@ impl Store {
             [id],
         )?;
         tx.execute("DELETE FROM sources WHERE id = ?1", [id])?;
+        // Its marks went with it: another source's copy of a song it marked is no longer
+        // explicit unless something else marks it (ADR core-0026).
+        self.refresh_explicit()?;
         tx.commit()?;
         Ok(())
     }

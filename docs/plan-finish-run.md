@@ -16,12 +16,12 @@ Builds and tests run in CI. Work lands on the branch `finish` and is merged into
 
 ## F1. Phone, TV, watch and server
 
-- [ ] Online lyrics through the companion (core and server, then the Android setting).
-- [ ] Explicit-song filter (core, then the Android setting).
+- [ ] Online lyrics through the companion: core and server done (CORE-API 15, ADR core-0027); the Android setting is next.
+- [ ] Explicit-song filter: core done (ADR core-0026; only OpenSubsonic and tagged device files can mark songs); the Android setting is next.
 - [x] Equalizer (Android): passes CI (7fc2405, ADR android-0011); still to be heard on a device.
 - [x] Crossfade (Android): passes CI (7fc2405, ADR android-0011); still to be heard on a device.
-- [ ] Recap leftovers: the server job and archive, the synced card position, song snippets, sound in the mood arc.
-- [ ] Profile delete queued while the companion is away.
+- [ ] Recap leftovers: core and server done (ADR core-0028); the Android card position and snippets are next.
+- [ ] Profile delete queued while the companion is away: core done; the Android screen is next.
 - [ ] Gaps found by the audit (below).
 - [ ] The companion on the owner's PC brought up to date.
 - [x] Dependabot alerts in the TV simulator's tools (b09f01b).

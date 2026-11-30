@@ -223,7 +223,7 @@ impl Store {
             if out.len() >= limit as usize {
                 break;
             }
-            if let Some(track) = self.track_row(rowid / LINES)? {
+            if let Some(track) = self.shown_track_row(rowid / LINES)? {
                 out.push(LyricHit {
                     track,
                     line_index: (rowid % LINES) as u32,
@@ -374,44 +374,53 @@ impl Store {
                     .then(a.1.cmp(&b.1))
             });
         }
-        let take = |kind: i64, n: u32| -> Vec<(u32, i64)> {
+        // Every match of a kind, best first: a song hidden as explicit (ADR core-0026)
+        // is passed over, so the next match takes its place.
+        let take = |kind: i64| -> Vec<(u32, i64)> {
             by_kind
                 .get(&kind)
-                .map(|l| {
-                    l.iter()
-                        .take(n as usize)
-                        .map(|(s, _, id)| (*s, *id))
-                        .collect()
-                })
+                .map(|l| l.iter().map(|(s, _, id)| (*s, *id)).collect())
                 .unwrap_or_default()
         };
         let mut out = SearchResults::default();
         let mut best: Vec<(u32, u8, TopResult)> = Vec::new();
-        for (s, id) in take(KIND_TRACK, limits.songs.max(1)) {
-            if let Some(t) = self.track_row(id)? {
+        for (s, id) in take(KIND_TRACK) {
+            if out.songs.len() >= limits.songs.max(1) as usize {
+                break;
+            }
+            if let Some(t) = self.shown_track_row(id)? {
                 if best.iter().all(|b| b.1 != 2) {
                     best.push((s, 2, TopResult::Song(t.clone())));
                 }
                 out.songs.push(t);
             }
         }
-        for (s, id) in take(KIND_ALBUM, limits.albums.max(1)) {
-            if let Some(a) = self.album_row(id)? {
+        for (s, id) in take(KIND_ALBUM) {
+            if out.albums.len() >= limits.albums.max(1) as usize {
+                break;
+            }
+            if let Some(a) = self.shown_album_row(id)? {
                 if best.iter().all(|b| b.1 != 1) {
                     best.push((s, 1, TopResult::Album(a.clone())));
                 }
                 out.albums.push(a);
             }
         }
-        for (s, id) in take(KIND_ARTIST, limits.artists.max(1)) {
-            if let Some(a) = self.artist_row(id)? {
+        for (s, id) in take(KIND_ARTIST) {
+            if out.artists.len() >= limits.artists.max(1) as usize {
+                break;
+            }
+            if let Some(a) = self.shown_artist_row(id)? {
                 if best.iter().all(|b| b.1 != 0) {
                     best.push((s, 0, TopResult::Artist(a.clone())));
                 }
                 out.artists.push(a);
             }
         }
-        for (s, id) in take(KIND_PLAYLIST, limits.playlists.max(1)) {
+        for (s, id) in take(KIND_PLAYLIST) {
+            if out.playlists.len() >= limits.playlists.max(1) as usize {
+                break;
+            }
             if let Some(p) = self.playlist_row(id)? {
                 if best.iter().all(|b| b.1 != 3) {
                     best.push((s, 3, TopResult::Playlist(p.clone())));

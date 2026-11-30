@@ -144,12 +144,32 @@ fn sounds_of(store: &Store) -> Result<HashMap<String, recs::Sound>, EncoreError>
 }
 
 /// The engine's inputs from the store. `learn`: false gives the model only the
-/// library (Guest and Learn-from-my-listening-off use the plain fallbacks).
+/// library (Guest and Learn-from-my-listening-off use the plain fallbacks). While the
+/// profile hides explicit songs they aren't in the catalog at all, so nothing the engine
+/// makes (mixes, Autoplay, radio, moods, "sounds like") can hold one (ADR core-0026).
 fn inputs(
     store: &Store,
     learn: bool,
 ) -> Result<(recs::Catalog, recs::History, HashMap<String, i64>), EncoreError> {
-    let rows = store.recs_songs()?;
+    inputs_with(store, learn, store.hides_explicit())
+}
+
+/// The whole library as the smart-picks catalog has it, explicit songs included (the
+/// recap reads it, and the companion server gets the same list).
+pub(super) fn library_songs(store: &Store) -> Result<Vec<recs::Song>, EncoreError> {
+    Ok(inputs_with(store, false, false)?.0.songs().to_vec())
+}
+
+/// [`inputs`], keeping or leaving out the songs marked explicit.
+fn inputs_with(
+    store: &Store,
+    learn: bool,
+    drop_explicit: bool,
+) -> Result<(recs::Catalog, recs::History, HashMap<String, i64>), EncoreError> {
+    let mut rows = store.recs_songs()?;
+    if drop_explicit {
+        rows.retain(|r| !r.explicit);
+    }
     let mut ids = HashMap::new();
     // What the analysed songs sound like (Phase 10). Without Learn from my listening the engine
     // still gets it: it is about the songs, not the person.
@@ -176,7 +196,7 @@ fn inputs(
                     None
                 },
                 server_favorite: r.favorite,
-                explicit: false,
+                explicit: r.explicit,
             }
         })
         .collect();
@@ -390,7 +410,8 @@ impl Inner {
             exploration_percent: self.adventurousness_percent(p, model.plays_counted)?,
             // Offline (Phase 8; board 37): picks only from what can play.
             only,
-            hide_explicit: false,
+            // ADR core-0026 (the catalog has none of them then either).
+            hide_explicit: lock(&p.store)?.hides_explicit(),
             seed: now as u64,
         })
     }
@@ -1060,6 +1081,10 @@ impl EncoreCore {
                 .iter()
                 .filter_map(|s| {
                     let t = store.track(*ids.get(&s.song_key)?).ok()?;
+                    // A server's mix may hold a song hidden here (ADR core-0026).
+                    if t.explicit && store.hides_explicit() {
+                        return None;
+                    }
                     Some(MixSong {
                         song: Song::from(t),
                         reason: s
@@ -1293,9 +1318,12 @@ fn home_of(
     };
     let shelves = recs::build_shelves(&model, &catalog, &params());
     let store = lock(&p.store)?;
+    // Never a song hidden as explicit (ADR core-0026): `ids` holds none of them then,
+    // and the check stays for a song the play log names.
     let song = |k: &str| {
         ids.get(k)
             .and_then(|id| store.track(*id).ok())
+            .filter(|t| !(t.explicit && store.hides_explicit()))
             .map(Song::from)
     };
     let pinned = inner.pinned(&store);
@@ -1346,6 +1374,7 @@ fn home_of(
         .most_played(12)?
         .into_iter()
         .filter_map(|id| store.track(id).ok())
+        .filter(|t| !(t.explicit && store.hides_explicit()))
         .map(Song::from)
         .collect();
     Ok(Home {
@@ -1378,7 +1407,10 @@ fn home_of(
 /// the JSON, so an unchanged list isn't sent again).
 fn catalog_payload(store: &Store) -> Result<(serde_json::Value, String), EncoreError> {
     use sha2::{Digest, Sha256};
-    let (catalog, _, _) = inputs(store, true)?;
+    // Every song with its explicit mark: the server leaves marked ones out of the mixes
+    // of a profile that hides them (`hideExplicit` in `/recs/home`) and out of a kid's
+    // recap (ADR core-0026).
+    let (catalog, _, _) = inputs_with(store, true, false)?;
     let songs = serde_json::to_value(catalog.songs()).map_err(EncoreError::internal)?;
     let hash: String = Sha256::digest(songs.to_string().as_bytes())
         .iter()
@@ -1428,17 +1460,19 @@ async fn server_set(inner: &Arc<Inner>, regenerate: bool) -> Option<recs::MixSet
             pb.queue.current().and_then(|c| c.context_id.clone()),
         )
     };
-    let (hidden, titles) = {
+    let (hidden, titles, hide_explicit) = {
         let store = lock(&p.store).ok()?;
         let hidden: Vec<String> = Inner::stored(&store, HIDDEN_KEY).unwrap_or_default();
         let titles: Vec<(i64, String)> = Inner::stored(&store, TITLES_KEY).unwrap_or_default();
         (
             hidden,
             titles.into_iter().map(|(_, t)| t).collect::<Vec<String>>(),
+            store.hides_explicit(),
         )
     };
     let body = serde_json::json!({ "utcOffsetMinutes": offset, "hidden": hidden,
-        "recentTitles": titles, "regenerate": regenerate, "playingMixId": playing });
+        "recentTitles": titles, "regenerate": regenerate, "playingMixId": playing,
+        "hideExplicit": hide_explicit });
     let ask = || {
         let (s, body) = (&s, &body);
         super::sync_loop::signed(inner, s, move |a| async move {

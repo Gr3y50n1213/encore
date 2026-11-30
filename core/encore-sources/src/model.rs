@@ -113,6 +113,17 @@ pub struct Track {
     /// ReplayGain track and album gain in dB, when the server reports them.
     pub track_gain_db: Option<f64>,
     pub album_gain_db: Option<f64>,
+    /// The source marks the song explicit (a parental advisory). Only OpenSubsonic's
+    /// `explicitStatus` and the device's own files' tags (the iTunes advisory) can say
+    /// so; Jellyfin, Emby and Plex have no such mark for songs, so their songs are never
+    /// marked (ADR core-0026). Unknown and "clean" are both false.
+    #[serde(default)]
+    pub explicit: bool,
+}
+
+/// Whether songs from this kind of source can be marked explicit at all (ADR core-0026).
+pub fn marks_explicit(kind: SourceKind) -> bool {
+    matches!(kind, SourceKind::Subsonic | SourceKind::Local)
 }
 
 impl Track {

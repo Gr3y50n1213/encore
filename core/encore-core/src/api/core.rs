@@ -202,6 +202,8 @@ struct Inner {
     widgets: widgets::Widgets,
     /// Phase 10: the sound model and the analysis run in progress, if any.
     sound: Mutex<analysis::SoundState>,
+    /// A timer that ends Private listening is running (listening.rs).
+    private_watch: AtomicBool,
 }
 
 /// The Encore core. Create one per app.
@@ -1351,6 +1353,7 @@ impl EncoreCore {
                 transfers: Mutex::new(Default::default()),
                 widgets: Default::default(),
                 sound: Mutex::new(Default::default()),
+                private_watch: AtomicBool::new(false),
             }),
         });
         // Phase 9, WP2: the debounced widget snapshot writer.
@@ -1740,6 +1743,8 @@ impl EncoreCore {
         if let Some(t) = companion.into_iter().find(|t| !t.token.is_empty()) {
             self.resume_companion(t.token)?;
         }
+        // Private listening kept from before a restart still ends on time.
+        self.watch_private();
         Ok(())
     }
 
@@ -1855,16 +1860,26 @@ impl EncoreCore {
             };
             let client = crate::companion::Client::new(base.clone(), inner.transport_for(None)?);
             client.health().await.map_err(sync_loop::into_error)?;
-            let (device, tokens) = client
-                .exchange(
+            let exchange = || {
+                client.exchange(
                     &server_id,
                     &media_token,
                     &inner.config.device_id,
                     &inner.config.device_name,
                     &inner.config.platform,
                 )
-                .await
-                .map_err(sync_loop::into_error)?;
+            };
+            let (mut device, mut tokens) = exchange().await.map_err(sync_loop::into_error)?;
+            // This account's delete was waiting for this server (board 19): its old data
+            // there goes first, then the profile starts afresh on it.
+            if inner.pending_delete_for(&p.id, base.as_str())?.is_some() {
+                client
+                    .delete_profile(&tokens.access)
+                    .await
+                    .map_err(sync_loop::into_error)?;
+                lock(&inner.registry)?.remove_pending_delete(&p.id)?;
+                (device, tokens) = exchange().await.map_err(sync_loop::into_error)?;
+            }
             {
                 let st = lock(&p.store)?;
                 st.set_setting(sync_loop::URL_KEY, base.as_str())?;
@@ -1932,55 +1947,10 @@ impl EncoreCore {
         checked_profile_id(&profile_id)?;
         let inner = self.inner.clone();
         self.spawn(async move {
-            let p = inner.profile()?;
-            if p.id != profile_id {
-                return Err(EncoreError::NotAllowed {
-                    reason: "Open the profile first, then delete it".into(),
-                });
-            }
-            let name = lock(&p.store)?
-                .sources()?
-                .first()
-                .map(|s| s.user_name.clone())
-                .unwrap_or_else(|| profile_id.clone());
-            if typed_name.trim() != name {
-                return Err(EncoreError::NotAllowed {
-                    reason: format!("Type the profile's name, {name}, to delete it"),
-                });
-            }
-            let session = lock(&p.companion)?.clone();
-            if let Some(s) = session {
-                match sync_loop::signed(&inner, &s, |a| {
-                    let s = &s;
-                    async move { s.client.delete_profile(&a).await }
-                })
+            inner
+                .delete_everywhere(profile_id, typed_name, false)
                 .await
-                {
-                    // Signed out there already: nothing of this device left to delete.
-                    Ok(()) | Err(crate::companion::CompanionError::SignedOut(_)) => {}
-                    Err(e) => return Err(sync_loop::into_error(e)),
-                }
-            }
-            drop(p);
-            let old = inner.take_profile()?;
-            if let Some(p) = old {
-                for _ in 0..100 {
-                    if Arc::strong_count(&p) == 1 {
-                        break;
-                    }
-                    tokio::time::sleep(Duration::from_millis(50)).await;
-                }
-            }
-            let dir = inner.profiles_dir().join(&profile_id);
-            std::fs::remove_dir_all(&dir).map_err(|e| EncoreError::Storage {
-                reason: format!("couldn't delete this device's copy ({e})"),
-            })?;
-            // Files only this profile held go too.
-            let _ = inner.collect_download_garbage();
-            // Phase 9, WP2: and its widget snapshot.
-            inner.remove_widgets(&profile_id);
-            sync_loop::credential(&inner, String::new());
-            Ok(())
+                .map(drop)
         })
         .await
     }
@@ -2080,8 +2050,32 @@ impl EncoreCore {
         .await
     }
 
+    /// A signed-out device (`CompanionDevice.signed_out`) may sign in again: its record
+    /// goes from the list (it was found, say). Until then the companion refuses it, even
+    /// with a valid media-server sign-in. `NotFound` for a device that is still signed in.
+    /// Async.
+    pub async fn forget_device(&self, device_id: String) -> Result<(), EncoreError> {
+        let inner = self.inner.clone();
+        self.spawn(async move {
+            let p = inner.profile()?;
+            let s = lock(&p.companion)?
+                .clone()
+                .ok_or_else(|| EncoreError::NotFound {
+                    reason: "This profile isn't connected to a companion server".into(),
+                })?;
+            sync_loop::signed(&inner, &s, |a| {
+                let (s, id) = (&s, &device_id);
+                async move { s.client.forget(&a, id).await }
+            })
+            .await
+            .map_err(sync_loop::into_error)
+        })
+        .await
+    }
+
     /// Sign one of the profile's devices out everywhere (a lost phone, plan section
-    /// 12). Async.
+    /// 12): its requests stop at once, its live link closes, and it can't sign itself
+    /// in again until it is forgotten (`forget_device`). Async.
     pub async fn revoke_device(&self, device_id: String) -> Result<(), EncoreError> {
         let inner = self.inner.clone();
         self.spawn(async move {
@@ -2226,6 +2220,8 @@ impl EncoreCore {
             }
             // A song on a server and on the device is listed once (ADR core-0024).
             lock(&p.store)?.drop_device_twins()?;
+            // Songs newly marked explicit leave the queue (ADR core-0026).
+            inner.apply_explicit(&p)?;
             // The companion server builds the mixes from this song list.
             let session = lock(&p.companion)?.clone();
             if let Some(s) = session {
@@ -2263,6 +2259,8 @@ impl EncoreCore {
         let p = self.inner.profile()?;
         lock(&p.sources)?.remove(&source_id);
         lock(&p.store)?.remove_source(source_id)?;
+        // Its explicit marks went with it (ADR core-0026).
+        self.inner.apply_explicit(&p)?;
         // Its downloads go with its index (board 18, item 2).
         self.inner.reconcile_downloads(&p, None)?;
         // Phase 9, WP2: its songs and covers leave the widgets.
@@ -2409,7 +2407,11 @@ impl EncoreCore {
 
     pub fn song(&self, song_id: i64) -> Result<Song, EncoreError> {
         let p = self.inner.profile()?;
-        Ok(lock(&p.store)?.track(song_id)?.into())
+        let store = lock(&p.store)?;
+        if explicit::is_hidden(&store, song_id) {
+            return Err(explicit::hidden_error());
+        }
+        Ok(store.track(song_id)?.into())
     }
 
     // ------------------------------------------------------------ search
@@ -2515,6 +2517,17 @@ impl EncoreCore {
         context_id: Option<String>,
     ) -> Result<QueueState, EncoreError> {
         self.inner.guest_tick(true)?;
+        // A tap on a song hidden as explicit is refused; the list's other hidden songs
+        // are left out by the queue (ADR core-0026).
+        if let (Ok(p), Some(id)) = (
+            self.inner.profile(),
+            song_ids
+                .get(start_index as usize)
+                .or(song_ids.last())
+                .copied(),
+        ) {
+            self.inner.refuse_hidden(&p, id)?;
+        }
         // Offline (Phase 8): only what can play joins the queue; a tap on a song
         // that can't is refused with the reason.
         let (song_ids, start_index) = match self.inner.profile() {
@@ -2535,6 +2548,8 @@ impl EncoreCore {
     }
 
     pub fn play_next(&self, song_ids: Vec<i64>) -> Result<QueueState, EncoreError> {
+        self.inner
+            .refuse_all_hidden(&*self.inner.profile()?, &song_ids)?;
         let song_ids = self
             .inner
             .offline_songs(&*self.inner.profile()?, &song_ids)?;
@@ -2543,6 +2558,8 @@ impl EncoreCore {
     }
 
     pub fn add_to_up_next(&self, song_ids: Vec<i64>) -> Result<QueueState, EncoreError> {
+        self.inner
+            .refuse_all_hidden(&*self.inner.profile()?, &song_ids)?;
         let song_ids = self
             .inner
             .offline_songs(&*self.inner.profile()?, &song_ids)?;
@@ -2709,7 +2726,10 @@ impl EncoreCore {
         for item in &item_ids {
             for source in &sources {
                 if let Some(track) = store.track_by_item(*source, item)? {
-                    out.push(Song::from(track));
+                    // Hidden as explicit: left out like an unknown item (ADR core-0026).
+                    if !(track.explicit && store.hides_explicit()) {
+                        out.push(Song::from(track));
+                    }
                     break;
                 }
             }
@@ -2756,6 +2776,10 @@ impl EncoreCore {
             let now = now.ok_or_else(|| EncoreError::NotFound {
                 reason: "This library doesn't have the song that's playing there".into(),
             })?;
+            // ADR core-0026: a song hidden as explicit isn't taken over.
+            if explicit::is_hidden(&store, now) {
+                return Err(explicit::hidden_error());
+            }
             (history, now, up_next)
         };
         let items = |ids: &[i64]| Inner::new_items(ids, StartedFrom::Other, None);
@@ -2870,21 +2894,14 @@ impl EncoreCore {
         // as ended by the system first, so this start can't make it a skip.
         self.inner.sleep_before_start();
         let p = self.inner.profile()?;
+        // Private listening ends after 2 hours of silence (board 38): this play is
+        // recorded again (under the profile's own choice) if it started after that;
+        // otherwise its clock starts again.
+        let now = now_ms();
+        self.inner.expire_private(&p)?;
+        self.inner.private_activity(&p, now)?;
         let mut pb = lock(&p.playback)?;
         let store = lock(&p.store)?;
-        // Private listening ends after 2 hours of silence (board 38): this play is
-        // recorded again if it started after that.
-        let now = now_ms();
-        if let Some(last) = pb.private_last_activity_utc_ms {
-            if now - last > tokens().private_ends_after_ms {
-                let listened = pb.last_listened_ms;
-                pb.log
-                    .set_mode(&store, crate::playlog::ListeningMode::Normal, listened, now)?;
-                pb.private_last_activity_utc_ms = None;
-            } else {
-                pb.private_last_activity_utc_ms = Some(now);
-            }
-        }
         let item = pb
             .queue
             .current()
@@ -3042,20 +3059,12 @@ impl EncoreCore {
 
     /// Private listening, Guest and Learn-from-my-listening-off record nothing.
     pub fn set_listening_mode(&self, mode: ListeningMode) -> Result<(), EncoreError> {
-        let p = self.inner.profile()?;
-        let mut pb = lock(&p.playback)?;
-        let store = lock(&p.store)?;
-        let listened = pb.last_listened_ms;
-        pb.log.set_mode(&store, mode.into(), listened, now_ms())?;
-        pb.private_last_activity_utc_ms = (mode == ListeningMode::Private).then(now_ms);
-        drop(store);
-        drop(pb);
-        // Phase 9, WP2: Guest empties the widgets at once; Private and Learning
-        // off stop updating now playing and last played.
-        if mode == ListeningMode::Guest {
-            self.inner.widgets_now();
-        } else {
-            self.inner.widgets_soon();
+        // listening.rs: the profile's choice and Private are kept apart, and nothing
+        // starts recording during Guest. Phase 9, WP2: Guest empties the widgets at
+        // once; Private and Learning off stop updating now playing and last played.
+        self.change_listening_mode(mode)?;
+        if mode == ListeningMode::Private {
+            self.watch_private();
         }
         Ok(())
     }
@@ -3300,6 +3309,11 @@ impl EncoreCore {
     pub fn stream_for(&self, song_id: i64, network: Network) -> Result<StreamInfo, EncoreError> {
         let p = self.inner.profile()?;
         let store = lock(&p.store)?;
+        // The last guard (ADR core-0026): a song hidden as explicit never streams, however
+        // it was reached.
+        if explicit::is_hidden(&store, song_id) {
+            return Err(explicit::hidden_error());
+        }
         let track = store.track(song_id)?;
         let quality = self.inner.quality(&store, network)?;
         let cache_key = self.inner.cache_key(&store, &track, quality);
@@ -3462,91 +3476,7 @@ impl EncoreCore {
     /// used, however old.
     /// A file that can't be read counts as no lyrics, so the view never fails. Async.
     pub async fn lyrics(&self, song_id: i64) -> Result<Option<SongLyrics>, EncoreError> {
-        let inner = self.inner.clone();
-        self.spawn(async move {
-            let p = inner.profile()?;
-            let t = tokens();
-            let (track, cached) = {
-                let store = lock(&p.store)?;
-                (store.track(song_id)?, store.cached_lyrics(song_id)?)
-            };
-            let now = now_ms();
-            let from_cache = |c: &CachedLyrics| -> Result<Option<SongLyrics>, EncoreError> {
-                let Some(json) = &c.model_json else {
-                    return Ok(None);
-                };
-                let model: encore_lyrics::Lyrics =
-                    serde_json::from_str(json).map_err(EncoreError::internal)?;
-                Ok(Some(SongLyrics::from_model(
-                    song_id,
-                    model,
-                    c.fetched_utc_ms,
-                )))
-            };
-            if let Some(c) = &cached
-                && now - c.fetched_utc_ms < t.lyrics_refresh_after_ms.min(LYRICS_RECHECK_MS)
-            {
-                return from_cache(c);
-            }
-            if !track.has_lyrics {
-                // The server says it has none: no request.
-                return Ok(None);
-            }
-            let fetched = match inner.source(&p, track.source_id) {
-                Ok(source) => source
-                    .lyrics(&track.source_item_id)
-                    .await
-                    .map_err(EncoreError::from),
-                Err(e) => Err(e),
-            };
-            let fetched = match (fetched, &cached) {
-                (Ok(f), _) => f,
-                // Offline or signed out: the kept copy, however old.
-                (Err(_), Some(c)) => return from_cache(c),
-                (Err(e), None) => return Err(e),
-            };
-            let rules = encore_lyrics::Rules {
-                instrumental_gap_ms: t.lyrics_gap_ms,
-                last_line_ms: t.lyrics_last_line_ms,
-                song_duration_ms: Some(track.duration_ms as i64).filter(|d| *d > 0),
-            };
-            let parsed = fetched.and_then(|raw| {
-                encore_lyrics::parse(&raw.body, encore_lyrics::Origin::MediaServer, &rules)
-                    .ok()
-                    .flatten()
-            });
-            let (format, model_json) = match &parsed {
-                Some(l) => (
-                    serde_json::to_value(l.format)
-                        .ok()
-                        .and_then(|v| v.as_str().map(str::to_owned))
-                        .unwrap_or_default(),
-                    Some(serde_json::to_string(l).map_err(EncoreError::internal)?),
-                ),
-                None => ("none".to_owned(), None),
-            };
-            {
-                let store = lock(&p.store)?;
-                store.save_lyrics(
-                    song_id,
-                    &CachedLyrics {
-                        origin: "mediaServer".into(),
-                        format,
-                        model_json,
-                        fetched_utc_ms: now,
-                    },
-                )?;
-                // Searchable from now on (board 07).
-                let lines: Vec<(String, Option<i64>)> = parsed
-                    .iter()
-                    .flat_map(|l| l.lines.iter())
-                    .map(|line| (line.text.clone(), line.start_ms))
-                    .collect();
-                store.index_lyrics(song_id, &lines)?;
-            }
-            Ok(parsed.map(|l| SongLyrics::from_model(song_id, l, now)))
-        })
-        .await
+        self.lyrics_with(song_id, true).await
     }
 
     /// Fetch lyrics for songs that have them and aren't kept yet, trying up to
@@ -3570,7 +3500,7 @@ impl EncoreCore {
         let mut tried = 0;
         for id in ids {
             tried += 1;
-            match self.lyrics(id).await {
+            match self.lyrics_with(id, false).await {
                 Ok(_) => {}
                 Err(e @ (EncoreError::Unreachable { .. } | EncoreError::SessionExpired { .. })) => {
                     return if tried == 1 { Err(e) } else { Ok(tried - 1) };
@@ -3621,11 +3551,144 @@ impl EncoreCore {
     }
 }
 
+impl EncoreCore {
+    /// [`Self::lyrics`]; `online`: an online provider may be asked when the profile
+    /// turned it on (never for `fetch_lyrics_ahead`, which would ask for every song).
+    async fn lyrics_with(
+        &self,
+        song_id: i64,
+        online: bool,
+    ) -> Result<Option<SongLyrics>, EncoreError> {
+        let inner = self.inner.clone();
+        self.spawn(async move {
+            let p = inner.profile()?;
+            let t = tokens();
+            let (track, cached) = {
+                let store = lock(&p.store)?;
+                // A song hidden as explicit has no lyrics to show (ADR core-0026).
+                if explicit::is_hidden(&store, song_id) {
+                    return Ok(None);
+                }
+                (store.track(song_id)?, store.cached_lyrics(song_id)?)
+            };
+            let now = now_ms();
+            let from_cache = |c: &CachedLyrics| -> Result<Option<SongLyrics>, EncoreError> {
+                let Some(json) = &c.model_json else {
+                    return Ok(None);
+                };
+                let model: encore_lyrics::Lyrics =
+                    serde_json::from_str(json).map_err(EncoreError::internal)?;
+                Ok(Some(SongLyrics::from_model(
+                    song_id,
+                    model,
+                    c.fetched_utc_ms,
+                )))
+            };
+            if let Some(c) = &cached
+                && now - c.fetched_utc_ms < t.lyrics_refresh_after_ms.min(LYRICS_RECHECK_MS)
+            {
+                return from_cache(c);
+            }
+            let online = online && inner.online_lyrics_ready(&p)?;
+            if !track.has_lyrics && !online {
+                // The server says it has none: no request.
+                return Ok(None);
+            }
+            let fetched = if !track.has_lyrics {
+                Ok(None)
+            } else {
+                match inner.source(&p, track.source_id) {
+                    Ok(source) => source
+                        .lyrics(&track.source_item_id)
+                        .await
+                        .map_err(EncoreError::from),
+                    Err(e) => Err(e),
+                }
+            };
+            let fetched = match (fetched, &cached) {
+                (Ok(f), _) => f,
+                // Offline or signed out: the kept copy, however old.
+                (Err(_), Some(c)) => return from_cache(c),
+                (Err(e), None) => return Err(e),
+            };
+            let rules = encore_lyrics::Rules {
+                instrumental_gap_ms: t.lyrics_gap_ms,
+                last_line_ms: t.lyrics_last_line_ms,
+                song_duration_ms: Some(track.duration_ms as i64).filter(|d| *d > 0),
+            };
+            let mut parsed = fetched.and_then(|raw| {
+                encore_lyrics::parse(&raw.body, encore_lyrics::Origin::MediaServer, &rules)
+                    .ok()
+                    .flatten()
+            });
+            // None from the media server or the file: the online provider, when the
+            // profile turned it on (ADR core-0027). "Try later" keeps nothing, so the
+            // next opening asks again.
+            let mut origin = "mediaServer";
+            if parsed.is_none() && online {
+                match inner.online_lyrics_for(&p, &track, &rules).await {
+                    online_lyrics::Found::Lyrics(l) => {
+                        parsed = Some(l);
+                        origin = "provider";
+                    }
+                    online_lyrics::Found::None => {}
+                    online_lyrics::Found::Later => {
+                        return match &cached {
+                            Some(c) => from_cache(c),
+                            None => Ok(None),
+                        };
+                    }
+                }
+            }
+            let (format, model_json) = match &parsed {
+                Some(l) => (
+                    serde_json::to_value(l.format)
+                        .ok()
+                        .and_then(|v| v.as_str().map(str::to_owned))
+                        .unwrap_or_default(),
+                    Some(serde_json::to_string(l).map_err(EncoreError::internal)?),
+                ),
+                None => ("none".to_owned(), None),
+            };
+            {
+                let store = lock(&p.store)?;
+                store.save_lyrics(
+                    song_id,
+                    &CachedLyrics {
+                        origin: origin.into(),
+                        format,
+                        model_json,
+                        fetched_utc_ms: now,
+                    },
+                )?;
+                // Searchable from now on (board 07).
+                let lines: Vec<(String, Option<i64>)> = parsed
+                    .iter()
+                    .flat_map(|l| l.lines.iter())
+                    .map(|line| (line.text.clone(), line.start_ms))
+                    .collect();
+                store.index_lyrics(song_id, &lines)?;
+            }
+            Ok(parsed.map(|l| SongLyrics::from_model(song_id, l, now)))
+        })
+        .await
+    }
+}
+
 // Phase 10: sound analysis.
 mod analysis;
 mod downloads;
+// ADR core-0026: hide explicit songs.
+mod explicit;
+// What is recorded: learning, Private listening, Guest.
+mod listening;
+// Board 19: a delete that waits for the companion server.
 mod live;
 mod local;
+mod pending_delete;
+// ADR core-0027: lyrics from LRCLIB through the companion server.
+mod online_lyrics;
+pub(crate) use online_lyrics::PROVIDER as LYRICS_PROVIDER;
 mod profiles;
 mod recap;
 mod recs;
