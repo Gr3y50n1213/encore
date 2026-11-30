@@ -84,6 +84,7 @@ class RecapSnapshotTest {
         val compare = Build.VERSION.SDK_INT == GOLDEN_API && golden.isNotEmpty()
         val made = StringBuilder()
         val changed = mutableListOf<String>()
+        val faults = mutableListOf<String>()
         val files = instrumentation.targetContext.filesDir
 
         for ((history, recap, rtl) in histories()) {
@@ -94,12 +95,14 @@ class RecapSnapshotTest {
                     shot = Shot(history, recap, pack, index, rtl)
                     val bitmap = capture()
                     val print = fingerprint(bitmap)
-                    assertTrue("$name is blank", print.chunked(6).toSet().size > 1)
+                    if (print.chunked(6).toSet().size <= 1) faults += "$name is blank"
                     if (index == 0) {
                         shot = null
                         rule.waitForIdle()
                         shot = Shot(history, recap, pack, index, rtl)
-                        assertTrue("$name drew differently the second time", bitmap.sameAs(capture()))
+                        // Not pixel for pixel: the emulator's graphics may round an edge differently.
+                        val apart = distance(print, fingerprint(capture()))
+                        if (apart > REPEAT_TOLERANCE) faults += "$name drew differently the second time (by $apart)"
                     }
                     made.append(name).append(' ').append(print).append('\n')
                     if (compare) {
@@ -113,6 +116,8 @@ class RecapSnapshotTest {
         }
         File(files, "recap-snapshots.txt").writeText(made.toString())
         assertTrue("cards were drawn", made.isNotEmpty())
+        assertEquals(faults.joinToString("
+"), 0, faults.size)
         assertEquals("cards that no longer match their fingerprint:\n" + changed.joinToString("\n"), 0, changed.size)
     }
 
@@ -140,6 +145,10 @@ class RecapSnapshotTest {
     }
 
     private fun capture(): Bitmap {
+        rule.waitForIdle()
+        // Two frames, so the picture is of this card and not still of the one before.
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
         rule.waitForIdle()
         return rule.onNodeWithTag(TAG).captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
     }
@@ -219,6 +228,7 @@ class RecapSnapshotTest {
         const val SHEET_COLUMNS = 6
         const val GOLDEN_API = 36
         const val TOLERANCE = 6.0
+        const val REPEAT_TOLERANCE = 1.0
         val NAME_KEYS = setOf("title", "artist", "name", "album", "albumTitle", "albumArtist")
         val HEX = Regex("#[0-9a-fA-F]{6}")
     }

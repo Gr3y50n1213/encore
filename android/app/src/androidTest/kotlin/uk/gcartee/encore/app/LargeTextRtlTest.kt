@@ -22,6 +22,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -35,7 +36,9 @@ import uk.gcartee.encore.core.StartedFrom
 /**
  * Plan section 24: 200% text and right to left on the main screens, together, with
  * animations off (the emulators run that way, so this is Reduce Motion too). Run by
- * android/ci/device-check.sh, which sets the system's font size and forces right to left.
+ * android/ci/device-check.sh, which sets the system's font size. Right to left is set on the
+ * window, which every screen and sheet follows: forcing it on the whole system takes effect
+ * only after a locale change or a restart.
  *
  * On each screen: no text is cut off at its bottom edge, and everything that can be tapped
  * has words for a screen reader. Every problem on every screen is reported together, and each
@@ -63,9 +66,14 @@ class LargeTextRtlTest {
             scenario.onActivity {
                 val config: Configuration = it.resources.configuration
                 assertEquals("the font size was not applied", 2f, config.fontScale, 0.01f)
-                assertEquals("right to left was not applied", View.LAYOUT_DIRECTION_RTL, config.layoutDirection)
+                it.window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
             }
             await("Home", hasContentDescription("Profiles and settings"))
+            // The profile button sits at the end of Home's top row: the left, mirrored.
+            val profile = rule.onAllNodes(hasContentDescription("Profiles and settings")).fetchSemanticsNodes().first()
+            var width = 0
+            scenario.onActivity { width = it.window.decorView.width }
+            assertTrue("right to left was not applied: ${profile.boundsInWindow}", profile.boundsInWindow.center.x < width / 2)
             screen("home")
 
             tap(hasText("Search") and hasClickAction())
