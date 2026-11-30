@@ -6,7 +6,6 @@ import 'dart:typed_data';
 
 import 'package:encore/app.dart';
 import 'package:encore/core/app_controller.dart';
-import 'package:encore/ui/material.dart';
 import 'package:encore_core/encore_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
