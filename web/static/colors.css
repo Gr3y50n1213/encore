@@ -20,8 +20,12 @@ body { background: {{surface}}; color: {{onSurface}}; }
 .field:focus { border-color: {{primary}}; }
 .searchbar .field:focus { border-color: transparent; }
 .code { background: {{primaryContainer}}; color: {{onPrimaryContainer}}; }
-.scrub .track { background: {{surfaceContainerHighest}}; }
-.scrub i, .mini-line i { background: {{primary}}; }
+.wave-track { stroke: {{primary}}; stroke-opacity: 0.26; }
+.wave-played { stroke: {{primary}}; }
+.wave-dot, .wave-handle { fill: {{primary}}; }
+.volume input { accent-color: {{primary}}; }
+.mini-line i { background: {{primary}}; }
+.backdrop.on { opacity: {{backdrop}}; }
 .mini { background: {{surfaceContainerHigh}}; }
 .lyrics .line { color: {{onSurfaceVariant}}; opacity: 0.75; }
 .lyrics .line.past { opacity: 0.45; }

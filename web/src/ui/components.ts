@@ -138,7 +138,12 @@ export function itemMenu(ctx: Context, item: Item, extra: Choice[] = []): void {
 }
 
 export function tile(ctx: Context, card: Card): HTMLElement {
-  const el = h("button", { class: "tile tile-" + card.kind, onClick: () => ctx.app.go(collectionPage(ctx, card)) }, [
+  const props = {
+    class: "tile tile-" + card.kind,
+    onClick: () => ctx.app.go(collectionPage(ctx, card)),
+    attrs: { "data-card": card.id },
+  };
+  const el = h("button", props, [
     cover(card.art),
     h("div", { class: "title" }, [card.title]),
     h("div", { class: "sub" }, [card.subtitle]),

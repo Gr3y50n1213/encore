@@ -3,6 +3,7 @@ import { Card, Item, Song } from "../../media/model";
 import { Context, Page } from "../app";
 import { failure, itemMenu, loading, note, play, shuffle, songRow, sourceOf, tile, withSongs } from "../components";
 import { button, cover, fill, h, iconButton } from "../dom";
+import { askName, moveChoices, moveEntry } from "../playlist";
 
 /** A playlist's cover as the phone draws it: four different albums in the playlist's
  *  order; with fewer than four, the first song's alone. */
@@ -41,13 +42,48 @@ export function collectionPage(ctx: Context, card: Card): Page {
     iconButton("more_vert", "More", () => itemMenu(ctx, card)),
   ]);
   const content = h("div", { class: "content" }, [loading()]);
+  const heading = h("h1", {}, [card.title]);
   const el = h("div", { class: "page scroll collection" }, [
     h("header", { class: "head" }, [
       art,
-      h("div", { class: "head-words" }, [h("h1", {}, [card.title]), h("div", { class: "sub" }, [card.subtitle]), count, actions]),
+      h("div", { class: "head-words" }, [heading, h("div", { class: "sub" }, [card.subtitle]), count, actions]),
     ]),
     content,
   ]);
+  // A playlist can be renamed, and put in another order where the server allows it.
+  const ordered = card.kind === "playlist" && ctx.server.canReorder();
+  let ordering = false;
+  let order: HTMLButtonElement | null = null;
+  if (card.kind === "playlist") {
+    const more = actions.lastChild as Node;
+    actions.insertBefore(
+      button(
+        "Rename",
+        "edit",
+        () =>
+          askName(ctx, card, () => {
+            heading.textContent = card.title;
+          }),
+        "pill rename",
+      ),
+      more,
+    );
+    // A TV moves songs from their menus (hold OK).
+    if (ordered && !ctx.app.tv) {
+      order = button(
+        "Change order",
+        "sort",
+        () => {
+          ordering = !ordering;
+          (order!.querySelector(".in > span") as HTMLElement).textContent = ordering ? "Done" : "Change order";
+          order!.setAttribute("aria-pressed", ordering ? "true" : "false");
+          show(songs);
+        },
+        "pill order",
+      );
+      actions.insertBefore(order, more);
+    }
+  }
   const page: Page = { section: "library", el: el, first: () => start };
 
   const show = (list: Song[]) => {
@@ -70,13 +106,36 @@ export function collectionPage(ctx: Context, card: Card): Page {
     fill(content, [
       list.length === 0
         ? note("There are no songs in it.")
-        : h(
-            "div",
-            { class: "rows" },
-            list.map((s, i) => songRow(ctx, s, { numbered: card.kind === "album", onPlay: () => play(ctx, list, i, sourceOf(card)) })),
-          ),
+        : h("div", { class: "rows" }, list.map(row)),
     ]);
     ctx.app.ready(page);
+  };
+
+  const move = (from: number, to: number, kind: string) => {
+    moveEntry(ctx, card, songs, from, to, (next) => {
+      show(next);
+      // The focus follows the song.
+      const moved = content.querySelectorAll(".row")[to] as HTMLElement | undefined;
+      const again = moved && ((moved.getElementsByClassName(kind)[0] || moved.querySelector("button")) as HTMLElement | null);
+      if (again && !(again as HTMLButtonElement).disabled) again.focus();
+      else if (moved) (moved.querySelector("button") as HTMLElement).focus();
+    });
+  };
+
+  const row = (s: Song, i: number, list: Song[]): HTMLElement => {
+    const extra: HTMLElement[] = [];
+    if (ordering) {
+      if (i > 0) extra.push(iconButton("expand_less", "Move " + s.title + " up", () => move(i, i - 1, "up"), "round small up"));
+      if (i < list.length - 1) {
+        extra.push(iconButton("expand_more", "Move " + s.title + " down", () => move(i, i + 1, "down"), "round small down"));
+      }
+    }
+    return songRow(ctx, s, {
+      numbered: card.kind === "album",
+      onPlay: () => play(ctx, list, i, sourceOf(card)),
+      extra: extra,
+      menu: ordered && s.entryId ? () => itemMenu(ctx, s, moveChoices(i, list.length, move)) : undefined,
+    });
   };
 
   const albums = (found: Item[]) => {

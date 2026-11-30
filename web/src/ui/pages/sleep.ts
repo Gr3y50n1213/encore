@@ -5,6 +5,7 @@ import { areTimed, lineAt } from "../../media/lyrics";
 import { SleepTimer } from "../../player/player";
 import { Context, Overlay } from "../app";
 import { button, fill, h, icon, iconButton, toggleClass } from "../dom";
+import { marquee } from "../marquee";
 
 const MINUTES = [15, 30, 45, 60];
 const CONTROLS_MS = 6000;
@@ -33,7 +34,9 @@ export function sleepView(ctx: Context): Overlay {
   const near = h("p", { class: "near" });
   const sung = h("p", { class: "now" });
   const after = h("p", { class: "near" });
-  const name = h("div", { class: "song-name" });
+  const name = marquee("div", "song-name");
+  // Without words to follow, the song's name, on one line.
+  const only = marquee("p", "now only");
   const play = iconButton("pause_fill", "Pause", () => player.toggle(), "round play");
   const timer = button("", "bedtime", () => player.setSleep(nextSleep(player.sleep, Date.now())), "pill timer");
   const bar = h("div", { class: "sleep-bar" }, [
@@ -44,8 +47,8 @@ export function sleepView(ctx: Context): Overlay {
     button("Wake", "close", () => ctx.app.close(), "pill wake"),
   ]);
   const el = h("div", { class: "sleep", attrs: { role: "dialog", "aria-modal": "true", "aria-label": "Sleep mode" } }, [
-    h("div", { class: "sleep-words" }, [far, near, sung, after]),
-    name,
+    h("div", { class: "sleep-words" }, [far, near, sung, only.el, after]),
+    name.el,
     bar,
   ]);
 
@@ -67,9 +70,11 @@ export function sleepView(ctx: Context): Overlay {
     far.textContent = line(at - 2);
     near.textContent = line(at - 1);
     // Without words to follow, the song's name stands in the middle.
-    sung.textContent = timed ? line(at) || "♪" : song ? song.title : "";
+    toggleClass(el, "unsung", !timed);
+    sung.textContent = timed ? line(at) || "♪" : "";
+    only.set(!timed && song ? song.title : "");
     after.textContent = timed ? line(at + 1) : song ? song.artist : "";
-    name.textContent = timed && song ? song.title + " · " + song.artist : "";
+    name.set(timed && song ? song.title + " · " + song.artist : "");
     (timer.querySelector(".in > span") as HTMLElement).textContent = sleepWords(player.sleep, Date.now());
   };
   const state = () => {
@@ -108,6 +113,8 @@ export function sleepView(ctx: Context): Overlay {
     },
     closed: () => {
       stop();
+      only.destroy();
+      name.destroy();
       window.clearInterval(every);
       window.clearTimeout(hide);
       // Waking starts the idle clock again.
