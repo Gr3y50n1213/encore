@@ -63,7 +63,7 @@ An audit compared the plans with the code. Each item is checked again before it 
 
 **Tests and documents** (before the release)
 - [x] Section 24 checks that need no hardware: control states, right to left, large text, reduced motion, inset lint, swipes, recap snapshots, licences, reproducible builds (passes CI, 4a43733; most cover the main screens only).
-- [ ] Recap card layouts the snapshots showed: names broken mid-word, text overlapped or clipped, faint lines in the Glass pack, right-to-left mirroring of the story, snapshot cases for the six card kinds without one.
+- [x] Recap card layouts the snapshots showed: names broken mid-word, text overlapped or clipped, faint lines in the Glass pack, right-to-left mirroring of the story, snapshot cases for every card kind (passes CI, c18a59e).
 - [ ] README, CHANGELOG, PRIVACY and SECURITY cover TVs, watches and Roku; `release.yml` builds every download; stale notes.
 
 **Left out unless the owner wants them:** a Postgres option, optional server-side encryption, MusicBrainz lookups (they send song details to an outside service).
@@ -76,6 +76,15 @@ Stages D1 to D6 of `plan-desktop.md`.
 
 - [x] One web code base: a browser layout and the shared TV look (docs/plan-web.md, ADR web-0001, passes CI, 6ed393c).
 - [ ] Not tried on a real LG or Samsung TV (none here); a retail Samsung TV needs a package signed with the owner's Samsung certificate.
+
+## Owner's notes, 30 November (after trying the Windows app)
+
+- [ ] The wavy progress bar looks right everywhere, especially at the start.
+- [ ] The player never moves with a song's name; long names scroll (hold, glide, hold), "…" with animations off.
+- [ ] The Windows app runs nicely on a slow PC.
+- [ ] Everything planned is implemented; what a platform can't do is listed with why.
+- [ ] Then: a Windows on ARM build.
+- [ ] Later, after everything works elsewhere: Android with mouse and keyboard on a Googlebook.
 
 ## F4. Release
 

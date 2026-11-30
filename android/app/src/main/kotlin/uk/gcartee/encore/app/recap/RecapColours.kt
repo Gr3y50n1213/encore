@@ -201,6 +201,16 @@ class PackColours(val pack: PackId, palette: RecapPalette?) {
         } ?: 0xFF0E3B5C.toInt()
     }
 
+    /**
+     * Glass's charts: [c] mixed towards white until its lines and dots stand well off the
+     * near-black (and so off the dark glows too), keeping its hue.
+     */
+    fun chartColour(c: Int): Int {
+        return (0..20).asSequence()
+            .map { RecapColour.mix(c, RecapColour.WHITE, it / 20f) }
+            .first { RecapColour.contrast(it, glassBase) >= MIN_CHART_CONTRAST }
+    }
+
     /** The colours of one card of [kind] in this pack. */
     fun ground(kind: GroundKind): GroundColours = when (pack) {
         PackId.EDITORIAL -> when (kind) {
@@ -227,11 +237,12 @@ class PackColours(val pack: PackId, palette: RecapPalette?) {
         PackId.GLASS -> {
             val turn = kind.ordinal
             val rotated = glows.indices.map { glows[(it + turn) % glows.size] }
-            GroundColours(kind, glassBase, glassBase, RecapColour.WHITE, RecapColour.WHITE, rotated[0], rotated)
+            GroundColours(kind, glassBase, glassBase, RecapColour.WHITE, RecapColour.WHITE, chartColour(rotated[0]), rotated)
         }
     }
 
     companion object {
+        const val MIN_CHART_CONTRAST = 7.0
         private const val SPOT_MIN_SATURATION = 0.25f
         private const val SPOT_MAX_LIGHTNESS = 0.8f
         /** The spot colour still reads as a colour beside paper, not as more paper. */
