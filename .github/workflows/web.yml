@@ -6,9 +6,9 @@ name: web
 on:
   push:
     branches: [main]
-    paths: ["web/**", "tools/web/**", "tools/roku/**", "server/**", "design/tokens.json", ".github/workflows/web.yml", ".github/workflows/web-build.yml"]
+    paths: ["web/**", "tools/web/**", "tools/roku/**", "server/**", "tools/ci/admin_shots.py", "design/tokens.json", ".github/workflows/web.yml", ".github/workflows/web-build.yml"]
   pull_request:
-    paths: ["web/**", "tools/web/**", "tools/roku/**", "server/**", "design/tokens.json", ".github/workflows/web.yml", ".github/workflows/web-build.yml"]
+    paths: ["web/**", "tools/web/**", "tools/roku/**", "server/**", "tools/ci/admin_shots.py", "design/tokens.json", ".github/workflows/web.yml", ".github/workflows/web-build.yml"]
   workflow_dispatch:
 
 permissions:
@@ -97,6 +97,51 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+
+  admin:
+    name: "Status page: screenshots with invented data"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Rust (stable)
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            server/target
+          key: web-admin-${{ hashFiles('server/Cargo.lock') }}
+          restore-keys: web-admin-
+
+      - name: Build the server
+        run: cargo build --locked --manifest-path server/Cargo.toml
+
+      - name: The browser
+        working-directory: web
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium > /dev/null
+
+      - name: Photograph the status page
+        run: python3 -I -B tools/ci/admin_shots.py server/target/debug/encore-server out/admin-shots
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: encore-admin-pictures
+          path: out/admin-shots
+          retention-days: 14
+          if-no-files-found: warn
 
   real:
     # The player against a real Jellyfin, a real Emby and this commit's companion server,
