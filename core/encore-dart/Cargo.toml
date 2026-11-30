@@ -14,6 +14,7 @@ name = "encore_dart"
 [dependencies]
 flutter_rust_bridge = { workspace = true }
 encore-core = { workspace = true }
+encore-audio = { workspace = true }
 
 [lints]
 workspace = true

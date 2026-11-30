@@ -1,0 +1,45 @@
+name: encore
+description: >-
+  Encore for Windows and Linux: the Flutter app over the shared Rust core
+  (docs/plan-desktop.md, docs/windows-linux/PLAN-WINDOWS-LINUX.md).
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  # Flutter 3.50.1 (the version CI pins in .github/workflows/flutter.yml) ships Dart 3.14.
+  sdk: ^3.14.0
+  flutter: ">=3.50.1"
+
+# Approved with the plan (docs/plan-desktop.md): Riverpod, go_router and
+# flutter_rust_bridge. Exact versions only; pubspec.lock is committed.
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: 3.5.0
+  go_router: 18.1.4
+  # Must match the core's flutter_rust_bridge exactly (core/Cargo.toml, core/bindings/dart).
+  flutter_rust_bridge: 2.13.0
+  # The generated bindings and token constants, owned by the core track.
+  encore_core:
+    path: ../core/bindings/dart
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  # Part of the Flutter SDK: CI starts the real app on each system and checks that the
+  # first screen shows the core's text (docs/adr/windows-0001).
+  integration_test:
+    sdk: flutter
+
+flutter:
+  # Flutter's own Material Icons font (Apache-2.0), until the Material Symbols set
+  # the Android app draws is bundled here too.
+  uses-material-design: true
+  fonts:
+    # Inter 4.1, the same file as android/app/src/main/res/font/inter_variable.ttf
+    # (SIL Open Font License 1.1, assets/licenses/Inter-OFL.txt).
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/InterVariable.ttf
+  assets:
+    - assets/licenses/Inter-OFL.txt

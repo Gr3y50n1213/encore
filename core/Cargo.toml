@@ -37,6 +37,7 @@ encore-lyrics = { path = "encore-lyrics" }
 encore-recap = { path = "encore-recap" }
 encore-recs = { path = "encore-recs" }
 encore-analysis = { path = "encore-analysis" }
+encore-audio = { path = "encore-audio" }
 encore-sources = { path = "encore-sources" }
 encore-store = { path = "encore-store" }
 encore-sync = { path = "encore-sync" }
@@ -71,6 +72,11 @@ jni = { version = "0.22.4", default-features = false }
 tokio-tungstenite = { version = "0.29.0", default-features = false, features = ["handshake"] }
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["tls12"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["sink"] }
+# Stage D2 of docs/plan-desktop.md, approved with the Windows and Linux plan on 27
+# November 2026: the desktop audio output (WASAPI on Windows, ALSA on Linux). No
+# optional backends (JACK, PulseAudio, PipeWire, ASIO): PulseAudio and PipeWire are
+# reached through ALSA. Licence Apache-2.0 (THIRD_PARTY_LICENSES.md).
+cpal = { version = "0.18.2", default-features = false }
 
 [workspace.lints.rust]
 missing_debug_implementations = "warn"
