@@ -71,7 +71,6 @@
     <!-- The Recap widget (board 34, item 3). -->
     <string name="recap_widget_label">Recap</string>
     <string name="recap_widget_description">See your year in music as it builds</string>
-    <string name="widget_recap_year">Your %1$d</string>
     <string name="widget_recap_so_far">Your %1$d so far</string>
     <string name="widget_recap_minutes">minutes</string>
     <string name="widget_recap_minutes_label">%1$s minutes</string>

@@ -20,17 +20,16 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.app.core.DemoLibrary
-import uk.gcartee.encore.app.recap.RecapHeadlines
 import uk.gcartee.encore.app.recap.RecapSnippets
 import uk.gcartee.encore.app.recap.RecapStore
 import uk.gcartee.encore.app.recap.RecapSwitch
 import uk.gcartee.encore.app.recap.SnippetAsk
 import uk.gcartee.encore.app.recap.SnippetState
 import uk.gcartee.encore.app.recap.SongKey
-import uk.gcartee.encore.app.widgets.HeadlineState
-import uk.gcartee.encore.app.widgets.RecapHeadlineFiles
 import uk.gcartee.encore.app.widgets.RecapWidget
 import uk.gcartee.encore.app.widgets.RecapWidgetReceiver
+import uk.gcartee.encore.app.widgets.SnapshotRead
+import uk.gcartee.encore.app.widgets.SnapshotReader
 import uk.gcartee.encore.app.widgets.WidgetRefresh
 import uk.gcartee.encore.core.SongSort
 
@@ -84,16 +83,17 @@ class DemoAndRecapTest {
             runBlocking { RecapStore.progress(host, YEAR) }?.let { it.card == 1 && it.finished } == true
         }
 
-        // Recap off: nothing is built and the widget's headline says so.
+        // Recap off: nothing is built.
         val profile = host.core.currentProfile()!!
         RecapSwitch.set(context, profile, false)
         assertEquals("off", runBlocking { RecapStore.load(host, YEAR) }.getOrThrow().noneReason)
         assertTrue(runBlocking { RecapStore.pastYears(host) }.isEmpty())
-        runBlocking { RecapHeadlines.refresh(host) }
-        assertEquals(HeadlineState.OFF, RecapHeadlineFiles.read(RecapHeadlineFiles.dir(context.filesDir), profile)?.state)
         RecapSwitch.set(context, profile, true)
-        runBlocking { RecapHeadlines.refresh(host) }
-        assertTrue(RecapHeadlineFiles.read(RecapHeadlineFiles.dir(context.filesDir), profile)?.state != HeadlineState.OFF)
+
+        // The widget's data is the core's: this year, in the profile's snapshot file.
+        waitFor("the snapshot file carries the recap") {
+            (SnapshotReader.read(SnapshotReader.widgetsDir(context.filesDir), profile) as? SnapshotRead.Ok)?.snapshot?.recap != null
+        }
 
         drawTheWidget()
 

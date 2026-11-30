@@ -15,10 +15,10 @@ import androidx.glance.GlanceTheme
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.Action
-import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -36,12 +36,15 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import uk.gcartee.encore.app.R
+import uk.gcartee.encore.app.recap.RecapColour
+import uk.gcartee.encore.app.recap.RecapSwitch
 
 /**
- * Board 34, item 3: the Recap widget, the year's minutes and top artist on the year's own
- * colour, and "Your recap builds as you listen" until there is enough. A tap opens the
- * story. Like the other history widgets it reads files only, never starts the core, shows
- * the same cards for a PIN, Guest or a removed profile, and is declared `not_keyguard`.
+ * Board 34, item 3: the Recap widget, this year's minutes and top artist so far, on the
+ * year's own colour once the app has opened the recap, and "Your recap builds as you
+ * listen" until there is enough. A tap opens the story. Like the other history widgets it
+ * reads the profile's snapshot file and never starts the core, shows the same cards for a
+ * PIN, Guest or a removed profile, and is declared `not_keyguard`.
  */
 class RecapWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Responsive(RecapSizing.buckets.map { DpSize(it.w.dp, it.h.dp) }.toSet())
@@ -55,7 +58,7 @@ class RecapWidget : GlanceAppWidget() {
             val loaded by produceState(first, stamp) {
                 value = withContext(Dispatchers.IO) { RecapLoader.load(context, appWidgetId) }
             }
-            val view = RecapStates.view(loaded.read, loaded.headline, loaded.canControl, System.currentTimeMillis())
+            val view = RecapStates.view(loaded.read, loaded.recapOn, loaded.canControl, System.currentTimeMillis())
             GlanceTheme(colors = widgetColors()) {
                 RecapUi(view)
             }
@@ -72,16 +75,15 @@ class RecapWidgetReceiver : DrawnOnceWidgetReceiver() {
     }
 }
 
-data class RecapLoaded(val read: SnapshotRead?, val headline: RecapHeadline?, val canControl: Boolean)
+data class RecapLoaded(val read: SnapshotRead?, val recapOn: Boolean, val canControl: Boolean)
 
 object RecapLoader {
     fun load(context: Context, appWidgetId: Int): RecapLoaded {
         val state = WidgetConfig.profileState(context)
         val profileId = WidgetConfig.resolve(WidgetConfig.choice(context, appWidgetId), state)
-            ?: return RecapLoaded(null, null, canControl = false)
+            ?: return RecapLoaded(null, recapOn = true, canControl = false)
         val read = SnapshotReader.read(SnapshotReader.widgetsDir(context.filesDir), profileId)
-        val headline = RecapHeadlineFiles.read(RecapHeadlineFiles.dir(context.filesDir), profileId)
-        return RecapLoaded(read, headline, WidgetConfig.canControl(profileId, state))
+        return RecapLoaded(read, RecapSwitch.on(context, profileId), WidgetConfig.canControl(profileId, state))
     }
 }
 
@@ -129,19 +131,19 @@ private fun RecapUi(view: RecapView) {
             }
         }
         is RecapView.Year -> {
-            val h = view.headline
-            // The year's colour is deep enough for white words; the theme's until there is one.
-            val colour = h.colour?.let { Color(it) }
+            val h = view.recap
+            // The year's colour, made deep enough for white words; the theme's until there is one.
+            val colour = h.colors.firstNotNullOfOrNull(RecapColour::hex)?.let { RecapColour.darkForWhite(it) }?.let { Color(it) }
             val text = colour?.let { ColorProvider(Color.White) } ?: GlanceTheme.colors.onSurface
             val minutes = grouped(h.minutes)
-            val title = context.getString(if (h.soFar) R.string.widget_recap_so_far else R.string.widget_recap_year, h.year)
+            val title = context.getString(R.string.widget_recap_so_far, h.year)
             val line = if (view.stale) {
                 context.getString(R.string.widget_open_to_refresh, app)
             } else {
                 h.topArtist?.let { context.getString(R.string.widget_recap_top_artist, it) }
             }
             val action = actionStartActivity(
-                view.open?.let { WidgetIntents.open(context, it) } ?: WidgetIntents.openRecap(context, h.year, h.profileId),
+                view.open?.let { WidgetIntents.open(context, it) } ?: WidgetIntents.openRecap(context, h.year, view.profileId),
             )
             val label = listOfNotNull(title, context.getString(R.string.widget_recap_minutes_label, minutes), line).joinToString(". ")
             RecapFrame(colour, action, label) {

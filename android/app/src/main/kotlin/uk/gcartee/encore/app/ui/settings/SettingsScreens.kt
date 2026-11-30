@@ -964,7 +964,7 @@ private fun PrivacyPage(host: CoreHost, onBack: () -> Unit, contentPadding: Padd
                     scope.launch {
                         runCatching { withContext(Dispatchers.IO) { host.core.clearListeningHistory() } }
                             .onSuccess { n ->
-                                uk.gcartee.encore.app.recap.RecapHeadlines.forget(host)
+                                uk.gcartee.encore.app.recap.RecapStore.forget()
                                 haptics.perform(Haptic.Confirm)
                                 actions.toaster.show("Cleared $n plays")
                             }

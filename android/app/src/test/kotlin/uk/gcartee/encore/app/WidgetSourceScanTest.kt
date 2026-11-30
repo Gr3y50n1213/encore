@@ -19,7 +19,7 @@ class WidgetSourceScanTest {
         val files = dir.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
         assertTrue("found the widget sources", files.any { it.name == "NowPlayingWidget.kt" })
         // Phase 9 (WP7): the scan covers the Mixes and Recently played widgets too.
-        for (name in listOf("MixesWidget.kt", "RecentWidget.kt", "CollectionUi.kt", "CollectionStates.kt", "RecapWidget.kt", "RecapHeadline.kt")) {
+        for (name in listOf("MixesWidget.kt", "RecentWidget.kt", "CollectionUi.kt", "CollectionStates.kt", "RecapWidget.kt", "RecapStates.kt")) {
             assertTrue("found $name", files.any { it.name == name })
         }
         // The widgets redesign (11 November 2026): the sizing model, the field and the shared chrome.

@@ -16,24 +16,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.ui.platform.testTag
-import uk.gcartee.encore.app.ui.components.topBarsPadding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.width
-import uk.gcartee.encore.app.MainActivity
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -58,27 +53,26 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import uk.gcartee.encore.app.ui.player.ART_PAUSED_SCALE
-import uk.gcartee.encore.app.ui.player.MINI_ART_RADIUS_DP
-import kotlinx.coroutines.launch
-import androidx.compose.ui.input.pointer.pointerInput
-import uk.gcartee.encore.app.ui.player.COLLAPSE_MIN_WAY_DP
-import uk.gcartee.encore.app.ui.player.collapseCloses
-import uk.gcartee.encore.app.ui.player.detectCollapseDrag
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import uk.gcartee.encore.app.MainActivity
 import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.app.playback.PlaybackHub
 import uk.gcartee.encore.app.playback.PlayerState
@@ -89,6 +83,7 @@ import uk.gcartee.encore.app.ui.components.LocalAppActions
 import uk.gcartee.encore.app.ui.components.LocalToaster
 import uk.gcartee.encore.app.ui.components.Toaster
 import uk.gcartee.encore.app.ui.components.rememberHaptics
+import uk.gcartee.encore.app.ui.components.topBarsPadding
 import uk.gcartee.encore.app.ui.home.HomeData
 import uk.gcartee.encore.app.ui.home.HomeScreen
 import uk.gcartee.encore.app.ui.home.MixesScreen
@@ -100,13 +95,19 @@ import uk.gcartee.encore.app.ui.library.PlaylistScreen
 import uk.gcartee.encore.app.ui.nav.Route
 import uk.gcartee.encore.app.ui.nav.Tab
 import uk.gcartee.encore.app.ui.nav.rememberNavigator
+import uk.gcartee.encore.app.ui.onboarding.ChooseLibraries
 import uk.gcartee.encore.app.ui.onboarding.ConnectScreen
 import uk.gcartee.encore.app.ui.onboarding.WelcomeScreen
 import uk.gcartee.encore.app.ui.onboarding.reduceMotion
+import uk.gcartee.encore.app.ui.player.ART_PAUSED_SCALE
+import uk.gcartee.encore.app.ui.player.COLLAPSE_MIN_WAY_DP
 import uk.gcartee.encore.app.ui.player.ContinueBanner
+import uk.gcartee.encore.app.ui.player.MINI_ART_RADIUS_DP
 import uk.gcartee.encore.app.ui.player.MiniPlayer
 import uk.gcartee.encore.app.ui.player.NowPlayingScreen
 import uk.gcartee.encore.app.ui.player.OutputSheet
+import uk.gcartee.encore.app.ui.player.collapseCloses
+import uk.gcartee.encore.app.ui.player.detectCollapseDrag
 import uk.gcartee.encore.app.ui.profile.ProfilePicker
 import uk.gcartee.encore.app.ui.profile.ProfileSheet
 import uk.gcartee.encore.app.ui.profile.ProfileShortcuts
@@ -118,10 +119,10 @@ import uk.gcartee.encore.app.ui.theme.LocalEncoreType
 import uk.gcartee.encore.core.EventKind
 import uk.gcartee.encore.core.OutputDevice
 import uk.gcartee.encore.tokens.EncoreTokens.Breakpoints
-import uk.gcartee.encore.tokens.EncoreTokens.Grid
-import uk.gcartee.encore.tokens.EncoreTokens.Radius
 import uk.gcartee.encore.tokens.EncoreTokens.Color.Accents.Amber
+import uk.gcartee.encore.tokens.EncoreTokens.Grid
 import uk.gcartee.encore.tokens.EncoreTokens.Motion.Timing
+import uk.gcartee.encore.tokens.EncoreTokens.Radius
 
 /** First launch: Welcome, then Connect; later launches go straight to the library. */
 @Composable
@@ -148,15 +149,22 @@ fun EncoreRoot(host: CoreHost) {
             }
         }
     }
+    val choosing by host.chooseLibraries.collectAsState()
     CompositionLocalProvider(LocalToaster provides toaster) {
+        val source = choosing
         when {
+            open && source != null -> {
+                val finish = {
+                    host.chooseLibraries.value = null
+                    host.sync.syncAfterChange()
+                }
+                BackHandler { finish() }
+                ChooseLibraries(host, source, setup = true, onDone = { finish() })
+            }
             open -> Shell(host, toaster)
             known && adding -> {
                 BackHandler { adding = false }
-                ConnectScreen(host, step = 1, steps = 1, onBack = { adding = false }, onSignedIn = { signed ->
-                    host.signedIn(signed)
-                    host.sync.syncNow()
-                })
+                ConnectScreen(host, step = 1, steps = 1, onBack = { adding = false }, onSignedIn = { host.signedInFromSetup(it) })
             }
             known -> ProfilePicker(host, onAddAccount = { adding = true })
             else -> Onboarding(host)
@@ -184,10 +192,7 @@ private fun Onboarding(host: CoreHost) {
     ) { s ->
         when (s) {
             1 -> WelcomeScreen(onGetStarted = { step = 2 }, onExistingProfile = { step = 2 })
-            else -> ConnectScreen(host, step = 2, steps = 2, onBack = { step = 1 }, onSignedIn = { signed ->
-                host.signedIn(signed)
-                host.sync.syncNow()
-            }, offerDeviceMusic = true)
+            else -> ConnectScreen(host, step = 2, steps = 2, onBack = { step = 1 }, onSignedIn = { host.signedInFromSetup(it) }, offerDeviceMusic = true)
         }
     }
 }
@@ -425,9 +430,8 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
             // Board 14, item 4: the onboarding flow; the new profile opens when sign-in succeeds.
             BackHandler { addingAccount = false }
             ConnectScreen(host, step = 1, steps = 1, onBack = { addingAccount = false }, onSignedIn = { signed ->
-                host.signedIn(signed)
+                host.signedInFromSetup(signed)
                 runCatching { host.core.queue() }.onSuccess(host::profileSwitched)
-                host.sync.syncNow()
                 addingAccount = false
                 nav.reset()
                 switches++

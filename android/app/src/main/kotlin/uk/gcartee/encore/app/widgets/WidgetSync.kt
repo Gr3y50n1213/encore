@@ -67,30 +67,9 @@ object WidgetSync {
                 .map { KnownProfile(it.profileId, it.displayName, it.locked) },
         )
         WidgetConfig.saveProfileState(host.context, state)
-        // A removed profile keeps no recap headline.
-        if (state.profiles.isNotEmpty()) {
-            RecapHeadlineFiles.keepOnly(RecapHeadlineFiles.dir(host.context.filesDir), state.profiles.map { it.id }.toSet())
-        }
         WidgetRedraws.bump()
         // Per instance, not per class: see WidgetRefresh (the widgets swapped content).
         runCatching { WidgetRefresh.updateAll(host.context) }
         uk.gcartee.encore.app.tile.StartMixTileService.refresh(host.context) // Phase 9 (WP8)
-        recapHeadline(host)
-    }
-
-    /**
-     * The Recap widget's headline, only while one is placed: building a recap can wait for the
-     * companion server, so the other widgets are drawn first and this runs on its own.
-     */
-    private fun recapHeadline(host: CoreHost) {
-        if (WidgetRefresh.placed(host.context, RecapWidgetReceiver::class.java).isEmpty()) return
-        scope.launch {
-            if (!uk.gcartee.encore.app.recap.RecapHeadlines.refresh(host)) return@launch
-            WidgetRedraws.bump()
-            val widget = RecapWidget()
-            for (id in WidgetRefresh.placed(host.context, RecapWidgetReceiver::class.java)) {
-                runCatching { WidgetRefresh.draw(host.context, widget, id) }
-            }
-        }
     }
 }

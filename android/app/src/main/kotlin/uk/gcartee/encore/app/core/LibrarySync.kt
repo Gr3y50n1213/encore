@@ -89,6 +89,15 @@ class LibrarySync(private val host: CoreHost) {
         }
     }
 
+    /** A sync that starts after any running one: for a change that one may have missed. */
+    fun syncAfterChange() {
+        val running = job
+        scope.launch {
+            running?.join()
+            syncNow()
+        }
+    }
+
     fun syncNow() {
         if (job?.isActive == true) return
         retry?.cancel()

@@ -2,24 +2,21 @@ package uk.gcartee.encore.app
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.time.LocalDate
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import uk.gcartee.encore.app.core.DemoLibrary
 import uk.gcartee.encore.app.recap.BeatData
 import uk.gcartee.encore.app.recap.Recap
-import uk.gcartee.encore.app.recap.RecapHeadlines
 import uk.gcartee.encore.app.recap.ShareShape
 import uk.gcartee.encore.app.recap.SnippetAsk
 import uk.gcartee.encore.app.recap.SnippetRules
 import uk.gcartee.encore.app.recap.parseRecap
-import uk.gcartee.encore.app.widgets.HeadlineState
+import uk.gcartee.encore.app.ui.onboarding.LibraryChoice
 import uk.gcartee.encore.app.widgets.RecapSizing
 
-/** Song snippets, the square picture, the Recap widget's headline and the demo library's files. */
+/** Song snippets, the square picture, the Recap widget's sizes and the demo library's files. */
 class RecapExtrasTest {
     private fun golden(name: String): Recap =
         parseRecap(requireNotNull(javaClass.getResource("/recap/$name.expected.json")).readText())
@@ -62,35 +59,19 @@ class RecapExtrasTest {
     }
 
     @Test
-    fun theWidgetsHeadlineSaysWhatTheDocumentSays() {
-        val heavy = golden("heavy")
-        val h = RecapHeadlines.of("p", heavy, 5L)
-        assertEquals(HeadlineState.READY, h.state)
-        assertEquals(heavy.totals.minutes, h.minutes)
-        assertNotNull(h.topArtist)
-        assertNotNull(h.colour)
-        assertEquals(HeadlineState.NOT_YET, RecapHeadlines.of("p", golden("very-new"), 5L).state)
-        assertEquals(HeadlineState.OFF, RecapHeadlines.of("p", Recap.off(2026), 5L).state)
-    }
-
-    @Test
-    fun aHeadlineIsBuiltAgainOnlyWhenItMustBe() {
-        val now = 100_000_000L
-        val h = RecapHeadlines.of("p", golden("heavy"), now)
-        assertTrue(RecapHeadlines.due(null, 2026, false, now))
-        assertTrue(!RecapHeadlines.due(h, 2026, false, now + 60_000))
-        assertTrue(RecapHeadlines.due(h, 2027, false, now))
-        assertTrue(RecapHeadlines.due(h, 2026, true, now))
-        assertTrue(RecapHeadlines.due(h, 2026, false, now + 16 * 60_000))
-        assertEquals(2026, RecapHeadlines.year(LocalDate.of(2027, 1, 3)))
-        assertEquals(2027, RecapHeadlines.year(LocalDate.of(2027, 3, 3)))
-    }
-
-    @Test
     fun theWidgetFitsFromTwoByOne() {
         assertEquals(48, RecapSizing.of(110, 48).h)
         assertTrue(RecapSizing.of(200, 130).artist)
         assertEquals(48, RecapSizing.of(60, 30).h)
+    }
+
+    @Test
+    fun setupAsksAboutLibrariesOnlyWhenThereIsAChoice() {
+        assertTrue(!LibraryChoice.worthAsking(0))
+        assertTrue(!LibraryChoice.worthAsking(1))
+        assertTrue(LibraryChoice.worthAsking(2))
+        assertEquals("1 song", LibraryChoice.songs(1))
+        assertNull(LibraryChoice.songs(null))
     }
 
     @Test

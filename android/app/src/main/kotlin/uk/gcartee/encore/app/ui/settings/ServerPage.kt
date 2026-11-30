@@ -1,6 +1,9 @@
 package uk.gcartee.encore.app.ui.settings
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -9,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +22,7 @@ import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.app.core.userMessage
 import uk.gcartee.encore.app.ui.components.Icons
 import uk.gcartee.encore.app.ui.components.LocalAppActions
+import uk.gcartee.encore.app.ui.onboarding.ChooseLibraries
 import uk.gcartee.encore.app.ui.profile.ConfirmDialog
 import uk.gcartee.encore.core.ServerRow
 
@@ -102,6 +107,19 @@ internal fun ServerPage(host: CoreHost, sourceId: Long, onBack: () -> Unit, onAd
         return
     }
 
+    // Board 21's "Choose what to include", again from the server's page.
+    var choosing by remember { mutableStateOf(false) }
+    if (choosing) {
+        BackHandler { choosing = false }
+        Box(Modifier.padding(contentPadding)) {
+            ChooseLibraries(host, sourceId, setup = false) { changed ->
+                choosing = false
+                if (changed) host.sync.syncAfterChange()
+            }
+        }
+        return
+    }
+
     fun signInAgain() {
         host.connectAddress = server.baseUrl
         onAddServer()
@@ -127,6 +145,7 @@ internal fun ServerPage(host: CoreHost, sourceId: Long, onBack: () -> Unit, onAd
             } else {
                 Row0("Sign in again", "Your password goes to this server only", { Icons.personAdd() }) { signInAgain() }
             },
+            if (server.signedIn) Row0("Choose what to include", "The server's music libraries", { Icons.servers() }) { choosing = true } else null,
             if (server.signedIn) Row0("Sign out", "Songs stay listed, and downloads still play", { Icons.logout() }) { signingOut = true } else null,
             Row0("Remove server", "Only this $device's copy", { Icons.delete() }, destructive = true) { removing = true },
         ))

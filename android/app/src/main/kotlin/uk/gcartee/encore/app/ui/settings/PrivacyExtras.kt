@@ -35,7 +35,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.app.core.userMessage
-import uk.gcartee.encore.app.recap.RecapHeadlines
 import uk.gcartee.encore.app.recap.RecapSwitch
 import uk.gcartee.encore.app.ui.components.Haptic
 import uk.gcartee.encore.app.ui.components.Icons
@@ -44,6 +43,7 @@ import uk.gcartee.encore.app.ui.components.rememberHaptics
 import uk.gcartee.encore.app.ui.nav.Route
 import uk.gcartee.encore.app.ui.profile.ConfirmDialog
 import uk.gcartee.encore.app.ui.profile.pinTyping
+import uk.gcartee.encore.app.widgets.WidgetSync
 import uk.gcartee.encore.core.ExplicitFilter
 import uk.gcartee.encore.core.OnlineLyrics
 import uk.gcartee.encore.core.OnlineLyricsState
@@ -222,7 +222,7 @@ internal fun RecapSetting(host: CoreHost) {
     val toggle: @Composable () -> Unit = {
         CheckSwitch(on) { now ->
             RecapSwitch.set(context, profile, now)
-            RecapHeadlines.forget(host)
+            WidgetSync.request(host)
             on = now
             haptics.perform(if (now) Haptic.ToggleOn else Haptic.ToggleOff)
         }
