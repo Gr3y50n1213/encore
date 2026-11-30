@@ -122,7 +122,7 @@ fun LyricsPanel(
 ) {
     val type = LocalEncoreType.current
     val context = LocalContext.current
-    remember { LyricsPrefs.load(context) }
+    LyricsPrefs.load(context) // once per process
     val emptyTap by rememberUpdatedState(onEmptyTap)
     // Every frame while the lyrics show (rememberFramePosition); a held scrubber leads.
     val clock = rememberFramePosition(positionMs, playing, durationMs)

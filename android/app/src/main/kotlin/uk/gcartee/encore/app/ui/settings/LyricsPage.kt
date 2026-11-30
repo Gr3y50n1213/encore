@@ -5,7 +5,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.app.playback.PlaybackChoice
@@ -54,7 +53,7 @@ internal fun LazyListScope.playingRows(choice: PlaybackChoice, change: (Playback
 @Composable
 internal fun LyricsPage(host: CoreHost, onBack: () -> Unit, contentPadding: PaddingValues) {
     val context = LocalContext.current
-    remember { LyricsPrefs.load(context) }
+    LyricsPrefs.load(context) // once per process
     val choice by LyricsPrefs.choice.collectAsState()
     Page("Lyrics", onBack, contentPadding) {
         item {

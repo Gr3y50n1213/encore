@@ -498,7 +498,7 @@ private fun PlaybackPage(host: CoreHost, onBack: () -> Unit, contentPadding: Pad
     val eq by uk.gcartee.encore.app.playback.audio.AudioEffects.eq.collectAsState()
     val crossfade by uk.gcartee.encore.app.playback.audio.AudioEffects.crossfade.collectAsState()
     val actions = LocalAppActions.current
-    remember { PlaybackPrefs.load(context) }
+    PlaybackPrefs.load(context) // once per process
     val playing by PlaybackPrefs.choice.collectAsState()
     Page("Playback and quality", onBack, contentPadding) {
         // Phase 9: the sleep timer's sheet (board 31) opens from here too.
