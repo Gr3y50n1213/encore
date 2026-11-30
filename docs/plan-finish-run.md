@@ -18,8 +18,8 @@ Builds and tests run in CI. Work lands on the branch `finish` and is merged into
 
 - [ ] Online lyrics through the companion (core and server, then the Android setting).
 - [ ] Explicit-song filter (core, then the Android setting).
-- [ ] Equalizer (Android).
-- [ ] Crossfade (Android).
+- [x] Equalizer (Android): passes CI (7fc2405, ADR android-0011); still to be heard on a device.
+- [x] Crossfade (Android): passes CI (7fc2405, ADR android-0011); still to be heard on a device.
 - [ ] Recap leftovers: the server job and archive, the synced card position, song snippets, sound in the mood arc.
 - [ ] Profile delete queued while the companion is away.
 - [ ] Gaps found by the audit (below).
