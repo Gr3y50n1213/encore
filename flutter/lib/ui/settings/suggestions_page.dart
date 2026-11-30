@@ -35,7 +35,7 @@ class _SuggestionsPageState extends ConsumerState<SuggestionsPage> {
     final yes = await confirm(
       context,
       title: 'Reset what the app learned?',
-      line: "Likes, playlists, history and Not interested stay. No device can undo this.",
+      line: 'Likes, playlists, history and Not interested stay. No device can undo this.',
       yes: 'Reset',
       destructive: true,
     );

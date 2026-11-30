@@ -213,7 +213,7 @@ class AppController extends Notifier<AppState> {
   // ------------------------------------------------------------ profiles
 
   /// Runs a call; null when it worked, else the core's sentence.
-  static Future<String?> attempt(FutureOr<Object?> Function() call) async {
+  static Future<String?> attempt(FutureOr<void> Function() call) async {
     try {
       await call();
       return null;

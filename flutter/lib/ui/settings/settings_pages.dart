@@ -61,7 +61,7 @@ class PlaybackPage extends ConsumerStatefulWidget {
 class _PlaybackPageState extends ConsumerState<PlaybackPage> {
   Encore get _core => ref.read(coreProvider);
 
-  Future<void> _change(FutureOr<Object?> Function() call) async {
+  Future<void> _change(FutureOr<void> Function() call) async {
     await run(ref, call);
     if (mounted) setState(() {});
   }

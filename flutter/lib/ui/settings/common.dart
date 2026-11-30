@@ -203,7 +203,7 @@ T? tryRead<T>(T Function() read) {
 }
 
 /// Runs a core call, saying `done` after it or the core's sentence when refused.
-Future<bool> run(WidgetRef ref, FutureOr<Object?> Function() call, {String? done}) async {
+Future<bool> run(WidgetRef ref, FutureOr<void> Function() call, {String? done}) async {
   final toast = ref.read(toastProvider);
   try {
     await call();

@@ -46,7 +46,7 @@ class _PrivacyPageState extends ConsumerState<PrivacyPage> {
     }
   }
 
-  Future<void> _change(FutureOr<Object?> Function() call) async {
+  Future<void> _change(FutureOr<void> Function() call) async {
     await run(ref, call);
     ref.read(listeningProvider.notifier).bump();
     _reload();

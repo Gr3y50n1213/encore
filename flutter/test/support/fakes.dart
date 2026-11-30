@@ -683,7 +683,7 @@ class FakeCore implements Encore {
   String recapJson = '{"kind":"none","noneReason":"notEnoughPlays","beats":[]}';
   String pin = '1234';
   String openId = 'p1';
-  bool online = true;
+  bool connected = true;
 
   DownloadedItem _item(DownloadTarget t) => DownloadedItem(
         target: t,
@@ -713,7 +713,7 @@ class FakeCore implements Encore {
   int refreshSmartDownloads() => 0;
   @override
   void setConnectivity({required bool online, required Network network, required List<String> cachedKeys}) =>
-      this.online = online;
+      connected = online;
   @override
   void stopDownloads() {}
   @override
@@ -723,7 +723,7 @@ class FakeCore implements Encore {
         failedSongIds: Int64List(0),
         playableOfflineSongIds: Int64List.fromList(savedSongs.toList()),
         items: [for (final t in kept) _item(t)],
-        online: online,
+        online: connected,
       );
   @override
   DownloadedItem download({required DownloadTarget target}) {
@@ -772,7 +772,7 @@ class FakeCore implements Encore {
   Future<void> remoteCommand({required String deviceId, required RemoteCommand command}) async =>
       log.add('remote $deviceId ${command.kind.name} ${command.songIds.join(',')}');
   @override
-  PlatformInt64 handoffReady({required String transferId}) {
+  int handoffReady({required String transferId}) {
     log.add('handoffReady $transferId');
     return 42000;
   }
@@ -935,7 +935,7 @@ class FakeCore implements Encore {
   @override
   void renameMix({required String mixId, required String title}) => log.add('renameMix $mixId $title');
   @override
-  void notInThisMix({required String mixId, required PlatformInt64 songId}) => log.add('notInMix $mixId $songId');
+  void notInThisMix({required String mixId, required int songId}) => log.add('notInMix $mixId $songId');
 
   @override
   bool recapEnabled() => recapOn;
