@@ -912,6 +912,22 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_unlike(
     ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_check_server(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_connections(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_record_connection(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_rename_server(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_set_profile_avatar(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_set_sync_listening(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_sign_out_profile(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_sync_listening(
+    ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_delete_sound_analysis(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_retry_unreadable_sounds(
@@ -1389,6 +1405,22 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_unlike(`ptr`: Long,`songIds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_check_server(`ptr`: Long,`sourceId`: Long,
+    ): Long
+    external fun uniffi_encore_core_fn_method_encorecore_connections(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_record_connection(`ptr`: Long,`url`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_encore_core_fn_method_encorecore_rename_server(`ptr`: Long,`sourceId`: Long,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_encore_core_fn_method_encorecore_set_profile_avatar(`ptr`: Long,`profileId`: RustBuffer.ByValue,`imagePath`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_encore_core_fn_method_encorecore_set_sync_listening(`ptr`: Long,`on`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_encore_core_fn_method_encorecore_sign_out_profile(`ptr`: Long,`profileId`: RustBuffer.ByValue,`tokens`: RustBuffer.ByValue,
+    ): Long
+    external fun uniffi_encore_core_fn_method_encorecore_sync_listening(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     external fun uniffi_encore_core_fn_method_encorecore_delete_sound_analysis(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Int
     external fun uniffi_encore_core_fn_method_encorecore_retry_unreadable_sounds(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -2076,6 +2108,30 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_unlike() and 0xFFFF) != 42881) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_check_server() and 0xFFFF) != 37438) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_connections() and 0xFFFF) != 63125) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_record_connection() and 0xFFFF) != 32786) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_rename_server() and 0xFFFF) != 54387) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_set_profile_avatar() and 0xFFFF) != 10625) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_set_sync_listening() and 0xFFFF) != 62812) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_sign_out_profile() and 0xFFFF) != 49398) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_sync_listening() and 0xFFFF) != 42744) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_delete_sound_analysis() and 0xFFFF) != 32312) {
@@ -3849,6 +3905,64 @@ public interface EncoreCoreInterface {
      * Unlike songs; every copy of each song (on any album) stops being liked.
      */
     fun `unlike`(`songIds`: List<kotlin.Long>): EditResult
+    
+    /**
+     * Ask one server now whether it answers and still takes the sign-in (board 18,
+     * "TAP retries"). The answer also updates `server_problems`. Async.
+     */
+    suspend fun `checkServer`(`sourceId`: kotlin.Long): ServerHealth
+    
+    /**
+     * Every address contacted in the last 7 days, with counts, most contacted first
+     * (board 19, "What this app connects to"): the open profile's, and those contacted
+     * with no profile open. Scheme, host and port only.
+     */
+    fun `connections`(): List<ContactedAddress>
+    
+    /**
+     * Count a request the platform made itself (a stream, a cover, a request to a TV),
+     * so `connections` lists it. Only the scheme, host and port are kept; anything that
+     * isn't a network address is ignored.
+     */
+    fun `recordConnection`(`url`: kotlin.String)
+    
+    /**
+     * Give a server the listener's own name (board 18, Rename), at most 60 characters;
+     * null or empty brings back the server's. Kept through new sign-ins.
+     */
+    fun `renameServer`(`sourceId`: kotlin.Long, `name`: kotlin.String?)
+    
+    /**
+     * Give a profile its own picture (board 14, "change the avatar"): the path of a PNG,
+     * JPEG or WebP file the platform already cropped, at most 5 MB, which is copied;
+     * null goes back to the media server's user image (or the initials). This device's
+     * only. `profiles()` then gives its `file:` address as `avatar_url`.
+     */
+    fun `setProfileAvatar`(`profileId`: kotlin.String, `imagePath`: kotlin.String?)
+    
+    /**
+     * Off: plays, lyric taps, "more like this", Not interested and Reset suggestions
+     * made from now on stay on this device, for good (turning it on again doesn't send
+     * them), and the companion isn't asked for mixes, a ranker or a recap: this device
+     * makes them. Likes, playlists, the queue's handoff and Clear listening history
+     * still sync. `NotAllowed` in Guest.
+     */
+    fun `setSyncListening`(`on`: kotlin.Boolean)
+    
+    /**
+     * Sign a profile out on this device (board 14, "Sign out"), open or not: each
+     * media-server sign-in the app hands over is ended on its server, and with the
+     * companion's token (`source_id` 0) this device is signed out there. The profile and
+     * its data stay, and it reads "Sign in again"; delete its keychain entries. True
+     * when every server handed a token was told; false when one couldn't be reached
+     * (its sign-in may still stand there). An open profile is closed first. Async.
+     */
+    suspend fun `signOutProfile`(`profileId`: kotlin.String, `tokens`: List<SourceToken>): kotlin.Boolean
+    
+    /**
+     * Board 19's "Sync listening to my server" for the open profile.
+     */
+    fun `syncListening`(): kotlin.Boolean
     
     /**
      * Forget every analysis (Settings > Sound analysis > Delete). Returns how many songs.
@@ -6752,6 +6866,178 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
         it,
         
         FfiConverterSequenceLong.lower(`songIds`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Ask one server now whether it answers and still takes the sign-in (board 18,
+     * "TAP retries"). The answer also updates `server_problems`. Async.
+     */
+    @Throws(EncoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `checkServer`(`sourceId`: kotlin.Long) : ServerHealth {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_encore_core_fn_method_encorecore_check_server(
+                uniffiHandle,
+                
+        FfiConverterLong.lower(`sourceId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_encore_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_encore_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_encore_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeServerHealth.lift(it) },
+        // Error FFI converter
+        EncoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Every address contacted in the last 7 days, with counts, most contacted first
+     * (board 19, "What this app connects to"): the open profile's, and those contacted
+     * with no profile open. Scheme, host and port only.
+     */
+    @Throws(EncoreException::class)override fun `connections`(): List<ContactedAddress> {
+            return FfiConverterSequenceTypeContactedAddress.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_connections(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Count a request the platform made itself (a stream, a cover, a request to a TV),
+     * so `connections` lists it. Only the scheme, host and port are kept; anything that
+     * isn't a network address is ignored.
+     */override fun `recordConnection`(`url`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_record_connection(
+        it,
+        
+        FfiConverterString.lower(`url`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Give a server the listener's own name (board 18, Rename), at most 60 characters;
+     * null or empty brings back the server's. Kept through new sign-ins.
+     */
+    @Throws(EncoreException::class)override fun `renameServer`(`sourceId`: kotlin.Long, `name`: kotlin.String?)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_rename_server(
+        it,
+        
+        FfiConverterLong.lower(`sourceId`),
+        FfiConverterOptionalString.lower(`name`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Give a profile its own picture (board 14, "change the avatar"): the path of a PNG,
+     * JPEG or WebP file the platform already cropped, at most 5 MB, which is copied;
+     * null goes back to the media server's user image (or the initials). This device's
+     * only. `profiles()` then gives its `file:` address as `avatar_url`.
+     */
+    @Throws(EncoreException::class)override fun `setProfileAvatar`(`profileId`: kotlin.String, `imagePath`: kotlin.String?)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_set_profile_avatar(
+        it,
+        
+        FfiConverterString.lower(`profileId`),
+        FfiConverterOptionalString.lower(`imagePath`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Off: plays, lyric taps, "more like this", Not interested and Reset suggestions
+     * made from now on stay on this device, for good (turning it on again doesn't send
+     * them), and the companion isn't asked for mixes, a ranker or a recap: this device
+     * makes them. Likes, playlists, the queue's handoff and Clear listening history
+     * still sync. `NotAllowed` in Guest.
+     */
+    @Throws(EncoreException::class)override fun `setSyncListening`(`on`: kotlin.Boolean)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_set_sync_listening(
+        it,
+        
+        FfiConverterBoolean.lower(`on`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Sign a profile out on this device (board 14, "Sign out"), open or not: each
+     * media-server sign-in the app hands over is ended on its server, and with the
+     * companion's token (`source_id` 0) this device is signed out there. The profile and
+     * its data stay, and it reads "Sign in again"; delete its keychain entries. True
+     * when every server handed a token was told; false when one couldn't be reached
+     * (its sign-in may still stand there). An open profile is closed first. Async.
+     */
+    @Throws(EncoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `signOutProfile`(`profileId`: kotlin.String, `tokens`: List<SourceToken>) : kotlin.Boolean {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_encore_core_fn_method_encorecore_sign_out_profile(
+                uniffiHandle,
+                
+        FfiConverterString.lower(`profileId`),
+        FfiConverterSequenceTypeSourceToken.lower(`tokens`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_encore_core_rust_future_poll_i8(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_encore_core_rust_future_complete_i8(future, continuation) },
+        { future -> UniffiLib.ffi_encore_core_rust_future_free_i8(future) },
+        // lift function
+        { FfiConverterBoolean.lift(it) },
+        // Error FFI converter
+        EncoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Board 19's "Sync listening to my server" for the open profile.
+     */
+    @Throws(EncoreException::class)override fun `syncListening`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_sync_listening(
+        it,
+        _status)
 }
     }
     )
@@ -9680,6 +9966,55 @@ public object FfiConverterTypeCompanionDevice: FfiConverterRustBuffer<CompanionD
             FfiConverterLong.write(value.`lastSeenUtcMs`, buf)
             FfiConverterBoolean.write(value.`signedOut`, buf)
             FfiConverterBoolean.write(value.`thisDevice`, buf)
+    }
+}
+
+
+
+/**
+ * An address the app contacted in the last 7 days (board 19).
+ */
+data class ContactedAddress (
+    /**
+     * Scheme, host and port, such as "https://music.example:8443".
+     */
+    var `address`: kotlin.String
+    , 
+    var `count`: kotlin.Long
+    , 
+    var `lastUtcMs`: kotlin.Long
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeContactedAddress: FfiConverterRustBuffer<ContactedAddress> {
+    override fun read(buf: ByteBuffer): ContactedAddress {
+        return ContactedAddress(
+            FfiConverterString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ContactedAddress) = (
+            FfiConverterString.allocationSize(value.`address`) +
+            FfiConverterLong.allocationSize(value.`count`) +
+            FfiConverterLong.allocationSize(value.`lastUtcMs`)
+    )
+
+    override fun write(value: ContactedAddress, buf: ByteBuffer) {
+            FfiConverterString.write(value.`address`, buf)
+            FfiConverterLong.write(value.`count`, buf)
+            FfiConverterLong.write(value.`lastUtcMs`, buf)
     }
 }
 
@@ -13843,6 +14178,65 @@ public object FfiConverterTypeServerCheck: FfiConverterRustBuffer<ServerCheck> {
             FfiConverterString.write(value.`version`, buf)
             FfiConverterString.write(value.`serverId`, buf)
             FfiConverterBoolean.write(value.`plainHttpOnLocalNetwork`, buf)
+    }
+}
+
+
+
+/**
+ * One server asked now (board 18).
+ */
+data class ServerHealth (
+    var `sourceId`: kotlin.Long
+    , 
+    var `ok`: kotlin.Boolean
+    , 
+    /**
+     * What is wrong, and in words; None when `ok`.
+     */
+    var `kind`: ErrorKind?
+    , 
+    var `reason`: kotlin.String?
+    , 
+    var `checkedUtcMs`: kotlin.Long
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeServerHealth: FfiConverterRustBuffer<ServerHealth> {
+    override fun read(buf: ByteBuffer): ServerHealth {
+        return ServerHealth(
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalTypeErrorKind.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ServerHealth) = (
+            FfiConverterLong.allocationSize(value.`sourceId`) +
+            FfiConverterBoolean.allocationSize(value.`ok`) +
+            FfiConverterOptionalTypeErrorKind.allocationSize(value.`kind`) +
+            FfiConverterOptionalString.allocationSize(value.`reason`) +
+            FfiConverterLong.allocationSize(value.`checkedUtcMs`)
+    )
+
+    override fun write(value: ServerHealth, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`sourceId`, buf)
+            FfiConverterBoolean.write(value.`ok`, buf)
+            FfiConverterOptionalTypeErrorKind.write(value.`kind`, buf)
+            FfiConverterOptionalString.write(value.`reason`, buf)
+            FfiConverterLong.write(value.`checkedUtcMs`, buf)
     }
 }
 
@@ -19562,6 +19956,38 @@ public object FfiConverterOptionalTypeDropRefusal: FfiConverterRustBuffer<DropRe
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeErrorKind: FfiConverterRustBuffer<ErrorKind?> {
+    override fun read(buf: ByteBuffer): ErrorKind? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeErrorKind.read(buf)
+    }
+
+    override fun allocationSize(value: ErrorKind?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeErrorKind.allocationSize(value)
+        }
+    }
+
+    override fun write(value: ErrorKind?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeErrorKind.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeSoundStop: FfiConverterRustBuffer<SoundStop?> {
     override fun read(buf: ByteBuffer): SoundStop? {
         if (buf.get().toInt() == 0) {
@@ -19840,6 +20266,34 @@ public object FfiConverterSequenceTypeCompanionDevice: FfiConverterRustBuffer<Li
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeCompanionDevice.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeContactedAddress: FfiConverterRustBuffer<List<ContactedAddress>> {
+    override fun read(buf: ByteBuffer): List<ContactedAddress> {
+        val len = buf.getInt()
+        return List<ContactedAddress>(len) {
+            FfiConverterTypeContactedAddress.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ContactedAddress>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeContactedAddress.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ContactedAddress>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeContactedAddress.write(it, buf)
         }
     }
 }

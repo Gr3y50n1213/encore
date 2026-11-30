@@ -80,6 +80,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected DropTarget dco_decode_box_autoadd_drop_target(dynamic raw);
 
+@protected ErrorKind dco_decode_box_autoadd_error_kind(dynamic raw);
+
 @protected double dco_decode_box_autoadd_f_64(dynamic raw);
 
 @protected GuestSession dco_decode_box_autoadd_guest_session(dynamic raw);
@@ -162,6 +164,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected CompanionDevice dco_decode_companion_device(dynamic raw);
 
+@protected ContactedAddress dco_decode_contacted_address(dynamic raw);
+
 @protected CoreConfig dco_decode_core_config(dynamic raw);
 
 @protected CoreEvent dco_decode_core_event(dynamic raw);
@@ -243,6 +247,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected List<bool> dco_decode_list_bool(dynamic raw);
 
 @protected List<CompanionDevice> dco_decode_list_companion_device(dynamic raw);
+
+@protected List<ContactedAddress> dco_decode_list_contacted_address(dynamic raw);
 
 @protected List<CredentialKey> dco_decode_list_credential_key(dynamic raw);
 
@@ -394,6 +400,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected DropRefusal? dco_decode_opt_box_autoadd_drop_refusal(dynamic raw);
 
+@protected ErrorKind? dco_decode_opt_box_autoadd_error_kind(dynamic raw);
+
 @protected double? dco_decode_opt_box_autoadd_f_64(dynamic raw);
 
 @protected GuestSession? dco_decode_opt_box_autoadd_guest_session(dynamic raw);
@@ -527,6 +535,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected SentEdits dco_decode_sent_edits(dynamic raw);
 
 @protected ServerCheck dco_decode_server_check(dynamic raw);
+
+@protected ServerHealth dco_decode_server_health(dynamic raw);
 
 @protected ServerKind dco_decode_server_kind(dynamic raw);
 
@@ -676,6 +686,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected DropTarget sse_decode_box_autoadd_drop_target(SseDeserializer deserializer);
 
+@protected ErrorKind sse_decode_box_autoadd_error_kind(SseDeserializer deserializer);
+
 @protected double sse_decode_box_autoadd_f_64(SseDeserializer deserializer);
 
 @protected GuestSession sse_decode_box_autoadd_guest_session(SseDeserializer deserializer);
@@ -758,6 +770,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected CompanionDevice sse_decode_companion_device(SseDeserializer deserializer);
 
+@protected ContactedAddress sse_decode_contacted_address(SseDeserializer deserializer);
+
 @protected CoreConfig sse_decode_core_config(SseDeserializer deserializer);
 
 @protected CoreEvent sse_decode_core_event(SseDeserializer deserializer);
@@ -839,6 +853,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected List<bool> sse_decode_list_bool(SseDeserializer deserializer);
 
 @protected List<CompanionDevice> sse_decode_list_companion_device(SseDeserializer deserializer);
+
+@protected List<ContactedAddress> sse_decode_list_contacted_address(SseDeserializer deserializer);
 
 @protected List<CredentialKey> sse_decode_list_credential_key(SseDeserializer deserializer);
 
@@ -990,6 +1006,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected DropRefusal? sse_decode_opt_box_autoadd_drop_refusal(SseDeserializer deserializer);
 
+@protected ErrorKind? sse_decode_opt_box_autoadd_error_kind(SseDeserializer deserializer);
+
 @protected double? sse_decode_opt_box_autoadd_f_64(SseDeserializer deserializer);
 
 @protected GuestSession? sse_decode_opt_box_autoadd_guest_session(SseDeserializer deserializer);
@@ -1123,6 +1141,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected SentEdits sse_decode_sent_edits(SseDeserializer deserializer);
 
 @protected ServerCheck sse_decode_server_check(SseDeserializer deserializer);
+
+@protected ServerHealth sse_decode_server_health(SseDeserializer deserializer);
 
 @protected ServerKind sse_decode_server_kind(SseDeserializer deserializer);
 
@@ -1272,6 +1292,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected void sse_encode_box_autoadd_drop_target(DropTarget self, SseSerializer serializer);
 
+@protected void sse_encode_box_autoadd_error_kind(ErrorKind self, SseSerializer serializer);
+
 @protected void sse_encode_box_autoadd_f_64(double self, SseSerializer serializer);
 
 @protected void sse_encode_box_autoadd_guest_session(GuestSession self, SseSerializer serializer);
@@ -1354,6 +1376,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected void sse_encode_companion_device(CompanionDevice self, SseSerializer serializer);
 
+@protected void sse_encode_contacted_address(ContactedAddress self, SseSerializer serializer);
+
 @protected void sse_encode_core_config(CoreConfig self, SseSerializer serializer);
 
 @protected void sse_encode_core_event(CoreEvent self, SseSerializer serializer);
@@ -1435,6 +1459,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected void sse_encode_list_bool(List<bool> self, SseSerializer serializer);
 
 @protected void sse_encode_list_companion_device(List<CompanionDevice> self, SseSerializer serializer);
+
+@protected void sse_encode_list_contacted_address(List<ContactedAddress> self, SseSerializer serializer);
 
 @protected void sse_encode_list_credential_key(List<CredentialKey> self, SseSerializer serializer);
 
@@ -1586,6 +1612,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected void sse_encode_opt_box_autoadd_drop_refusal(DropRefusal? self, SseSerializer serializer);
 
+@protected void sse_encode_opt_box_autoadd_error_kind(ErrorKind? self, SseSerializer serializer);
+
 @protected void sse_encode_opt_box_autoadd_f_64(double? self, SseSerializer serializer);
 
 @protected void sse_encode_opt_box_autoadd_guest_session(GuestSession? self, SseSerializer serializer);
@@ -1719,6 +1747,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected void sse_encode_sent_edits(SentEdits self, SseSerializer serializer);
 
 @protected void sse_encode_server_check(ServerCheck self, SseSerializer serializer);
+
+@protected void sse_encode_server_health(ServerHealth self, SseSerializer serializer);
 
 @protected void sse_encode_server_kind(ServerKind self, SseSerializer serializer);
 

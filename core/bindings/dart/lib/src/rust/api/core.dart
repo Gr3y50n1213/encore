@@ -76,6 +76,9 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
  Future<ServerCheck>  checkAddress({required String address });
 
 
+ Future<ServerHealth>  checkServer({required PlatformInt64 sourceId });
+
+
  int  clearListeningHistory();
 
 
@@ -95,6 +98,9 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 
  Future<SyncStatus>  connectCompanion({required String url });
+
+
+ List<ContactedAddress>  connections();
 
 
  OutputDevice?  controlOnly({required String deviceId });
@@ -362,6 +368,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  List<String>  recentSearches();
 
 
+ void  recordConnection({required String url });
+
+
  QueueState  refreshAutoplay();
 
 
@@ -420,6 +429,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  void  renameProfile({required String profileId , String? name });
+
+
+ void  renameServer({required PlatformInt64 sourceId , String? name });
 
 
  void  reorderProfiles({required List<String> profileIds });
@@ -506,6 +518,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  ListeningState  setPrivateListening({required bool on_ });
 
 
+ void  setProfileAvatar({required String profileId , String? imagePath });
+
+
  void  setProfilePin({required String profileId , required String pin });
 
 
@@ -534,6 +549,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  void  setStreamQuality({required Network network , required StreamQuality quality });
 
 
+ void  setSyncListening({required bool on_ });
+
+
  void  setVolumeLevel({required double level });
 
 
@@ -541,6 +559,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  Future<void>  signOut({required PlatformInt64 sourceId });
+
+
+ Future<bool>  signOutProfile({required String profileId , required List<SourceToken> tokens });
 
 
  QueueState  skipNext({required SkipOrigin origin });
@@ -615,6 +636,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  Future<List<SyncResult>>  syncLibrary();
+
+
+ bool  syncListening();
 
 
  Future<SyncStatus>  syncNow();
@@ -904,6 +928,31 @@ final bool thisDevice;
             other is CompanionDevice &&
                 runtimeType == other.runtimeType
                 && deviceId == other.deviceId&& name == other.name&& platform == other.platform&& addedUtcMs == other.addedUtcMs&& lastSeenUtcMs == other.lastSeenUtcMs&& signedOut == other.signedOut&& thisDevice == other.thisDevice;
+
+            }
+
+class ContactedAddress  {
+                final String address;
+final PlatformInt64 count;
+final PlatformInt64 lastUtcMs;
+
+                const ContactedAddress({required this.address ,required this.count ,required this.lastUtcMs ,});
+
+
+
+
+
+        @override
+        int get hashCode => address.hashCode^count.hashCode^lastUtcMs.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is ContactedAddress &&
+                runtimeType == other.runtimeType
+                && address == other.address&& count == other.count&& lastUtcMs == other.lastUtcMs;
 
             }
 
@@ -2895,6 +2944,33 @@ final bool plainHttpOnLocalNetwork;
             other is ServerCheck &&
                 runtimeType == other.runtimeType
                 && kind == other.kind&& baseUrl == other.baseUrl&& name == other.name&& version == other.version&& serverId == other.serverId&& plainHttpOnLocalNetwork == other.plainHttpOnLocalNetwork;
+
+            }
+
+class ServerHealth  {
+                final PlatformInt64 sourceId;
+final bool ok;
+final ErrorKind? kind;
+final String? reason;
+final PlatformInt64 checkedUtcMs;
+
+                const ServerHealth({required this.sourceId ,required this.ok ,this.kind ,this.reason ,required this.checkedUtcMs ,});
+
+
+
+
+
+        @override
+        int get hashCode => sourceId.hashCode^ok.hashCode^kind.hashCode^reason.hashCode^checkedUtcMs.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is ServerHealth &&
+                runtimeType == other.runtimeType
+                && sourceId == other.sourceId&& ok == other.ok&& kind == other.kind&& reason == other.reason&& checkedUtcMs == other.checkedUtcMs;
 
             }
 
