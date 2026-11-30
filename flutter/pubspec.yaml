@@ -3,7 +3,10 @@ description: >-
   Encore for Windows and Linux: the Flutter app over the shared Rust core
   (docs/plan-desktop.md, docs/windows-linux/PLAN-WINDOWS-LINUX.md).
 publish_to: none
-version: 0.1.0+1
+# The desktop app's version, set only here: encore.exe's own version, the installer's and
+# the package names come from it (tools/desktop/version.sh). It matches the release tag
+# and the other apps (release.yml checks); the build number is Android's versionCode.
+version: 1.0.0+10000
 
 environment:
   # Flutter 3.50.1 (the version CI pins in .github/workflows/flutter.yml) ships Dart 3.14.

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Encore
+GenericName=Music Player
+Comment=A music player for the music you already own
+Exec=encore
+Icon=encore
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=music;player;jellyfin;navidrome;plex;emby;
+StartupWMClass=uk.gcartee.encore
+StartupNotify=true
