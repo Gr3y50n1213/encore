@@ -34,9 +34,10 @@ impl Root {
         true
     }
 
+    /// The app can't bring its own window forward yet.
     #[zbus(property)]
     fn can_raise(&self) -> bool {
-        true
+        false
     }
 
     #[zbus(property)]
@@ -229,7 +230,10 @@ impl Player {
         if let Ok(path) = ObjectPath::try_from(track_path(t.id)) {
             put("mpris:trackid", Value::from(path));
         }
-        put("mpris:length", Value::from(t.duration_ms.saturating_mul(1000)));
+        put(
+            "mpris:length",
+            Value::from(t.duration_ms.saturating_mul(1000)),
+        );
         put("xesam:title", Value::from(t.title.as_str()));
         put("xesam:artist", Value::from(vec![t.artist.clone()]));
         put("xesam:album", Value::from(t.album.as_str()));
@@ -296,7 +300,9 @@ pub(super) struct Controls {
 
 impl std::fmt::Debug for Controls {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Controls").field("name", &self.name).finish_non_exhaustive()
+        f.debug_struct("Controls")
+            .field("name", &self.name)
+            .finish_non_exhaustive()
     }
 }
 

@@ -760,6 +760,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_export_profile(
     ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_fetch_image(
+    ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_fetch_lyrics_ahead(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_forget_device(
@@ -907,6 +909,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_encore_core_checksum_method_encorecore_take_over_queue(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_trust_certificate(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_trusted_certificate(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_undo(
     ): Int
@@ -1279,6 +1283,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_export_profile(`ptr`: Long,`profileId`: RustBuffer.ByValue,`destPath`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_fetch_image(`ptr`: Long,`url`: RustBuffer.ByValue,`headers`: RustBuffer.ByValue,
+    ): Long
     external fun uniffi_encore_core_fn_method_encorecore_fetch_lyrics_ahead(`ptr`: Long,`maxSongs`: Int,
     ): Long
     external fun uniffi_encore_core_fn_method_encorecore_forget_device(`ptr`: Long,`deviceId`: RustBuffer.ByValue,
@@ -1427,6 +1433,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_trust_certificate(`ptr`: Long,`address`: RustBuffer.ByValue,`sha256`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    external fun uniffi_encore_core_fn_method_encorecore_trusted_certificate(`ptr`: Long,`url`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_undo(`ptr`: Long,`editId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_encore_core_fn_method_encorecore_undo_queue(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -1934,6 +1942,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_encore_core_checksum_method_encorecore_export_profile() and 0xFFFF) != 18528) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_fetch_image() and 0xFFFF) != 3219) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_fetch_lyrics_ahead() and 0xFFFF) != 11521) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2154,6 +2165,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_trust_certificate() and 0xFFFF) != 49158) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_trusted_certificate() and 0xFFFF) != 5294) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_undo() and 0xFFFF) != 24370) {
@@ -3047,6 +3061,25 @@ public object FfiConverterString: FfiConverter<String, RustBuffer.ByValue> {
     }
 }
 
+/**
+ * @suppress
+ */
+public object FfiConverterByteArray: FfiConverterRustBuffer<ByteArray> {
+    override fun read(buf: ByteBuffer): ByteArray {
+        val len = buf.getInt()
+        val byteArr = ByteArray(len)
+        buf.get(byteArr)
+        return byteArr
+    }
+    override fun allocationSize(value: ByteArray): ULong {
+        return 4UL + value.size.toULong()
+    }
+    override fun write(value: ByteArray, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        buf.put(value)
+    }
+}
+
 
 // This template implements a class for working with a Rust struct via a handle
 // to the live Rust struct on the other side of the FFI.
@@ -3605,6 +3638,14 @@ public interface EncoreCoreInterface {
     fun `exportProfile`(`profileId`: kotlin.String, `destPath`: kotlin.String): ExportSummary
     
     /**
+     * The bytes of a picture one of the open profile's servers serves (`artwork`'s
+     * address and headers, or a profile's `avatar_url`), asked with the server's
+     * trusted certificate and counted in `connections()`. For a platform whose image
+     * loader can't do that itself. Any other address is `NotAllowed`. Async.
+     */
+    suspend fun `fetchImage`(`url`: kotlin.String, `headers`: List<HttpHeader>): kotlin.ByteArray
+    
+    /**
      * Fetch lyrics for songs that have them and aren't kept yet, trying up to
      * `max_songs`, so search finds songs by their lyrics before they were ever
      * opened. Call it after a sync, on Wi-Fi; call again while it returns more
@@ -3987,6 +4028,13 @@ public interface EncoreCoreInterface {
      * saw the fingerprint). Then check the address again.
      */
     fun `trustCertificate`(`address`: kotlin.String, `sha256`: kotlin.String)
+    
+    /**
+     * The certificate the user chose to trust for the server `url` is on, for a
+     * player or image loader the platform runs itself: the one kept with the signed-in
+     * server, or else the one just trusted. None: the system's own checks apply.
+     */
+    fun `trustedCertificate`(`url`: kotlin.String): kotlin.String?
     
     /**
      * Undo an edit (the toast's Undo, or Command/Ctrl+Z), within
@@ -5557,6 +5605,35 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
 
     
     /**
+     * The bytes of a picture one of the open profile's servers serves (`artwork`'s
+     * address and headers, or a profile's `avatar_url`), asked with the server's
+     * trusted certificate and counted in `connections()`. For a platform whose image
+     * loader can't do that itself. Any other address is `NotAllowed`. Async.
+     */
+    @Throws(EncoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `fetchImage`(`url`: kotlin.String, `headers`: List<HttpHeader>) : kotlin.ByteArray {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_encore_core_fn_method_encorecore_fetch_image(
+                uniffiHandle,
+                
+        FfiConverterString.lower(`url`),
+        FfiConverterSequenceTypeHttpHeader.lower(`headers`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_encore_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_encore_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_encore_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterByteArray.lift(it) },
+        // Error FFI converter
+        EncoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * Fetch lyrics for songs that have them and aren't kept yet, trying up to
      * `max_songs`, so search finds songs by their lyrics before they were ever
      * opened. Call it after a sync, on Wi-Fi; call again while it returns more
@@ -7025,6 +7102,25 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
 }
     }
     
+    
+
+    
+    /**
+     * The certificate the user chose to trust for the server `url` is on, for a
+     * player or image loader the platform runs itself: the one kept with the signed-in
+     * server, or else the one just trusted. None: the system's own checks apply.
+     */override fun `trustedCertificate`(`url`: kotlin.String): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_trusted_certificate(
+        it,
+        
+        FfiConverterString.lower(`url`),_status)
+}
+    }
+    )
+    }
     
 
     

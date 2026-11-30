@@ -8,7 +8,10 @@ fn store() -> SecretStore {
     SecretStore::new(format!("encore-test-{}", std::process::id()))
 }
 
-#[cfg_attr(not(target_os = "windows"), ignore = "needs a keyring on a session bus")]
+#[cfg_attr(
+    not(target_os = "windows"),
+    ignore = "needs a keyring on a session bus"
+)]
 #[test]
 fn a_secret_is_kept_replaced_and_removed() {
     if !cfg!(any(target_os = "windows", target_os = "linux")) {

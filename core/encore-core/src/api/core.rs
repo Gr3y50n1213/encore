@@ -311,8 +311,7 @@ impl Inner {
             let records = lock(&p.store)?.sources()?;
             let sources = lock(&p.sources)?;
             records.iter().any(|r| {
-                host_of(&r.base_url) == host
-                    || sources.get(&r.id).is_some_and(|s| s.is_at(&host))
+                host_of(&r.base_url) == host || sources.get(&r.id).is_some_and(|s| s.is_at(&host))
             })
         };
         if host.is_empty() || !ours || !matches!(address.scheme(), "http" | "https") {

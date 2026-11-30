@@ -52,7 +52,11 @@ pub(super) fn write(service: &str, key: &str, secret: &str) -> Result<(), Deskto
             Ok(c) => c,
             Err(_) => keyring.get_any_collection().await.map_err(unavailable)?,
         };
-        if collection.is_locked().await.map_err(|e| failed("keep", &e))? {
+        if collection
+            .is_locked()
+            .await
+            .map_err(|e| failed("keep", &e))?
+        {
             collection.unlock().await.map_err(|e| failed("keep", &e))?;
         }
         collection

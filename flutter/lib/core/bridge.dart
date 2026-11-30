@@ -22,11 +22,22 @@ abstract class CoreBridge {
 
   /// Starts the core over this installation's data folder.
   Encore open();
+
+  /// The app's own folder, for what is kept beside the core's data.
+  Directory folder();
 }
 
 /// The real core, built by CI next to the app (docs/core/CORE-API.md, "How every
 /// platform gets the core": `encore_dart.dll` on Windows, `libencore_dart.so` on Linux).
 class NativeCoreBridge implements CoreBridge {
+  /// `data` replaces the system's folder for the app (tests).
+  NativeCoreBridge({this.data});
+
+  final Directory? data;
+
+  @override
+  Directory folder() => data ?? dataDirectory();
+
   @override
   Future<void> load() async {
     final path = coreLibraryPath();
@@ -44,7 +55,7 @@ class NativeCoreBridge implements CoreBridge {
 
   @override
   Encore open() {
-    final dir = dataDirectory()..createSync(recursive: true);
+    final dir = folder()..createSync(recursive: true);
     return Encore.create(
       config: CoreConfig(
         dataDir: dir.path,

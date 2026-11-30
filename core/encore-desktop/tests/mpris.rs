@@ -6,7 +6,9 @@ use std::collections::HashMap;
 use std::sync::mpsc;
 use std::time::Duration;
 
-use encore_desktop::{MediaCommand, MediaControls, MediaRepeat, MediaStatus, MediaTrack, PlayState};
+use encore_desktop::{
+    MediaCommand, MediaControls, MediaRepeat, MediaStatus, MediaTrack, PlayState,
+};
 use zbus::zvariant::OwnedValue;
 
 const PATH: &str = "/org/mpris/MediaPlayer2";
@@ -61,8 +63,7 @@ fn another_program_reads_the_song_and_presses_the_keys() {
         assert_eq!(loops, "Playlist");
         let position: i64 = player.get_property("Position").await.unwrap();
         assert!((5_000_000..60_000_000).contains(&position), "{position}");
-        let metadata: HashMap<String, OwnedValue> =
-            player.get_property("Metadata").await.unwrap();
+        let metadata: HashMap<String, OwnedValue> = player.get_property("Metadata").await.unwrap();
         assert_eq!(text(&metadata["xesam:title"]), "Made-up Song");
         assert_eq!(text(&metadata["mpris:artUrl"]), "file:///tmp/a%20cover.png");
         assert!(!player.get_property::<bool>("CanGoPrevious").await.unwrap());
