@@ -1,7 +1,8 @@
 //! Generated tones, the engine with its output driven by hand, and a small HTTP server.
 //! No sound device is used.
 
-#![allow(dead_code)] // each test file uses its own part
+// Each test file uses its own part.
+#![allow(dead_code, unreachable_pub)]
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
