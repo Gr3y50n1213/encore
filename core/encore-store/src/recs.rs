@@ -74,8 +74,8 @@ impl Store {
                     t.duration_ms, t.date_added_utc_ms, t.server_play_count,
                     t.server_last_played_utc_ms, t.favorite, t.artist_display, t.explicit
              FROM tracks t
-             WHERE t.id = (SELECT min(id) FROM tracks u WHERE u.song_key = t.song_key
-                           AND u.twin_of IS NULL)
+             WHERE t.removed = 0 AND t.id = (SELECT min(id) FROM tracks u
+                           WHERE u.song_key = t.song_key AND u.twin_of IS NULL)
              ORDER BY t.song_key",
         )?;
         let mut rows: Vec<RecsSongRow> = st

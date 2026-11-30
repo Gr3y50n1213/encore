@@ -23,6 +23,7 @@ mod playlog;
 mod recap;
 mod recs;
 mod registry;
+mod removed;
 mod schema;
 mod search;
 mod sound;
@@ -43,6 +44,7 @@ pub use recs::{FeedbackRow, NotInterestedRow, RecsPlayRow, RecsSongRow};
 pub use registry::{
     DownloadFileRecord, PendingDeleteRecord, PinRecord, Registry, RegistryProfile, SleepTimerRecord,
 };
+pub use removed::RemovedRow;
 pub use search::{LyricHit, SearchLimits, SearchResults, TopResult, fold_for_search};
 pub use sound::{PendingSound, SoundCounts, SoundRow};
 pub use sync::{
@@ -79,6 +81,8 @@ pub struct Store {
     /// Something stands behind another server's copy (ADR core-0031): lists leave those
     /// rows out and merge their albums and artists. False with one server.
     merged: std::cell::Cell<bool>,
+    /// A song is removed from this profile's library (ADR core-0033).
+    any_removed: std::cell::Cell<bool>,
 }
 
 /// A media server this profile signs in to.
@@ -137,8 +141,10 @@ impl Store {
             conn,
             hide_explicit: std::cell::Cell::new(false),
             merged: std::cell::Cell::new(false),
+            any_removed: std::cell::Cell::new(false),
         };
         store.read_merged()?;
+        store.read_removed()?;
         Ok(store)
     }
 
@@ -162,7 +168,15 @@ impl Store {
         if self.merged.get() {
             out.push_str(&format!(" AND {alias}.twin_of IS NULL"));
         }
+        if self.any_removed.get() {
+            out.push_str(&format!(" AND {alias}.removed = 0"));
+        }
         out
+    }
+
+    /// Whether some songs are left out of lists besides merged servers' copies.
+    pub(crate) fn leaves_songs_out(&self) -> bool {
+        self.hide_explicit.get() || self.any_removed.get()
     }
 
     /// The songs marked explicit (whether hidden or not).

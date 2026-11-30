@@ -36,7 +36,7 @@ pub use mixes::{
     Mix, MixSet, MixSlot, Previous, Shelves, build_mixes, build_mood_mix, build_shelves, remix,
     subtitle_of,
 };
-pub use model::{Model, co_listens};
+pub use model::{Model, co_listens, similar_artists};
 pub use rank::{Context, Pick, Reason, autoplay, radio, score_of, smart_shuffle, sounds_like, why};
 pub use sound::Sound;
 pub use stats::{ShelfStats, Stats, stats};

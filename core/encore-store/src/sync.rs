@@ -338,6 +338,31 @@ impl Store {
         })
     }
 
+    /// The songs this device or another liked or unliked since `since_utc_ms`: a sync
+    /// that began before then may have read the server's favourites before the change
+    /// reached it.
+    pub fn like_decisions_since(
+        &self,
+        since_utc_ms: i64,
+    ) -> Result<std::collections::HashSet<String>> {
+        let mut st = self.conn.prepare(
+            "SELECT payload FROM events
+             WHERE kind IN ('like', 'unlike', 'undo') AND created_utc_ms >= ?1",
+        )?;
+        let mut keys = std::collections::HashSet::new();
+        for payload in st.query_map([since_utc_ms], |r| r.get::<_, String>(0))? {
+            let v: Value = serde_json::from_str(&payload?).unwrap_or(Value::Null);
+            keys.extend(
+                v["songKeys"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|k| k.as_str().map(str::to_owned)),
+            );
+        }
+        Ok(keys)
+    }
+
     /// Record who last decided each song's like (called for every local like,
     /// unlike or undo of one).
     pub(crate) fn note_like_decision(
@@ -376,6 +401,30 @@ impl Store {
                         }
                     }
                     "lyricJump" => s.apply_jump(e)?,
+                    "libraryRemove" => {
+                        let removed = e.payload["removed"].as_bool().unwrap_or(false);
+                        let mut changed = false;
+                        for song in e.payload["songs"].as_array().into_iter().flatten() {
+                            if let Some(key) = song["key"].as_str() {
+                                let text = |k: &str| song[k].as_str().unwrap_or("").to_owned();
+                                changed |= s.put_removed(&crate::RemovedRow {
+                                    song_key: key.to_owned(),
+                                    title: text("title"),
+                                    artist: text("artist"),
+                                    album: song["album"].as_str().map(str::to_owned),
+                                    removed,
+                                    at_utc_ms: e.created_utc_ms,
+                                    hlc: e.hlc.clone(),
+                                    device_id: e.device_id.clone(),
+                                })?;
+                            }
+                        }
+                        if changed {
+                            s.refresh_removed()?;
+                            // Smart picks read the library again.
+                            a.recs = true;
+                        }
+                    }
                     "notInterested" => {
                         let v = &e.payload;
                         if let (Some(scope), Some(value)) =
@@ -714,6 +763,17 @@ mod tests {
         later.started_utc_ms = 3_000;
         store.insert_play_event(&later).unwrap();
         assert_eq!(kinds(&store), ["play", "like"]);
+    }
+
+    /// The race behind a like that vanished: one made while a sync was reading the
+    /// server's favourites is protected from that sync's reading.
+    #[test]
+    fn likes_decided_during_a_sync_are_known() {
+        let (store, _) = crate::test_support::store_with_source();
+        local_event(&store, "e1", "like", json!({ "songKeys": ["a", "b"] }), "1");
+        assert!(store.like_decisions_since(2).unwrap().is_empty());
+        let since = store.like_decisions_since(1).unwrap();
+        assert!(since.contains("a") && since.contains("b"));
     }
 
     fn incoming(o: &OutEvent, device: &str) -> InEvent {

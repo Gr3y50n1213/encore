@@ -416,6 +416,20 @@ fn skips_inside_a_mix_count_and_a_remix_picks_others() {
 }
 
 #[test]
+fn similar_artists_share_genres_or_sessions() {
+    let cat = library();
+    let p = Params::default();
+    let m = Model::build(&history(30, 20), &cat, &p, NOW, 0);
+    let found = similar_artists(&m, &cat, "Artist 0", 8);
+    assert!(!found.is_empty() && found.len() <= 8, "{found:?}");
+    assert!(!found.iter().any(|a| a == "Artist 0"));
+    assert!(similar_artists(&m, &cat, "Nobody", 8).is_empty());
+    // With no history, genres alone: Artist 6 plays what Artist 0 plays.
+    let quiet = Model::build(&History::default(), &cat, &p, NOW, 0);
+    assert!(similar_artists(&quiet, &cat, "Artist 0", 40).contains(&"Artist 6".to_owned()));
+}
+
+#[test]
 fn shelves_and_stats() {
     let cat = library();
     let p = Params::default();

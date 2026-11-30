@@ -2295,6 +2295,7 @@ impl EncoreCore {
                 // What this server's favourites were, to see what changes (ADR
                 // core-0031).
                 let favorites_before = lock(&p.store)?.favorite_keys(id)?;
+                let reading_since = now_ms();
                 let stats: Result<_, EncoreError> = crate::library::sync_source(
                     &p.store,
                     id,
@@ -2325,7 +2326,10 @@ impl EncoreCore {
                 {
                     // Favourites set or cleared elsewhere become likes here.
                     let store = lock(&p.store)?;
-                    let pending = edits::pending_favorite_keys(&store, id)?;
+                    let mut pending = edits::pending_favorite_keys(&store, id)?;
+                    // A like or unlike made while this sync ran may have reached the
+                    // server after its favourites were read: this reading can't undo it.
+                    pending.extend(store.like_decisions_since(reading_since)?);
                     store.reconcile_likes_after(id, &favorites_before, &pending, now_ms())?;
                 }
                 results.push(SyncResult {
@@ -3873,6 +3877,7 @@ mod downloads;
 // ADR core-0026: hide explicit songs.
 mod explicit;
 mod household;
+mod library_actions;
 // What is recorded: learning, Private listening, Guest.
 mod libraries;
 mod listening;

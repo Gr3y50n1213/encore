@@ -74,6 +74,11 @@ const SECTIONS: &[Section] = &[
               FROM lyric_jumps j ORDER BY j.at_utc_ms, j.id",
     },
     Section {
+        name: "removed_from_library",
+        sql: "SELECT song_key, title, artist, album, at_utc_ms AS removed_utc_ms
+              FROM removed_songs WHERE removed = 1 ORDER BY at_utc_ms, song_key",
+    },
+    Section {
         name: "recent_searches",
         sql: "SELECT query, used_utc_ms FROM recent_searches ORDER BY used_utc_ms DESC",
     },

@@ -516,8 +516,25 @@ CREATE INDEX albums_twins ON albums (twin_of) WHERE twin_of IS NOT NULL;
 CREATE INDEX artists_twins ON artists (twin_of) WHERE twin_of IS NOT NULL;
 "#;
 
+/// Migration 12: Remove from Library (ADR core-0033). The profile's decisions by song key,
+/// and each song's mark.
+const V12: &str = r#"
+ALTER TABLE tracks ADD COLUMN removed INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX tracks_removed ON tracks (removed) WHERE removed = 1;
+CREATE TABLE removed_songs (
+    song_key   TEXT    PRIMARY KEY,
+    title      TEXT    NOT NULL,
+    artist     TEXT    NOT NULL,
+    album      TEXT,
+    removed    INTEGER NOT NULL,
+    at_utc_ms  INTEGER NOT NULL,
+    hlc        TEXT    NOT NULL,
+    device_id  TEXT    NOT NULL
+);
+"#;
+
 /// Every migration, oldest first. Append only.
-pub(crate) const MIGRATIONS: &[&str] = &[V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11];
+pub(crate) const MIGRATIONS: &[&str] = &[V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12];
 
 /// Bring the database up to the newest schema. Returns the version it ended at.
 #[cfg(test)]

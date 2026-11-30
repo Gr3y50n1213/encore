@@ -493,6 +493,30 @@ impl Queue {
         changed
     }
 
+    /// Smart shuffle of what is up next: `places` in the new order, each an item already
+    /// up next (by uid) or a suggestion to put there. Items not named (earlier
+    /// suggestions) go; the current song and History stay. Shuffle is on after it.
+    pub fn smart_reorder(&mut self, places: Vec<Result<u64, NewItem>>) {
+        self.save_undo();
+        let mut before = std::mem::take(&mut self.state.up_next);
+        for place in places {
+            match place {
+                Ok(uid) => {
+                    if let Some(at) = before.iter().position(|i| i.uid == uid) {
+                        self.state.up_next.push(before.remove(at));
+                    }
+                }
+                Err(new) => {
+                    if !self.hidden.contains(&new.track_id) {
+                        let made = self.make(new);
+                        self.state.up_next.push(made);
+                    }
+                }
+            }
+        }
+        self.state.shuffle = true;
+    }
+
     pub fn set_autoplay_enabled(&mut self, on: bool) {
         self.state.autoplay_enabled = on;
     }
@@ -763,6 +787,10 @@ impl Queue {
         if on {
             self.shuffle_up_next();
         } else {
+            // Smart shuffle's suggestions go with the shuffle.
+            self.state
+                .up_next
+                .retain(|i| i.started_from != StartedFrom::SmartShuffle);
             self.state.up_next.sort_by_key(|i| i.order);
         }
     }

@@ -351,7 +351,11 @@ impl Inner {
     /// What the moment looks like for the engine: the current song and the last 5
     /// finished as seeds, everything queued excluded, and this session's skips and
     /// likes (the in-session adjustment), read from the log.
-    fn context(&self, p: &Profile, model: &recs::Model) -> Result<recs::Context, EncoreError> {
+    pub(super) fn context(
+        &self,
+        p: &Profile,
+        model: &recs::Model,
+    ) -> Result<recs::Context, EncoreError> {
         // Playback before store, as everywhere else (the lock order).
         let pb = lock(&p.playback)?;
         let store = lock(&p.store)?;

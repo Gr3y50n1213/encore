@@ -47,7 +47,16 @@ pub use encore_core::api::{
 pub use encore_core::api::{PowerState, SoundRun, SoundSettings, SoundStatus, SoundStop};
 // API 16.
 pub use encore_core::api::FoundCompanion;
-pub use encore_core::api::{ContactedAddress, ServerHealth};
+pub use encore_core::api::{ContactedAddress, RemovedSong, ServerHealth};
+
+#[frb(mirror(RemovedSong))]
+pub struct _RemovedSong {
+    pub song_key: String,
+    pub title: String,
+    pub artist: String,
+    pub album: Option<String>,
+    pub removed_utc_ms: i64,
+}
 
 #[frb(mirror(ServerHealth))]
 pub struct _ServerHealth {
@@ -2194,6 +2203,34 @@ impl Encore {
             .core
             .recap_month(year, month, packs, southern, utc_offset_minutes)
             .await?)
+    }
+    #[frb(sync)]
+    pub fn remove_from_library(&self, song_ids: Vec<i64>) -> Result<u32, ApiError> {
+        Ok(self.core.remove_from_library(song_ids)?)
+    }
+    #[frb(sync)]
+    pub fn removed_from_library(&self) -> Result<Vec<RemovedSong>, ApiError> {
+        Ok(self.core.removed_from_library()?)
+    }
+    #[frb(sync)]
+    pub fn restore_to_library(&self, song_keys: Vec<String>) -> Result<u32, ApiError> {
+        Ok(self.core.restore_to_library(song_keys)?)
+    }
+    #[frb(sync)]
+    pub fn artist_top_songs(&self, artist_id: i64, limit: u32) -> Result<Vec<Song>, ApiError> {
+        Ok(self.core.artist_top_songs(artist_id, limit)?)
+    }
+    #[frb(sync)]
+    pub fn similar_artists(
+        &self,
+        artist_id: i64,
+        limit: u32,
+    ) -> Result<Vec<ArtistSummary>, ApiError> {
+        Ok(self.core.similar_artists(artist_id, limit)?)
+    }
+    #[frb(sync)]
+    pub fn smart_shuffle_up_next(&self) -> Result<QueueState, ApiError> {
+        Ok(self.core.smart_shuffle_up_next()?)
     }
     #[frb(sync)]
     pub fn rename_server(&self, source_id: i64, name: Option<String>) -> Result<(), ApiError> {

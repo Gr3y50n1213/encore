@@ -14,7 +14,7 @@
 //! - the media server's play counts and favourites are a prior for songs this
 //!   profile hasn't played yet.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::det::{decay, squash};
 use crate::{
@@ -135,6 +135,71 @@ pub fn co_listens(histories: &[History], p: &Params) -> Vec<(String, String, u32
     out.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| (&a.0, &a.1).cmp(&(&b.0, &b.1))));
     out.truncate(HOUSEHOLD_PAIRS);
     out
+}
+
+/// A similar artist needs at least this much in common.
+const SIMILAR_FLOOR: f64 = 0.25;
+
+/// Artists in the library like `artist` (their page): how much their songs were heard in
+/// the same sessions (0..1 of the strongest) plus the share of genres the two have in
+/// common, the closest first, at most `limit`. Artists Not interested in are left out.
+pub fn similar_artists(model: &Model, cat: &Catalog, artist: &str, limit: usize) -> Vec<String> {
+    let bucket = bucket_of(model.now_utc_ms, model.utc_offset_minutes);
+    let mut genres: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
+    let mut allowed: BTreeSet<&str> = BTreeSet::new();
+    let mut together: BTreeMap<&str, f64> = BTreeMap::new();
+    for (i, song) in cat.songs().iter().enumerate() {
+        for a in &song.artists {
+            genres
+                .entry(a)
+                .or_default()
+                .extend(song.genres.iter().map(|g| g.to_lowercase()));
+            if !model.excluded(cat, i, bucket) {
+                allowed.insert(a);
+            }
+        }
+        if song.artists.iter().any(|a| a == artist) {
+            for &(j, w) in &model.colisten[i] {
+                for other in &cat.get(j).artists {
+                    *together.entry(other).or_default() += w;
+                }
+            }
+        }
+    }
+    let Some(mine) = genres.get(artist) else {
+        return Vec::new();
+    };
+    let most = together
+        .iter()
+        .filter(|(a, _)| **a != artist)
+        .map(|(_, w)| *w)
+        .fold(0.0, f64::max);
+    let mut scored: Vec<(f64, &str)> = genres
+        .iter()
+        .filter(|(a, _)| **a != artist && allowed.contains(**a))
+        .filter_map(|(a, theirs)| {
+            let shared = mine.intersection(theirs).count();
+            let either = mine.union(theirs).count();
+            let genre = if either > 0 {
+                shared as f64 / either as f64
+            } else {
+                0.0
+            };
+            let heard = if most > 0.0 {
+                together.get(a).map_or(0.0, |w| w / most)
+            } else {
+                0.0
+            };
+            let score = genre + heard;
+            (score >= SIMILAR_FLOOR).then_some((score, *a))
+        })
+        .collect();
+    scored.sort_by(|x, y| y.0.total_cmp(&x.0).then(x.1.cmp(y.1)));
+    scored
+        .into_iter()
+        .take(limit)
+        .map(|s| s.1.to_owned())
+        .collect()
 }
 
 fn add_pair(pairs: &mut HashMap<(usize, usize), f64>, a: usize, b: usize, w: f64) {

@@ -210,6 +210,18 @@ pub struct FoundCompanion {
     pub version: String,
 }
 
+/// A song this profile removed from its library.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct RemovedSong {
+    /// What `restore_to_library` takes.
+    pub song_key: String,
+    pub title: String,
+    pub artist: String,
+    pub album: Option<String>,
+    pub removed_utc_ms: i64,
+}
+
 /// One server asked now (board 18).
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]

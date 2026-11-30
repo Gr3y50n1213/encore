@@ -100,6 +100,7 @@ impl Store {
         }
         self.refresh_twins()?;
         self.refresh_explicit()?;
+        self.refresh_removed()?;
         tx.commit()?;
         Ok(stats)
     }

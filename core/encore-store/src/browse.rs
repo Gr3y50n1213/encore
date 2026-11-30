@@ -244,7 +244,7 @@ fn playlist_cols(hide: bool) -> String {
 /// While explicit songs are hidden or servers are merged: an album shows only when it is
 /// not merged into another and has a song that shows.
 fn album_shown(store: &Store) -> String {
-    if !store.hides_explicit() && !store.merges_servers() {
+    if !store.leaves_songs_out() && !store.merges_servers() {
         return String::new();
     }
     let merged = if store.merges_servers() {
@@ -267,7 +267,7 @@ fn artist_shown(store: &Store) -> String {
     if store.merges_servers() {
         out.push_str(" AND ar.twin_of IS NULL");
     }
-    if store.hides_explicit() {
+    if store.leaves_songs_out() {
         let (group, clean) = (artist_group("ar.id"), store.clean("t"));
         out.push_str(&format!(
             " AND (EXISTS (SELECT 1 FROM artists g
@@ -541,10 +541,9 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Songs that credit an artist, in album order.
-    pub fn artist_tracks(&self, artist_id: i64, page: Page) -> Result<Vec<TrackRow>> {
-        let artist_id = self.listed_artist_id(artist_id)?;
-        let credited = if self.merges_servers() {
+    /// SQL: the song `t` credits the artist `?1` (or one merged into them).
+    fn credits_artist(&self) -> String {
+        if self.merges_servers() {
             format!(
                 "t.id IN (SELECT ta.track_id FROM artists g
                           JOIN track_artists ta ON ta.source_item_id = g.source_item_id
@@ -557,7 +556,45 @@ impl Store {
                       ON ar.source_item_id = ta.source_item_id WHERE ar.id = ?1)
              AND t.source_id = (SELECT source_id FROM artists WHERE id = ?1)"
                 .to_owned()
-        };
+        }
+    }
+
+    /// An artist's songs, the most played first: this profile's plays, then the media
+    /// server's counts, then the newest.
+    pub fn artist_top_tracks(&self, artist_id: i64, limit: u32) -> Result<Vec<TrackRow>> {
+        let artist_id = self.listed_artist_id(artist_id)?;
+        let mut st = self.conn.prepare_cached(&format!(
+            "WITH {HEARD}
+             SELECT {TRACK_COLS} FROM tracks t LEFT JOIN heard h ON h.song_key = t.song_key
+             WHERE {}{}
+             ORDER BY coalesce(h.plays, 0) DESC, t.server_play_count DESC,
+                 t.date_added_utc_ms DESC NULLS LAST, t.album_title COLLATE NOCASE,
+                 t.disc_number, t.track_number, t.id
+             LIMIT ?2",
+            self.credits_artist(),
+            self.clean("t")
+        ))?;
+        let rows = st.query_map(params![artist_id, limit], track_row)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The listed artist of exactly this name.
+    pub fn artist_named(&self, name: &str) -> Result<Option<ArtistRow>> {
+        Ok(self
+            .conn
+            .prepare_cached(&format!(
+                "SELECT {} FROM artists ar WHERE ar.name = ?1{} ORDER BY ar.id LIMIT 1",
+                artist_cols(self),
+                artist_shown(self)
+            ))?
+            .query_row([name], artist_row)
+            .optional()?)
+    }
+
+    /// Songs that credit an artist, in album order.
+    pub fn artist_tracks(&self, artist_id: i64, page: Page) -> Result<Vec<TrackRow>> {
+        let artist_id = self.listed_artist_id(artist_id)?;
+        let credited = self.credits_artist();
         let mut st = self.conn.prepare_cached(&format!(
             "SELECT {TRACK_COLS} FROM tracks t WHERE {credited}{}
              ORDER BY t.album_title COLLATE NOCASE, t.disc_number, t.track_number, t.id

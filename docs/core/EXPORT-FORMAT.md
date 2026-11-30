@@ -18,6 +18,7 @@ Times are milliseconds since 1970 in UTC (`*_utc_ms`). A field the profile doesn
 | `likes` | Oldest first: `song_key`, `liked_utc_ms`, and the song as the library has it now: `title`, `artist`, `album`, `musicbrainz_recording`. Those four are `null` for a song no longer in the library; the like is kept. |
 | `plays` | The play log, oldest first (below). |
 | `lyric_jumps` | Lyric lines tapped: `play_id` (a `plays[].id`), `line_index`, `line_start_ms`, `at_utc_ms`. |
+| `removed_from_library` | Songs taken out of the library with Remove from Library, oldest first: `song_key`, `title`, `artist`, `album`, `removed_utc_ms`. |
 | `recent_searches` | Newest first: `query`, `used_utc_ms`. |
 | `playlists` | By name: `name`, `server_item_id` (`null` for one made offline and not yet sent), `added_utc_ms`, and `songs` in order, each with `server_item_id`, `song_key`, `title`, `artist`, `album` (the last four `null` when the song left the library). |
 | `recaps` | The locked year recaps this device keeps, oldest first (empty until a year is locked, on or after 8 January): `year`, `made_by` (`"server"` or `"device"`), `stopped_at_card` and `finished` (where the story was left; `null` when it wasn't opened), and `recap`, the recap data document as it was locked (`docs/core/recap-engine.md`). |
