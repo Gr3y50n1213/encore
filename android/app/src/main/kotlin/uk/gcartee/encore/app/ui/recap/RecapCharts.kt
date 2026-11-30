@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -20,9 +21,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.PI
@@ -41,6 +44,15 @@ import uk.gcartee.encore.app.recap.RecapFormat
  * in; Reduce Motion passes 1. Charts are drawn only: every value is in the card's text
  * version for screen readers.
  */
+
+/**
+ * Draws left-to-right art mirrored in a right-to-left layout, where the labels under a chart
+ * run from the right.
+ */
+fun Modifier.mirroredInRtl(): Modifier = drawWithContent {
+    val art = this
+    if (layoutDirection == LayoutDirection.Rtl) scale(scaleX = -1f, scaleY = 1f) { art.drawContent() } else drawContent()
+}
 
 /** Months (or days) as bars: [highlight] gets the accent; [letters] sit under them. */
 @Composable
@@ -67,7 +79,7 @@ fun BarsChart(
                 }
             }
         }
-        Canvas(Modifier.fillMaxWidth().height(height)) {
+        Canvas(Modifier.fillMaxWidth().height(height).mirroredInRtl()) {
             val n = values.size.coerceAtLeast(1)
             val gap = (if (showValues) 6 else 4).dp.toPx()
             val bw = (size.width - gap * (n - 1)) / n
@@ -78,8 +90,8 @@ fun BarsChart(
                     val r = (sqrt(v / max) * min(bw, size.height) * 0.62f).coerceAtLeast(1.dp.toPx()) * enter
                     val cy = size.height - r
                     val c = if (i == highlight) accent else colour
-                    drawCircle(Brush.radialGradient(listOf(c.copy(alpha = 0.55f), c.copy(alpha = 0.12f)), center = Offset(cx - r * 0.3f, cy - r * 0.3f), radius = r * 1.4f), radius = r, center = Offset(cx, cy))
-                    drawCircle(c.copy(alpha = 0.6f), radius = r, center = Offset(cx, cy), style = Stroke(1.dp.toPx()))
+                    drawCircle(Brush.radialGradient(listOf(c.copy(alpha = 0.85f), c.copy(alpha = 0.4f)), center = Offset(cx - r * 0.3f, cy - r * 0.3f), radius = r * 1.4f), radius = r, center = Offset(cx, cy))
+                    drawCircle(c, radius = r, center = Offset(cx, cy), style = Stroke(1.dp.toPx()))
                 }
                 else -> values.forEachIndexed { i, v ->
                     val bh = size.height * (v / max) * enter
@@ -147,7 +159,7 @@ private fun smoothPath(pts: List<Offset>): Path {
 fun HourChart(theme: RecapTheme, ground: Ground, grid: List<Long>, peakWeekday: Int, peakHour: Int, enter: Float, modifier: Modifier = Modifier) {
     if (theme.pack == PackId.EDITORIAL) {
         Column(modifier.fillMaxWidth()) {
-            Canvas(Modifier.fillMaxWidth().height(84.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(84.dp).mirroredInRtl()) {
                 val max = (grid.maxOrNull() ?: 0L).coerceAtLeast(1L).toFloat()
                 val gapX = 1.1.dp.toPx()
                 val gapY = 1.dp.toPx()
@@ -258,7 +270,7 @@ fun ValueRing(theme: RecapTheme, ground: Ground, fraction: Float, enter: Float, 
 /** Your sound: the top genres' monthly shares stacked as soft layers ("a flowing stream"). */
 @Composable
 fun StreamChart(months: List<List<Long>>, colours: List<Color>, enter: Float, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
+    Canvas(modifier.mirroredInRtl()) {
         if (months.isEmpty()) return@Canvas
         val layers = months.maxOf { it.size }
         if (layers == 0) return@Canvas
@@ -286,7 +298,7 @@ fun StreamChart(months: List<List<Long>>, colours: List<Color>, enter: Float, mo
 /** The mood arc: energy (and brightness) by month; months without enough data are skipped. */
 @Composable
 fun LineChart(energy: List<Long?>, valence: List<Long?>, colour: Color, second: Color, enter: Float, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
+    Canvas(modifier.mirroredInRtl()) {
         val all = (energy + valence).filterNotNull()
         if (all.isEmpty()) return@Canvas
         val lo = (all.min() - 50L).coerceAtLeast(0L).toFloat()
@@ -317,7 +329,7 @@ fun LineChart(energy: List<Long?>, valence: List<Long?>, colour: Color, second: 
 /** A ledger of [count] marks (days of a streak, albums played through), up to [cap]. */
 @Composable
 fun DotLedger(count: Long, colour: Color, round: Boolean, enter: Float, modifier: Modifier = Modifier, cell: Dp = 10.dp, cap: Int = 120) {
-    Canvas(modifier) {
+    Canvas(modifier.mirroredInRtl()) {
         val c = cell.toPx()
         val gap = c * 0.35f
         val perRow = ((size.width + gap) / (c + gap)).toInt().coerceAtLeast(1)

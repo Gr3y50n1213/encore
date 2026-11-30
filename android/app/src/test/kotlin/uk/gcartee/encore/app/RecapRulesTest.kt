@@ -12,6 +12,7 @@ import uk.gcartee.encore.app.recap.MathCount
 import uk.gcartee.encore.app.recap.PackColours
 import uk.gcartee.encore.app.recap.PackId
 import uk.gcartee.encore.app.recap.RecapColour
+import uk.gcartee.encore.app.recap.RecapFit
 import uk.gcartee.encore.app.recap.RecapFormat
 import uk.gcartee.encore.app.recap.RecapPalette
 import uk.gcartee.encore.app.recap.RecapRules
@@ -30,6 +31,26 @@ class RecapRulesTest {
         assertEquals(RecapRules.Tap.FORWARD, RecapRules.tapZone(350f, w))
         assertEquals(RecapRules.Tap.FORWARD, RecapRules.tapZone(999f, w))
         assertEquals(RecapRules.Tap.FORWARD, RecapRules.tapZone(10f, 0f))
+    }
+
+    @Test
+    fun rightToLeftMirrorsTheTapZones() {
+        val w = 1000f
+        assertEquals(RecapRules.Tap.BACK, RecapRules.tapZone(999f, w, rtl = true))
+        assertEquals(RecapRules.Tap.BACK, RecapRules.tapZone(651f, w, rtl = true))
+        assertEquals(RecapRules.Tap.FORWARD, RecapRules.tapZone(650f, w, rtl = true))
+        assertEquals(RecapRules.Tap.FORWARD, RecapRules.tapZone(0f, w, rtl = true))
+        assertEquals(RecapRules.Tap.FORWARD, RecapRules.tapZone(10f, 0f, rtl = true))
+    }
+
+    @Test
+    fun onlyABreakInsideAWordCounts() {
+        assertEquals(true, RecapFit.breaksAWord("Raedonos", listOf(4, 8)))
+        assertEquals(true, RecapFit.breaksAWord("\u0939\u093f\u0928\u094d\u0926\u0940", listOf(1, 6)))
+        assertEquals(false, RecapFit.breaksAWord("Long Name", listOf(5, 9)))
+        assertEquals(false, RecapFit.breaksAWord("Half-Light", listOf(5, 10)))
+        assertEquals(false, RecapFit.breaksAWord("\u591c\u306b\u99c6\u3051\u308b", listOf(2, 5)))
+        assertEquals(false, RecapFit.breaksAWord("One", listOf(3)))
     }
 
     @Test
