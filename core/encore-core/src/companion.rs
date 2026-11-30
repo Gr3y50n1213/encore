@@ -594,6 +594,44 @@ impl Client {
         .await
     }
 
+    /// `PUT /recap/context`: what the server's recap of this profile is built with (the
+    /// packs, the hemisphere, album colours; ADR core-0028).
+    pub(crate) async fn put_recap_context(
+        &self,
+        access: &str,
+        context: &crate::recap_input::RecapContext,
+    ) -> Result<(), CompanionError> {
+        let body =
+            serde_json::to_value(context).map_err(|e| CompanionError::Refused(e.to_string()))?;
+        self.send(
+            Method::Put,
+            "/recap/context",
+            Some(access),
+            Some(body),
+            Self::QUICK,
+        )
+        .await
+        .map(drop)
+    }
+
+    /// `GET /recap/{year}`: the server's recap document of that year (built now when it
+    /// isn't locked), as its exact bytes.
+    pub(crate) async fn recap(&self, access: &str, year: i32) -> Result<String, CompanionError> {
+        let v = self
+            .send(
+                Method::Get,
+                &format!("/recap/{year}"),
+                Some(access),
+                None,
+                Duration::from_secs(60),
+            )
+            .await?;
+        v["document"]
+            .as_str()
+            .map(str::to_owned)
+            .ok_or_else(|| bad("no recap document in the reply"))
+    }
+
     /// `DELETE /devices/{id}?forget=true`: a signed-out device may sign in again.
     pub(crate) async fn forget(&self, access: &str, id: &str) -> Result<(), CompanionError> {
         let id: String = url::form_urlencoded::byte_serialize(id.as_bytes()).collect();

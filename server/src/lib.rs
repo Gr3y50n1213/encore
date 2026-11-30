@@ -10,6 +10,7 @@ mod error;
 mod limit;
 mod live;
 mod lyrics;
+mod recap;
 mod recs;
 mod sound;
 mod sync;
@@ -36,6 +37,7 @@ pub use config::{
 pub use db::{DeviceRow, Event, Status};
 pub use live::{MAX_MESSAGE_BYTES, MAX_PER_SECOND, PING_EVERY};
 pub use lyrics::{LRCLIB_URL, PROVIDER as LYRICS_PROVIDER, user_agent as lyrics_user_agent};
+pub use recap::run_due as run_due_recaps;
 pub use recs::history_from;
 pub use sync::{MAX_PULL, MAX_PUSH};
 
@@ -238,6 +240,17 @@ pub(crate) fn devices_command_on(
     }
 }
 
+/// The recap job (plan section 5, "Background jobs"): every hour, build the recaps that are
+/// due (`recap::run_due`). Runs until the server stops.
+pub fn start_recap_jobs(state: Arc<AppState>) {
+    tokio::spawn(async move {
+        loop {
+            recap::run_due(&state, now_ms()).await;
+            tokio::time::sleep(Duration::from_secs(3600)).await;
+        }
+    });
+}
+
 /// `encore-server backup <file>`: a consistent copy of the database in
 /// `data_dir`, safe while the server runs (the database is in WAL mode).
 pub fn backup_database(data_dir: &Path, dest: &Path) -> Result<(), String> {
@@ -285,6 +298,8 @@ pub fn app(state: Arc<AppState>) -> Router {
         .route("/sound", axum::routing::put(sound::put))
         .route("/catalog/hash", get(recs::catalog_hash))
         .route("/lyrics/lookup", post(lyrics::lookup))
+        .route("/recap/context", axum::routing::put(recap::put_context))
+        .route("/recap/{year}", get(recap::get))
         .layer(DefaultBodyLimit::max(4 * 1024 * 1024))
         // A big library's song list is larger than any other request.
         .route(

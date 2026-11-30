@@ -1651,6 +1651,39 @@ pub struct MixRef {
     pub mix_id: Option<String>,
 }
 
+// ---------------------------------------------------------------- year recap (API 15)
+
+/// Where a profile stopped in a year's recap story (synced; board 41).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct RecapProgress {
+    pub year: i32,
+    /// The card on screen, from 0.
+    pub card: u32,
+    /// The story was seen to the end once: no "new" dot, on any device.
+    pub finished: bool,
+    /// When it was last changed, on whichever device: resume within
+    /// `recap.taps.resumeWithinDays` of it.
+    pub updated_utc_ms: i64,
+}
+
+/// What a recap song card needs to play its snippet.
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct RecapSong {
+    /// As the document names it (`key`).
+    pub song_key: String,
+    /// The library's song to stream; None when it left the library or is hidden.
+    pub song: Option<Song>,
+    /// Where the snippet starts when the document gives no `snippetStartMs` (30% in).
+    pub fallback_start_ms: i64,
+    /// How long it plays (12 s).
+    pub snippet_ms: i64,
+    pub crossfade_ms: i64,
+    /// It can play now (offline: downloaded or cached). Otherwise silent, with the note.
+    pub playable_now: bool,
+}
+
 // ---------------------------------------------------------------- a delete that waits (API 15)
 
 /// Where a waiting delete stands (board 19).

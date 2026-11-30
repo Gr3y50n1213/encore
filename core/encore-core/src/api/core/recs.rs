@@ -154,6 +154,12 @@ fn inputs(
     inputs_with(store, learn, store.hides_explicit())
 }
 
+/// The whole library as the smart-picks catalog has it, explicit songs included (the
+/// recap reads it, and the companion server gets the same list).
+pub(super) fn library_songs(store: &Store) -> Result<Vec<recs::Song>, EncoreError> {
+    Ok(inputs_with(store, false, false)?.0.songs().to_vec())
+}
+
 /// [`inputs`], keeping or leaving out the songs marked explicit.
 fn inputs_with(
     store: &Store,

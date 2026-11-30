@@ -139,6 +139,8 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    // The year recap's builds (1 December, 1 January, late plays until 8 January).
+    encore_server::start_recap_jobs(state.clone());
     let listener = match tokio::net::TcpListener::bind(bind).await {
         Ok(l) => l,
         Err(e) => {

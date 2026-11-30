@@ -702,6 +702,86 @@ fn lyrics_come_from_lrclib_through_the_companion_when_turned_on() {
     assert_eq!(fake.0.load(std::sync::atomic::Ordering::SeqCst), 1);
 }
 
+/// ADR core-0028: the server builds the same recap a device builds from the same plays
+/// (the same log hash, story and look); a play another device syncs later is in the next
+/// build; and the card a profile stopped at reaches the other device.
+#[test]
+fn the_server_and_a_device_make_the_same_recap_and_the_card_is_shared() {
+    let server_dir = temp_dir("server-recap");
+    let (addr, _server) = start_server(&server_dir);
+    let url = format!("http://127.0.0.1:{}", addr.port());
+    let (_pd, phone, _pe, _) = device("phone", addr);
+    let (_md, mac, mac_events, _) = device("mac", addr);
+    let ids: Vec<i64> = phone
+        .songs(SongSort::Title, 0, 1000)
+        .unwrap()
+        .iter()
+        .map(|s| s.id)
+        .collect();
+    for k in 0..12 {
+        let state = phone
+            .play(vec![ids[k % ids.len()]], 0, StartedFrom::Songs, None)
+            .unwrap();
+        phone
+            .playback_started(state.current.unwrap().uid, 60)
+            .unwrap();
+        phone.playback_ended(EndReason::Finished, 200_000).unwrap();
+    }
+    let packs: Vec<String> = ["editorial", "tide", "bloom", "glass"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    let year: i32 = {
+        let days = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        encore_core::recap_input::day_of(days, 60)[..4]
+            .parse()
+            .unwrap()
+    };
+    // Built on the phone with no server.
+    let local = block(phone.recap(year, packs.clone(), false, 60)).unwrap();
+    block(phone.connect_companion(url.clone())).unwrap();
+    block(phone.sync_now()).unwrap();
+    block(phone.sync_library()).unwrap();
+    let served = block(phone.recap(year, packs.clone(), false, 60)).unwrap();
+    let a: serde_json::Value = serde_json::from_str(&local).unwrap();
+    let b: serde_json::Value = serde_json::from_str(&served).unwrap();
+    assert_eq!(a["kind"], "short", "{local}");
+    for field in [
+        "kind", "logHash", "totals", "pack", "seed", "palette", "beats",
+    ] {
+        assert_eq!(a[field], b[field], "{field}");
+    }
+    // A late play from another device is in the next build.
+    block(mac.connect_companion(url)).unwrap();
+    let state = mac.play(vec![ids[0]], 0, StartedFrom::Songs, None).unwrap();
+    mac.playback_started(state.current.unwrap().uid, 60)
+        .unwrap();
+    mac.playback_ended(EndReason::Finished, 200_000).unwrap();
+    block(mac.sync_now()).unwrap();
+    let again: serde_json::Value =
+        serde_json::from_str(&block(phone.recap(year, packs, false, 60)).unwrap()).unwrap();
+    assert_eq!(again["totals"]["plays"], 13);
+
+    // The phone stopped at card 4; the Mac resumes there.
+    phone.set_recap_progress(year, 4, false).unwrap();
+    block(phone.sync_now()).unwrap();
+    let _ = mac_events;
+    let mut on_mac = None;
+    for _ in 0..50 {
+        block(mac.sync_now()).unwrap();
+        on_mac = mac.recap_progress(year).unwrap();
+        if on_mac.is_some() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let on_mac = on_mac.expect("the card position reached the Mac");
+    assert_eq!((on_mac.card, on_mac.finished), (4, false));
+}
+
 #[test]
 fn deleting_the_profile_everywhere_signs_every_device_out_and_clears_this_one() {
     let server_dir = temp_dir("server-delete");

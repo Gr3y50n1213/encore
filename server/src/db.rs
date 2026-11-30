@@ -13,7 +13,31 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 /// Every migration, oldest first. Append only.
-const MIGRATIONS: &[&str] = &[V1, V2, V3, V4];
+const MIGRATIONS: &[&str] = &[V1, V2, V3, V4, V5];
+
+/// The year recap's archive (plan section 5: "Recap data by year"; ADR core-0028): one
+/// document per profile and year, exactly as the engine wrote it, whether it is locked,
+/// when it was built and the newest play event it saw (late plays build it again).
+const V5: &str = r#"
+CREATE TABLE recap_archive (
+    profile_id      INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    year            INTEGER NOT NULL,
+    document        TEXT    NOT NULL,
+    locked          INTEGER NOT NULL,
+    built_utc_ms    INTEGER NOT NULL,
+    events_seen     INTEGER NOT NULL,
+    PRIMARY KEY (profile_id, year)
+);
+"#;
+
+/// A kept recap.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RecapRow {
+    pub document: String,
+    pub locked: bool,
+    pub built_utc_ms: i64,
+    pub events_seen: i64,
+}
 
 /// Online lyrics (ADR core-0027): LRCLIB's answers by song (a hash of the title, artist,
 /// album and length), shared by every profile, each kept until `expires_utc_ms`. About
@@ -533,6 +557,83 @@ impl Db {
         }
         tx.commit()?;
         Ok(mine)
+    }
+
+    /// Set a value in profile_state.
+    pub(crate) fn set_profile_value(&self, profile_id: i64, key: &str, value: &str) -> Result<()> {
+        self.conn().execute(
+            "INSERT INTO profile_state (profile_id, key, value) VALUES (?1, ?2, ?3)
+             ON CONFLICT (profile_id, key) DO UPDATE SET value = excluded.value",
+            params![profile_id, key, value],
+        )?;
+        Ok(())
+    }
+
+    /// The profiles with this value set.
+    pub(crate) fn profiles_with(&self, key: &str) -> Result<Vec<i64>> {
+        let c = self.conn();
+        let mut st = c.prepare("SELECT profile_id FROM profile_state WHERE key = ?1 ORDER BY 1")?;
+        st.query_map([key], |r| r.get(0))?.collect()
+    }
+
+    /// The newest play event the profile has (its `seq`; 0 for none): a recap that saw
+    /// less is built again in the final run.
+    pub(crate) fn play_watermark(&self, profile_id: i64) -> Result<i64> {
+        self.conn().query_row(
+            "SELECT coalesce(max(seq), 0) FROM events WHERE profile_id = ?1 AND kind = 'play'",
+            [profile_id],
+            |r| r.get(0),
+        )
+    }
+
+    pub(crate) fn recap(&self, profile_id: i64, year: i32) -> Result<Option<RecapRow>> {
+        self.conn()
+            .query_row(
+                "SELECT document, locked, built_utc_ms, events_seen FROM recap_archive
+                 WHERE profile_id = ?1 AND year = ?2",
+                params![profile_id, year],
+                |r| {
+                    Ok(RecapRow {
+                        document: r.get(0)?,
+                        locked: r.get(1)?,
+                        built_utc_ms: r.get(2)?,
+                        events_seen: r.get(3)?,
+                    })
+                },
+            )
+            .optional()
+    }
+
+    /// Every kept year's document, oldest first.
+    pub(crate) fn recaps(&self, profile_id: i64) -> Result<Vec<(i32, String)>> {
+        let c = self.conn();
+        let mut st = c.prepare(
+            "SELECT year, document FROM recap_archive WHERE profile_id = ?1 ORDER BY year",
+        )?;
+        st.query_map([profile_id], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect()
+    }
+
+    /// Keep a year's document; a locked one is never replaced.
+    pub(crate) fn put_recap(
+        &self,
+        profile_id: i64,
+        year: i32,
+        document: &str,
+        locked: bool,
+        built_utc_ms: i64,
+        events_seen: i64,
+    ) -> Result<()> {
+        self.conn().execute(
+            "INSERT INTO recap_archive (profile_id, year, document, locked, built_utc_ms, events_seen)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT (profile_id, year) DO UPDATE SET document = excluded.document,
+                 locked = excluded.locked, built_utc_ms = excluded.built_utc_ms,
+                 events_seen = excluded.events_seen
+             WHERE recap_archive.locked = 0",
+            params![profile_id, year, document, locked, built_utc_ms, events_seen],
+        )?;
+        Ok(())
     }
 
     /// A kept LRCLIB answer for this song, while it is fresh.
