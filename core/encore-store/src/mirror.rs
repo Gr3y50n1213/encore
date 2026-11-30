@@ -98,6 +98,7 @@ impl Store {
                 st.execute(rusqlite::params![source_id, item, count, last])?;
             }
         }
+        self.refresh_twins()?;
         self.refresh_explicit()?;
         tx.commit()?;
         Ok(stats)
@@ -242,6 +243,7 @@ impl Store {
                 &artists.iter().map(String::as_str).collect::<Vec<_>>(),
             )?;
         }
+        self.refresh_twins()?;
         self.refresh_explicit()?;
         tx.commit()?;
         Ok(removed)

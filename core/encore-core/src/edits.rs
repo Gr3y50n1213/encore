@@ -290,11 +290,7 @@ pub fn preview(
                 p.refusal = Some(Refusal::PlaylistReadOnly);
                 return Ok(p);
             }
-            let same_source: Vec<TrackRow> = songs
-                .iter()
-                .filter(|s| s.source_id == rec.source_id)
-                .cloned()
-                .collect();
+            let same_source = on_source(store, songs, rec.source_id)?;
             if same_source.is_empty() {
                 p.refusal = Some(Refusal::NothingToAdd);
             }
@@ -305,6 +301,22 @@ pub fn preview(
         _ => {}
     }
     Ok(p)
+}
+
+/// These songs as `source_id` has them (each song's own copy there, ADR core-0031); a
+/// song that server doesn't have is left out.
+fn on_source(
+    store: &Store,
+    songs: &[TrackRow],
+    source_id: i64,
+) -> Result<Vec<TrackRow>, EditError> {
+    let mut out = Vec::new();
+    for s in songs {
+        if let Some(copy) = store.copy_on(s, source_id)? {
+            out.push(copy);
+        }
+    }
+    Ok(out)
 }
 
 impl Editor<'_> {
@@ -385,11 +397,7 @@ impl Editor<'_> {
         if !rec.can_edit {
             return Err(EditError::Refused(Refusal::PlaylistReadOnly));
         }
-        let songs: Vec<TrackRow> = songs
-            .iter()
-            .filter(|s| s.source_id == rec.source_id)
-            .cloned()
-            .collect();
+        let songs = on_source(self.store, songs, rec.source_id)?;
         if songs.is_empty() {
             return Err(EditError::Refused(Refusal::NothingToAdd));
         }
@@ -465,11 +473,7 @@ impl Editor<'_> {
             return Err(EditError::Refused(Refusal::NothingToAdd));
         };
         let source = first.source_id;
-        let songs: Vec<TrackRow> = songs
-            .iter()
-            .filter(|s| s.source_id == source)
-            .cloned()
-            .collect();
+        let songs = on_source(self.store, songs, source)?;
         let (fresh, dup) = new_by_key(&songs, &HashSet::new());
         let name = suggested_name(&songs);
         let edit_id = new_id();
@@ -538,10 +542,20 @@ impl Editor<'_> {
             let mut by_source: Vec<(i64, Vec<String>)> = Vec::new();
             for s in &fresh {
                 store.like(&s.song_key, self.now_utc_ms)?;
-                store.set_favorite(s.source_id, &s.source_item_id, true)?;
-                match by_source.iter_mut().find(|(src, _)| *src == s.source_id) {
-                    Some((_, items)) => items.push(s.source_item_id.clone()),
-                    None => by_source.push((s.source_id, vec![s.source_item_id.clone()])),
+                // The song's own server, and one copy on each other server (ADR
+                // core-0031).
+                let mut items = vec![(s.source_id, s.source_item_id.clone())];
+                for copy in store.song_copies(s.id)? {
+                    if items.iter().all(|(src, _)| *src != copy.source_id) {
+                        items.push((copy.source_id, copy.source_item_id));
+                    }
+                }
+                for (source, item) in items {
+                    store.set_favorite(source, &item, true)?;
+                    match by_source.iter_mut().find(|(src, _)| *src == source) {
+                        Some((_, items)) => items.push(item),
+                        None => by_source.push((source, vec![item])),
+                    }
                 }
             }
             let keys: Vec<String> = fresh.iter().map(|s| s.song_key.clone()).collect();

@@ -46,7 +46,15 @@ pub use encore_core::api::{
 };
 pub use encore_core::api::{PowerState, SoundRun, SoundSettings, SoundStatus, SoundStop};
 // API 16.
-pub use encore_core::api::{HouseholdLearning, MediaLibrary, WidgetRecap};
+pub use encore_core::api::{HouseholdLearning, MediaLibrary, ServerProblem, WidgetRecap};
+
+#[frb(mirror(ServerProblem))]
+pub struct _ServerProblem {
+    pub source_id: i64,
+    pub kind: ErrorKind,
+    pub reason: String,
+    pub at_utc_ms: i64,
+}
 
 #[frb(mirror(HouseholdLearning))]
 pub struct _HouseholdLearning {
@@ -1772,6 +1780,32 @@ impl Encore {
     #[frb(sync)]
     pub fn remove_server(&self, source_id: i64) -> Result<(), ApiError> {
         Ok(self.core.remove_server(source_id)?)
+    }
+    pub async fn add_server(
+        &self,
+        base_url: String,
+        username: String,
+        password: String,
+    ) -> Result<SignedIn, ApiError> {
+        Ok(self.core.add_server(base_url, username, password).await?)
+    }
+    pub async fn add_server_quick_connect_wait(&self) -> Result<SignedIn, ApiError> {
+        Ok(self.core.add_server_quick_connect_wait().await?)
+    }
+    pub async fn add_server_plex(&self, server_id: String) -> Result<SignedIn, ApiError> {
+        Ok(self.core.add_server_plex(server_id).await?)
+    }
+    #[frb(sync)]
+    pub fn server_problems(&self) -> Result<Vec<ServerProblem>, ApiError> {
+        Ok(self.core.server_problems()?)
+    }
+    #[frb(sync)]
+    pub fn stream_fallbacks(
+        &self,
+        song_id: i64,
+        network: Network,
+    ) -> Result<Vec<StreamInfo>, ApiError> {
+        Ok(self.core.stream_fallbacks(song_id, network)?)
     }
     pub async fn media_libraries(&self, source_id: i64) -> Result<Vec<MediaLibrary>, ApiError> {
         Ok(self.core.media_libraries(source_id).await?)

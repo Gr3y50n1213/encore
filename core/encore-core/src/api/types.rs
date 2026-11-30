@@ -200,6 +200,17 @@ pub struct ServerRow {
     pub signed_in: bool,
 }
 
+/// What failed in a server's last sync (ADR core-0031).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct ServerProblem {
+    pub source_id: i64,
+    pub kind: ErrorKind,
+    /// In words a person can act on.
+    pub reason: String,
+    pub at_utc_ms: i64,
+}
+
 /// A folder of the device's music (ADR core-0024, mock-up 49 screen 2). `uri` is the
 /// platform's address for it and never leaves this device.
 #[derive(Debug, Clone, PartialEq, Eq)]

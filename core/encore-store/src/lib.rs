@@ -26,6 +26,7 @@ mod schema;
 mod search;
 mod sound;
 mod sync;
+mod twins;
 
 pub use backup::{BackupInfo, migration_copies};
 pub use browse::*;
@@ -45,6 +46,7 @@ pub use sound::{PendingSound, SoundCounts, SoundRow};
 pub use sync::{
     Applied, CLEARED_KEY, EPOCH_KEY, InEvent, OutEvent, SOUNDS_CLEARED_KEY, like_effect,
 };
+pub use twins::SongCopy;
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -72,6 +74,9 @@ pub struct Store {
     /// gives (browse, search, playlists, liked songs, the smart-picks catalog) leaves
     /// them out. Single songs by ID (`track`) are still found, for the play log.
     hide_explicit: std::cell::Cell<bool>,
+    /// Something stands behind another server's copy (ADR core-0031): lists leave those
+    /// rows out and merge their albums and artists. False with one server.
+    merged: std::cell::Cell<bool>,
 }
 
 /// A media server this profile signs in to.
@@ -126,10 +131,13 @@ impl Store {
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         schema::migrate_with(&mut conn, migrations)?;
-        Ok(Store {
+        let store = Store {
             conn,
             hide_explicit: std::cell::Cell::new(false),
-        })
+            merged: std::cell::Cell::new(false),
+        };
+        store.read_merged()?;
+        Ok(store)
     }
 
     /// Hide songs marked explicit from every list (ADR core-0026).
@@ -141,13 +149,18 @@ impl Store {
         self.hide_explicit.get()
     }
 
-    /// `AND <alias>.explicit = 0` while explicit songs are hidden, else nothing.
+    /// The songs a list may hold, as conditions on the tracks table `alias`: not explicit
+    /// while those are hidden, and not standing behind another server's copy. Nothing
+    /// when neither applies.
     pub(crate) fn clean(&self, alias: &str) -> String {
+        let mut out = String::new();
         if self.hide_explicit.get() {
-            format!(" AND {alias}.explicit = 0")
-        } else {
-            String::new()
+            out.push_str(&format!(" AND {alias}.explicit = 0"));
         }
+        if self.merged.get() {
+            out.push_str(&format!(" AND {alias}.twin_of IS NULL"));
+        }
+        out
     }
 
     /// The songs marked explicit (whether hidden or not).
@@ -236,6 +249,8 @@ impl Store {
             [id],
         )?;
         tx.execute("DELETE FROM sources WHERE id = ?1", [id])?;
+        // Another server's copies of its songs come forward (ADR core-0031).
+        self.refresh_twins()?;
         tx.execute(
             "DELETE FROM settings WHERE key IN (?1, ?2)",
             params![libraries_key(id), excluded_key(id)],
