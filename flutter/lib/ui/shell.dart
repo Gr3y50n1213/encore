@@ -15,8 +15,8 @@ import 'drag.dart';
 import 'home_screen.dart' show Mosaic, homeProvider;
 import 'material.dart';
 import 'menus.dart';
-import 'mix_page.dart' show mixActions, mixPath;
 import 'mini_player.dart';
+import 'mix_page.dart' show mixActions, mixPath;
 import 'player_pane.dart';
 import 'toast.dart';
 

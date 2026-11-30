@@ -6,8 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/app_controller.dart';
-import '../../desktop/window_control.dart';
 import '../../core/folders.dart';
+import '../../desktop/window_control.dart';
 import '../dialogs.dart';
 import '../material.dart';
 import '../toast.dart';

@@ -82,11 +82,13 @@ const _words = SongLyrics(
   origin: LyricsOrigin.mediaServer,
   format: LyricsFormat.lrc,
   lines: [
-    LyricLine(startMs: 1000, text: 'First made-up line', side: LyricSide.main, words: [], background: []),
-    LyricLine(startMs: 4000, text: 'Second made-up line', side: LyricSide.main, words: [], background: []),
+    LyricLine(text: 'First made-up line', startMs: 1000, endMs: 4000, words: [], side: LyricSide.main, background: [], confidence: 1),
+    LyricLine(text: 'Second made-up line', startMs: 4000, endMs: 9000, words: [], side: LyricSide.main, background: [], confidence: 1),
   ],
+  singers: [],
   gaps: [],
   instrumental: false,
+  fetchedUtcMs: 0,
 );
 
 void main() {
