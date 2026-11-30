@@ -1,6 +1,7 @@
-//! A TV that plays on its own (the Roku channel; ADR android-0014). It signs in like any
-//! device, but it can't build a play itself (the song key needs Unicode rules a Roku
-//! doesn't have) and it doesn't know the profile's privacy choices. So:
+//! A player that plays on its own: the Roku channel (ADR android-0014), and the web,
+//! LG and Samsung players (ADR web-0001). It signs in like any device, but it doesn't
+//! build plays itself (the song key needs the core's Unicode rules) and it doesn't know
+//! the profile's privacy choices. So:
 //!
 //! - `POST /tv/plays`: finished plays as the media server describes them. The server makes
 //!   the same `play` event a phone would, with the core's song key and skip signal, and
@@ -28,8 +29,8 @@ use crate::error::ApiError;
 use crate::recs::{HomeBody, build_home};
 use crate::{AppState, now_ms};
 
-/// The platform a TV signs in as: it makes no choices of its own.
-const TV_PLATFORM: &str = "roku";
+/// The platforms these players sign in as: they make no choices of their own.
+const PLAYER_PLATFORMS: [&str; 4] = ["roku", "web", "webos", "tizen"];
 /// The most plays in one request.
 const MOST_PLAYS: usize = 40;
 /// The kind of event a device tells its choices with.
@@ -88,11 +89,11 @@ fn choices_at(events: &[Event], devices: &HashSet<String>, at_utc_ms: i64) -> Op
     all
 }
 
-/// The profile's devices whose choices count: signed in, and not a TV.
+/// The profile's devices whose choices count: signed in, and not one of these players.
 fn choosing_devices(state: &AppState, profile_id: i64) -> Result<HashSet<String>, ApiError> {
     Ok(state
         .db
-        .signed_in_clients_but(profile_id, TV_PLATFORM)?
+        .signed_in_clients_but(profile_id, &PLAYER_PLATFORMS)?
         .into_iter()
         .collect())
 }

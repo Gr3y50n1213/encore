@@ -2172,6 +2172,45 @@ async fn a_plex_sign_in_is_checked_on_its_trusted_server_and_never_on_an_open_on
     );
 }
 
+/// The web and TV players (ADR web-0001) are players too: what one of them says about
+/// the profile's choices counts for nothing, and a phone's word counts as for a Roku.
+#[tokio::test]
+async fn web_and_tv_players_make_no_choices() {
+    let (app, _) = server();
+    let now = now_ms();
+    let choices = |id: &str| {
+        json!({ "events": [{ "id": id, "kind": "listeningChoices",
+            "hlc": format!("{:013}-00000", now - 3_600_000), "version": 0,
+            "created_utc_ms": now - 3_600_000,
+            "payload": { "learning": true, "private": false, "sync": true,
+                "hideExplicit": false } }] })
+    };
+    let mut tokens = Vec::new();
+    for platform in ["web", "webos", "tizen"] {
+        let body = json!({ "server_id": "srv", "media_token": "good-sam", "device_id": platform,
+            "device_name": platform, "platform": platform });
+        let (s, v) = call(&app, "POST", "/auth/exchange", None, Some(body)).await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+        let token = v["access_token"].as_str().unwrap().to_owned();
+        call(&app, "POST", "/sync/push", Some(&token), Some(choices(platform))).await;
+        tokens.push(token);
+    }
+    for token in &tokens {
+        let (_, v) = call(&app, "GET", "/tv/mixes", Some(token), None).await;
+        assert_eq!(v["state"], "waiting", "{v}");
+    }
+    let phone = sign_in(&app, "good-sam", "phone").await["access_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    call(&app, "POST", "/sync/push", Some(&phone), Some(choices("p"))).await;
+    let play = json!({ "plays": [{ "id": "w-1", "itemId": "item1", "title": "Song 0",
+        "artist": "Artist 0", "durationMs": 200000, "startedS": (now - 60_000) / 1000,
+        "listenedMs": 200000, "endReason": "finished" }] });
+    let (_, v) = call(&app, "POST", "/tv/plays", Some(&tokens[0]), Some(play)).await;
+    assert_eq!(v, json!({ "accepted": ["w-1"], "stored": 1, "state": "ok" }));
+}
+
 /// A TV on its own (ADR android-0014): nothing is recorded until a phone has told the
 /// profile's choices, a play is stored once as a phone would write it, the choices are
 /// followed, mixes come as the media server's items, and the TV can remove itself.

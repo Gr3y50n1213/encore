@@ -20,6 +20,7 @@ mod sync;
 #[cfg(test)]
 mod tests;
 mod tv;
+mod web;
 
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
@@ -46,6 +47,7 @@ pub use lyrics::{LRCLIB_URL, PROVIDER as LYRICS_PROVIDER, user_agent as lyrics_u
 pub use recap::run_due as run_due_recaps;
 pub use recs::history_from;
 pub use sync::{MAX_PULL, MAX_PUSH};
+pub use web::{PLAYER_ORIGINS_ENV, WEB_DIR_ENV, player_origins, with_web_player};
 
 use error::ApiError;
 

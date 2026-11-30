@@ -34,8 +34,9 @@ export class ServerError extends Error {
   constructor(status: number, message: string) {
     super(message);
     this.status = status;
-    // Extending Error needs this once lowered to ES5.
-    Object.setPrototypeOf(this, ServerError.prototype);
+    // Extending Error needs this once lowered to ES5 (every engine the player supports
+    // has it).
+    (Object as unknown as { setPrototypeOf(o: object, p: object): void }).setPrototypeOf(this, ServerError.prototype);
   }
 }
 
