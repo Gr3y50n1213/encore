@@ -223,7 +223,10 @@ impl Store {
     pub fn items_for_keys(&self, keys: &[String]) -> Result<Vec<(i64, String, bool)>> {
         let mut out = Vec::new();
         let mut st = self.conn.prepare_cached(
-            "SELECT source_id, source_item_id, favorite FROM tracks WHERE song_key = ?1 ORDER BY id",
+            "SELECT source_id, source_item_id, favorite FROM tracks
+             WHERE song_key = ?1
+                OR twin_of IN (SELECT id FROM tracks WHERE song_key = ?1)
+             ORDER BY id",
         )?;
         for k in keys {
             let rows = st.query_map([k], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
@@ -244,7 +247,104 @@ impl Store {
         pending: &HashSet<String>,
         now_utc_ms: i64,
     ) -> Result<()> {
-        self.in_transaction(|s| s.reconcile_likes_in(source_id, pending, now_utc_ms))
+        self.reconcile_likes_after(source_id, &HashSet::new(), pending, now_utc_ms)
+    }
+
+    /// [`Store::reconcile_likes`] knowing what this server's favourites were before the
+    /// sync (`favorite_keys`). With the song on two or more servers (ADR core-0031) only a
+    /// change on this server counts: one that never had the favourite can't take the like
+    /// away.
+    pub fn reconcile_likes_after(
+        &self,
+        source_id: i64,
+        before: &HashSet<String>,
+        pending: &HashSet<String>,
+        now_utc_ms: i64,
+    ) -> Result<()> {
+        self.in_transaction(|s| {
+            let servers: i64 = s.conn.query_row(
+                "SELECT count(*) FROM sources WHERE kind <> 'local'",
+                [],
+                |r| r.get(0),
+            )?;
+            if servers < 2 {
+                return s.reconcile_likes_in(source_id, pending, now_utc_ms);
+            }
+            s.reconcile_likes_across(source_id, before, pending, now_utc_ms)
+        })
+    }
+
+    /// The songs this source marks as favourites now, by the key the library lists them
+    /// under.
+    pub fn favorite_keys(&self, source_id: i64) -> Result<HashSet<String>> {
+        let mut st = self.conn.prepare(
+            "SELECT DISTINCT coalesce(
+                 (SELECT o.song_key FROM tracks o WHERE o.id = t.twin_of), t.song_key)
+             FROM tracks t WHERE t.source_id = ?1 AND t.favorite = 1",
+        )?;
+        let rows = st.query_map([source_id], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    fn reconcile_likes_across(
+        &self,
+        source_id: i64,
+        before: &HashSet<String>,
+        pending: &HashSet<String>,
+        now_utc_ms: i64,
+    ) -> Result<()> {
+        // A waiting write is named by the key of the copy it is for.
+        let mut waiting = pending.clone();
+        {
+            let mut st = self.conn.prepare(
+                "SELECT o.song_key FROM tracks t JOIN tracks o ON o.id = t.twin_of
+                 WHERE t.song_key = ?1",
+            )?;
+            for k in pending {
+                for listed in st.query_map([k], |r| r.get::<_, String>(0))? {
+                    waiting.insert(listed?);
+                }
+            }
+        }
+        let servers_with = |key: &str| -> Result<i64> {
+            Ok(self
+                .conn
+                .prepare_cached(
+                    "SELECT count(DISTINCT t.source_id) FROM tracks t
+                     JOIN sources s ON s.id = t.source_id AND s.kind <> 'local'
+                     WHERE t.song_key = ?1
+                        OR t.twin_of IN (SELECT id FROM tracks WHERE song_key = ?1)",
+                )?
+                .query_row([key], |r| r.get(0))?)
+        };
+        let favorites = self.favorite_keys(source_id)?;
+        for k in &favorites {
+            if !waiting.contains(k) && (servers_with(k)? < 2 || !before.contains(k)) {
+                self.conn.execute(
+                    "INSERT OR IGNORE INTO likes (song_key, liked_utc_ms) VALUES (?1, ?2)",
+                    params![k, now_utc_ms],
+                )?;
+            }
+        }
+        let held: Vec<String> = {
+            let mut st = self.conn.prepare(
+                "SELECT l.song_key FROM likes l WHERE EXISTS (
+                     SELECT 1 FROM tracks t WHERE t.source_id = ?1 AND (t.song_key = l.song_key
+                         OR t.twin_of IN (SELECT id FROM tracks WHERE song_key = l.song_key)))",
+            )?;
+            let rows = st.query_map([source_id], |r| r.get(0))?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        for k in held {
+            if !favorites.contains(&k)
+                && !waiting.contains(&k)
+                && (servers_with(&k)? < 2 || before.contains(&k))
+            {
+                self.conn
+                    .execute("DELETE FROM likes WHERE song_key = ?1", [&k])?;
+            }
+        }
+        Ok(())
     }
 
     fn reconcile_likes_in(

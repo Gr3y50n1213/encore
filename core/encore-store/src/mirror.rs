@@ -98,9 +98,36 @@ impl Store {
                 st.execute(rusqlite::params![source_id, item, count, last])?;
             }
         }
+        self.refresh_twins()?;
         self.refresh_explicit()?;
+        self.refresh_removed()?;
         tx.commit()?;
         Ok(stats)
+    }
+
+    /// Remove this source's artists that no mirrored song or album credits. A Jellyfin
+    /// sync limited to some libraries gets every artist; those of the other libraries go
+    /// again here. Returns how many went.
+    pub fn drop_uncredited_artists(&self, source_id: i64) -> Result<usize> {
+        let ids: Vec<String> = {
+            let mut st = self.conn.prepare(
+                "SELECT ar.source_item_id FROM artists ar WHERE ar.source_id = ?1
+                 AND NOT EXISTS (SELECT 1 FROM track_artists ta JOIN tracks t ON t.id = ta.track_id
+                                 WHERE ta.source_item_id = ar.source_item_id AND t.source_id = ?1)
+                 AND NOT EXISTS (SELECT 1 FROM album_artists aa JOIN albums al ON al.id = aa.album_id
+                                 WHERE aa.source_item_id = ar.source_item_id AND al.source_id = ?1)",
+            )?;
+            let rows = st.query_map([source_id], |r| r.get(0))?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        if ids.is_empty() {
+            return Ok(0);
+        }
+        let tx = self.conn.unchecked_transaction()?;
+        let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
+        let gone = remove_items(&tx, source_id, &refs)?;
+        tx.commit()?;
+        Ok(gone)
     }
 
     /// Set or clear a source's explicit mark on a song key by hand, then work the marks
@@ -217,6 +244,7 @@ impl Store {
                 &artists.iter().map(String::as_str).collect::<Vec<_>>(),
             )?;
         }
+        self.refresh_twins()?;
         self.refresh_explicit()?;
         tx.commit()?;
         Ok(removed)
@@ -709,6 +737,34 @@ pub(crate) mod tests {
         let (prefix, secs) = encore_sources::song_key::t1_parts(&key).unwrap();
         let shifted = format!("{prefix}{}", secs + 2);
         assert_eq!(store.track_ids_with_keys(&[shifted]).unwrap().len(), 1);
+    }
+
+    /// A sync limited to some libraries gets every artist; the uncredited ones go, and a
+    /// changed choice makes the next sync a full one.
+    #[test]
+    fn a_limited_sync_drops_uncredited_artists_and_a_new_choice_resyncs() {
+        let (store, src) = crate::test_support::store_with_source();
+        let mut d = sample_delta();
+        d.artists.push(Artist {
+            source_item_id: "ar9".into(),
+            name: "Elsewhere".into(),
+            sort_name: "Elsewhere".into(),
+            mbid: None,
+        });
+        store.apply_delta(src, &d).unwrap();
+        assert_eq!(store.drop_uncredited_artists(src).unwrap(), 1);
+        assert_eq!(store.drop_uncredited_artists(src).unwrap(), 0);
+        assert!(!store.mirrored_item_ids(src).unwrap().contains("ar9"));
+        assert!(store.mirrored_item_ids(src).unwrap().contains("ar1"));
+
+        store.set_sync_state(src, Some("cursor"), 5).unwrap();
+        store.set_excluded_libraries(src, &[]).unwrap();
+        assert!(store.source(src).unwrap().sync_cursor.is_some());
+        store.set_excluded_libraries(src, &["lib2".into()]).unwrap();
+        assert_eq!(store.source(src).unwrap().sync_cursor, None);
+        assert!(store.excluded_libraries(src).unwrap().contains("lib2"));
+        store.remove_source(src).unwrap();
+        assert!(store.excluded_libraries(src).unwrap().is_empty());
     }
 
     pub(crate) fn sample_delta() -> LibraryDelta {

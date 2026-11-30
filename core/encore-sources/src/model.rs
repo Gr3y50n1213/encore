@@ -222,6 +222,16 @@ pub enum EditOutcome {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Cursor(pub String);
 
+/// One of a server's music libraries: a Jellyfin or Emby view, a Subsonic music
+/// folder, a Plex section.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourceLibrary {
+    pub id: String,
+    pub name: String,
+    /// None when the server doesn't say.
+    pub song_count: Option<u64>,
+}
+
 /// The result of one library sync: everything new or changed since the cursor,
 /// and the IDs that no longer exist on the server.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]

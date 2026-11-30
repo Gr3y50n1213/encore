@@ -45,7 +45,7 @@ clippy:
 	$(CARGO) clippy --workspace --all-targets --locked -- -D warnings
 
 test:
-	$(CARGO) test --workspace --locked
+	$(CARGO) test --workspace --locked --no-fail-fast
 
 tools-check:
 	cd ../tools && $(CARGO) fmt --all -- --check

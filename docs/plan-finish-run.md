@@ -37,17 +37,19 @@ An audit compared the plans with the code. Each item is checked again before it 
 
 **Android accounts** (`finish-account`)
 - [x] Silent playback errors; set or remove a profile PIN; server page, sign out and remove; profile management and quick switch; the Privacy page's missing items (passes CI, bd63de8).
-- [ ] What those screens still need from the core: rename a server, choose its library folders, a switch for syncing listening, counts under "What this app connects to", a profile picture, signing out a profile that isn't open, why a server can't be reached.
+- [x] The core calls those screens needed (CORE-API 16).
+- [ ] The Android screens for them.
 
 **Android library and discovery** (next)
 - [x] Liked Songs page; playlist reordering; Genres; "How suggestions are doing"; Smart shuffle; full "Why this song" and Not interested; radio from albums, artists and playlists; the mix page's menu; the artist page; Share; library sorts and fast scroll. (passes CI, 17ee802; the parts below wait for core calls)
-- [ ] Waiting for the core: rename and refresh one mix; sorts by most played and fewest skips; an artist's top songs and similar artists; Remove from Library; smart shuffle of Up Next from Now Playing.
+- [x] The core calls the library screens needed: rename and refresh one mix, sorts by plays and skips, artist top songs and similar artists, Remove from Library, smart shuffle of Up Next (CORE-API 16).
+- [ ] The Android screens for them, time capsules, several servers in a profile, finding the companion by itself, household learning, the recap's household card.
 - [ ] Volume normalisation; the missing playback, lyrics and mix settings; sharing a lyric and full-screen lyrics; like on the notification and in the car.
 - [ ] Recap: past years, square sharing, off and delete, monthly; the recap widget. A demo library and "Choose what to include" on Welcome.
 - [x] Android TV: Sleep mode after a while untouched (off until chosen, on Playback and quality).
 
 **Core and server** (after the current core work)
-- [ ] Recaps in the export; several servers in one profile; time capsules; the server's status page for jobs, devices and storage; mix feedback and mid-mix refresh; mix rename and one-mix refresh; recap "since" day, monthly and household facts; finding the companion on the home network; household learning (opt-in); the tests reviews asked for.
+- [x] Recaps in the export; several servers in one profile; time capsules; the server's status page for jobs, devices and storage; mix feedback and mid-mix refresh; mix rename and one-mix refresh; recap "since" day, monthly and household facts; finding the companion on the home network; household learning (opt-in); the tests reviews asked for (CORE-API 16, ADRs core-0029 to 0033 and server-0001; passes CI, b66fe8f). Not tried against real servers or devices.
 
 **Roku**
 - [ ] Plays made on the TV reach Encore's history; Encore's mixes on the TV.

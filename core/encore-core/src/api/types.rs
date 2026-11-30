@@ -200,6 +200,61 @@ pub struct ServerRow {
     pub signed_in: bool,
 }
 
+/// A companion server that answered a search of the home network (ADR core-0032).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct FoundCompanion {
+    /// What to give `connect_companion`.
+    pub url: String,
+    pub name: String,
+    pub version: String,
+}
+
+/// A song this profile removed from its library.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct RemovedSong {
+    /// What `restore_to_library` takes.
+    pub song_key: String,
+    pub title: String,
+    pub artist: String,
+    pub album: Option<String>,
+    pub removed_utc_ms: i64,
+}
+
+/// One server asked now (board 18).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct ServerHealth {
+    pub source_id: i64,
+    pub ok: bool,
+    /// What is wrong, and in words; None when `ok`.
+    pub kind: Option<ErrorKind>,
+    pub reason: Option<String>,
+    pub checked_utc_ms: i64,
+}
+
+/// An address the app contacted in the last 7 days (board 19).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct ContactedAddress {
+    /// Scheme, host and port, such as "https://music.example:8443".
+    pub address: String,
+    pub count: i64,
+    pub last_utc_ms: i64,
+}
+
+/// What failed in a server's last sync (ADR core-0031).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct ServerProblem {
+    pub source_id: i64,
+    pub kind: ErrorKind,
+    /// In words a person can act on.
+    pub reason: String,
+    pub at_utc_ms: i64,
+}
+
 /// A folder of the device's music (ADR core-0024, mock-up 49 screen 2). `uri` is the
 /// platform's address for it and never leaves this device.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -357,6 +412,10 @@ pub enum AlbumSort {
     Artist,
     Year,
     RecentlyAdded,
+    /// Most plays in this profile's history first; ties by title.
+    MostPlayed,
+    /// Fewest skips in this profile's history first; ties by title.
+    FewestSkips,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -366,6 +425,22 @@ pub enum SongSort {
     Artist,
     Album,
     RecentlyAdded,
+    /// Most plays in this profile's history first; ties by title.
+    MostPlayed,
+    /// Fewest skips in this profile's history first; ties by title.
+    FewestSkips,
+}
+
+/// One of a server's music libraries (board 21's "Choose what to include").
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct MediaLibrary {
+    /// The server's own ID for it.
+    pub id: String,
+    pub name: String,
+    /// None when the server doesn't say.
+    pub song_count: Option<u32>,
+    pub included: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1147,6 +1222,8 @@ pub enum MixKind {
     Starter,
     /// Browse by mood: a mood from what songs sound like (Phase 10).
     Mood,
+    /// A time capsule: a past year or season (`time_capsules`).
+    Capsule,
 }
 
 /// A mix tile (Home's Made for you, the Mixes tab).
@@ -1627,10 +1704,43 @@ pub struct WidgetSnapshot {
     pub next_up: Option<WidgetMix>,
     /// Up to 8, newest first, from this profile's play log.
     pub recent_albums: Vec<WidgetAlbum>,
+    /// This year so far, for the Recap widget; None when locked or in Guest.
+    pub recap: Option<WidgetRecap>,
     /// The media server could be reached when this was written: false shows
     /// "Saved mixes / Server not reachable".
     pub reachable: bool,
     pub written_at_utc_ms: i64,
+}
+
+/// The Recap widget (PLAN-UX section 20): the top artist and minutes of this year so far,
+/// in the year's design pack.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct WidgetRecap {
+    pub year: i32,
+    /// Enough plays for a recap (10): otherwise show "Your recap builds as you listen".
+    pub ready: bool,
+    /// The most played artist this year; None before the first play of the year.
+    pub top_artist: Option<String>,
+    pub minutes: i64,
+    pub plays: i64,
+    /// The design pack and colors ("#rrggbb", the lead first) of this year's recap, as the
+    /// app last opened it; None and empty before that.
+    pub pack: Option<String>,
+    pub colors: Vec<String>,
+}
+
+/// Household learning (opt-in): the profile's switch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct HouseholdLearning {
+    /// This profile has a companion server, which it needs.
+    pub available: bool,
+    pub enabled: bool,
+    /// Other profiles of the same media server that turned it on; 0 while this one is off.
+    pub others: u32,
+    /// What to show beside the switch.
+    pub privacy: String,
 }
 
 /// Which mix `play_mix` starts.

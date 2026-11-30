@@ -482,6 +482,7 @@ impl EncoreCore {
         // (Phase 9).
         self.inner.remove_widgets(&profile_id);
         self.inner.forget_explicit_setting(&profile_id);
+        self.inner.contacts.forget(&profile_id);
         let reg = lock(&self.inner.registry)?;
         reg.remove(&profile_id)?;
         if reg.state(LAST_ACTIVE)?.as_deref() == Some(profile_id.as_str()) {
@@ -566,9 +567,12 @@ impl EncoreCore {
                 p.display_name = name;
             }
             p.initials = initials(&p.display_name);
-            p.avatar_url = entry
-                .and_then(|e| e.avatar.clone())
-                .map(|(b, u, t)| avatar_url(&b, &u, &t));
+            // The profile's own picture, else the media server's user image.
+            p.avatar_url = self.inner.own_avatar(&p.profile_id).or_else(|| {
+                entry
+                    .and_then(|e| e.avatar.clone())
+                    .map(|(b, u, t)| avatar_url(&b, &u, &t))
+            });
             p.locked = reg.pin(&p.profile_id)?.is_some();
             p.active = current.as_deref() == Some(p.profile_id.as_str());
             p.needs_sign_in = needs_sign_in.contains(&p.profile_id);

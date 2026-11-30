@@ -144,6 +144,17 @@ pub fn history_from(events: &[Event], catalog: &recs::Catalog) -> recs::History 
                 else {
                     continue;
                 };
+                if v["startedFrom"].as_str() == Some("mix")
+                    && let Some(mix_id) = v["contextId"].as_str()
+                {
+                    h.mix_plays.push(recs::MixPlay {
+                        mix_id: mix_id.to_owned(),
+                        song_key: key.to_owned(),
+                        started_utc_ms: v["startedUtcMs"].as_i64().unwrap_or(e.created_utc_ms),
+                        listened_ms: v["listenedMs"].as_u64().unwrap_or(0),
+                        outcome: v["signal"].as_str().and_then(recs::Outcome::from_signal),
+                    });
+                }
                 h.plays.push(recs::Play {
                     song_key: key.to_owned(),
                     started_utc_ms: v["startedUtcMs"].as_i64().unwrap_or(e.created_utc_ms),
@@ -296,6 +307,8 @@ pub(crate) async fn home(
         .mix_set(d.profile_id)?
         .and_then(|j| serde_json::from_str(&j).ok());
     let trained = trained_of(&state, d.profile_id)?;
+    // Household learning: none unless this profile opted in.
+    let household = crate::household::others_events(&state, d.profile_id)?;
     let now = now_ms();
     let profile = d.profile_id;
     let Some(job) = state.start_job(profile, "mixes") else {
@@ -324,7 +337,8 @@ pub(crate) async fn home(
                 songs.retain(|s| !s.explicit);
             }
             let catalog = recs::Catalog::new(songs);
-            let history = history_from(&events, &catalog);
+            let mut history = history_from(&events, &catalog);
+            history.household = crate::household::pairs_of(&household);
             let p = recs::Params::default();
             let ranker = trained
                 .as_ref()

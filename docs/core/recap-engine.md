@@ -34,6 +34,8 @@ The engine's input and output, field by field. The core's calls that use it are 
 | `artistsBefore` | [{artistKey, plays, lastPlayedUtcMs?}] | Artists heard before this year (for discovery and comeback), merged with any earlier-year plays in `plays`. |
 | `hemisphere` | "north" \| "south" | For the seasons. |
 | `plays` | [Play] | The log, any order. |
+| `month` | 1 to 12? | A monthly recap of that month: only its days are counted, the story is always `short` (minutes, top song, top artist, top album), and the document carries `month`. |
+| `household` | {others, listeners: {songKey: n}}? | Household learning: how many other profiles opted in, and how many of them played each song. Only the companion server fills it, and only for a profile that opted in. Without it there is no `householdDeepCut`. |
 
 `Play`: `songKey`, `title`, `artistKey`, `artist`, `albumKey?`, `album?`, `startedUtcMs`, `utcOffsetMinutes`, `listenedMs`, `durationMs?`, `genre?`, `explicit` (default false), `endReason?` (the store's values), `startedFrom?`, `lyricJumps` ([{lineIndex, lineStartMs}]). These map one to one onto `PlayEventRecord` and `LyricJumpRecord` in `encore-store` (the artist key is the caller's normalized artist name; the genre and explicit flag come from the library).
 
@@ -57,7 +59,7 @@ The engine's input and output, field by field. The core's calls that use it are 
 | `detail` | Top 50 songs, artists and albums, months, every personality metric (full story only). |
 | `logHash` | SHA-256 of the plays used; two builds from the same log have the same hash. |
 
-Beat ids: `intro`, `minutes`, `topSong`, `topArtist`, `topAlbum`, `yourSound`, `personality`, `closer` (fixed); `listeningClock`, `biggestDiscovery`, `comeback`, `obsessionWeek`, `longestStreak`, `songOfEachSeason`, `mostReplayedDay`, `moodArc`, `mostSungLine` (rotating). The household deep cut is not built.
+Beat ids: `intro`, `minutes`, `topSong`, `topArtist`, `topAlbum`, `yourSound`, `personality`, `closer` (fixed); `listeningClock`, `biggestDiscovery`, `comeback`, `obsessionWeek`, `longestStreak`, `songOfEachSeason`, `mostReplayedDay`, `moodArc`, `mostSungLine`, `householdDeepCut` (rotating). The household deep cut is the most played song after the number one, with at least 5 plays, that at most one in five of the other opted-in profiles played; its data is `song`, `others`, `listeners`.
 
 Units in `math.counts`: `plays`, `minutes`, `days`, `count`, `permille`. A permille shown as a percent is rounded half up.
 

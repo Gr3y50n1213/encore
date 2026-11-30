@@ -457,6 +457,66 @@ impl Queue {
         self.state.autoplay = made;
     }
 
+    /// A quiet swap (a mix skipped through, PLAN-PRODUCT 7.1): Up Next's songs of
+    /// `context_id` give their places, first to last, to `replacements`; places left over
+    /// keep their song. Nothing else moves, and Undo is untouched. Returns how many
+    /// changed.
+    pub fn swap_context(
+        &mut self,
+        context_id: &str,
+        started_from: StartedFrom,
+        replacements: Vec<NewItem>,
+    ) -> usize {
+        let mut next = self
+            .shown(replacements)
+            .into_iter()
+            .filter(|n| self.can_play(n.track_id))
+            .collect::<Vec<_>>()
+            .into_iter();
+        let mut changed = 0;
+        for at in 0..self.state.up_next.len() {
+            let old = &self.state.up_next[at];
+            if old.started_from != started_from || old.context_id.as_deref() != Some(context_id) {
+                continue;
+            }
+            let (uid, order) = (old.uid, old.order);
+            let Some(new) = next.next() else { break };
+            let mut made = self.make(new);
+            // The same place when shuffle is turned off again.
+            made.order = order;
+            if let Some(s) = self.state.session.iter_mut().find(|i| i.uid == uid) {
+                *s = made.clone();
+            }
+            self.state.up_next[at] = made;
+            changed += 1;
+        }
+        changed
+    }
+
+    /// Smart shuffle of what is up next: `places` in the new order, each an item already
+    /// up next (by uid) or a suggestion to put there. Items not named (earlier
+    /// suggestions) go; the current song and History stay. Shuffle is on after it.
+    pub fn smart_reorder(&mut self, places: Vec<Result<u64, NewItem>>) {
+        self.save_undo();
+        let mut before = std::mem::take(&mut self.state.up_next);
+        for place in places {
+            match place {
+                Ok(uid) => {
+                    if let Some(at) = before.iter().position(|i| i.uid == uid) {
+                        self.state.up_next.push(before.remove(at));
+                    }
+                }
+                Err(new) => {
+                    if !self.hidden.contains(&new.track_id) {
+                        let made = self.make(new);
+                        self.state.up_next.push(made);
+                    }
+                }
+            }
+        }
+        self.state.shuffle = true;
+    }
+
     pub fn set_autoplay_enabled(&mut self, on: bool) {
         self.state.autoplay_enabled = on;
     }
@@ -727,6 +787,10 @@ impl Queue {
         if on {
             self.shuffle_up_next();
         } else {
+            // Smart shuffle's suggestions go with the shuffle.
+            self.state
+                .up_next
+                .retain(|i| i.started_from != StartedFrom::SmartShuffle);
             self.state.up_next.sort_by_key(|i| i.order);
         }
     }

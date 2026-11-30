@@ -12,7 +12,7 @@ use encore_sources::ranged::RangeReader;
 use encore_sources::transport::{BoxFuture, Downloaded, Progress};
 use encore_sources::{
     Capabilities, Cursor, EditOutcome, JellyfinSource, LibraryDelta, MediaSource, PlaylistEntry,
-    PlexSource, Result, ServerEdit, SourceError, SourceKind, SubsonicSource,
+    PlexSource, Result, ServerEdit, SourceError, SourceKind, SourceLibrary, SubsonicSource,
 };
 
 #[derive(Debug)]
@@ -137,6 +137,16 @@ impl AnySource {
         }
     }
 
+    /// Ask the server one small thing with the sign-in: does it answer, and take it?
+    pub async fn check(&self) -> Result<()> {
+        match self {
+            AnySource::Jellyfin(s) => s.client.me().await.map(drop),
+            AnySource::Subsonic(s) => s.client.me().await.map(drop),
+            AnySource::Plex(s) => s.client.check_sign_in().await.map(drop),
+            AnySource::Local(_) => Ok(()),
+        }
+    }
+
     /// The sign-in the companion checks, if this source can give one.
     pub fn companion_credential(&self) -> Option<CompanionCredential> {
         match self {
@@ -163,6 +173,22 @@ impl AnySource {
 }
 
 impl MediaSource for AnySource {
+    fn libraries<'a>(&'a self) -> BoxFuture<'a, Result<Vec<SourceLibrary>>> {
+        self.inner().libraries()
+    }
+
+    fn sync_selected<'a>(
+        &'a self,
+        since: Option<&'a Cursor>,
+        known_ids: &'a HashSet<String>,
+        page_size: u32,
+        excluded: &'a HashSet<String>,
+        progress: &'a (dyn Fn(SyncProgress) + Send + Sync),
+    ) -> BoxFuture<'a, Result<LibraryDelta>> {
+        self.inner()
+            .sync_selected(since, known_ids, page_size, excluded, progress)
+    }
+
     fn kind(&self) -> SourceKind {
         self.inner().kind()
     }

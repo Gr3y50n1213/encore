@@ -334,8 +334,7 @@ fn privacy_name(p: WidgetPrivacy) -> &'static str {
 }
 
 /// The file format, schema 1 (CORE-API.md, "Widgets"). Keys are camelCase; covers
-/// are file names in `art/` beside the file; `recap` is reserved for Phase 11 and
-/// always null.
+/// are file names in `art/` beside the file; `recap` is null when locked or in Guest.
 pub(super) fn snapshot_json(s: &WidgetSnapshot) -> Value {
     let mix = |m: &WidgetMix| {
         json!({
@@ -375,7 +374,15 @@ pub(super) fn snapshot_json(s: &WidgetSnapshot) -> Value {
         })).collect::<Vec<Value>>(),
         "reachable": s.reachable,
         "writtenAtUtcMs": s.written_at_utc_ms,
-        "recap": Value::Null,
+        "recap": s.recap.as_ref().map(|r| json!({
+            "year": r.year,
+            "ready": r.ready,
+            "topArtist": r.top_artist,
+            "minutes": r.minutes,
+            "plays": r.plays,
+            "pack": r.pack,
+            "colors": r.colors,
+        })),
     })
 }
 
@@ -518,6 +525,7 @@ impl Inner {
             pinned_mixes: Vec::new(),
             next_up: None,
             recent_albums: Vec::new(),
+            recap: None,
             reachable,
             written_at_utc_ms: now,
         };
@@ -547,6 +555,7 @@ impl Inner {
             };
             (mode, track, current.and_then(|c| c.context_id.clone()))
         };
+        let offset = self.utc_offset(p);
         let (playing, position, at) = lock(&p.live)?.play_state();
         let store = lock(&p.store)?;
         match playing_track.and_then(|id| store.track(id).ok()) {
@@ -594,6 +603,7 @@ impl Inner {
             let pinned = snap.pinned_mixes.iter().any(|x| x.mix_id == m.id);
             snap.next_up = Some(widget_mix(&store, &m, pinned, &mut covers));
         }
+        snap.recap = Some(super::recap::widget_recap(&store, now, offset)?);
         drop(store);
         Ok((snap, covers.wanted, covers.palettes_wanted))
     }

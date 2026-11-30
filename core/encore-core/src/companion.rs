@@ -594,6 +594,38 @@ impl Client {
         .await
     }
 
+    /// `GET /household`, or `PUT /household` to set the choice first (ADR core-0030).
+    pub(crate) async fn household(
+        &self,
+        access: &str,
+        set: Option<bool>,
+    ) -> Result<Value, CompanionError> {
+        self.send(
+            if set.is_some() {
+                Method::Put
+            } else {
+                Method::Get
+            },
+            "/household",
+            Some(access),
+            set.map(|on| json!({ "optedIn": on })),
+            Self::QUICK,
+        )
+        .await
+    }
+
+    /// `GET /household/co-listens`: the other opted-in profiles' anonymous counts.
+    pub(crate) async fn household_co_listens(&self, access: &str) -> Result<Value, CompanionError> {
+        self.send(
+            Method::Get,
+            "/household/co-listens",
+            Some(access),
+            None,
+            Duration::from_secs(40),
+        )
+        .await
+    }
+
     /// `PUT /recap/context`: what the server's recap of this profile is built with (the
     /// packs, the hemisphere, album colours; ADR core-0028).
     pub(crate) async fn put_recap_context(

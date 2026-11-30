@@ -56,6 +56,7 @@ const ORDER: &[&str] = &[
     "songOfEachSeason",
     "mostReplayedDay",
     "mostSungLine",
+    "householdDeepCut",
     "personality",
     "closer",
 ];
@@ -82,9 +83,22 @@ pub(crate) fn build(input: &RecapInput) -> Result<RecapData, RecapError> {
     let y0 = i64::from(input.year);
     let jan1 = days_from_civil(y0, 1, 1);
     let dec31 = days_from_civil(y0, 12, 31);
-    // The year has ended everywhere once 31 Dec is over in UTC-12.
-    let year_done_utc = days_from_civil(y0 + 1, 1, 1) * MS_PER_DAY + 12 * MS_PER_HOUR;
-    let lock_utc = days_from_civil(y0 + 1, 1, 8) * MS_PER_DAY;
+    // The days counted: the year, or one month of it.
+    let (start, end) = match input.month {
+        None => (jan1, dec31),
+        Some(m @ 1..=12) => {
+            let next = if m == 12 {
+                days_from_civil(y0 + 1, 1, 1)
+            } else {
+                days_from_civil(y0, m + 1, 1)
+            };
+            (days_from_civil(y0, m, 1), next - 1)
+        }
+        Some(m) => return Err(RecapError::BadDay(format!("month {m}"))),
+    };
+    // The period has ended everywhere once its last day is over in UTC-12.
+    let year_done_utc = (end + 1) * MS_PER_DAY + 12 * MS_PER_HOUR;
+    let lock_utc = (end + 8) * MS_PER_DAY;
     let so_far = input.counted_through_utc_ms < year_done_utc;
     let locked = input.counted_through_utc_ms >= lock_utc;
 
@@ -94,7 +108,7 @@ pub(crate) fn build(input: &RecapInput) -> Result<RecapData, RecapError> {
     ]
     .into_iter()
     .flatten()
-    .filter(|(d, _)| *d > jan1 && *d <= dec31)
+    .filter(|(d, _)| *d > start && *d <= end)
     // The later day wins; on the same day, the clear.
     .max_by_key(|(d, r)| (*d, *r == SinceReason::Cleared));
 
@@ -102,6 +116,7 @@ pub(crate) fn build(input: &RecapInput) -> Result<RecapData, RecapError> {
         schema: SCHEMA,
         engine: ENGINE,
         year: input.year,
+        month: input.month,
         kind: Kind::None,
         none_reason: Some(reason),
         so_far,
@@ -126,7 +141,7 @@ pub(crate) fn build(input: &RecapInput) -> Result<RecapData, RecapError> {
         return Ok(empty(NoneReason::Off, None, log_hash(&[], &[])));
     }
 
-    let f = filter(input, cleared);
+    let f = filter(input, cleared, start, end);
     let hash = log_hash(
         &f.earlier,
         &f.this_year.iter().map(|(p, _)| *p).collect::<Vec<_>>(),
@@ -135,22 +150,23 @@ pub(crate) fn build(input: &RecapInput) -> Result<RecapData, RecapError> {
     if y.total_plays < NO_RECAP_UNDER_PLAYS {
         return Ok(empty(NoneReason::NotEnoughPlays, Some(&y), hash));
     }
-    let full = y.total_plays >= FULL_MIN_PLAYS && y.total_ms >= FULL_MIN_HOURS * MS_PER_HOUR as u64;
+    // A monthly recap is always the short form.
+    let full = input.month.is_none()
+        && y.total_plays >= FULL_MIN_PLAYS
+        && y.total_ms >= FULL_MIN_HOURS * MS_PER_HOUR as u64;
 
     let pack = choose_pack(&input.profile_id, input.year, &input.packs, &input.past);
     let seed = seed_of(&input.profile_id, input.year, pack.as_ref());
     let last_year = input
         .past
         .iter()
-        .filter(|p| p.year == input.year - 1)
+        .filter(|p| input.month.is_none() && p.year == input.year - 1)
         .min_by_key(|p| {
             // Several entries for one year: a stable choice.
             (p.pack.clone(), p.lead_hue, p.listened_ms)
         });
-    let first_day = since.map_or(jan1, |(d, _)| d);
-    let last_day = dec31
-        .min(day_of(input.counted_through_utc_ms))
-        .max(first_day);
+    let first_day = since.map_or(start, |(d, _)| d);
+    let last_day = end.min(day_of(input.counted_through_utc_ms)).max(first_day);
     let baseline_known = !y.before.is_empty();
     let m = metrics(
         &y,
@@ -185,10 +201,17 @@ pub(crate) fn build(input: &RecapInput) -> Result<RecapData, RecapError> {
             story(&ctx, &line, since.map(|(d, _)| d)),
         )
     } else {
-        let short: Vec<Candidate> = [Some(ctx.minutes(true)), ctx.top_song(), ctx.top_artist()]
-            .into_iter()
-            .flatten()
-            .collect();
+        // A month also names its album.
+        let album = input.month.and_then(|_| ctx.top_album());
+        let short: Vec<Candidate> = [
+            Some(ctx.minutes(true)),
+            ctx.top_song(),
+            ctx.top_artist(),
+            album,
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
         (None, short)
     };
     let beats = finish(chosen, seed);
@@ -197,6 +220,7 @@ pub(crate) fn build(input: &RecapInput) -> Result<RecapData, RecapError> {
         schema: SCHEMA,
         engine: ENGINE,
         year: input.year,
+        month: input.month,
         kind: if full { Kind::Full } else { Kind::Short },
         none_reason: None,
         so_far,

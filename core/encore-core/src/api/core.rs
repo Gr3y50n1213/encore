@@ -142,6 +142,9 @@ struct Playback {
     private_last_activity_utc_ms: Option<i64>,
     /// A handed-off song's uid and the listening time it brings (Phase 7).
     handoff_carry: Option<(u64, u64)>,
+    /// The mix whose rest was last swapped, and the start of the play that did it: only
+    /// skips after that count toward the next swap.
+    mix_swapped: Option<(String, i64)>,
 }
 
 impl Playback {
@@ -161,6 +164,8 @@ struct Profile {
     playback: Mutex<Playback>,
     /// The clock for library edits' events (plan section 5).
     edits_clock: Mutex<HlcClock>,
+    /// What failed in each server's last sync (ADR core-0031). A leaf lock.
+    server_problems: Mutex<HashMap<i64, ServerProblem>>,
     /// Songs whose lyrics failed to fetch ahead this session, so the next batch
     /// moves on instead of asking for them again.
     lyrics_ahead_failed: Mutex<std::collections::HashSet<i64>>,
@@ -190,6 +195,8 @@ struct Inner {
     sync_page_size: u32,
     /// Tests replay a recording instead of the network.
     transport_override: Option<Arc<dyn Transport>>,
+    /// The addresses contacted (board 19, "What this app connects to").
+    contacts: Arc<crate::contacts::Contacts>,
     /// The device registry: switcher order, names, avatars, PINs, Guest.
     registry: Mutex<encore_store::Registry>,
     /// Profiles unlocked for their next opening (each unlock is used once).
@@ -251,11 +258,18 @@ impl Inner {
     }
 
     fn transport_for(&self, pinned: Option<&str>) -> Result<Arc<dyn Transport>, EncoreError> {
-        if let Some(t) = &self.transport_override {
-            return Ok(t.clone());
-        }
-        let t = HttpTransport::new(pinned, Duration::from_secs(tokens().probe_timeout_seconds))?;
-        Ok(Arc::new(t))
+        let inner: Arc<dyn Transport> = match &self.transport_override {
+            Some(t) => t.clone(),
+            None => Arc::new(HttpTransport::new(
+                pinned,
+                Duration::from_secs(tokens().probe_timeout_seconds),
+            )?),
+        };
+        // Every request is counted by its address.
+        Ok(Arc::new(crate::contacts::Counted {
+            inner,
+            contacts: self.contacts.clone(),
+        }))
     }
 
     fn pin_for(&self, address: &str) -> Option<String> {
@@ -399,6 +413,7 @@ impl Inner {
         &self,
         account: &PlexAccount,
         server: &PlexServerResource,
+        join: bool,
     ) -> Result<SignedIn, EncoreError> {
         let uris: Vec<url::Url> = server.connections.iter().map(|c| c.uri.clone()).collect();
         if uris.is_empty() {
@@ -444,6 +459,7 @@ impl Inner {
                         &version,
                         &account.id,
                         &account.user_name,
+                        join,
                     );
                 }
                 Err(e) => {
@@ -481,6 +497,7 @@ impl Inner {
         version: &str,
         user_id: &str,
         user_name: &str,
+        join: bool,
     ) -> Result<SignedIn, EncoreError> {
         let token = creds.to_token_string();
         let server_id = creds.machine_id.clone();
@@ -504,6 +521,7 @@ impl Inner {
             },
             token,
             crate::source_any::AnySource::Plex(PlexSource { client }),
+            join,
         )
     }
 
@@ -546,6 +564,7 @@ impl Inner {
             &checked.version,
             "ci",
             "Plex",
+            false,
         )
     }
 
@@ -584,6 +603,7 @@ impl Inner {
         client: SubsonicClient,
         info: encore_sources::subsonic::SubsonicInfo,
         creds: SubsonicCredentials,
+        join: bool,
     ) -> Result<SignedIn, EncoreError> {
         let user = creds.user.clone();
         let token = creds.to_token_string();
@@ -602,6 +622,7 @@ impl Inner {
             },
             token,
             source,
+            join,
         )
     }
 
@@ -611,6 +632,7 @@ impl Inner {
         client: JellyfinClient,
         info: ServerInfo,
         session: Session,
+        join: bool,
     ) -> Result<SignedIn, EncoreError> {
         // The client used to sign in already holds the session. Emby comes this way too
         // (ADR core-0022), with its own kind.
@@ -634,6 +656,7 @@ impl Inner {
             },
             session.token,
             source,
+            join,
         )
     }
 
@@ -642,8 +665,20 @@ impl Inner {
         account: NewAccount<'_>,
         token: String,
         source: crate::source_any::AnySource,
+        join: bool,
     ) -> Result<SignedIn, EncoreError> {
-        let id = profile_id(account.server_id, account.user_id);
+        // `join`: the server is added to the open profile (ADR core-0031).
+        let open = if join {
+            Some(self.joinable_profile()?)
+        } else {
+            None
+        };
+        let id = match &open {
+            Some(p) => p.id.clone(),
+            None => profile_id(account.server_id, account.user_id),
+        };
+        // Signing in again to the open profile keeps its other servers signed in.
+        let others = self.clients_of(&id);
         let path = self.store_path(&id);
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| EncoreError::Storage {
@@ -651,21 +686,36 @@ impl Inner {
             })?;
         }
         let pin = self.pin_for(account.base_url);
-        let store = Store::open(&path)?;
-        let source_id = store.add_source(&NewSource {
-            kind: account.kind,
-            name: account.name,
-            base_url: account.base_url,
-            server_id: account.server_id,
-            server_version: Some(account.version),
-            user_id: account.user_id,
-            user_name: account.user_name,
-            pinned_cert_sha256: pin.as_deref(),
-            created_utc_ms: now_ms(),
-        })?;
-        // A fresh sign-in: the media server no longer says it ended.
-        store.set_setting(profiles::SESSION_ENDED_KEY, "")?;
-        drop(store);
+        let add = |store: &Store| -> Result<i64, EncoreError> {
+            let source_id = store.add_source(&NewSource {
+                kind: account.kind,
+                name: account.name,
+                base_url: account.base_url,
+                server_id: account.server_id,
+                server_version: Some(account.version),
+                user_id: account.user_id,
+                user_name: account.user_name,
+                pinned_cert_sha256: pin.as_deref(),
+                created_utc_ms: now_ms(),
+            })?;
+            // A fresh sign-in: the media server no longer says it ended.
+            store.set_setting(profiles::SESSION_ENDED_KEY, "")?;
+            Ok(source_id)
+        };
+        if let Some(p) = open {
+            let source_id = add(&*lock(&p.store)?)?;
+            lock(&p.sources)?.insert(source_id, Arc::new(source));
+            lock(&p.server_problems)?.remove(&source_id);
+            self.widgets_soon();
+            return Ok(SignedIn {
+                credential_key: credential_key(&id, source_id),
+                profile_id: id,
+                source_id,
+                token,
+                user_name: account.user_name.to_owned(),
+            });
+        }
+        let source_id = add(&Store::open(&path)?)?;
         // Signing in proves who it is: a PIN doesn't stop it opening.
         lock(&self.unlocked)?.insert(id.clone());
         self.open_profile(
@@ -676,7 +726,11 @@ impl Inner {
             }],
         )?;
         if let Ok(p) = self.profile() {
-            lock(&p.sources)?.insert(source_id, Arc::new(source));
+            let mut sources = lock(&p.sources)?;
+            sources.insert(source_id, Arc::new(source));
+            for (other, client) in others {
+                sources.entry(other).or_insert(client);
+            }
         }
         Ok(SignedIn {
             credential_key: credential_key(&id, source_id),
@@ -783,6 +837,7 @@ impl Inner {
         let profile = Profile {
             id: id.to_owned(),
             edits_clock: Mutex::new(HlcClock::resume(last_edit)),
+            server_problems: Mutex::new(Default::default()),
             lyrics_ahead_failed: Mutex::new(Default::default()),
             companion: Mutex::new(None),
             recs: Mutex::new(None),
@@ -802,9 +857,11 @@ impl Inner {
                 utc_offset_minutes: 0,
                 private_last_activity_utc_ms: None,
                 handoff_carry: None,
+                mix_swapped: None,
             }),
         };
         *lock(&self.profile)? = Some(Arc::new(profile));
+        self.contacts.set_profile(id);
         {
             let reg = lock(&self.registry)?;
             reg.ensure(id, now_ms())?;
@@ -822,6 +879,7 @@ impl Inner {
     fn take_profile(&self) -> Result<Option<Arc<Profile>>, EncoreError> {
         self.before_close();
         let old = lock(&self.profile)?.take();
+        self.contacts.set_profile("");
         if let Some(p) = &old {
             // Stop syncing: unsent changes stay queued and go out next time.
             if let Some(s) = lock(&p.companion)?.take() {
@@ -1034,6 +1092,85 @@ async fn send_all(inner: &Inner) -> Result<SentEdits, EncoreError> {
         total.waiting += f.waiting;
     }
     Ok(total)
+}
+
+impl EncoreCore {
+    /// [`EncoreCore::quick_connect_wait`], opening the account's own profile or (`join`)
+    /// adding the server to the open one (ADR core-0031).
+    async fn quick_connect_sign_in(&self, join: bool) -> Result<SignedIn, EncoreError> {
+        let inner = self.inner.clone();
+        self.spawn(async move {
+            let expiry = Duration::from_secs(tokens().quick_connect_expiry_seconds);
+            loop {
+                if inner.cancel_quick.load(Ordering::SeqCst) {
+                    *inner.quick.lock().await = None;
+                    return Err(EncoreError::QuickConnectCancelled {
+                        reason: "Quick Connect was cancelled".into(),
+                    });
+                }
+                let approved = {
+                    let guard = inner.quick.lock().await;
+                    let pending =
+                        guard
+                            .as_ref()
+                            .ok_or_else(|| EncoreError::QuickConnectExpired {
+                                reason: "Start Quick Connect again".into(),
+                            })?;
+                    if pending.started.elapsed() > expiry {
+                        return Err(EncoreError::QuickConnectExpired {
+                            reason: "The code expired. Start again for a new one".into(),
+                        });
+                    }
+                    pending.client.quick_connect_poll(&pending.secret).await?
+                };
+                if approved {
+                    let pending = inner
+                        .quick
+                        .lock()
+                        .await
+                        .take()
+                        .ok_or_else(|| EncoreError::internal("quick connect"))?;
+                    let session = pending.client.quick_connect_finish(&pending.secret).await?;
+                    return inner.complete_sign_in(pending.client, pending.info, session, join);
+                }
+                tokio::time::sleep(inner.poll_every).await;
+            }
+        })
+        .await
+    }
+
+    /// [`EncoreCore::plex_sign_in`], likewise.
+    async fn plex_server_sign_in(
+        &self,
+        server_id: String,
+        join: bool,
+    ) -> Result<SignedIn, EncoreError> {
+        let inner = self.inner.clone();
+        self.spawn(async move {
+            let (account, server) = {
+                let guard = inner.plex.lock().await;
+                let Some((_, account, servers)) = guard.as_ref().and_then(|p| p.approved.as_ref())
+                else {
+                    return Err(EncoreError::QuickConnectExpired {
+                        reason: "Start signing in with Plex again".into(),
+                    });
+                };
+                let server = servers
+                    .iter()
+                    .find(|s| s.machine_id == server_id)
+                    .cloned()
+                    .ok_or_else(|| EncoreError::NotFound {
+                        reason: "That Plex server isn't on this account".into(),
+                    })?;
+                (account.clone(), server)
+            };
+
+            let signed = inner.complete_plex_sign_in(&account, &server, join).await?;
+            *inner.plex.lock().await = None;
+            Ok(signed)
+        })
+        .await
+    }
 }
 
 impl EncoreCore {
@@ -1328,6 +1465,9 @@ impl EncoreCore {
         })?;
         let registry =
             encore_store::Registry::open(&Path::new(&config.data_dir).join("device.sqlite"))?;
+        let contacts = Arc::new(crate::contacts::Contacts::open(
+            &Path::new(&config.data_dir).join("connections.sqlite"),
+        )?);
         std::fs::create_dir_all(Path::new(&config.data_dir).join("profiles")).map_err(|e| {
             EncoreError::Storage {
                 reason: format!("couldn't use the data folder ({e})"),
@@ -1347,6 +1487,7 @@ impl EncoreCore {
                 poll_every,
                 sync_page_size,
                 transport_override,
+                contacts,
                 registry: Mutex::new(registry),
                 unlocked: Mutex::new(Default::default()),
                 connectivity: Mutex::new(Default::default()),
@@ -1411,14 +1552,14 @@ impl EncoreCore {
             match inner.client_for(&base_url).await {
                 Ok((client, info)) => {
                     let session = client.sign_in(&username, &password).await?;
-                    inner.complete_sign_in(client, info, session)
+                    inner.complete_sign_in(client, info, session, false)
                 }
                 Err(jellyfin_error) => {
                     let Ok((client, info)) = inner.subsonic_for(&base_url).await else {
                         return Err(jellyfin_error);
                     };
                     let creds = client.sign_in(&username, &password).await?;
-                    inner.complete_subsonic_sign_in(client, info, creds)
+                    inner.complete_subsonic_sign_in(client, info, creds, false)
                 }
             }
         })
@@ -1457,45 +1598,7 @@ impl EncoreCore {
     /// Wait until the code is approved on another device, then sign in. Fails with
     /// QuickConnectExpired after the expiry, or QuickConnectCancelled. Async.
     pub async fn quick_connect_wait(&self) -> Result<SignedIn, EncoreError> {
-        let inner = self.inner.clone();
-        self.spawn(async move {
-            let expiry = Duration::from_secs(tokens().quick_connect_expiry_seconds);
-            loop {
-                if inner.cancel_quick.load(Ordering::SeqCst) {
-                    *inner.quick.lock().await = None;
-                    return Err(EncoreError::QuickConnectCancelled {
-                        reason: "Quick Connect was cancelled".into(),
-                    });
-                }
-                let approved = {
-                    let guard = inner.quick.lock().await;
-                    let pending =
-                        guard
-                            .as_ref()
-                            .ok_or_else(|| EncoreError::QuickConnectExpired {
-                                reason: "Start Quick Connect again".into(),
-                            })?;
-                    if pending.started.elapsed() > expiry {
-                        return Err(EncoreError::QuickConnectExpired {
-                            reason: "The code expired. Start again for a new one".into(),
-                        });
-                    }
-                    pending.client.quick_connect_poll(&pending.secret).await?
-                };
-                if approved {
-                    let pending = inner
-                        .quick
-                        .lock()
-                        .await
-                        .take()
-                        .ok_or_else(|| EncoreError::internal("quick connect"))?;
-                    let session = pending.client.quick_connect_finish(&pending.secret).await?;
-                    return inner.complete_sign_in(pending.client, pending.info, session);
-                }
-                tokio::time::sleep(inner.poll_every).await;
-            }
-        })
-        .await
+        self.quick_connect_sign_in(false).await
     }
 
     /// Stop waiting for a Quick Connect approval (Cancel on board 21).
@@ -1633,30 +1736,7 @@ impl EncoreCore {
     /// back on. Opens the account's profile, as `sign_in` does, and the account token is
     /// forgotten. Async.
     pub async fn plex_sign_in(&self, server_id: String) -> Result<SignedIn, EncoreError> {
-        let inner = self.inner.clone();
-        self.spawn(async move {
-            let (account, server) = {
-                let guard = inner.plex.lock().await;
-                let Some((_, account, servers)) = guard.as_ref().and_then(|p| p.approved.as_ref())
-                else {
-                    return Err(EncoreError::QuickConnectExpired {
-                        reason: "Start signing in with Plex again".into(),
-                    });
-                };
-                let server = servers
-                    .iter()
-                    .find(|s| s.machine_id == server_id)
-                    .cloned()
-                    .ok_or_else(|| EncoreError::NotFound {
-                        reason: "That Plex server isn't on this account".into(),
-                    })?;
-                (account.clone(), server)
-            };
-            let signed = inner.complete_plex_sign_in(&account, &server).await?;
-            *inner.plex.lock().await = None;
-            Ok(signed)
-        })
-        .await
+        self.plex_server_sign_in(server_id, false).await
     }
 
     /// Stop signing in with Plex (Cancel): the wait ends, and the account token, if the
@@ -1845,31 +1925,59 @@ impl EncoreCore {
                     reason: "Nothing syncs in Guest mode".into(),
                 });
             }
-            let (server_id, media_token) = {
+            // Every signed-in server's sign-in, in the order added: the companion takes
+            // the one it can check on the media server it trusts (ADR core-0031).
+            let candidates: Vec<(String, String)> = {
                 let records = lock(&p.store)?.sources()?;
                 let sources = lock(&p.sources)?;
                 records
                     .iter()
-                    .find_map(|r| {
+                    .filter_map(|r| {
                         let c = sources.get(&r.id)?.companion_credential()?;
                         Some((r.server_id.clone(), c.media_token().to_owned()))
                     })
-                    .ok_or_else(|| EncoreError::SessionExpired {
-                        reason: "Sign in to your media server first".into(),
-                    })?
+                    .collect()
             };
+            if candidates.is_empty() {
+                return Err(EncoreError::SessionExpired {
+                    reason: "Sign in to your media server first".into(),
+                });
+            }
             let client = crate::companion::Client::new(base.clone(), inner.transport_for(None)?);
             client.health().await.map_err(sync_loop::into_error)?;
-            let exchange = || {
-                client.exchange(
-                    &server_id,
-                    &media_token,
-                    &inner.config.device_id,
-                    &inner.config.device_name,
-                    &inner.config.platform,
-                )
+            let exchange = |server_id: String, media_token: String| {
+                let (client, config) = (&client, &inner.config);
+                async move {
+                    client
+                        .exchange(
+                            &server_id,
+                            &media_token,
+                            &config.device_id,
+                            &config.device_name,
+                            &config.platform,
+                        )
+                        .await
+                }
             };
-            let (mut device, mut tokens) = exchange().await.map_err(sync_loop::into_error)?;
+            let mut accepted = None;
+            let mut refused = None;
+            for (server_id, media_token) in candidates {
+                match exchange(server_id.clone(), media_token.clone()).await {
+                    Ok(made) => {
+                        accepted = Some((server_id, media_token, made));
+                        break;
+                    }
+                    Err(e) => {
+                        refused.get_or_insert(e);
+                    }
+                }
+            }
+            let Some((server_id, media_token, (mut device, mut tokens))) = accepted else {
+                return Err(match refused {
+                    Some(e) => sync_loop::into_error(e),
+                    None => EncoreError::internal("companion sign-in"),
+                });
+            };
             // This account's delete was waiting for this server (board 19): its old data
             // there goes first, then the profile starts afresh on it.
             if inner.pending_delete_for(&p.id, base.as_str())?.is_some() {
@@ -1878,7 +1986,9 @@ impl EncoreCore {
                     .await
                     .map_err(sync_loop::into_error)?;
                 lock(&inner.registry)?.remove_pending_delete(&p.id)?;
-                (device, tokens) = exchange().await.map_err(sync_loop::into_error)?;
+                (device, tokens) = exchange(server_id.clone(), media_token.clone())
+                    .await
+                    .map_err(sync_loop::into_error)?;
             }
             {
                 let st = lock(&p.store)?;
@@ -2145,7 +2255,7 @@ impl EncoreCore {
                 signed_in: signed.contains(&s.id),
                 source_id: s.id,
                 kind: s.kind,
-                name: s.name,
+                name: store.server_name(s.id)?.unwrap_or(s.name),
                 base_url: s.base_url,
                 version: s.server_version,
                 user_name: s.user_name,
@@ -2166,6 +2276,7 @@ impl EncoreCore {
                 .map(|(k, v)| (*k, v.clone()))
                 .collect();
             let mut results = Vec::new();
+            let mut failed: Option<EncoreError> = None;
             for (id, source) in sources {
                 let progress_inner = inner.clone();
                 let progress = move |s: jellyfin::SyncProgress| {
@@ -2181,6 +2292,10 @@ impl EncoreCore {
                     let _one_at_a_time = p.sending.lock().await;
                     let _ = edits::flush(&p.store, id, source.as_ref(), now_ms()).await;
                 }
+                // What this server's favourites were, to see what changes (ADR
+                // core-0031).
+                let favorites_before = lock(&p.store)?.favorite_keys(id)?;
+                let reading_since = now_ms();
                 let stats: Result<_, EncoreError> = crate::library::sync_source(
                     &p.store,
                     id,
@@ -2191,11 +2306,16 @@ impl EncoreCore {
                 )
                 .await
                 .map_err(Into::into);
-                // The media server ended the sign-in: the switcher says "Sign in again".
-                if let Err(EncoreError::SessionExpired { .. }) = &stats {
-                    lock(&p.store)?.set_setting(profiles::SESSION_ENDED_KEY, "1")?;
-                }
-                let stats = stats?;
+                // One server that fails doesn't stop the others (ADR core-0031).
+                let stats = match stats {
+                    Ok(stats) => stats,
+                    Err(e) => {
+                        inner.server_failed(&p, id, &e)?;
+                        failed.get_or_insert(e);
+                        continue;
+                    }
+                };
+                lock(&p.server_problems)?.remove(&id);
                 // The user's image, for the switcher's avatar (best effort).
                 if let Ok(avatar) = source.avatar().await {
                     let avatar = avatar
@@ -2206,8 +2326,11 @@ impl EncoreCore {
                 {
                     // Favourites set or cleared elsewhere become likes here.
                     let store = lock(&p.store)?;
-                    let pending = edits::pending_favorite_keys(&store, id)?;
-                    store.reconcile_likes(id, &pending, now_ms())?;
+                    let mut pending = edits::pending_favorite_keys(&store, id)?;
+                    // A like or unlike made while this sync ran may have reached the
+                    // server after its favourites were read: this reading can't undo it.
+                    pending.extend(store.like_decisions_since(reading_since)?);
+                    store.reconcile_likes_after(id, &favorites_before, &pending, now_ms())?;
                 }
                 results.push(SyncResult {
                     source_id: id,
@@ -2217,6 +2340,12 @@ impl EncoreCore {
                     playlists: stats.playlists as u32,
                     removed: stats.removed as u32,
                 });
+            }
+            // Every server failed: the call says so, as it did with one.
+            if results.is_empty()
+                && let Some(e) = failed
+            {
+                return Err(e);
             }
             // A song on a server and on the device is listed once (ADR core-0024).
             lock(&p.store)?.drop_device_twins()?;
@@ -2243,6 +2372,7 @@ impl EncoreCore {
         self.spawn(async move {
             let p = inner.profile()?;
             let source = lock(&p.sources)?.remove(&source_id);
+            lock(&p.server_problems)?.remove(&source_id);
             // Phase 9, WP2: the widgets' "Server not reachable" follows.
             inner.widgets_soon();
             if let Some(s) = source {
@@ -2258,6 +2388,7 @@ impl EncoreCore {
     pub fn remove_server(&self, source_id: i64) -> Result<(), EncoreError> {
         let p = self.inner.profile()?;
         lock(&p.sources)?.remove(&source_id);
+        lock(&p.server_problems)?.remove(&source_id);
         lock(&p.store)?.remove_source(source_id)?;
         // Its explicit marks went with it (ADR core-0026).
         self.inner.apply_explicit(&p)?;
@@ -2282,6 +2413,8 @@ impl EncoreCore {
             AlbumSort::Artist => encore_store::AlbumSort::Artist,
             AlbumSort::Year => encore_store::AlbumSort::Year,
             AlbumSort::RecentlyAdded => encore_store::AlbumSort::RecentlyAdded,
+            AlbumSort::MostPlayed => encore_store::AlbumSort::MostPlayed,
+            AlbumSort::FewestSkips => encore_store::AlbumSort::FewestSkips,
         };
         Ok(lock(&p.store)?
             .albums(sort, Page { offset, limit })?
@@ -2310,6 +2443,8 @@ impl EncoreCore {
             SongSort::Artist => encore_store::TrackSort::Artist,
             SongSort::Album => encore_store::TrackSort::Album,
             SongSort::RecentlyAdded => encore_store::TrackSort::RecentlyAdded,
+            SongSort::MostPlayed => encore_store::TrackSort::MostPlayed,
+            SongSort::FewestSkips => encore_store::TrackSort::FewestSkips,
         };
         Ok(lock(&p.store)?
             .tracks(sort, Page { offset, limit })?
@@ -2948,7 +3083,11 @@ impl EncoreCore {
         if let Some(rt) = &self.rt {
             let inner = self.inner.clone();
             rt.spawn(async move {
-                let _ = tokio::task::block_in_place(|| inner.refill_autoplay(false));
+                let _ = tokio::task::block_in_place(|| {
+                    // A mix skipped through changes what is left of it first.
+                    let _ = inner.swap_skipped_mix();
+                    inner.refill_autoplay(false)
+                });
             });
         }
         Ok(())
@@ -3330,11 +3469,21 @@ impl EncoreCore {
                 cache_key,
             });
         }
-        let source = self.inner.source(&p, track.source_id)?;
+        // With the song on several servers, the best copy that can be asked (ADR
+        // core-0031); with one, the song itself.
+        let (copy, source) = match self
+            .inner
+            .playable_copies(&p, &store, &track)?
+            .into_iter()
+            .next()
+        {
+            Some(best) => best,
+            None => (track.clone(), self.inner.source(&p, track.source_id)?),
+        };
         // The device's own file, or the device's copy of a server's song (ADR
         // core-0024): it needs no network and uses no data.
         let device_copy = match source.local() {
-            Some(local) => local.uri_of(&track.source_item_id)?,
+            Some(local) => local.uri_of(&copy.source_item_id)?,
             None => self.inner.device_copy(&p, &track.song_key)?,
         };
         if let Some(url) = device_copy {
@@ -3348,8 +3497,13 @@ impl EncoreCore {
                 cache_key,
             });
         }
+        let cache_key = if copy.id == track.id {
+            cache_key
+        } else {
+            self.inner.cache_key(&store, &copy, quality)
+        };
         let info = source.stream_info(
-            &track.source_item_id,
+            &copy.source_item_id,
             &self.inner.stream_request(&store, quality)?,
         )?;
         Ok(StreamInfo {
@@ -3365,6 +3519,46 @@ impl EncoreCore {
             local: false,
             cache_key,
         })
+    }
+
+    /// The song's copies on the profile's other servers, best first, for a player whose
+    /// stream from `stream_for` fails (ADR core-0031). Empty when there is no other copy.
+    pub fn stream_fallbacks(
+        &self,
+        song_id: i64,
+        network: Network,
+    ) -> Result<Vec<StreamInfo>, EncoreError> {
+        let p = self.inner.profile()?;
+        self.inner.refuse_hidden(&p, song_id)?;
+        let store = lock(&p.store)?;
+        let track = store.track(song_id)?;
+        let quality = self.inner.quality(&store, network)?;
+        let request = self.inner.stream_request(&store, quality)?;
+        // A saved file plays first when there is one; then every server copy is a
+        // fallback.
+        let saved = self.inner.local_file(&store, song_id)?.is_some()
+            || self.inner.device_copy(&p, &track.song_key)?.is_some();
+        self.inner
+            .playable_copies(&p, &store, &track)?
+            .into_iter()
+            .skip(usize::from(!saved))
+            .map(|(copy, source)| {
+                let info = source.stream_info(&copy.source_item_id, &request)?;
+                Ok(StreamInfo {
+                    song_id,
+                    url: info.url,
+                    url_with_api_key: info.url_with_api_key,
+                    headers: info
+                        .headers
+                        .into_iter()
+                        .map(|(name, value)| HttpHeader { name, value })
+                        .collect(),
+                    may_transcode: info.may_transcode,
+                    local: false,
+                    cache_key: self.inner.cache_key(&store, &copy, quality),
+                })
+            })
+            .collect()
     }
 
     pub fn stream_quality(&self, network: Network) -> Result<StreamQuality, EncoreError> {
@@ -3676,15 +3870,21 @@ impl EncoreCore {
 }
 
 // Phase 10: sound analysis.
+mod account;
 mod analysis;
+mod discover;
 mod downloads;
 // ADR core-0026: hide explicit songs.
 mod explicit;
+mod household;
+mod library_actions;
 // What is recorded: learning, Private listening, Guest.
+mod libraries;
 mod listening;
 // Board 19: a delete that waits for the companion server.
 mod live;
 mod local;
+mod mix_edits;
 mod pending_delete;
 // ADR core-0027: lyrics from LRCLIB through the companion server.
 mod online_lyrics;
@@ -3692,6 +3892,7 @@ pub(crate) use online_lyrics::PROVIDER as LYRICS_PROVIDER;
 mod profiles;
 mod recap;
 mod recs;
+mod servers;
 // Phase 9, WP1: the sleep timer.
 mod sleep;
 mod sync_loop;
