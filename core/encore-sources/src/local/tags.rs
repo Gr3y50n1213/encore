@@ -39,6 +39,9 @@ pub struct LocalTags {
     /// or an `ITUNESADVISORY` tag (a Vorbis comment in FLAC and Ogg, an ID3v2 `TXXX` frame
     /// in MP3) of 1 or 4. 0 (none) and 2 (clean) leave it unmarked.
     pub explicit: bool,
+    /// ReplayGain track and album gain in dB, from the file's `REPLAYGAIN_*_GAIN` tags.
+    pub track_gain_db: Option<f64>,
+    pub album_gain_db: Option<f64>,
 }
 
 /// An embedded picture.
@@ -60,10 +63,13 @@ pub enum TagError {
 }
 
 /// Read a file's tags. `extension` (without the dot) helps pick the format quickly.
-pub fn read_tags<R>(reader: R, extension: Option<&str>) -> Result<LocalTags, TagError>
+pub fn read_tags<R>(mut reader: R, extension: Option<&str>) -> Result<LocalTags, TagError>
 where
     R: Read + Seek + Send + Sync + 'static,
 {
+    // Symphonia 0.6.1 reads a WAV file's LIST/INFO tags and then drops them, so they are
+    // read here too.
+    let info = wav_info(&mut reader).map_err(|e| TagError::Io(e.to_string()))?;
     let source = SeekableReader(reader);
     let mss = MediaSourceStream::new(Box::new(source), Default::default());
     let mut hint = Hint::new();
@@ -129,6 +135,8 @@ where
             }
         }
     }
+    // What other tags (an ID3v2 block, say) said wins over the INFO list.
+    apply_wav_info(&mut tags, &info);
     tags.cover = pick_cover(visuals);
     if duration_ms.is_none() {
         duration_ms = counted_duration(format.as_mut(), track_id);
@@ -218,7 +226,121 @@ fn apply(tags: &mut LocalTags, tag: &Tag) {
             }
         }
         StandardTag::Lyrics(v) => set(&mut tags.lyrics, v),
+        StandardTag::ReplayGainTrackGain(v) => {
+            tags.track_gain_db = gain_db(v).or(tags.track_gain_db)
+        }
+        StandardTag::ReplayGainAlbumGain(v) => {
+            tags.album_gain_db = gain_db(v).or(tags.album_gain_db)
+        }
         _ => {}
+    }
+}
+
+/// A ReplayGain value ("-6.50 dB") in dB; `None` for anything else or out of range.
+fn gain_db(value: &str) -> Option<f64> {
+    let v = value.trim().to_ascii_lowercase();
+    v.strip_suffix("db")
+        .unwrap_or(&v)
+        .trim_end()
+        .parse::<f64>()
+        .ok()
+        .filter(|g| (-60.0..=60.0).contains(g))
+}
+
+/// The most of one LIST chunk that is read.
+const MOST_INFO_BYTES: u32 = 256 * 1024;
+
+/// A WAV file's INFO entries: each chunk's four-letter name and text.
+type Info = Vec<([u8; 4], String)>;
+
+/// The text entries of a WAV file's LIST/INFO chunks, wherever they sit (before or after
+/// the sound); empty for any other file. Leaves the reader at the start.
+fn wav_info<R: Read + Seek>(r: &mut R) -> std::io::Result<Info> {
+    use std::io::SeekFrom;
+    let mut out = Info::new();
+    r.seek(SeekFrom::Start(0))?;
+    let mut head = [0u8; 12];
+    if r.read_exact(&mut head).is_ok() && &head[..4] == b"RIFF" && &head[8..] == b"WAVE" {
+        // A broken or cut-off file just ends the walk.
+        for _ in 0..1000 {
+            let mut chunk = [0u8; 8];
+            if r.read_exact(&mut chunk).is_err() {
+                break;
+            }
+            let size = u32::from_le_bytes([chunk[4], chunk[5], chunk[6], chunk[7]]);
+            // Chunks start on even offsets.
+            let mut skip = i64::from(size) + i64::from(size & 1);
+            if &chunk[..4] == b"LIST" && (4..=MOST_INFO_BYTES).contains(&size) {
+                let mut body = vec![0u8; size as usize];
+                if r.read_exact(&mut body).is_err() {
+                    break;
+                }
+                if &body[..4] == b"INFO" {
+                    info_entries(&body[4..], &mut out);
+                }
+                skip -= i64::from(size);
+            }
+            if r.seek(SeekFrom::Current(skip)).is_err() {
+                break;
+            }
+        }
+    }
+    r.seek(SeekFrom::Start(0))?;
+    Ok(out)
+}
+
+fn info_entries(mut rest: &[u8], out: &mut Info) {
+    while rest.len() >= 8 {
+        let id = [rest[0], rest[1], rest[2], rest[3]];
+        let size = u32::from_le_bytes([rest[4], rest[5], rest[6], rest[7]]) as usize;
+        let Some(value) = rest[8..].get(..size) else {
+            break;
+        };
+        let value = value.split(|b| *b == 0).next().unwrap_or_default();
+        // UTF-8 as most tools write it now, else Latin-1.
+        let text = match std::str::from_utf8(value) {
+            Ok(s) => s.to_owned(),
+            Err(_) => value.iter().map(|b| char::from(*b)).collect(),
+        };
+        let text = text.trim();
+        if !text.is_empty() {
+            out.push((id, text.to_owned()));
+        }
+        rest = rest.get(8 + size + (size & 1)..).unwrap_or_default();
+    }
+}
+
+/// Fill what no other tag said from the INFO entries.
+fn apply_wav_info(tags: &mut LocalTags, info: &[([u8; 4], String)]) {
+    let (had_artists, had_genres) = (!tags.artists.is_empty(), !tags.genres.is_empty());
+    let add = |list: &mut Vec<String>, value: &str| {
+        for name in split_names(value) {
+            if !list.contains(&name) {
+                list.push(name);
+            }
+        }
+    };
+    for (id, v) in info {
+        match id {
+            b"INAM" => {
+                tags.title.get_or_insert_with(|| v.clone());
+            }
+            b"IART" if !had_artists => add(&mut tags.artists, v),
+            b"IPRD" => {
+                tags.album.get_or_insert_with(|| v.clone());
+            }
+            b"ICRD" => tags.year = tags.year.or_else(|| year_of(v)),
+            b"IGNR" if !had_genres => add(&mut tags.genres, v),
+            b"IPRT" | b"ITRK" => {
+                tags.track_number = tags.track_number.or_else(|| {
+                    v.split('/')
+                        .next()
+                        .and_then(|n| n.trim().parse().ok())
+                        .filter(|n| *n > 0)
+                });
+            }
+            _ => {}
+        }
     }
 }
 
@@ -398,6 +520,31 @@ mod tests {
         assert_eq!(t.track_number, Some(5));
         let ms = t.duration_ms.unwrap();
         assert!((900..=1200).contains(&ms), "{ms}");
+    }
+
+    #[test]
+    fn a_wav_with_an_info_list_after_the_sound() {
+        let t = read_tags(fixture("tagged.wav"), Some("wav")).unwrap();
+        assert_eq!(t.title.as_deref(), Some("Dawn Tone"));
+        assert_eq!(t.artists, ["Encore Fixtures"]);
+        assert_eq!(t.album.as_deref(), Some("Test Tones"));
+        assert_eq!(t.genres, ["Ambient"]);
+        assert_eq!(t.year, Some(2021));
+        assert_eq!(t.track_number, Some(6));
+        assert_eq!(t.duration_ms, Some(500));
+    }
+
+    #[test]
+    fn replay_gain_values() {
+        assert_eq!(gain_db("-6.50 dB"), Some(-6.5));
+        assert_eq!(gain_db(" +1.2db "), Some(1.2));
+        assert_eq!(gain_db("-3"), Some(-3.0));
+        for bad in ["loud", "400 dB", "dB", "NaN", ""] {
+            assert_eq!(gain_db(bad), None, "{bad}");
+        }
+        let t = read_tags(fixture("tagged.flac"), Some("flac")).unwrap();
+        assert_eq!(t.track_gain_db, Some(-7.25));
+        assert_eq!(t.album_gain_db, Some(-6.0));
     }
 
     #[test]

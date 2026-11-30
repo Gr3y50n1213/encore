@@ -10,6 +10,7 @@ use super::*;
 
 // Phase 10.
 mod analysis;
+mod choices;
 mod downloads;
 // ADR core-0026.
 mod explicit;
@@ -1503,12 +1504,20 @@ fn lyrics_are_read_cached_and_shown_offline() {
 
     // A song the server says has no lyrics: None, without asking.
     assert_eq!(block(core.lyrics(without)).unwrap(), None);
+    // Searching again asks now and gives the same lines.
+    let again = block(core.refresh_lyrics(l.song_id)).unwrap().unwrap();
+    assert_eq!(again.lines, l.lines);
+    let l = again;
 
     // Offline (reopened without a token, so the server can't be asked): the kept
     // copy still shows.
     core.close_profile().unwrap();
     core.open_profile(s.profile_id, vec![]).unwrap();
     assert_eq!(block(core.lyrics(l.song_id)).unwrap(), Some(l.clone()));
+    assert_eq!(
+        block(core.refresh_lyrics(l.song_id)).unwrap(),
+        Some(l.clone())
+    );
     assert!(matches!(
         block(core.lyrics(999_999)),
         Err(EncoreError::NotFound { .. })

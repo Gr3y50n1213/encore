@@ -5,6 +5,7 @@
 
 mod admin;
 mod auth;
+mod choices;
 mod config;
 mod db;
 mod discovery;
@@ -381,6 +382,7 @@ pub fn app(state: Arc<AppState>) -> Router {
         .route("/catalog/hash", get(recs::catalog_hash))
         .route("/lyrics/lookup", post(lyrics::lookup))
         .route("/recap/context", axum::routing::put(recap::put_context))
+        .route("/recap", get(recap::years))
         .route("/recap/{year}", get(recap::get))
         .route("/household", get(household::get).put(household::put))
         .route("/household/co-listens", get(household::co_listens))

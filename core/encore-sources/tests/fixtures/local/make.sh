@@ -19,6 +19,7 @@ ffmpeg -v error -y -f lavfi -i "$tone" -i cover.png -map 0:a -map 1:v -ac 1 -ar 
   -metadata TITLE="Evening Tone" -metadata ARTIST="Encore Fixtures" -metadata ALBUM="Test Tones" \
   -metadata TRACKNUMBER=4 -metadata DATE=2020-03-01 \
   -metadata MUSICBRAINZ_TRACKID=00000000-0000-4000-8000-000000000004 \
+  -metadata REPLAYGAIN_TRACK_GAIN="-7.25 dB" -metadata REPLAYGAIN_ALBUM_GAIN="-6.00 dB" \
   -metadata LYRICS="$(printf '[00:00.50]First line\n[00:00.90]Second line')" \
   tagged.flac
 ffmpeg -v error -y -f lavfi -i "$tone" -ac 1 -ar 22050 -c:a aac -b:a 32k \
@@ -27,4 +28,7 @@ ffmpeg -v error -y -f lavfi -i "$tone" -ac 1 -ar 22050 -c:a aac -b:a 32k \
 ffmpeg -v error -y -f lavfi -i "$tone" -ac 1 -ar 22050 -c:a libvorbis -q:a 0 \
   -metadata TITLE="Night Tone" -metadata ARTIST="Encore Fixtures" -metadata GENRE="Ambient; Drone" \
   tagged.ogg
+ffmpeg -v error -y -f lavfi -i "sine=frequency=440:duration=0.5" -ac 1 -ar 8000 -c:a pcm_s16le \
+  -metadata title="Dawn Tone" -metadata artist="Encore Fixtures" -metadata album="Test Tones" \
+  -metadata genre="Ambient" -metadata date="2021" -metadata track=6 tagged.wav
 rm cover.png

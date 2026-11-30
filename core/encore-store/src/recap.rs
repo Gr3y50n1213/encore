@@ -222,6 +222,101 @@ impl Store {
     }
 }
 
+/// A profile choice that syncs: whether there is a yearly recap.
+pub const RECAP_CHOICE: &str = "recap";
+/// A profile choice that syncs: Made for you on or off, and when it refreshes.
+pub const MIXES_CHOICE: &str = "mixes";
+/// Recaps up to this year were deleted (Delete past recaps), in `recs_state`.
+pub const RECAPS_DELETED_KEY: &str = "recapsDeletedThroughYear";
+/// When Made for you refreshes unless the profile says otherwise (local hour).
+pub const DEFAULT_REFRESH_HOUR: u32 = 6;
+
+impl Store {
+    /// A synced profile choice (`choice.<name>` in `recs_state`), made here or on
+    /// another device: the latest by (clock, device) wins. Unknown names are ignored.
+    /// Returns whether it changed.
+    pub fn apply_choice(
+        &self,
+        name: &str,
+        value: &serde_json::Value,
+        hlc: &str,
+        device_id: &str,
+    ) -> Result<bool> {
+        if name != RECAP_CHOICE && name != MIXES_CHOICE {
+            return Ok(false);
+        }
+        let key = format!("choice.{name}");
+        let held: Option<serde_json::Value> = self
+            .recs_state(&key)?
+            .and_then(|j| serde_json::from_str(&j).ok());
+        if held.is_some_and(|h| {
+            (hlc, device_id)
+                <= (
+                    h["hlc"].as_str().unwrap_or(""),
+                    h["deviceId"].as_str().unwrap_or(""),
+                )
+        }) {
+            return Ok(false);
+        }
+        let kept = serde_json::json!({ "value": value, "hlc": hlc, "deviceId": device_id });
+        self.set_recs_state(&key, Some(&kept.to_string()))?;
+        Ok(true)
+    }
+
+    fn choice(&self, name: &str) -> Result<serde_json::Value> {
+        Ok(self
+            .recs_state(&format!("choice.{name}"))?
+            .and_then(|j| serde_json::from_str::<serde_json::Value>(&j).ok())
+            .map(|mut v| v["value"].take())
+            .unwrap_or_default())
+    }
+
+    /// Whether the profile has a yearly recap (on unless turned off).
+    pub fn recap_enabled(&self) -> Result<bool> {
+        Ok(self.choice(RECAP_CHOICE)?["enabled"]
+            .as_bool()
+            .unwrap_or(true))
+    }
+
+    /// Made for you: whether it is on, and the local hour it refreshes.
+    pub fn mix_choice(&self) -> Result<(bool, u32)> {
+        let v = self.choice(MIXES_CHOICE)?;
+        Ok((
+            v["enabled"].as_bool().unwrap_or(true),
+            v["refreshHour"]
+                .as_u64()
+                .filter(|h| *h < 24)
+                .map_or(DEFAULT_REFRESH_HOUR, |h| h as u32),
+        ))
+    }
+
+    /// The newest year whose recap was deleted; 0 for none.
+    pub fn recaps_deleted_through(&self) -> Result<i32> {
+        Ok(self.state_number(RECAPS_DELETED_KEY)?.unwrap_or(0) as i32)
+    }
+
+    /// Delete past recaps: every kept recap, card position and look up to `year` goes,
+    /// and none of those years is built again. A tombstone, so no device brings one
+    /// back. Returns whether it reached further than before.
+    pub fn delete_recaps_through(&self, year: i32) -> Result<bool> {
+        if !(2000..=2100).contains(&year) {
+            return Ok(false);
+        }
+        let further = self.raise_state(RECAPS_DELETED_KEY, i64::from(year))?;
+        for y in 2000..=year {
+            for key in [
+                format!("recap.year.{y}"),
+                format!("recap.year.{y}.from"),
+                format!("recap.progress.{y}"),
+                format!("recap.widgetLook.{y}"),
+            ] {
+                self.set_recs_state(&key, None)?;
+            }
+        }
+        Ok(further)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::LyricJumpRecord;
@@ -312,5 +407,33 @@ mod tests {
         assert_eq!(before.len(), 1);
         assert_eq!(before[0].artist, "Ember Cove");
         assert_eq!((before[0].plays, before[0].last_played_utc_ms), (1, 10));
+    }
+
+    #[test]
+    fn choices_keep_the_latest_and_deleted_recaps_stay_deleted() {
+        let (store, _) = crate::test_support::store_with_source();
+        assert!(store.recap_enabled().unwrap());
+        assert_eq!(store.mix_choice().unwrap(), (true, 6));
+        let off = serde_json::json!({ "enabled": false });
+        assert!(store.apply_choice(RECAP_CHOICE, &off, "h2", "mac").unwrap());
+        let on = serde_json::json!({ "enabled": true });
+        assert!(!store.apply_choice(RECAP_CHOICE, &on, "h1", "pad").unwrap());
+        assert!(!store.recap_enabled().unwrap());
+        assert!(!store.apply_choice("other", &on, "h9", "pad").unwrap());
+        let mixes = serde_json::json!({ "enabled": false, "refreshHour": 21 });
+        assert!(
+            store
+                .apply_choice(MIXES_CHOICE, &mixes, "h3", "mac")
+                .unwrap()
+        );
+        assert_eq!(store.mix_choice().unwrap(), (false, 21));
+
+        store.set_recs_state("recap.year.2025", Some("{}")).unwrap();
+        store.set_recs_state("recap.year.2026", Some("{}")).unwrap();
+        assert!(store.delete_recaps_through(2025).unwrap());
+        assert!(!store.delete_recaps_through(2024).unwrap());
+        assert_eq!(store.recaps_deleted_through().unwrap(), 2025);
+        assert_eq!(store.recs_state("recap.year.2025").unwrap(), None);
+        assert!(store.recs_state("recap.year.2026").unwrap().is_some());
     }
 }

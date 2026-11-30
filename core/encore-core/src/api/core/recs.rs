@@ -589,8 +589,8 @@ impl Inner {
         Ok(store.set_recs_state(key, Some(&json))?)
     }
 
-    /// Today's mix set: built on this device at the first request after 06:00 local
-    /// time, after 25 or more new plays, or on Regenerate; never replaced while one
+    /// Today's mix set: built on this device at the first request after the profile's
+    /// refresh hour (06:00 local time unless chosen), after 25 or more new plays, or on Regenerate; never replaced while one
     /// of its mixes is playing.
     pub(super) fn mix_set(&self, regenerate: bool) -> Result<recs::MixSet, EncoreError> {
         let p = self.profile()?;
@@ -605,12 +605,13 @@ impl Inner {
             .current()
             .and_then(|c| c.context_id.clone());
         let store = lock(&p.store)?;
+        let refresh_hour = i64::from(store.mix_choice()?.1);
         let old: Option<recs::MixSet> = Self::stored(&store, MIX_SET_KEY);
         if let Some(old) = &old {
             let playing = playing_context
                 .as_ref()
                 .is_some_and(|id| old.mixes.iter().any(|m| &m.id == id));
-            let due_by_day = old.day < today && (local_hour >= 6 || old.day < today - 1);
+            let due_by_day = old.day < today && (local_hour >= refresh_hour || old.day < today - 1);
             let due_by_plays = model.plays_counted >= old.plays_counted + 25;
             let changed_stage = old.learning != (model.plays_counted < params().full_from_plays);
             if playing || !(regenerate || due_by_day || due_by_plays || changed_stage) {
@@ -658,6 +659,10 @@ impl Inner {
     /// Today's set as it was last built or fetched, without building one (None
     /// before the first build). Widgets and `play_mix` read it (Phase 9).
     pub(super) fn stored_mix_set(store: &Store) -> Option<recs::MixSet> {
+        // None while Made for you is off.
+        if !store.mix_choice().ok()?.0 {
+            return None;
+        }
         Self::stored(store, MIX_SET_KEY)
     }
 
@@ -1380,8 +1385,10 @@ fn home_of(
     let p = inner.profile()?;
     let mode = lock(&p.playback)?.log.mode();
     let (model, catalog, ids) = inner.recs_model(&p)?;
-    let from_companion = from_server.is_some() && mode != M::LearningOff;
-    let set = if mode == M::LearningOff {
+    // Made for you off: only the pinned mixes.
+    let on = lock(&p.store)?.mix_choice()?.0;
+    let from_companion = on && from_server.is_some() && mode != M::LearningOff;
+    let set = if mode == M::LearningOff || !on {
         None
     } else if let Some(set) = from_server {
         Some(set)
@@ -1414,7 +1421,10 @@ fn home_of(
     }
     let p_full = params().full_from_plays;
     let state = match (&set, mode) {
-        (None, _) => MixState::LearningOff,
+        // Off is the listener's own choice (`mix_settings`), not a card to explain.
+        (None, M::LearningOff) => MixState::LearningOff,
+        (None, M::Private | M::Guest) => MixState::Private,
+        (None, _) => MixState::Fresh,
         (_, M::Private | M::Guest) => MixState::Private,
         (Some(s), _) if s.learning => MixState::NotEnoughPlays,
         (Some(s), _) if now - s.made_utc_ms > 48 * 3_600_000 => MixState::OutOfDate,
@@ -1539,6 +1549,9 @@ async fn server_set(inner: &Arc<Inner>, regenerate: bool) -> Option<recs::MixSet
     use crate::playlog::ListeningMode as M;
     let p = inner.profile().ok()?;
     if lock(&p.playback).ok()?.log.mode() == M::LearningOff {
+        return None;
+    }
+    if !lock(&p.store).ok()?.mix_choice().ok()?.0 {
         return None;
     }
     // Without "Sync listening to my server" the companion hasn't this listening: the

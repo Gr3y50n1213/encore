@@ -71,6 +71,7 @@ impl Inner {
         p: &Profile,
         track: &TrackRow,
         rules: &Rules,
+        again: bool,
     ) -> Found {
         let Some(s) = lock(&p.companion).ok().and_then(|c| c.clone()) else {
             return Found::Later;
@@ -86,6 +87,7 @@ impl Inner {
                         &track.artist,
                         album.as_deref(),
                         track.duration_ms,
+                        again,
                     )
                     .await
             }
