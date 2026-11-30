@@ -1,0 +1,211 @@
+/* The layout of all three players. No grid, custom properties or flex gap: old TV engines
+   have none of them. Colours are in colors.css. */
+@font-face { font-family: "Encore Inter"; font-weight: 400; src: url("fonts/{{font400}}") format("truetype"); }
+@font-face { font-family: "Encore Inter"; font-weight: 600; src: url("fonts/{{font600}}") format("truetype"); }
+@font-face { font-family: "Encore Inter"; font-weight: 800; src: url("fonts/{{font800}}") format("truetype"); }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+body { font-family: "Encore Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 15px; line-height: 1.4; }
+#encore { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+noscript { display: block; padding: 24px; }
+h1, h2, p { margin: 0; }
+h1 { font-size: 32px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; margin-bottom: 20px; }
+h2 { font-size: 19px; font-weight: 600; margin: 24px 0 12px; }
+button, input { font: inherit; color: inherit; }
+button { border: 0; background: transparent; padding: 0; cursor: pointer; text-align: left; }
+button::-moz-focus-inner { border: 0; padding: 0; }
+button > .in { display: flex; align-items: center; }
+:focus { outline: none; }
+.icon { width: 24px; height: 24px; fill: currentColor; flex: none; display: block; }
+
+.app { display: flex; height: 100%; position: relative; }
+.rail { flex: none; display: flex; flex-direction: column; width: 232px; padding: 20px 12px; }
+.brand { display: flex; align-items: center; font-size: 22px; font-weight: 800; padding: 0 12px 20px; }
+.logo { width: 36px; height: 36px; margin-right: 10px; flex: none; }
+.tab { display: block; width: 100%; border-radius: 28px; margin-bottom: 4px; }
+.tab > .in { padding: 14px 16px; font-weight: 600; }
+.tab .icon { margin-right: 14px; }
+.main { flex: 1; min-width: 0; min-height: 0; position: relative; }
+.page { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow-y: auto; padding: 28px 32px 40px; }
+.app.bare .rail, .app.bare .mini { display: none; }
+
+.note { margin: 8px 0; max-width: 62ch; }
+
+/* Covers are square at any width. */
+.cover { position: relative; display: block; width: 100%; overflow: hidden; border-radius: 14px; flex: none; }
+.cover:before { content: ""; display: block; padding-top: 100%; }
+.cover > .icon { position: absolute; top: 30%; left: 30%; width: 40%; height: 40%; opacity: 0.6; }
+.cover > img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+.cover.small { width: 48px; border-radius: 8px; margin-right: 14px; }
+
+.tiles { display: flex; flex-wrap: wrap; align-items: flex-start; margin-right: -16px; }
+.tiles.line { flex-wrap: nowrap; overflow-x: auto; padding: 8px 8px 12px; margin: -8px -8px 0; }
+.tile { width: 168px; flex: none; margin: 0 16px 16px 0; border-radius: 14px; vertical-align: top; }
+.tile > .in { display: block; }
+.tile .title { display: block; font-weight: 600; margin-top: 8px; }
+.tile .sub { display: block; font-size: 13px; }
+.tile .title, .tile .sub, .row .title, .row .sub, .jump .title, .jump .sub, .mini .title, .mini .sub {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-artist .cover { border-radius: 50%; }
+
+.words { display: block; flex: 1; min-width: 0; }
+.words > span { display: block; }
+.rows { display: block; }
+.row { display: flex; align-items: center; border-radius: 14px; }
+.song { flex: 1; min-width: 0; display: block; border-radius: 14px; }
+.song > .in { padding: 8px 10px; }
+.song .title { font-weight: 600; }
+.song .sub { font-size: 13px; }
+.song .icon-favorite_fill { width: 18px; height: 18px; margin-left: 10px; }
+.song .length { flex: none; width: 56px; text-align: right; font-size: 13px; }
+.number { flex: none; width: 36px; margin-right: 12px; text-align: center; }
+.row.played .song { opacity: 0.55; }
+
+.pill, .chip { display: inline-block; border-radius: 28px; margin: 0 8px 8px 0; font-weight: 600; flex: none; }
+.pill > .in, .chip > .in { justify-content: center; padding: 11px 20px; }
+.chip > .in { padding: 8px 16px; }
+.pill .icon, .chip .icon { margin-right: 8px; }
+.chip .icon { width: 20px; height: 20px; }
+.chips { display: flex; flex-wrap: wrap; margin-bottom: 16px; }
+.round { display: inline-block; width: 48px; height: 48px; border-radius: 50%; flex: none; }
+.round > .in { justify-content: center; height: 100%; }
+.round.small { width: 36px; height: 36px; }
+.round.play { width: 72px; height: 72px; }
+.round.play.on { border-radius: 24px; }
+.round.play .icon { width: 34px; height: 34px; }
+.round.play.waiting { opacity: 0.6; }
+
+.jump-holder { display: flex; }
+.jump { display: block; width: 100%; max-width: 560px; border-radius: 28px; }
+.jump > .in { padding: 16px; }
+.jump .cover { width: 108px; margin-right: 18px; }
+.jump .kicker { font-size: 13px; }
+.jump .title { font-size: 22px; font-weight: 800; }
+
+.head { display: flex; align-items: flex-end; margin-bottom: 20px; }
+.head-art { width: 200px; flex: none; margin-right: 24px; }
+.head-art.round-art .cover { border-radius: 50%; }
+.head-words { min-width: 0; flex: 1; }
+.head-words h1 { margin-bottom: 4px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; margin-top: 16px; }
+.mosaic { display: flex; flex-wrap: wrap; border-radius: 14px; overflow: hidden; }
+.mosaic .cover { width: 50%; border-radius: 0; }
+
+.searchbar { display: flex; align-items: center; border-radius: 28px; padding: 0 18px; max-width: 640px; border: 2px solid transparent; }
+.searchbar .field { flex: 1; margin: 0; border: 0; background: transparent; }
+.field { display: block; width: 100%; max-width: 440px; border-radius: 14px; padding: 13px 16px; margin: 0 0 12px; border: 2px solid transparent; }
+
+.signin { text-align: center; }
+.welcome { display: flex; flex-direction: column; align-items: center; margin: 4vh 0 12px; }
+.welcome .logo { width: 72px; height: 72px; margin: 0 0 10px; }
+.step { display: flex; flex-direction: column; align-items: center; }
+.step .form { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.step .actions { justify-content: center; }
+.code { font-size: 56px; font-weight: 800; letter-spacing: 0.18em; padding: 12px 20px 12px 30px; border-radius: 28px; margin: 12px 0; }
+
+.settings { max-width: 720px; }
+.setting { display: block; width: 100%; border-radius: 20px; margin-bottom: 8px; }
+.setting > .in { padding: 14px 18px; }
+.setting .title { font-weight: 600; }
+.setting .sub { font-size: 13px; }
+.setting .value { flex: none; margin-left: 16px; font-weight: 600; }
+.form { margin: 12px 0; }
+
+.playing .np { display: flex; height: 100%; }
+.playing { padding-bottom: 28px; }
+.np-left { width: 42%; max-width: 460px; flex: none; display: flex; flex-direction: column; align-items: center; margin-right: 32px; text-align: center; }
+.np-left .big { width: 100%; max-width: 44vh; border-radius: 28px; }
+.np-left .title { font-size: 24px; margin: 16px 0 0; }
+.scrub { display: block; width: 100%; padding: 10px 0; margin-top: 8px; cursor: pointer; border-radius: 10px; }
+.scrub .track { display: block; height: 6px; border-radius: 3px; overflow: hidden; }
+.scrub i { display: block; height: 100%; width: 0; }
+.times { display: flex; justify-content: space-between; width: 100%; font-size: 12px; }
+.controls { display: flex; align-items: center; justify-content: center; margin-top: 8px; }
+.controls > button { margin: 0 6px; }
+.extras { display: flex; flex-wrap: wrap; justify-content: center; margin-top: 14px; }
+.extras .chip { margin: 0 2px 8px; }
+.extras .chip > .in { padding: 8px 10px; }
+.extras .chip .icon { margin-right: 6px; }
+.np-right { flex: 1; min-width: 0; min-height: 0; position: relative; }
+.panel { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow-y: auto; padding: 8px; }
+.lyrics .line { font-size: 26px; font-weight: 800; line-height: 1.3; margin: 0 0 16px; }
+.lyrics.timed .line { cursor: pointer; }
+.lyrics.still .line { font-size: 19px; font-weight: 600; margin-bottom: 8px; }
+.nothing { text-align: center; padding-top: 14vh; display: flex; flex-direction: column; align-items: center; }
+
+.mini { display: none; position: absolute; left: 232px; right: 0; bottom: 0; height: 84px; align-items: center; padding: 0 20px; z-index: 2; }
+.app.has-mini:not(.on-playing) .mini { display: flex; }
+.app.has-mini:not(.on-playing) .page { padding-bottom: 120px; }
+.mini-line { position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+.mini-line i { display: block; height: 100%; width: 0; }
+.mini-info { flex: 1; min-width: 0; display: block; border-radius: 12px; }
+.mini-art { width: 56px; border-radius: 10px; margin-right: 14px; }
+.mini .title { display: block; font-weight: 600; }
+.mini .sub { display: block; font-size: 13px; }
+.mini-controls { display: flex; align-items: center; margin: 0 16px; }
+.mini-controls .round.play { width: 52px; height: 52px; }
+.mini-time { flex: none; font-size: 12px; }
+
+.layer > * { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 5; }
+.shade { display: flex; align-items: center; justify-content: center; padding: 16px; }
+.menu { width: 100%; max-width: 420px; max-height: 100%; overflow-y: auto; border-radius: 28px; padding: 20px 12px; }
+.menu h2 { margin: 0 12px 12px; }
+.choice { display: block; width: 100%; border-radius: 28px; }
+.choice > .in { padding: 12px 16px; }
+.choice .icon { margin-right: 14px; }
+
+.toasts { position: absolute; left: 0; right: 0; bottom: 100px; display: flex; justify-content: center; pointer-events: none; z-index: 9; }
+.toast { border-radius: 28px; padding: 11px 20px; margin: 0 16px; font-weight: 600; }
+
+.sleep { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 8vw; }
+.sleep-words p { margin: 12px 0; font-weight: 600; }
+.sleep-words .far { font-size: 20px; }
+.sleep-words .near { font-size: 24px; }
+.sleep-words .now { font-size: 40px; font-weight: 800; line-height: 1.2; }
+.sleep .song-name { position: absolute; left: 0; right: 0; bottom: 110px; font-size: 13px; }
+.sleep-bar { position: absolute; left: 0; right: 0; bottom: 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; transition: opacity 0.6s; }
+.sleep-bar > button { margin: 4px 8px; }
+.sleep.quiet .sleep-bar { opacity: 0; }
+.sleep.quiet { cursor: none; }
+
+/* A tablet: the menu is narrow. */
+@media (max-width: 839px) {
+  .rail { width: 88px; padding: 16px 6px; align-items: center; }
+  .brand { padding: 0 0 16px; }
+  .brand span { display: none; }
+  .brand .logo { margin: 0; }
+  .tab > .in { flex-direction: column; justify-content: center; padding: 10px 0; font-size: 12px; }
+  .tab .icon { margin: 0 0 2px; }
+  .mini { left: 88px; }
+  .mini-time { display: none; }
+  .playing .np { flex-direction: column; height: auto; }
+  .np-left { width: 100%; max-width: 460px; margin: 0 auto; }
+  .np-left .big { max-width: 36vh; }
+  .np-right { flex: none; height: 60vh; margin-top: 16px; }
+}
+
+/* A phone: the menu is a bar at the bottom. */
+@media (max-width: 599px) {
+  .app { flex-direction: column; }
+  .rail { order: 2; width: 100%; flex-direction: row; justify-content: space-around; padding: 4px; height: 64px; }
+  .brand { display: none; }
+  .tab { flex: 1; margin: 0; }
+  .tab > .in { padding: 6px 0; font-size: 11px; }
+  .page { padding: 20px 16px 32px; }
+  h1 { font-size: 26px; }
+  .tiles { margin-right: -12px; }
+  .tile { width: 140px; margin-right: 12px; }
+  .tiles:not(.line) .tile { width: 46%; width: calc(50% - 12px); }
+  .head { flex-direction: column; align-items: center; text-align: center; }
+  .head-art { width: 180px; margin: 0 0 16px; }
+  .head-words { width: 100%; }
+  .actions { justify-content: center; }
+  .mini { left: 0; bottom: 64px; padding: 0 10px; height: 72px; }
+  .mini-controls { margin: 0 0 0 8px; }
+  .mini-controls .side { display: none; }
+  .toasts { bottom: 150px; }
+  .round.small.up, .round.small.down { display: none; }
+  .code { font-size: 42px; }
+  .controls > button { margin: 0 3px; }
+}

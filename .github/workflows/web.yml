@@ -1,0 +1,304 @@
+# The web, webOS and Tizen players (web/, docs/plan-web.md).
+#
+# Actions are pinned to commit SHAs; the comment names the release.
+name: web
+
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", "tools/web/**", "tools/roku/**", "server/**", "design/tokens.json", ".github/workflows/web.yml", ".github/workflows/web-build.yml"]
+  pull_request:
+    paths: ["web/**", "tools/web/**", "tools/roku/**", "server/**", "design/tokens.json", ".github/workflows/web.yml", ".github/workflows/web-build.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Type check, unit tests, build, and the .ipk and .wgt (web-build.yml, which release.yml
+  # uses too).
+  build:
+    name: "Build and package"
+    uses: ./.github/workflows/web-build.yml
+
+  browser:
+    name: "Browser tests against stand-in servers"
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: encore-web-built
+          path: web/dist
+
+      - name: Install, with the browsers
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium firefox > /dev/null
+
+      # A sound card that plays into nothing: Firefox needs one to play at all.
+      - name: A silent sound card
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq pulseaudio pulseaudio-utils > /dev/null
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=silent > /dev/null
+          pactl set-default-sink silent
+
+      - name: Run them
+        run: npm run e2e
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: encore-web-pictures
+          path: web/dist/shots
+          if-no-files-found: warn
+
+  server:
+    name: "Companion server: format, lints and tests"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Rust (stable)
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            server/target
+          key: web-server-${{ hashFiles('server/Cargo.lock') }}
+          restore-keys: web-server-
+
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+
+  real:
+    # The player against a real Jellyfin, a real Emby and this commit's companion server,
+    # all started here and thrown away, on made-up tone files.
+    name: "Real Jellyfin, Emby and companion server"
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: encore-web-built
+          path: web/dist
+
+      - name: Rust (stable)
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            server/target
+          key: web-server-real-${{ hashFiles('server/Cargo.lock') }}
+          restore-keys: web-server-
+
+      - name: The companion server
+        working-directory: server
+        run: cargo build --locked -p encore-server
+
+      - name: Seven made-up songs, one lyrics file
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          music="$RUNNER_TEMP/music"
+          make() { # artist album track title frequency extension codec
+            dir="$music/$1/$2"; mkdir -p "$dir"
+            ffmpeg -loglevel error -f lavfi -i "sine=frequency=$5:duration=20" -c:a "$7" -b:a 96k \
+              -metadata artist="$1" -metadata album_artist="$1" -metadata album="$2" \
+              -metadata track="$3" -metadata title="$4" -metadata date=2026 "$dir/0$3 $4.$6"
+          }
+          make "Tone Choir" "First Light" 1 "Opening" 330 mp3 libmp3lame
+          make "Tone Choir" "First Light" 2 "Middle" 392 mp3 libmp3lame
+          make "Tone Choir" "First Light" 3 "Closing" 440 mp3 libmp3lame
+          make "Sine Wave Band" "Low Hum" 1 "Hum" 220 mp3 libmp3lame
+          make "Sine Wave Band" "Low Hum" 2 "Drone" 247 mp3 libmp3lame
+          make "Sine Wave Band" "Low Hum" 3 "Fade" 262 mp3 libmp3lame
+          # No browser plays this one: the media server has to convert it.
+          make "Sine Wave Band" "Low Hum" 4 "Static" 294 wma wmav2
+          printf '[00:01.00]A line to sing\n[00:05.00]Another line\n' > "$music/Tone Choir/First Light/01 Opening.lrc"
+
+      - name: Jellyfin 12 and Emby 4.10.2.0
+        run: |
+          docker run -d --name jellyfin -p 127.0.0.1:8096:8096 -v "$RUNNER_TEMP/music:/music:ro" \
+            jellyfin/jellyfin:12@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
+          docker run -d --name emby -p 127.0.0.1:8196:8096 -v "$RUNNER_TEMP/music:/music:ro" \
+            emby/embyserver:4.10.2.0@sha256:7082c63b10a2fcb3805a7eaebba407d5723bc57c085c9f0b29b7d0a702765cc1
+
+      - name: Install, with the browser
+        working-directory: web
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium > /dev/null
+
+      - name: Run the player against them
+        working-directory: web
+        run: node e2e/real.mjs "$GITHUB_WORKSPACE/server/target/debug/encore-server"
+
+      - name: What the media servers said
+        if: failure()
+        run: |
+          for name in jellyfin emby; do
+            echo "::group::$name"
+            docker logs "$name" 2>&1 | grep -E 'ERR|WRN|Error|Warn' | grep -viE 'api_?key|token' | tail -n 30 || true
+            echo "::endgroup::"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: encore-web-real-pictures
+          path: web/dist/real-shots
+          if-no-files-found: warn
+
+  old:
+    # The TV build in a real old engine: Selenium's image of 2016 (Chromium 53, webOS 4).
+    name: "TV build in an old engine: ${{ matrix.name }}"
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: selenium-2.53
+            image: selenium/standalone-chrome:2.53.1@sha256:5dce4037af88a694b10e92de8deaee1f884d379fc5282bb90ac7f2386bcec1f1
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: encore-web-built
+          path: web/dist
+
+      - name: The old browser
+        run: docker run -d --name old --network host --shm-size=1g "${{ matrix.image }}"
+
+      - name: Run the TV build in it
+        working-directory: web
+        run: node e2e/old.mjs "${{ matrix.name }}"
+
+      - name: What the old browser said
+        if: failure()
+        run: docker logs old 2>&1 | tail -n 40
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: encore-web-old-${{ matrix.name }}
+          path: web/dist/old-shots
+          if-no-files-found: warn
+
+  oldest:
+    # The oldest engines the TV build is made for: Chromium's own builds of 2014 (38, as
+    # on webOS 3) and 2015 (47, as on Tizen 3) with their ChromeDriver, run inside an
+    # Ubuntu of their time. Google's snapshot files, checked against their sums.
+    name: "TV build in ${{ matrix.name }}"
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: chromium-38, position: "290031", driver: "2.12", chrome_md5: 86bff20567e50d61bd4a61bfa572c9f5, driver_md5: f306b93ff1b34af74371cee87d6560e4 }
+          - { name: chromium-47, position: "352221", driver: "2.19", chrome_md5: bca4438c2fc7c4f31468ec8bbfa070c3, driver_md5: 9e476aa088baab9bed9c1a5e7007c9c3 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: encore-web-built
+          path: web/dist
+
+      - name: The old browser and its driver
+        run: |
+          mkdir -p "$RUNNER_TEMP/old" && cd "$RUNNER_TEMP/old"
+          curl -fsSL --retry 3 -o chrome.zip "https://storage.googleapis.com/chromium-browser-snapshots/Linux_x64/${{ matrix.position }}/chrome-linux.zip"
+          curl -fsSL --retry 3 -o driver.zip "https://chromedriver.storage.googleapis.com/${{ matrix.driver }}/chromedriver_linux64.zip"
+          sha256sum chrome.zip driver.zip
+          echo "${{ matrix.chrome_md5 }}  chrome.zip" | md5sum -c -
+          echo "${{ matrix.driver_md5 }}  driver.zip" | md5sum -c -
+          unzip -q chrome.zip && unzip -q driver.zip && chmod +x chromedriver
+
+      - name: Start it
+        run: |
+          docker run -d --name old --network host --shm-size=1g -v "$RUNNER_TEMP/old:/old:ro" \
+            ubuntu:14.04@sha256:64483f3496c1373bfd55348e88694d1c4d0c9b660dee6bfef5e12f43b9933b30 bash -c '
+              apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+                xvfb libgconf-2-4 libnss3 libnspr4 libgtk2.0-0 libxss1 libasound2 libxtst6 libgcrypt11 libnotify4 \
+                libcups2 libdbus-1-3 libudev1 fonts-dejavu-core > /dev/null
+              ln -sf /lib/x86_64-linux-gnu/libudev.so.1 /lib/x86_64-linux-gnu/libudev.so.0
+              Xvfb :99 -screen 0 1280x720x24 -nolisten tcp > /dev/null 2>&1 &
+              DISPLAY=:99 exec /old/chromedriver --port=4444 --url-base=/wd/hub'
+
+      - name: Run the TV build in it
+        working-directory: web
+        env:
+          CHROME_BINARY: /old/chrome-linux/chrome
+        run: node e2e/old.mjs "${{ matrix.name }}"
+
+      - name: What the old browser said
+        if: failure()
+        run: docker logs old 2>&1 | tail -n 40
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: encore-web-old-${{ matrix.name }}
+          path: web/dist/old-shots
+          if-no-files-found: warn

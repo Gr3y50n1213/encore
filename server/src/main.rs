@@ -2,7 +2,8 @@
 //!
 //! - `encore-server` serves. Settings come from the environment:
 //!   `ENCORE_MEDIA_URLS` (required; the old `ENCORE_JELLYFIN_URLS` still works), `ENCORE_SERVER_BIND` (127.0.0.1:8097),
-//!   `ENCORE_DATA_DIR` (/data).
+//!   `ENCORE_DATA_DIR` (/data). For the web player, both off unless set: `ENCORE_WEB_DIR`
+//!   (serve it at /web/) and `ENCORE_PLAYER_ORIGINS` (players hosted elsewhere).
 //! - `encore-server backup <file>` writes a consistent copy of the database, even
 //!   while the server runs.
 //! - `encore-server health` asks the running server's `/health` (the container's
@@ -154,6 +155,18 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    // The web player (web.rs): off unless asked for.
+    let web_dir = std::env::var_os(encore_server::WEB_DIR_ENV)
+        .filter(|d| !d.is_empty())
+        .map(std::path::PathBuf::from);
+    let origins = std::env::var(encore_server::PLAYER_ORIGINS_ENV).unwrap_or_default();
+    let origins = match encore_server::player_origins(&origins) {
+        Ok(o) => o,
+        Err(e) => {
+            eprintln!("encore-server: {e}");
+            return ExitCode::from(2);
+        }
+    };
     // The year recap's builds (1 December, 1 January, late plays until 8 January).
     encore_server::start_recap_jobs(state.clone());
     let listener = match tokio::net::TcpListener::bind(bind).await {
@@ -189,7 +202,8 @@ async fn main() -> ExitCode {
     };
     match axum::serve(
         listener,
-        encore_server::app(state).into_make_service_with_connect_info::<SocketAddr>(),
+        encore_server::with_web_player(encore_server::app(state), web_dir, origins)
+            .into_make_service_with_connect_info::<SocketAddr>(),
     )
     .with_graceful_shutdown(shutdown)
     .await
