@@ -157,8 +157,8 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> with TickerProvid
                     ),
                     SizedBox(height: EncoreSpace.grid),
                     // Item 5: the policy links, readable on the dark field and always working.
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    Wrap(
+                      alignment: WrapAlignment.center,
                       children: [
                         TextButton(
                           onPressed: () => _privacy(context),
