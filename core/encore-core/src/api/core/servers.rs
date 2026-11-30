@@ -63,7 +63,7 @@ impl Inner {
                 Some((rank, c.track_id, source))
             })
             .collect();
-        found.sort_by(|a, b| a.0.cmp(&b.0));
+        found.sort_by_key(|f| f.0);
         found
             .into_iter()
             .map(|(_, id, source)| Ok((store.track(id)?, source)))

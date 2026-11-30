@@ -6,8 +6,10 @@ use serde_json::Value;
 
 use super::*;
 
-const SUBSONIC_SIGN_IN: &str = include_str!("../../../../../tools/fixtures/subsonic/server.json");
-const SUBSONIC_LIBRARY: &str = include_str!("../../../../../tools/fixtures/subsonic/library.json");
+const SUBSONIC_SIGN_IN: &str =
+    include_str!("../../../../../../tools/fixtures/subsonic/server.json");
+const SUBSONIC_LIBRARY: &str =
+    include_str!("../../../../../../tools/fixtures/subsonic/library.json");
 const OTHER: &str = "https://music.example/";
 
 /// Both servers' replies, each answering at its own address only. The stand-in's two
