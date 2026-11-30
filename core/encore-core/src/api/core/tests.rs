@@ -11,6 +11,8 @@ use super::*;
 // Phase 10.
 mod analysis;
 mod downloads;
+// ADR core-0026.
+mod explicit;
 // Phase 9, WP1.
 mod sleep;
 // Phase 9, WP2.

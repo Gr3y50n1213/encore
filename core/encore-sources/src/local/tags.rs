@@ -12,7 +12,9 @@ use symphonia::core::errors::Error as SymphoniaError;
 use symphonia::core::formats::probe::Hint;
 use symphonia::core::formats::{FormatOptions, FormatReader, TrackType};
 use symphonia::core::io::MediaSourceStream;
-use symphonia::core::meta::{MetadataOptions, StandardTag, StandardVisualKey, Tag, Visual};
+use symphonia::core::meta::{
+    ContentAdvisory, MetadataOptions, RawValue, StandardTag, StandardVisualKey, Tag, Visual,
+};
 
 /// Everything read from one file. Text is trimmed; empty values are `None`.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -33,6 +35,10 @@ pub struct LocalTags {
     pub lyrics: Option<String>,
     /// The front cover, or else the first picture.
     pub cover: Option<Cover>,
+    /// The iTunes advisory marks the song explicit (ADR core-0026): the M4A `rtng` atom,
+    /// or an `ITUNESADVISORY` tag (a Vorbis comment in FLAC and Ogg, an ID3v2 `TXXX` frame
+    /// in MP3) of 1 or 4. 0 (none) and 2 (clean) leave it unmarked.
+    pub explicit: bool,
 }
 
 /// An embedded picture.
@@ -131,7 +137,46 @@ where
     Ok(tags)
 }
 
+/// An advisory tag's value: 1 and 4 are explicit (Apple's values), 0 none, 2 clean.
+fn advisory_value(v: &RawValue) -> Option<bool> {
+    let n = match v {
+        RawValue::String(s) => s.trim().parse::<i64>().ok()?,
+        RawValue::StringList(l) => l.first()?.trim().parse::<i64>().ok()?,
+        RawValue::UnsignedInt(n) => i64::try_from(*n).ok()?,
+        RawValue::SignedInt(n) => *n,
+        _ => return None,
+    };
+    Some(matches!(n, 1 | 4))
+}
+
+/// The advisory as the raw tag holds it, for the spellings Symphonia doesn't map
+/// itself: a Vorbis or APE `ITUNESADVISORY` comment, and an ID3v2 `TXXX` frame whose
+/// description is `ITUNESADVISORY`.
+fn raw_advisory(tag: &Tag) -> Option<bool> {
+    const KEY: &str = "ITUNESADVISORY";
+    let raw = &tag.raw;
+    let named = raw.key.eq_ignore_ascii_case(KEY)
+        || (raw.key.eq_ignore_ascii_case("TXXX")
+            && raw.sub_fields.as_deref().unwrap_or(&[]).iter().any(|f| {
+                f.field.eq_ignore_ascii_case("DESCRIPTION")
+                    && matches!(&f.value, RawValue::String(d) if d.trim().eq_ignore_ascii_case(KEY))
+            }));
+    if named {
+        advisory_value(&raw.value)
+    } else {
+        None
+    }
+}
+
 fn apply(tags: &mut LocalTags, tag: &Tag) {
+    if let Some(StandardTag::ContentAdvisory(a)) = &tag.std {
+        tags.explicit = *a == ContentAdvisory::Explicit;
+        return;
+    }
+    if let Some(explicit) = raw_advisory(tag) {
+        tags.explicit = explicit;
+        return;
+    }
     let Some(std) = &tag.std else { return };
     match std {
         StandardTag::TrackTitle(v) => set(&mut tags.title, v),
@@ -379,6 +424,43 @@ mod tests {
             read_tags(bytes, Some("mp3")),
             Err(TagError::Unsupported(_))
         ));
+    }
+
+    #[test]
+    fn the_itunes_advisory_marks_a_song_explicit() {
+        use symphonia::core::meta::{RawTag, RawTagSubField};
+        let vorbis = |v: &str| Tag::new(RawTag::new("ITUNESADVISORY", v.to_owned()));
+        for (value, explicit) in [("1", true), ("4", true), ("2", false), ("0", false)] {
+            let mut t = LocalTags::default();
+            apply(&mut t, &vorbis(value));
+            assert_eq!(t.explicit, explicit, "{value}");
+        }
+        let txxx = Tag::new(RawTag::new_with_sub_fields(
+            "TXXX",
+            "1".to_owned(),
+            vec![RawTagSubField::new(
+                "DESCRIPTION",
+                "iTunesAdvisory".to_owned(),
+            )]
+            .into_boxed_slice(),
+        ));
+        let mut t = LocalTags::default();
+        apply(&mut t, &txxx);
+        assert!(t.explicit);
+        let mut mp4 = Tag::new(RawTag::new("rtng", 4u64));
+        mp4.std = Some(StandardTag::ContentAdvisory(ContentAdvisory::Explicit));
+        let mut t = LocalTags::default();
+        apply(&mut t, &mp4);
+        assert!(t.explicit);
+        // Another TXXX frame says nothing about it.
+        let other = Tag::new(RawTag::new_with_sub_fields(
+            "TXXX",
+            "1".to_owned(),
+            vec![RawTagSubField::new("DESCRIPTION", "MOOD".to_owned())].into_boxed_slice(),
+        ));
+        let mut t = LocalTags::default();
+        apply(&mut t, &other);
+        assert!(!t.explicit);
     }
 
     #[test]

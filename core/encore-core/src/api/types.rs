@@ -1622,6 +1622,39 @@ pub struct MixRef {
     pub mix_id: Option<String>,
 }
 
+// ---------------------------------------------------------------- explicit filter (ADR core-0026)
+
+/// Settings > "Hide explicit songs", for the open profile on this device.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct ExplicitFilter {
+    /// Songs marked explicit are hidden everywhere: lists, search, the queue, mixes,
+    /// Autoplay, radio, widgets, the car, handoff and remote control.
+    pub hide_explicit: bool,
+    /// Turning it off asks for the profile's PIN (the profile has one).
+    pub pin_needed_to_turn_off: bool,
+    /// Songs in this library marked explicit (hidden while it is on).
+    pub marked_songs: u32,
+    /// Each source, and whether it can mark a song explicit at all.
+    pub sources: Vec<ExplicitSource>,
+}
+
+/// One source's part in the explicit filter.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct ExplicitSource {
+    pub source_id: i64,
+    pub name: String,
+    /// As `ServerRow.kind`: "jellyfin", "subsonic", "emby", "plex", "local".
+    pub kind: String,
+    /// False for Jellyfin, Emby and Plex, which have no explicit mark for songs.
+    pub can_mark: bool,
+    /// Songs this source itself marks explicit.
+    pub marked_songs: u32,
+    /// A sentence to show under the switch when it can't mark songs; None when it can.
+    pub note: Option<String>,
+}
+
 // ---------------------------------------------------------------- sound analysis (Phase 10)
 
 /// Settings > Sound analysis (docs/adr/core-0019). Off until the person turns it on.

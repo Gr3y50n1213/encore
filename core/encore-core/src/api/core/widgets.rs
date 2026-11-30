@@ -191,9 +191,19 @@ fn widget_song(
     }
 }
 
-/// The last song in the play log (this profile's, from any of its devices).
+/// A play of a song hidden as explicit (ADR core-0026): the widget never names it.
+fn hidden_play(store: &Store, song_key: &str) -> bool {
+    store.hides_explicit() && first_track(store, song_key).is_some_and(|t| t.explicit)
+}
+
+/// The last song in the play log (this profile's, from any of its devices), passing over
+/// songs hidden as explicit.
 fn last_played(store: &Store, covers: &mut Covers) -> Result<Option<WidgetSong>, EncoreError> {
-    let Some(e) = store.recent_play_events(1)?.into_iter().next() else {
+    let Some(e) = store
+        .recent_play_events(RECENT_PLAYS_READ)?
+        .into_iter()
+        .find(|e| !hidden_play(store, &e.song_key))
+    else {
         return Ok(None);
     };
     Ok(Some(match first_track(store, &e.song_key) {
@@ -555,6 +565,9 @@ impl Inner {
         for e in store.recent_play_events(RECENT_PLAYS_READ)? {
             if snap.recent_albums.len() >= RECENT_ALBUMS {
                 break;
+            }
+            if hidden_play(&store, &e.song_key) {
+                continue;
             }
             let Some(album_id) = first_track(&store, &e.song_key).and_then(|t| t.album_id) else {
                 continue;

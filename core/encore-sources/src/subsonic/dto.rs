@@ -144,6 +144,9 @@ pub(crate) struct Child {
     pub(crate) sort_name: Option<String>,
     #[serde(default, deserialize_with = "flag")]
     pub(crate) is_dir: Option<bool>,
+    /// OpenSubsonic: "explicit", "clean" or "" (ADR core-0026).
+    #[serde(default, deserialize_with = "text")]
+    pub(crate) explicit_status: Option<String>,
 }
 
 /// `AlbumID3`, and `AlbumID3WithSongs` when `song` is there.

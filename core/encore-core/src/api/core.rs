@@ -1979,6 +1979,7 @@ impl EncoreCore {
             let _ = inner.collect_download_garbage();
             // Phase 9, WP2: and its widget snapshot.
             inner.remove_widgets(&profile_id);
+            inner.forget_explicit_setting(&profile_id);
             sync_loop::credential(&inner, String::new());
             Ok(())
         })
@@ -2226,6 +2227,8 @@ impl EncoreCore {
             }
             // A song on a server and on the device is listed once (ADR core-0024).
             lock(&p.store)?.drop_device_twins()?;
+            // Songs newly marked explicit leave the queue (ADR core-0026).
+            inner.apply_explicit(&p)?;
             // The companion server builds the mixes from this song list.
             let session = lock(&p.companion)?.clone();
             if let Some(s) = session {
@@ -2263,6 +2266,8 @@ impl EncoreCore {
         let p = self.inner.profile()?;
         lock(&p.sources)?.remove(&source_id);
         lock(&p.store)?.remove_source(source_id)?;
+        // Its explicit marks went with it (ADR core-0026).
+        self.inner.apply_explicit(&p)?;
         // Its downloads go with its index (board 18, item 2).
         self.inner.reconcile_downloads(&p, None)?;
         // Phase 9, WP2: its songs and covers leave the widgets.
@@ -2409,7 +2414,11 @@ impl EncoreCore {
 
     pub fn song(&self, song_id: i64) -> Result<Song, EncoreError> {
         let p = self.inner.profile()?;
-        Ok(lock(&p.store)?.track(song_id)?.into())
+        let store = lock(&p.store)?;
+        if explicit::is_hidden(&store, song_id) {
+            return Err(explicit::hidden_error());
+        }
+        Ok(store.track(song_id)?.into())
     }
 
     // ------------------------------------------------------------ search
@@ -2515,6 +2524,17 @@ impl EncoreCore {
         context_id: Option<String>,
     ) -> Result<QueueState, EncoreError> {
         self.inner.guest_tick(true)?;
+        // A tap on a song hidden as explicit is refused; the list's other hidden songs
+        // are left out by the queue (ADR core-0026).
+        if let (Ok(p), Some(id)) = (
+            self.inner.profile(),
+            song_ids
+                .get(start_index as usize)
+                .or(song_ids.last())
+                .copied(),
+        ) {
+            self.inner.refuse_hidden(&p, id)?;
+        }
         // Offline (Phase 8): only what can play joins the queue; a tap on a song
         // that can't is refused with the reason.
         let (song_ids, start_index) = match self.inner.profile() {
@@ -2535,6 +2555,8 @@ impl EncoreCore {
     }
 
     pub fn play_next(&self, song_ids: Vec<i64>) -> Result<QueueState, EncoreError> {
+        self.inner
+            .refuse_all_hidden(&*self.inner.profile()?, &song_ids)?;
         let song_ids = self
             .inner
             .offline_songs(&*self.inner.profile()?, &song_ids)?;
@@ -2543,6 +2565,8 @@ impl EncoreCore {
     }
 
     pub fn add_to_up_next(&self, song_ids: Vec<i64>) -> Result<QueueState, EncoreError> {
+        self.inner
+            .refuse_all_hidden(&*self.inner.profile()?, &song_ids)?;
         let song_ids = self
             .inner
             .offline_songs(&*self.inner.profile()?, &song_ids)?;
@@ -2709,7 +2733,10 @@ impl EncoreCore {
         for item in &item_ids {
             for source in &sources {
                 if let Some(track) = store.track_by_item(*source, item)? {
-                    out.push(Song::from(track));
+                    // Hidden as explicit: left out like an unknown item (ADR core-0026).
+                    if !(track.explicit && store.hides_explicit()) {
+                        out.push(Song::from(track));
+                    }
                     break;
                 }
             }
@@ -2756,6 +2783,10 @@ impl EncoreCore {
             let now = now.ok_or_else(|| EncoreError::NotFound {
                 reason: "This library doesn't have the song that's playing there".into(),
             })?;
+            // ADR core-0026: a song hidden as explicit isn't taken over.
+            if explicit::is_hidden(&store, now) {
+                return Err(explicit::hidden_error());
+            }
             (history, now, up_next)
         };
         let items = |ids: &[i64]| Inner::new_items(ids, StartedFrom::Other, None);
@@ -3300,6 +3331,11 @@ impl EncoreCore {
     pub fn stream_for(&self, song_id: i64, network: Network) -> Result<StreamInfo, EncoreError> {
         let p = self.inner.profile()?;
         let store = lock(&p.store)?;
+        // The last guard (ADR core-0026): a song hidden as explicit never streams, however
+        // it was reached.
+        if explicit::is_hidden(&store, song_id) {
+            return Err(explicit::hidden_error());
+        }
         let track = store.track(song_id)?;
         let quality = self.inner.quality(&store, network)?;
         let cache_key = self.inner.cache_key(&store, &track, quality);
@@ -3468,6 +3504,10 @@ impl EncoreCore {
             let t = tokens();
             let (track, cached) = {
                 let store = lock(&p.store)?;
+                // A song hidden as explicit has no lyrics to show (ADR core-0026).
+                if explicit::is_hidden(&store, song_id) {
+                    return Ok(None);
+                }
                 (store.track(song_id)?, store.cached_lyrics(song_id)?)
             };
             let now = now_ms();
@@ -3624,6 +3664,8 @@ impl EncoreCore {
 // Phase 10: sound analysis.
 mod analysis;
 mod downloads;
+// ADR core-0026: hide explicit songs.
+mod explicit;
 mod live;
 mod local;
 mod profiles;

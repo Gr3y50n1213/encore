@@ -180,6 +180,11 @@ impl Inner {
     /// After a profile opened: its own queue comes back, paused. A Guest session
     /// doesn't outlive a profile opening (its queue never meets the next listener).
     pub(super) fn after_open(&self) -> Result<(), EncoreError> {
+        // This profile's explicit filter is in force before anything is listed or queued
+        // (ADR core-0026).
+        if let Ok(p) = self.profile() {
+            self.apply_explicit(&p)?;
+        }
         // This profile's widget snapshot catches up (Phase 9).
         self.widgets_soon();
         if lock(&self.registry)?.state(GUEST_STARTED)?.is_some() {
@@ -239,7 +244,7 @@ impl Inner {
                 let listened = pb.last_listened_ms;
                 let mode = mode_from(previous.as_deref().unwrap_or("normal"));
                 pb.log.set_mode(&store, mode, listened, now_ms())?;
-                pb.queue = crate::queue::Queue::new(now_ms() as u64);
+                pb.queue = pb.queue.emptied(now_ms() as u64);
             }
             self.restore_queue()?;
             // Guest is over: the profile's widgets show it again (Phase 9).
@@ -317,7 +322,9 @@ impl EncoreCore {
         self.open_profile(profile_id, tokens_in)?;
         if let Some((ids, index)) = carried {
             let p = self.inner.profile()?;
-            lock(&p.playback)?.queue = crate::queue::Queue::new(now_ms() as u64);
+            let mut pb = lock(&p.playback)?;
+            pb.queue = pb.queue.emptied(now_ms() as u64);
+            drop(pb);
             self.inner.load_queue(&ids, index)?;
         }
         self.queue()
@@ -468,6 +475,7 @@ impl EncoreCore {
         // Its widget snapshot and covers go too; its widgets say "Profile removed"
         // (Phase 9).
         self.inner.remove_widgets(&profile_id);
+        self.inner.forget_explicit_setting(&profile_id);
         let reg = lock(&self.inner.registry)?;
         reg.remove(&profile_id)?;
         if reg.state(LAST_ACTIVE)?.as_deref() == Some(profile_id.as_str()) {
@@ -502,7 +510,7 @@ impl EncoreCore {
             reg.set_state(GUEST_ACTIVITY, Some(&now.to_string()))?;
             let listened = pb.last_listened_ms;
             pb.log.set_mode(&store, LogMode::Guest, listened, now)?;
-            pb.queue = crate::queue::Queue::new(now as u64);
+            pb.queue = pb.queue.emptied(now as u64);
         }
         // The widgets show the neutral "Open Encore" card at once (Phase 9).
         self.inner.widgets_now();

@@ -561,7 +561,7 @@ impl Inner {
         mix_ids: Option<&HashMap<String, i64>>,
     ) -> Result<Option<Vec<i64>>, EncoreError> {
         let id = || item.parse::<i64>().unwrap_or(-1);
-        Ok(match kind {
+        let found = match kind {
             "song" => store.track(id()).ok().map(|t| vec![t.id]),
             "album" => match store.album(id()) {
                 Ok(_) => Some(
@@ -609,7 +609,13 @@ impl Inner {
             }
             // Smart downloads are chosen by `refresh_smart_downloads`.
             _ => Some(store.download_members(kind, item)?),
-        })
+        };
+        // Songs hidden as explicit are never downloaded (ADR core-0026).
+        Ok(found.map(|ids| {
+            ids.into_iter()
+                .filter(|id| !super::explicit::is_hidden(store, *id))
+                .collect()
+        }))
     }
 
     /// A collection's title as the library names it now.
@@ -1330,6 +1336,9 @@ impl EncoreCore {
     pub fn download(&self, target: DownloadTarget) -> Result<DownloadedItem, EncoreError> {
         let p = self.inner.profile()?;
         self.inner.can_download(&p)?;
+        if matches!(target.kind, DownloadKind::Song) {
+            self.inner.refuse_hidden(&p, target.id)?;
+        }
         if matches!(target.kind, DownloadKind::Smart) {
             return Err(EncoreError::NotAllowed {
                 reason: "Smart downloads are turned on in Settings".into(),
