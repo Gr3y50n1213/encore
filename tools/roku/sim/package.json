@@ -3,5 +3,6 @@
   "private": true,
   "description": "Runs the Roku channel in the BrightScript simulator for CI screenshots.",
   "type": "module",
-  "dependencies": { "brs-node": "2.7.3" }
+  "dependencies": { "brs-node": "2.7.3" },
+  "overrides": { "decode-uri-component": "0.5.1" }
 }
