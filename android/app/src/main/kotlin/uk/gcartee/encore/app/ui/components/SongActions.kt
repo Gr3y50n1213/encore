@@ -140,6 +140,7 @@ class AppActions(
 
     fun likesChanged() {
         likes++
+        host.likesTouched()
     }
 
     private fun refuse(e: Throwable) {
@@ -365,7 +366,7 @@ class AppActions(
     fun setLiked(song: Song, liked: Boolean): Boolean = runCatching {
         if (liked) core.like(listOf(song.id)) else core.unlike(listOf(song.id))
     }.fold(
-        onSuccess = { likes++; true },
+        onSuccess = { likesChanged(); true },
         onFailure = { toaster.show(it.userMessage()); false },
     )
 

@@ -30,7 +30,8 @@ class TailPlayer(val player: ExoPlayer, val effects: EncoreAudioProcessor)
  * and is thrown away.
  *
  * The join is made inaudible like this. The helper starts the old song 5 s early, silent, and is
- * lined up with this device's player by their positions (re-seeked until within 25 ms). Then both
+ * lined up with this device's player by their positions (re-seeked until close
+ * enough: [CrossfadeRules.align]). Then both
  * players' audio steps ([EncoreAudioProcessor]) swap the same music over a 40 ms ramp at the same
  * point in the song, by position, to the sample. This device's player is then silent, and moves
  * to the next song a moment later without a sound. Anything that can't be lined up in time
@@ -76,6 +77,8 @@ internal class Crossfader(
     private var steppedAt = 0L
     private var leadMs = 0L
     private var tries = 0
+    /** What the helper's start and each seek cost, ms (how far behind it came up). */
+    private val costs = mutableListOf<Long>()
     /** Readings of the helper's offset since its last start or seek; the median counts. */
     private val readings = mutableListOf<Long>()
     private var fadeEndsAt = 0L
@@ -155,6 +158,7 @@ internal class Crossfader(
         tailGate = tg
         leadMs = 0
         tries = 0
+        costs.clear()
         phase = Phase.PREPARED
         Log.i(TAG, "crossfade of $fade ms prepared")
         schedule(untilMain(switchAt - START_AHEAD_MS))
@@ -193,7 +197,7 @@ internal class Crossfader(
             if (t.player.playerError != null) fail("the helper player couldn't open the song") else schedule(POLL_MS)
             return
         }
-        if (abs(t.player.currentPosition - pos) > ALIGN_OK_MS) t.player.seekTo(pos)
+        if (abs(t.player.currentPosition - pos) > START_OK_MS) t.player.seekTo(pos)
         t.player.play()
         readings.clear()
         steppedAt = SystemClock.elapsedRealtime()
@@ -222,9 +226,12 @@ internal class Crossfader(
         val delta = readings.sorted()[readings.size / 2]
         readings.clear()
         val timeForAnother = pos + SETTLE_MS + READINGS * READING_GAP_MS + POLL_MS < deadline
-        if (abs(delta) > ALIGN_OK_MS && tries < MAX_TRIES && timeForAnother) {
-            // It starts late by about the same each time: seek that much ahead of here.
-            leadMs -= delta
+        // This start or seek cost what it was sent ahead by, less where it came up.
+        costs += leadMs - delta
+        val next = CrossfadeRules.align(delta, tries, timeForAnother)
+        if (next == CrossfadeRules.Align.RESEEK) {
+            // It starts late by about the usual cost: seek that much ahead of here.
+            leadMs = CrossfadeRules.leadMs(costs)
             tries++
             Log.i(TAG, "lining up: the helper is $delta ms off; seeking it $leadMs ms ahead")
             t.player.seekTo(pos + leadMs)
@@ -232,7 +239,7 @@ internal class Crossfader(
             schedule(SETTLE_MS)
             return
         }
-        if (abs(delta) > MAX_DELTA_MS) {
+        if (next == CrossfadeRules.Align.GIVE_UP) {
             fail("the players stayed $delta ms apart")
             return
         }
@@ -379,9 +386,8 @@ internal class Crossfader(
         const val COMMIT_BY_MS = 1_900L
         /** After a start or a seek, the helper's position settles for this long before it is read. */
         const val SETTLE_MS = 450L
-        const val ALIGN_OK_MS = 25L
-        const val MAX_DELTA_MS = 250L
-        const val MAX_TRIES = 3
+        /** The helper is only moved before it starts if it is further off than this. */
+        const val START_OK_MS = 25L
         const val READINGS = 5
         const val READING_GAP_MS = 30L
         /** The join's ramp. */

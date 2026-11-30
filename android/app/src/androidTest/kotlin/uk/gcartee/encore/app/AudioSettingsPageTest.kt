@@ -27,6 +27,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import uk.gcartee.encore.app.core.CoreHost
+import uk.gcartee.encore.app.playback.PlaybackPrefs
 import uk.gcartee.encore.app.playback.audio.AudioEffects
 import uk.gcartee.encore.app.playback.audio.EqPreset
 
@@ -70,6 +71,23 @@ class AudioSettingsPageTest {
             step("the length shows", TIMEOUT) { has("${AudioEffects.crossfade.value.seconds} s") }
             assertTrue("saved on the device", prefs(context).getBoolean("crossfade-on", false))
             shot("20-playback-crossfade")
+
+            // ADR android-0012: the rest of board 17's playback settings, saved on the device.
+            val playbackWas = PlaybackPrefs.choice.value
+            for (title in listOf("Loudness normalization", "Pause when headphones unplug", "Resume after interruptions")) {
+                reach(PLAYBACK, title)
+                val before = PlaybackPrefs.choice.value
+                toggleNamed(PLAYBACK, title)
+                step("$title changes", TIMEOUT) { PlaybackPrefs.choice.value != before }
+            }
+            val now = PlaybackPrefs.choice.value
+            assertEquals(!playbackWas.normalise, now.normalise)
+            assertEquals(!playbackWas.pauseOnUnplug, now.pauseOnUnplug)
+            assertEquals(!playbackWas.resumeAfterInterruption, now.resumeAfterInterruption)
+            val saved = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
+            assertEquals(now.normalise, saved.getBoolean("normalise", false))
+            rule.runOnUiThread { PlaybackPrefs.set(context, playbackWas) }
+            shot("20b-playback-more")
 
             // The equalizer page.
             rule.onNodeWithTag(PLAYBACK_PAGE).performScrollToNode(hasText("Equalizer"))

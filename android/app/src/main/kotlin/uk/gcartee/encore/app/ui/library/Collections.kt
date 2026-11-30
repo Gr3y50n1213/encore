@@ -81,7 +81,8 @@ fun LikedScreen(host: CoreHost, playingSongId: Long?, onBack: () -> Unit, conten
     val actions = LocalAppActions.current
     val remote by host.remoteChanges.collectAsState()
     val sync by host.sync.state.collectAsState()
-    val songs by produceState<List<Song>?>(null, actions.likes, remote, sync.generation) {
+    val outside by host.likesChanged.collectAsState()
+    val songs by produceState<List<Song>?>(null, actions.likes, outside, remote, sync.generation) {
         value = withContext(Dispatchers.IO) { runCatching { host.core.likedSongs(0u, SONGS_MAX) }.getOrDefault(emptyList()) }
     }
     val list = songs ?: run {

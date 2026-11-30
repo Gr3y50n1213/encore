@@ -77,6 +77,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uk.gcartee.encore.app.core.CoreHost
+import uk.gcartee.encore.app.playback.PlaybackPrefs
 import uk.gcartee.encore.app.core.userMessage
 import uk.gcartee.encore.app.ui.components.Haptic
 import uk.gcartee.encore.app.ui.components.Icons
@@ -324,6 +325,7 @@ fun SettingsScreen(host: CoreHost, page: String, onBack: () -> Unit, onProfiles:
     when (page) {
         "playback" -> PlaybackPage(host, onBack, contentPadding)
         "equalizer" -> EqualizerPage(onBack, contentPadding) // ADR android-0011
+        "lyrics" -> LyricsPage(host, onBack, contentPadding)
         "suggestions" -> SuggestionsPage(host, onBack, contentPadding)
         "suggestion-stats" -> SuggestionStatsPage(host, onBack, contentPadding)
         "sound" -> uk.gcartee.encore.app.ui.sound.SoundAnalysisPage(host, onBack, contentPadding) // Phase 10
@@ -360,6 +362,7 @@ private fun SettingsHome(host: CoreHost, onBack: () -> Unit, onProfiles: () -> U
     val groups = listOf(
         listOf(
             Row0("Playback and quality") { actions.open(Route.Settings("playback")) },
+            Row0("Lyrics") { actions.open(Route.Settings("lyrics")) },
             // Board 17: "Downloads 12.4 GB".
             Row0("Downloads", right = if (used > 0) formatBytes(used) else null) { actions.open(Route.Settings("downloads")) },
             Row0("Mixes and suggestions") { actions.open(Route.Settings("suggestions")) },
@@ -495,6 +498,8 @@ private fun PlaybackPage(host: CoreHost, onBack: () -> Unit, contentPadding: Pad
     val eq by uk.gcartee.encore.app.playback.audio.AudioEffects.eq.collectAsState()
     val crossfade by uk.gcartee.encore.app.playback.audio.AudioEffects.crossfade.collectAsState()
     val actions = LocalAppActions.current
+    PlaybackPrefs.load(context) // once per process
+    val playing by PlaybackPrefs.choice.collectAsState()
     Page("Playback and quality", onBack, contentPadding) {
         // Phase 9: the sleep timer's sheet (board 31) opens from here too.
         group(null, listOf(
@@ -504,6 +509,7 @@ private fun PlaybackPage(host: CoreHost, onBack: () -> Unit, contentPadding: Pad
             // ADR android-0011: the 10-band equalizer, on its own page.
             Row0("Equalizer", right = eqSummary(eq), icon = { Icons.mixes() }) { actions.open(Route.Settings("equalizer")) },
         ))
+        playingRows(playing) { PlaybackPrefs.set(context, it) }
         item { Label("Between songs") }
         crossfadeRows(crossfade) { uk.gcartee.encore.app.playback.audio.AudioEffects.setCrossfade(context, it) }
         if (uk.gcartee.encore.app.ui.tv.isTv(context)) {
@@ -528,7 +534,6 @@ private fun PlaybackPage(host: CoreHost, onBack: () -> Unit, contentPadding: Pad
             )
         }
         item { ExplicitSongs(host) }
-        item { OnlineLyricsSetting(host) }
     }
 }
 
