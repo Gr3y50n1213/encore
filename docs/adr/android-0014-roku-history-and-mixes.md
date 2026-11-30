@@ -1,4 +1,4 @@
-# android-0013: A Roku on its own writes history and shows mixes through the companion
+# android-0014: A Roku on its own writes history and shows mixes through the companion
 
 Status: accepted (30 November 2026)
 

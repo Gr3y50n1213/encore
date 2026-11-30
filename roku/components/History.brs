@@ -1,4 +1,4 @@
-' The Encore companion server, for the TV on its own (ADR android-0013), part of
+' The Encore companion server, for the TV on its own (ADR android-0014), part of
 ' MainScene. Once connected (Settings), what the TV plays joins the profile's history and
 ' the profile's mixes show on Home. The server applies the phone's privacy choices.
 ' Without a companion none of this does anything.

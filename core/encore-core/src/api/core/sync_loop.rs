@@ -270,7 +270,7 @@ const CHOICES_TOLD_KEY: &str = "listeningChoicesTold";
 /// Write a `listeningChoices` event when what is recorded has changed since the last one
 /// (or none was ever written): Learn from my listening, Private listening, "Sync listening
 /// to my server" and Hide explicit songs. A TV playing on its own follows them (ADR
-/// android-0013). A Guest session says nothing.
+/// android-0014). A Guest session says nothing.
 fn note_choices(inner: &Inner, p: &Profile) -> Result<(), EncoreError> {
     if inner.in_guest(p)? {
         return Ok(());
