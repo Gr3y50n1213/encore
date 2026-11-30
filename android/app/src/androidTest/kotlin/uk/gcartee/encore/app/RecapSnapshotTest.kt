@@ -116,8 +116,7 @@ class RecapSnapshotTest {
         }
         File(files, "recap-snapshots.txt").writeText(made.toString())
         assertTrue("cards were drawn", made.isNotEmpty())
-        assertEquals(faults.joinToString("
-"), 0, faults.size)
+        assertEquals(faults.joinToString("\n"), 0, faults.size)
         assertEquals("cards that no longer match their fingerprint:\n" + changed.joinToString("\n"), 0, changed.size)
     }
 
