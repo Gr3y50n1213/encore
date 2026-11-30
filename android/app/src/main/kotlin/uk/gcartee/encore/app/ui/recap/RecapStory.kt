@@ -96,6 +96,7 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -106,6 +107,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -389,6 +391,7 @@ private fun Story(host: CoreHost, recap: Recap, place: StoryPlace?, onClose: () 
     val focus = remember { FocusRequester() }
     LaunchedEffect(talkBack) { if (!talkBack) runCatching { focus.requestFocus() } }
 
+    val rightToLeft = LocalLayoutDirection.current == LayoutDirection.Rtl
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -398,8 +401,8 @@ private fun Story(host: CoreHost, recap: Recap, place: StoryPlace?, onClose: () 
             .onPreviewKeyEvent { e ->
                 if (detail || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (e.key) {
-                    Key.DirectionRight -> { controller.next(); true }
-                    Key.DirectionLeft -> { controller.prev(); true }
+                    Key.DirectionRight -> { if (rightToLeft) controller.prev() else controller.next(); true }
+                    Key.DirectionLeft -> { if (rightToLeft) controller.next() else controller.prev(); true }
                     Key.Spacebar -> { controller.userPaused = !controller.userPaused; true }
                     Key.Escape -> { close(); true }
                     else -> false
@@ -533,6 +536,7 @@ private fun CardFrame(
     val scope = rememberCoroutineScope()
     val scale = (widthDp / DESIGN_WIDTH).coerceAtLeast(0.1f)
     val onCloseNow by rememberUpdatedState(onClose)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val lastIsCloser = beats.lastOrNull()?.data is BeatData.Closer
 
     // The background follows the card: wiped (Editorial) or faded in over 500 ms.
@@ -569,7 +573,7 @@ private fun CardFrame(
                     CustomAccessibilityAction("Close") { onCloseNow(); true },
                 )
             }
-            .pointerInput(controller) {
+            .pointerInput(controller, rtl) {
                 val slop = viewConfiguration.touchSlop
                 val closeAt = CLOSE_PULL_DP.dp.toPx()
                 awaitEachGesture {
@@ -624,7 +628,7 @@ private fun CardFrame(
                     val quick = u.uptimeMillis - down.uptimeMillis <= Timing.tapMaxMs
                     if (!quick || u.isConsumed || moved.getDistance() > slop) return@awaitEachGesture
                     if (!RecapRules.tapCounts(SystemClock.uptimeMillis() - controller.shownAt)) return@awaitEachGesture
-                    when (RecapRules.tapZone(down.position.x, size.width.toFloat())) {
+                    when (RecapRules.tapZone(down.position.x, size.width.toFloat(), rtl)) {
                         RecapRules.Tap.BACK -> controller.prev()
                         RecapRules.Tap.FORWARD -> if (!controller.next() && !lastIsCloser) onCloseNow()
                     }
@@ -695,14 +699,16 @@ private fun Chrome(
                 val w = (size.width - gap * (count - 1)) / count.coerceAtLeast(1)
                 val r = CornerRadius(2.dp.toPx(), 2.dp.toPx())
                 for (i in 0 until count) {
-                    val x = i * (w + gap)
+                    // Right to left, the first segment is on the right and each fills leftwards.
+                    val rtl = layoutDirection == LayoutDirection.Rtl
+                    val x = if (rtl) size.width - w - i * (w + gap) else i * (w + gap)
                     drawRoundRect(fg.copy(alpha = 0.33f), Offset(x, 0f), Size(w, size.height), r)
                     val f = when {
                         i < controller.index -> 1f
                         i == controller.index -> controller.progress.floatValue
                         else -> 0f
                     }
-                    if (f > 0f) drawRoundRect(fg, Offset(x, 0f), Size(w * f, size.height), r)
+                    if (f > 0f) drawRoundRect(fg, Offset(if (rtl) x + w * (1f - f) else x, 0f), Size(w * f, size.height), r)
                 }
             }
         }

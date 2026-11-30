@@ -27,8 +27,11 @@ object RecapRules {
     enum class Tap { BACK, FORWARD }
 
     /** Item 6: the left 35 % goes back, the right 65 % forward. */
-    fun tapZone(x: Float, width: Float): Tap =
-        if (width > 0f && x < width * Taps.backZonePercent / 100f) Tap.BACK else Tap.FORWARD
+    fun tapZone(x: Float, width: Float, rtl: Boolean = false): Tap {
+        // Right to left, "back" is on the right: measure from the side the story starts on.
+        val fromStart = if (rtl) width - x else x
+        return if (width > 0f && fromStart < width * Taps.backZonePercent / 100f) Tap.BACK else Tap.FORWARD
+    }
 
     /** Item 6, GUARD: the first tap within 300 ms of a card appearing is ignored. */
     fun tapCounts(sinceCardShownMs: Long): Boolean = sinceCardShownMs >= Taps.firstTapIgnoredMs
