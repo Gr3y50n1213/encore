@@ -195,7 +195,8 @@ mod tests {
         let history = History {
             plays: (0..120)
                 .map(|i| Play {
-                    song_key: cat.get(i % 30).key.clone(),
+                    // One song of each of 30 artists (the library has 40 songs an artist).
+                    song_key: cat.get((i % 30) * 40).key.clone(),
                     started_utc_ms: then + i as i64 * 600_000,
                     utc_offset_minutes: 0,
                     listened_ms: 200_000,
