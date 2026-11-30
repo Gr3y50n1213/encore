@@ -2197,7 +2197,10 @@ async fn a_tv_records_plays_and_shows_mixes_under_the_profiles_choices() {
     let early = Some(play("a", now - 60_000));
     let (s, v) = call(&app, "POST", "/tv/plays", Some(&tv), early).await;
     assert_eq!(s, StatusCode::OK, "{v}");
-    assert_eq!(v, json!({ "accepted": [], "stored": 0, "state": "waiting" }));
+    assert_eq!(
+        v,
+        json!({ "accepted": [], "stored": 0, "state": "waiting" })
+    );
     let (_, v) = call(&app, "GET", "/tv/mixes", Some(&tv), None).await;
     assert_eq!(v["state"], "waiting");
 
@@ -2249,12 +2252,18 @@ async fn a_tv_records_plays_and_shows_mixes_under_the_profiles_choices() {
     call(&app, "POST", "/sync/push", Some(&phone), off).await;
     let after = Some(play("b", now - 10_000));
     let (_, v) = call(&app, "POST", "/tv/plays", Some(&tv), after).await;
-    assert_eq!(v, json!({ "accepted": ["b"], "stored": 0, "state": "learningOff" }));
+    assert_eq!(
+        v,
+        json!({ "accepted": ["b"], "stored": 0, "state": "learningOff" })
+    );
     let (_, v) = call(&app, "GET", "/tv/mixes", Some(&tv), None).await;
     assert_eq!(v, json!({ "state": "learningOff", "mixes": [] }));
 
     // Sign out on the TV: gone, and the same TV may sign in again.
-    let own = format!("/devices/{}?forget=true", signed["device_id"].as_str().unwrap());
+    let own = format!(
+        "/devices/{}?forget=true",
+        signed["device_id"].as_str().unwrap()
+    );
     let (s, _) = call(&app, "DELETE", &own, Some(&tv), None).await;
     assert_eq!(s, StatusCode::NO_CONTENT);
     let (s, _) = call(&app, "GET", "/tv/mixes", Some(&tv), None).await;

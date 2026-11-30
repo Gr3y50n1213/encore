@@ -112,11 +112,13 @@ fn refusal(c: Choices) -> Option<&'static str> {
     }
 }
 
+// A Roku may send a name in lower case, so each is taken that way too.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct TvPlay {
     /// The TV's own name for this play, so sending it twice stores it once.
     id: String,
+    #[serde(alias = "itemid")]
     item_id: String,
     title: String,
     /// The first credited artist, else the album artist (what the song key uses).
@@ -126,20 +128,24 @@ pub(crate) struct TvPlay {
     /// The MusicBrainz recording ID, when the song has one.
     #[serde(default)]
     mbid: String,
+    #[serde(alias = "durationms")]
     duration_ms: u64,
     /// When it started: seconds since 1970, and the milliseconds after that.
+    #[serde(alias = "starteds")]
     started_s: i64,
-    #[serde(default)]
+    #[serde(default, alias = "startedmilli")]
     started_milli: i64,
-    #[serde(default)]
+    #[serde(default, alias = "utcoffsetminutes")]
     utc_offset_minutes: i32,
+    #[serde(alias = "listenedms")]
     listened_ms: u64,
+    #[serde(alias = "endreason")]
     end_reason: String,
-    #[serde(default)]
+    #[serde(default, alias = "startedfrom")]
     started_from: String,
-    #[serde(default)]
+    #[serde(default, alias = "contextid")]
     context_id: String,
-    #[serde(default)]
+    #[serde(default, alias = "chosenby")]
     chosen_by: String,
 }
 

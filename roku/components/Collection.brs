@@ -37,7 +37,7 @@ sub onItem()
     if artist then
         path = "/Items?" + Me() + "&Recursive=true&IncludeItemTypes=MusicAlbum&AlbumArtistIds=" + item.id + "&SortBy=ProductionYear%2CSortName"
     else if item.kind = "mix" then
-        path = "/Items?" + Me() + "&Ids=" + item.items.Join(",")
+        path = "/Items?" + Me() + "&Ids=" + item.songIds.Join(",")
     else if item.kind = "playlist" then
         path = "/Playlists/" + item.id + "/Items?" + Me()
     else
@@ -51,7 +51,7 @@ sub onList(event as Object)
     result = event.GetData()
     if Val(result.tag) <> m.request then return
     m.list = TilesIn(result.data)
-    if m.top.item.kind = "mix" then m.list = InOrder(m.list, m.top.item.items)
+    if m.top.item.kind = "mix" then m.list = InOrder(m.list, m.top.item.songIds)
     m.noteNode.text = ""
     if m.list.Count() = 0 then
         if result.ok then m.noteNode.text = "Nothing here yet." else m.noteNode.text = "The music server didn't answer."

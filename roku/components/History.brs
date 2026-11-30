@@ -216,11 +216,11 @@ sub TakeMixes(data as Object)
     if data.DoesExist("mixes") then
         for each one in data.mixes
             items = []
-            for each id in one.items
+            for each id in one["items"]
                 if ValidId(id) and items.Count() < 60 then items.Push(id)
             end for
             if items.Count() > 0 and m.mixes.Count() < 12 then
-                m.mixes.Push({ kind: "mix", id: Words(one, "id"), title: Words(one, "title"), subtitle: Words(one, "subtitle"), art: "", items: items, favourite: false })
+                m.mixes.Push({ kind: "mix", id: Words(one, "id"), title: Words(one, "title"), subtitle: Words(one, "subtitle"), art: "", songIds: items, favourite: false })
                 ids.Push(items[0])
             end if
         end for
@@ -241,7 +241,7 @@ sub onMixCovers(event as Object)
         covers[song.id] = song.art
     end for
     for each one in m.mixes
-        if covers.DoesExist(one.items[0]) then one.art = covers[one.items[0]]
+        if covers.DoesExist(one.songIds[0]) then one.art = covers[one.songIds[0]]
     end for
     m.homeNode.mixes = m.mixes
 end sub
