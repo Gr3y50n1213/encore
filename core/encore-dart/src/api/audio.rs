@@ -15,6 +15,7 @@ use crate::frb_generated::StreamSink;
 use crate::listener::{Listener, held};
 
 /// Where the sound goes.
+#[derive(Debug)]
 pub enum AudioOutput {
     /// The computer's default sound output.
     System,
@@ -22,6 +23,7 @@ pub enum AudioOutput {
     Silent,
 }
 
+#[derive(Debug)]
 pub enum AudioEventKind {
     /// The song opened (after `load` or `set_next`).
     Ready,
@@ -41,6 +43,7 @@ pub enum AudioEventKind {
     Output,
 }
 
+#[derive(Debug)]
 pub enum AudioFailKind {
     Network,
     Unauthorized,
@@ -52,6 +55,7 @@ pub enum AudioFailKind {
 
 /// One event. Which fields mean something depends on `kind`; the rest are zero,
 /// false or null. `message` is safe to show and to log.
+#[derive(Debug)]
 pub struct AudioEvent {
     pub kind: AudioEventKind,
     /// What `load` or `set_next` returned (0 for `Output`).
@@ -69,6 +73,7 @@ pub struct AudioEvent {
 }
 
 /// The song being heard (or opened), right now.
+#[derive(Debug)]
 pub struct AudioStatus {
     pub ticket: i64,
     pub id: i64,
