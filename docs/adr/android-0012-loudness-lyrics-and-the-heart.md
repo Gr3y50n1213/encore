@@ -9,7 +9,7 @@ Plan section 8 asks for volume normalization from ReplayGain tags or loudness me
 ## Decision
 
 ### Loudness normalization
-- The core's `Song.trackGainDb` and `Song.albumGainDb` are the only source. Jellyfin and Plex fill them. The core gives no companion-measured loudness, so none is used.
+- The core's `Song.trackGainDb` and `Song.albumGainDb` are the only source. Jellyfin, OpenSubsonic servers and Plex fill them; music on the device has none. The core gives no companion-measured loudness, so none is used.
 - The album's gain applies when the song before or after it in the queue runs into it (the crossfade's gapless rule); otherwise the song's own. A song with neither is left alone. Gains are held to -24 to +12 dB.
 - The gain is added to the equalizer's preamp in the app's audio step, so a boosted song meets the same limiter and never clips. A new song's gain applies from its first sample.
 - Off by default, so playback stays bit-exact until it is asked for. It never reaches a TV or Cast.
