@@ -200,16 +200,12 @@ private fun NowPlayingPage(n: NowPlaying, showSong: Boolean, send: (WearCommand)
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (showSong) {
-                Text(n.artist, style = MaterialTheme.typography.labelSmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                Text(
+                SongName(n.artist, MaterialTheme.typography.labelSmall, Muted)
+                SongName(
                     n.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Words,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.semantics { heading() },
+                    MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    Words,
+                    Modifier.semantics { heading() },
                 )
                 if (n.line.isNotBlank()) {
                     Text(
@@ -328,7 +324,7 @@ private fun MorePage(n: NowPlaying, showSong: Boolean, cover: ImageBitmap?, send
         if (showSong && n.upNext.isNotBlank()) item {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.up_next), style = MaterialTheme.typography.labelSmall, color = Muted)
-                Text(n.upNext, style = MaterialTheme.typography.bodyMedium, color = Words, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, fontSize = 14.sp)
+                SongName(n.upNext, MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp), Words)
             }
         }
         item { WideButton(stringResource(R.string.play_on), onClick = { open(Screen.PlayOn) }) }

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Android, TV and watch:** a long song name scrolls in the players instead of being cut, and nothing moves with it.
+- **Android:** songs of a server that can't be reached are dimmed, and a tap on the server retries it; refusing drop targets dim and say why; large screens dock Up next, Lyrics and Info; foldables keep the player, sheets and dialogs off the hinge.
+- **Watch:** plays made on the watch join the history; removing a profile removes its songs from the watch; the watch's own player has a progress ring, seeking and the crown's volume; sending songs carries on with the phone app closed.
+
 ## 1.1.0 (2026)
 
 The release notes are `docs/releases/v1.1.0.md`. Upgrading from 1.0.0: `docs/install/upgrading.md`.

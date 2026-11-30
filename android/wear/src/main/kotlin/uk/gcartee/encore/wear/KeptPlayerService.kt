@@ -1,5 +1,11 @@
 package uk.gcartee.encore.wear
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
 import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -40,10 +46,12 @@ fun isHeadphones(type: Int): Boolean = type == AudioDeviceInfo.TYPE_BLUETOOTH_A2
 
 /**
  * ADR android-0017: the watch's own player for the songs kept on it, for a run without the
- * phone. It plays local files only: no network, no sign-in, and nothing is recorded.
+ * phone. It plays local files only: no network and no sign-in. Each play goes to the phone
+ * afterwards (ADR android-0018), which writes it into the history.
  */
 class KeptPlayerService : MediaSessionService() {
     private var session: MediaSession? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     @OptIn(UnstableApi::class)
     override fun onCreate() {
@@ -56,12 +64,24 @@ class KeptPlayerService : MediaSessionService() {
             // Headphones taken off: pause, never carry on aloud.
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
+            .setSeekBackIncrementMs(SEEK_MS)
+            .setSeekForwardIncrementMs(SEEK_MS)
             .build()
+        // ADR android-0018: what is played here reaches the phone's history.
+        player.addListener(PlayRecorder(player, PlayTracker { PlaysOut.send(applicationContext, it) }))
         player.addListener(object : Player.Listener {
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (playWhenReady && !headphonesConnected(this@KeptPlayerService)) player.pause()
             }
         })
+        // A song deleted here (or with its profile) leaves what is playing.
+        scope.launch {
+            KeptStore.songs.drop(1).collect {
+                for (i in player.mediaItemCount - 1 downTo 0) {
+                    if (!KeptStore.audio(this@KeptPlayerService, player.getMediaItemAt(i).mediaId).isFile) player.removeMediaItem(i)
+                }
+            }
+        }
         session = MediaSession.Builder(this, player)
             .setCallback(object : MediaSession.Callback {
                 // A controller's items come without their files: only kept songs get one.
@@ -81,7 +101,11 @@ class KeptPlayerService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     override fun onDestroy() {
+        scope.cancel()
         session?.run {
+            // Stopping first closes the play that is open.
+            player.stop()
+            player.clearMediaItems()
             player.release()
             release()
         }
@@ -89,3 +113,5 @@ class KeptPlayerService : MediaSessionService() {
         super.onDestroy()
     }
 }
+
+private const val SEEK_MS = 10_000L

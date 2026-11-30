@@ -101,6 +101,8 @@ suspend fun removeProfile(host: CoreHost, profile: ProfileSummary) {
         ProfileShortcuts.update(host.context, host.core.profiles())
     }
     if (profile.active) host.profileClosed()
+    // Its songs leave the watch too.
+    uk.gcartee.encore.app.wear.WearLink.profileChanged(host)
 }
 
 /** A confirm step before something that takes data or a sign-in away. */

@@ -1,5 +1,6 @@
 package uk.gcartee.encore.wear
 
+import uk.gcartee.encore.wearlink.ForgetCodec
 import android.app.KeyguardManager
 import android.content.ComponentName
 import android.content.Context
@@ -142,6 +143,10 @@ object WatchStore {
             // An old answer, read back when the app opens, is no news.
             Paths.OUTPUTS -> OutputsCodec.decode(WearGms.values(map))?.takeIf { recent(it.atUtcMs) }?.let { _outputs.value = it }
             Paths.NOTICE -> NoticeCodec.decode(WearGms.values(map))?.takeIf { recent(it.atUtcMs) }?.let { _notice.value = it }
+            Paths.FORGET -> {
+                val gone = ForgetCodec.decode(WearGms.values(map))
+                if (gone.isNotEmpty()) KeptStore.removeProfiles(context, gone)
+            }
             Paths.MIXES -> {
                 val mixes = MixesCodec.decode(WearGms.values(map)) ?: return
                 val p = prefs(context)

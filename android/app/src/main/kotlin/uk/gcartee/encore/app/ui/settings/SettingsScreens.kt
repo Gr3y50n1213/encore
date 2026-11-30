@@ -1091,6 +1091,7 @@ private fun PrivacyPage(host: CoreHost, onBack: () -> Unit, contentPadding: Padd
                                 deleting = false
                                 host.pendingDeletes.refresh()
                                 host.profileClosed()
+                                uk.gcartee.encore.app.wear.WearLink.profileChanged(host)
                             }
                             .onFailure { actions.toaster.show(it.userMessage()) }
                     }
