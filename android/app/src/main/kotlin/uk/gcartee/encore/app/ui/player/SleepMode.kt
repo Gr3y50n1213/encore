@@ -265,13 +265,16 @@ fun SleepModeScreen(host: CoreHost, onExit: () -> Unit, onSleepTimer: () -> Unit
             exit = fadeOut(tween(200)),
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp, start = 32.dp, end = 32.dp),
         ) {
-            Text(
-                song?.let { "${it.title} · ${it.artist}" }.orEmpty(),
-                style = type.caption,
-                color = SLEEP_FAR,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    song?.let { "${it.title} · ${it.artist}" }.orEmpty(),
+                    style = type.caption,
+                    color = SLEEP_FAR,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                l?.provider?.takeIf { synced }?.let { Text("Lyrics from $it", style = type.caption, color = SLEEP_FAR) }
+            }
         }
         AnimatedVisibility(
             shown,

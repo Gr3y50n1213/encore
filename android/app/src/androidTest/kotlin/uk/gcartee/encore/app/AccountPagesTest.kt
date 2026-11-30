@@ -62,6 +62,18 @@ class AccountPagesTest {
                 assertFalse(host.listening.setPrivate(false))
                 host.profileSwitched(host.core.endGuest())
                 assertFalse(host.listening.guestOn.value)
+
+                // An earlier version's "learning off" is carried over to the core, once.
+                val old = instrumentation.targetContext.getSharedPreferences("privacy-$id", android.content.Context.MODE_PRIVATE)
+                old.edit().putBoolean("learning-off", true).commit()
+                host.listening.refresh()
+                assertTrue(host.learningOff())
+                assertFalse(old.contains("learning-off"))
+                host.setLearningOff(false)
+
+                // The explicit-song filter is kept by the core.
+                assertTrue(host.core.setHideExplicit(true, null).hideExplicit)
+                assertFalse(host.core.setHideExplicit(false, null).hideExplicit)
             }
 
             ActivityScenario.launch(MainActivity::class.java).use {
@@ -97,6 +109,15 @@ class AccountPagesTest {
                 page.performScrollToNode(hasText("Sync listening to my server"))
                 page.performScrollToNode(hasText("What this app connects to"))
                 page.performScrollToNode(hasText("TVs and speakers on your network"))
+                page.performScrollToNode(hasText("Find lyrics online"))
+
+                // Playback and quality: the explicit-song filter.
+                rule.onNodeWithContentDescription("Back").performClick()
+                waitFor(hasText("Playback and quality"))
+                rule.onNodeWithText("Playback and quality").performSemanticsAction(SemanticsActions.OnClick)
+                waitFor(hasText("Equalizer"))
+                rule.onNodeWithTag("page:Playback and quality").performScrollToNode(hasText("Hide explicit songs"))
+                shot("24-explicit-and-lyrics")
             }
 
             // The core keeps the PIN and refuses a wrong one.

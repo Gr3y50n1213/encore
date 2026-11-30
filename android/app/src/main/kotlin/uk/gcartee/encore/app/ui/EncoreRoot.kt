@@ -134,7 +134,9 @@ fun EncoreRoot(host: CoreHost) {
     val toaster = remember { Toaster(snackbar, scope) }
     // Profiles on this device with none open (the last is locked, or the open one was
     // removed): "Who's listening?" instead of Welcome.
-    val known = remember(open) { !open && runCatching { host.core.profiles().isNotEmpty() }.getOrDefault(false) }
+    val known = remember(open) {
+        !open && runCatching { host.core.profiles().isNotEmpty() || host.core.pendingProfileDeletes().isNotEmpty() }.getOrDefault(false)
+    }
     var adding by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(open) {
         if (open) {
@@ -345,11 +347,11 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
             runCatching { ProfileShortcuts.update(context, host.core.profiles()) }
         }
     }
-    // Private listening and Guest end by themselves: the badge follows.
+    // Guest ends by itself after hours idle: the screens follow.
     LaunchedEffect(Unit) {
         while (true) {
-            delay(LISTENING_CHECK_MS)
-            host.checkListening()
+            delay(GUEST_CHECK_MS)
+            host.checkGuest()
         }
     }
     // Board 20: why a song couldn't play, said once the app is on screen.
@@ -929,7 +931,7 @@ private fun NotificationPrimer(forSleepTimer: Boolean, onDone: () -> Unit) {
 }
 
 private const val BANNER_MS = 280
-private const val LISTENING_CHECK_MS = 60_000L
+private const val GUEST_CHECK_MS = 60_000L
 private const val BANNER_LIFT_DP = 3
 private const val BANNER_RADIUS_DP = 16
 private const val PRIMER_MARK_DP = 64

@@ -17,11 +17,13 @@ fun connectionsList(
     companionUrl: String?,
     tvs: List<UsedTv>,
     nowMs: Long,
+    onlineLyrics: Boolean = false,
 ): List<Connection> {
     val remote = servers.filter { it.first != "local" }
     return buildList {
         remote.forEach { (_, name, url) -> add(Connection(url, "Your media server, $name")) }
         companionUrl?.takeIf { it.isNotBlank() }?.let { add(Connection(it, "Your companion server")) }
+        if (onlineLyrics) add(Connection("LRCLIB", "Lyrics your companion server looks up there when you turned on Find lyrics online"))
         if (remote.any { it.first == "plex" }) add(Connection("plex.tv", "Plex signs you in and finds your server through it"))
         recentTvs(tvs, nowMs).forEach { add(Connection(it.name, "${it.kind} on your network, in the last 7 days")) }
         add(Connection("TVs and speakers on your network", "Looked for only while Play on is open. Google Cast uses Google Play services"))

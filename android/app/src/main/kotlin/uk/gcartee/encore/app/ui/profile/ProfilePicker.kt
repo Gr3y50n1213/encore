@@ -111,6 +111,7 @@ fun ProfilePicker(host: CoreHost, onAddAccount: () -> Unit) {
                     }
                 }
                 FilledTonalButton(onClick = onAddAccount, modifier = Modifier.padding(top = (Grid.base * 2).dp).heightIn(min = 48.dp)) { Text("Add account") }
+                uk.gcartee.encore.app.ui.settings.PendingDeleteRows(host)
             }
         }
     }

@@ -10,6 +10,7 @@ import org.junit.Test
 import uk.gcartee.encore.app.core.TvLog
 import uk.gcartee.encore.app.core.UsedTv
 import uk.gcartee.encore.app.core.connectionsList
+import uk.gcartee.encore.app.core.keepDeletionToken
 import uk.gcartee.encore.app.core.recentTvs
 import uk.gcartee.encore.app.playback.PlaybackProblems
 import uk.gcartee.encore.app.playback.PlaybackProblems.Action
@@ -22,6 +23,8 @@ import uk.gcartee.encore.app.ui.profile.moved
 import uk.gcartee.encore.app.ui.profile.pinProblem
 import uk.gcartee.encore.app.ui.profile.pinTyping
 import uk.gcartee.encore.app.ui.settings.deviceLine
+import uk.gcartee.encore.app.ui.settings.pendingDeleteLine
+import uk.gcartee.encore.core.ProfileDeletion
 
 /** Playback problems, Manage profiles, the connections list and the Devices list. */
 class AccountRulesTest {
@@ -105,6 +108,25 @@ class AccountRulesTest {
         assertEquals(listOf("Living room"), recentTvs(tvs, 12 * day).map { it.name })
         assertEquals(tvs.first(), TvLog.decode(TvLog.encode(tvs.first())))
         assertNull(TvLog.decode("rubbish"))
+    }
+
+    @Test
+    fun aWaitingDeleteKeepsItsSignInUntilTheServerHasDeleted() {
+        val kept = mutableMapOf("k" to "old")
+        keepDeletionToken(ProfileDeletion(finished = false, waiting = null, token = null), "k", kept::set) { kept.remove(it) }
+        assertEquals("old", kept["k"])
+        keepDeletionToken(ProfileDeletion(finished = false, waiting = null, token = "new"), "k", kept::set) { kept.remove(it) }
+        assertEquals("new", kept["k"])
+        keepDeletionToken(ProfileDeletion(finished = true, waiting = null, token = null), "k", kept::set) { kept.remove(it) }
+        assertTrue(kept.isEmpty())
+        assertTrue(pendingDeleteLine(signInNeeded = false, serverUrl = "https://sync.example", reason = null).startsWith("Waiting to finish on server"))
+        assertTrue(pendingDeleteLine(signInNeeded = true, serverUrl = "https://sync.example", reason = null).contains("no longer takes this device"))
+    }
+
+    @Test
+    fun onlineLyricsAreListedOnlyWhenOn() {
+        assertTrue(connectionsList(emptyList(), null, emptyList(), 0, onlineLyrics = true).any { it.title == "LRCLIB" })
+        assertFalse(connectionsList(emptyList(), null, emptyList(), 0).any { it.title == "LRCLIB" })
     }
 
     @Test

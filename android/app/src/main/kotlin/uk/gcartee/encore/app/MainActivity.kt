@@ -59,8 +59,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        // Private listening or Guest may have ended while the app was away.
-        host.checkListening()
+        // Guest may have ended while the app was away.
+        host.checkGuest()
         if (host.profileOpen.value) PlaybackHub.connect(this)
         host.sync.onForeground()
         // Sync that was waiting to try again tries as the app comes forward.

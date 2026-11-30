@@ -927,8 +927,8 @@ class CorePlayback(
         clock.reset()
         clock.playing(exo.isPlaying)
         val offsetMinutes = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60_000
-        // Private listening, learning off and Guest apply before anything is written.
-        host.listening.beforePlay()
+        // An earlier version's "learning off" reaches the core before anything is written.
+        host.listening.carryOver()
         try {
             core.playbackStarted(uid, offsetMinutes)
         } catch (e: uk.gcartee.encore.core.EncoreException.NoProfile) {
@@ -964,8 +964,6 @@ class CorePlayback(
             // The profile may be closing under the player.
             runCatching { core.playbackProgress(exo.currentPosition, clock.listenedMs) }
         }
-        // Music isn't silence: Private listening carries on while it plays.
-        if (exo.isPlaying) host.listening.playing()
         // A TV playing a long song asks the relay for nothing for a while: not idle.
         if (exo.isPlaying) output?.touch()
         // The volume keys and the system's slider change it too: follow it each second.

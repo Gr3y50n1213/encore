@@ -4,40 +4,32 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import uk.gcartee.encore.core.ListeningMode
-import uk.gcartee.encore.tokens.EncoreTokens.SmartPicks
+import uk.gcartee.encore.core.EncoreCore
+import uk.gcartee.encore.core.ListeningState
 
-/** What a profile chose about being recorded, kept on this device only. */
-interface ListeningMemory {
-    fun learningOff(profile: String): Boolean
-    fun setLearningOff(profile: String, off: Boolean)
-    /** When Private listening last had music (or was turned on); null: it is off. */
-    fun privateSinceMs(profile: String): Long?
-    fun setPrivateSince(profile: String, ms: Long?)
+/** The core's listening calls (CORE-API API 15); null: no profile, Guest, or refused. */
+interface ListeningCore {
+    fun state(): ListeningState?
+    fun setLearning(on: Boolean): ListeningState?
+    fun setPrivate(on: Boolean): ListeningState?
+}
+
+/** "Learn from my listening: off" as an earlier version of the app kept it. */
+interface EarlierLearningChoice {
+    fun isOff(profile: String): Boolean
+    fun forget(profile: String)
 }
 
 /**
- * The one place that decides the core's listening mode (CORE-API `set_listening_mode`).
- * The core opens every profile in Normal, forgets Private listening when the process
- * restarts, ends it after two silent hours without saying so, and has no call to read the
- * mode back. So the app keeps the profile's own choices and applies them whenever a profile
- * opens and before every play:
- *
- * - Private listening wins over "Learn from my listening: off", which wins over Normal, so
- *   turning one switch never undoes the other.
- * - In Guest the core's mode is never touched (Guest records nothing, and any other mode
- *   would record the guest's plays into the profile).
- * - Private listening ends after two hours of silence; playing keeps it going.
- *
- * Main thread only. Once the core has a mode getter and a change event, read them here.
+ * What is recorded: Learn from my listening, Private listening and Guest. The core keeps
+ * all three, applies them on every opening and switch, ends Private listening after two
+ * silent hours and says so (`ListeningChanged`, handed to [changed]); this shows what it
+ * says and carries an earlier version's "learning off" over to it, once.
  */
 class Listening(
-    private val memory: ListeningMemory,
+    private val core: ListeningCore,
+    private val earlier: EarlierLearningChoice,
     private val profile: () -> String?,
-    private val guest: () -> Boolean,
-    private val apply: (ListeningMode) -> Boolean,
-    private val now: () -> Long = System::currentTimeMillis,
-    private val privateEndsAfterMs: Long = SmartPicks.privateListeningEndsAfterHoursSilent * HOUR_MS,
 ) {
     private val _privateOn = MutableStateFlow(false)
     /** Private listening is on for the open profile (the badge, the watch). */
@@ -46,102 +38,77 @@ class Listening(
     private val _guestOn = MutableStateFlow(false)
     val guestOn: StateFlow<Boolean> = _guestOn.asStateFlow()
 
-    /** After a profile opens, switches, or Guest starts or ends: read the choices and apply them. */
+    private val _learning = MutableStateFlow(true)
+    val learning: StateFlow<Boolean> = _learning.asStateFlow()
+
+    /** After a profile opens, switches, or Guest starts or ends. */
     fun refresh() {
-        val p = profile()
-        if (p == null) {
-            closed()
-            return
-        }
-        val isGuest = guest()
-        _guestOn.value = isGuest
-        if (isGuest) {
-            _privateOn.value = false
-            return
-        }
-        if (expired(p)) memory.setPrivateSince(p, null)
-        _privateOn.value = memory.privateSinceMs(p) != null
-        apply(wanted(p))
+        carryOver()
+        val state = core.state()
+        if (state == null) closed() else changed(state)
     }
 
-    /** Just before `playback_started`, so the play is recorded exactly as chosen. */
-    fun beforePlay() {
-        refresh()
-        touch(0)
-    }
-
-    /** About once a second while music plays: it isn't silence. */
-    fun playing() = touch(TOUCH_EVERY_MS)
-
-    /** Now and then, and when the app comes forward: has Private listening or Guest ended? */
-    fun check() {
+    /** Hands an earlier "learning off" to the core. In Guest it waits for the next time. */
+    fun carryOver() {
         val p = profile() ?: return
-        val isGuest = guest()
-        if (isGuest != _guestOn.value || (!isGuest && expired(p))) refresh()
+        if (!earlier.isOff(p)) return
+        val state = core.setLearning(false) ?: return
+        earlier.forget(p)
+        changed(state)
     }
 
-    /** False when it can't be changed: no profile, Guest, or the core refused. */
+    fun changed(state: ListeningState) {
+        _privateOn.value = state.privateListening
+        _guestOn.value = state.guest
+        _learning.value = state.learning
+    }
+
+    /** False when it can't be changed (Guest, or no profile). */
     fun setPrivate(on: Boolean): Boolean {
-        val p = profile() ?: return false
-        if (guest()) {
-            _guestOn.value = true
+        val state = core.setPrivate(on)
+        if (state == null) {
+            refresh()
             return false
         }
-        val mode = if (on) ListeningMode.PRIVATE else withoutPrivate(p)
-        if (!apply(mode)) return false
-        memory.setPrivateSince(p, if (on) now() else null)
-        _privateOn.value = on
+        changed(state)
         return true
     }
 
-    fun learningOff(): Boolean = profile()?.let(memory::learningOff) ?: false
+    fun learningOff(): Boolean = core.state()?.learning == false
 
-    fun setLearningOff(off: Boolean) {
-        val p = profile() ?: return
-        memory.setLearningOff(p, off)
-        if (!guest()) apply(wanted(p))
+    fun setLearningOff(off: Boolean): Boolean {
+        val state = core.setLearning(!off) ?: return false
+        // A choice made now beats one still waiting to be carried over.
+        profile()?.let(earlier::forget)
+        changed(state)
+        return true
     }
 
     fun closed() {
         _privateOn.value = false
         _guestOn.value = false
-    }
-
-    private fun touch(atMostEveryMs: Long) {
-        if (!_privateOn.value || _guestOn.value) return
-        val p = profile() ?: return
-        val last = memory.privateSinceMs(p) ?: return
-        val t = now()
-        if (t - last >= atMostEveryMs) memory.setPrivateSince(p, t)
-    }
-
-    private fun expired(p: String): Boolean {
-        val last = memory.privateSinceMs(p) ?: return false
-        return now() - last > privateEndsAfterMs
-    }
-
-    private fun wanted(p: String): ListeningMode =
-        if (memory.privateSinceMs(p) != null) ListeningMode.PRIVATE else withoutPrivate(p)
-
-    private fun withoutPrivate(p: String): ListeningMode =
-        if (memory.learningOff(p)) ListeningMode.LEARNING_OFF else ListeningMode.NORMAL
-
-    private companion object {
-        const val HOUR_MS = 3_600_000L
-        const val TOUCH_EVERY_MS = 60_000L
+        _learning.value = true
     }
 }
 
-/** [ListeningMemory] in the per-profile "privacy-<id>" preferences. */
-class ListeningPrefs(private val context: Context) : ListeningMemory {
+/** [ListeningCore] on the real core. */
+class CoreListening(private val core: EncoreCore) : ListeningCore {
+    override fun state() = runCatching {
+        // Asking ends an idle Guest session, which the state then shows.
+        core.guestSession()
+        core.listeningState()
+    }.getOrNull()
+
+    override fun setLearning(on: Boolean) = runCatching { core.setLearning(on) }.getOrNull()
+
+    override fun setPrivate(on: Boolean) = runCatching { core.setPrivateListening(on) }.getOrNull()
+}
+
+/** The old "privacy-<id>" preference. */
+class LearningPrefs(private val context: Context) : EarlierLearningChoice {
     private fun prefs(profile: String) = context.getSharedPreferences("privacy-$profile", Context.MODE_PRIVATE)
 
-    override fun learningOff(profile: String) = prefs(profile).getBoolean("learning-off", false)
+    override fun isOff(profile: String) = prefs(profile).getBoolean("learning-off", false)
 
-    override fun setLearningOff(profile: String, off: Boolean) = prefs(profile).edit().putBoolean("learning-off", off).apply()
-
-    override fun privateSinceMs(profile: String) = prefs(profile).getLong("private-since", 0L).takeIf { it > 0 }
-
-    override fun setPrivateSince(profile: String, ms: Long?) =
-        prefs(profile).edit().apply { if (ms == null) remove("private-since") else putLong("private-since", ms) }.apply()
+    override fun forget(profile: String) = prefs(profile).edit().remove("learning-off").apply()
 }

@@ -71,13 +71,15 @@ class CoreHost private constructor(val context: Context) {
     /** "Playing from Home" on Now Playing (board 09): where the current list was started. */
     val playingFrom = MutableStateFlow<String?>(null)
 
-    /** The listening mode: Private listening, learning off and Guest (core/Listening.kt). */
+    /** What is recorded, as the core says: learning, Private listening, Guest. */
     val listening: Listening = Listening(
-        ListeningPrefs(context),
+        CoreListening(core),
+        LearningPrefs(context),
         profile = { runCatching { core.currentProfile() }.getOrNull() },
-        guest = { runCatching { core.guestSession() != null }.getOrDefault(true) },
-        apply = { mode -> runCatching { core.setListeningMode(mode) }.isSuccess },
     )
+
+    /** Board 19: deleted profiles still waiting for the companion server. */
+    val pendingDeletes: PendingDeletes by lazy { PendingDeletes(this) }
 
     /** Private listening (board 09, More): the core records nothing while it is on. */
     val privateListening: StateFlow<Boolean> get() = listening.privateOn
@@ -107,6 +109,7 @@ class CoreHost private constructor(val context: Context) {
                 if (event.kind == EventKind.CREDENTIAL_CHANGED) event.credential?.let(::storeCredential)
                 if (event.kind == EventKind.QUEUE_CHANGED) event.queue?.let { _queue.value = it }
                 if (event.kind == EventKind.REMOTE_CHANGE) remoteChanges.value++
+                if (event.kind == EventKind.LISTENING_CHANGED) event.listening?.let(listening::changed)
                 if (event.kind == EventKind.DOWNLOADS_CHANGED) downloads.refresh()
                 if (event.kind == EventKind.DOWNLOAD_PROGRESS) event.download?.let(downloads::progressed)
                 _events.tryEmit(event)
@@ -142,6 +145,11 @@ class CoreHost private constructor(val context: Context) {
         }
     }
 
+    // Board 19: a delete that waited for the companion server is tried at every launch.
+    init {
+        pendingDeletes.finishLater()
+    }
+
     private fun tvKindName(kind: String): String = when (kind) {
         "CAST" -> "Google Cast"
         "ROKU" -> "Roku"
@@ -174,7 +182,7 @@ class CoreHost private constructor(val context: Context) {
         profileOpened()
     }
 
-    /** Board 19, item 2: "Learn from my listening" off, kept per profile and applied when it opens. */
+    /** Board 19, item 2: "Learn from my listening", kept by the core per profile. */
     fun learningOff(): Boolean = listening.learningOff()
 
     fun setLearningOff(off: Boolean) = listening.setLearningOff(off)
@@ -221,7 +229,6 @@ class CoreHost private constructor(val context: Context) {
         uk.gcartee.encore.app.ui.theme.Appearance.load(context, core.currentProfile())
         _queue.value = queue
         playingFrom.value = null
-        // The core opened the other profile in Normal: its own choices apply again.
         listening.refresh()
         core.setPlaybackCapabilities(listOf("flac", "mp3", "m4a", "aac", "ogg", "opus", "wav"), TranscodeCodec.AAC)
         afterProfileChange()
@@ -251,12 +258,12 @@ class CoreHost private constructor(val context: Context) {
         if (credential.token.isEmpty()) tokens.delete(key) else tokens.save(key, credential.token)
     }
 
-    /** Now and then and in the foreground: Private listening or Guest may have ended. */
-    fun checkListening() {
-        val wasGuest = listening.guestOn.value
-        listening.check()
-        // An idle Guest session ended: the profile's own queue is back.
-        if (wasGuest && !listening.guestOn.value) refreshQueue()
+    /** Now and then and in the foreground: an idle Guest session may have ended. */
+    fun checkGuest() {
+        if (!listening.guestOn.value) return
+        listening.refresh()
+        // It ended: the profile's own queue is back.
+        if (!listening.guestOn.value) refreshQueue()
     }
 
     /** Wi-Fi quality on unmetered networks, cellular quality otherwise (CORE-API `stream_for`). */

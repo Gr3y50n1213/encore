@@ -47,8 +47,8 @@ fun deviceLine(thisDevice: Boolean, signedOut: Boolean, platform: String, lastSe
 ).joinToString(" · ")
 
 /**
- * The companion server's Devices list (CORE-API `companion_devices`, `revoke_device`): the
- * way to sign out a lost phone.
+ * The companion server's Devices list (CORE-API `companion_devices`, `revoke_device`,
+ * `forget_device`): the way to sign out a lost phone, and to let a found one back.
  */
 @Composable
 internal fun DevicesPage(host: CoreHost, onBack: () -> Unit, contentPadding: PaddingValues) {
@@ -61,6 +61,7 @@ internal fun DevicesPage(host: CoreHost, onBack: () -> Unit, contentPadding: Pad
     var menu by remember { mutableStateOf<CompanionDevice?>(null) }
     var renaming by remember { mutableStateOf<CompanionDevice?>(null) }
     var revoking by remember { mutableStateOf<CompanionDevice?>(null) }
+    var forgetting by remember { mutableStateOf<CompanionDevice?>(null) }
     val fmt = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
     LaunchedEffect(version) {
         problem = null
@@ -82,7 +83,7 @@ internal fun DevicesPage(host: CoreHost, onBack: () -> Unit, contentPadding: Pad
                     d.name,
                     deviceLine(d.thisDevice, d.signedOut, d.platform, fmt.format(Date(d.lastSeenUtcMs))),
                     { Icons.devices() },
-                    onClick = if (d.signedOut) null else ({ menu = d }),
+                    onClick = { menu = d },
                 )
             })
         }
@@ -91,17 +92,22 @@ internal fun DevicesPage(host: CoreHost, onBack: () -> Unit, contentPadding: Pad
         ActionSheet(
             onDismiss = { menu = null },
             header = { Text(d.name, style = type.sectionHeader) },
-            groups = listOf(
-                listOf(SheetAction("Rename", Icons.edit()) { renaming = d }),
+            groups = if (d.signedOut) {
+                // A found phone: forgetting it lets it sign in again.
+                listOf(listOf(SheetAction("Remove from the list", Icons.remove()) { forgetting = d }))
+            } else {
                 listOf(
-                    SheetAction(
-                        "Sign out this device",
-                        Icons.logout(),
-                        destructive = true,
-                        reason = if (d.thisDevice) "To sign this one out, choose Disconnect on the Servers page" else null,
-                    ) { revoking = d },
-                ),
-            ),
+                    listOf(SheetAction("Rename", Icons.edit()) { renaming = d }),
+                    listOf(
+                        SheetAction(
+                            "Sign out",
+                            Icons.logout(),
+                            destructive = true,
+                            reason = if (d.thisDevice) "To sign this one out, choose Disconnect on the Servers page" else null,
+                        ) { revoking = d },
+                    ),
+                )
+            },
         )
     }
     renaming?.let { d ->
@@ -118,7 +124,7 @@ internal fun DevicesPage(host: CoreHost, onBack: () -> Unit, contentPadding: Pad
     revoking?.let { d ->
         ConfirmDialog(
             "Sign out ${d.name}?",
-            "It stops syncing and can no longer reach your companion server. To use it again, connect it there once more. Your media server's own sign-in is separate: end that on the media server.",
+            "It stops syncing and can't connect to your companion server again until you remove it from this list. Your media server's own sign-in is separate: sign that device out on the media server too.",
             "Sign out",
             onConfirm = {
                 revoking = null
@@ -132,6 +138,22 @@ internal fun DevicesPage(host: CoreHost, onBack: () -> Unit, contentPadding: Pad
                 }
             },
             onDismiss = { revoking = null },
+        )
+    }
+    forgetting?.let { d ->
+        ConfirmDialog(
+            "Remove ${d.name}?",
+            "Do this when the device is yours again: it may then connect to your companion server once more.",
+            "Remove",
+            onConfirm = {
+                forgetting = null
+                scope.launch {
+                    runCatching { host.core.forgetDevice(d.deviceId) }
+                        .onSuccess { version++ }
+                        .onFailure { actions.toaster.show(it.userMessage()) }
+                }
+            },
+            onDismiss = { forgetting = null },
         )
     }
 }
