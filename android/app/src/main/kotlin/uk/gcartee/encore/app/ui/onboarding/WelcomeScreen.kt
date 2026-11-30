@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.onboarding
 
+import androidx.compose.foundation.layout.heightIn
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -153,7 +154,7 @@ fun WelcomeScreen(onGetStarted: () -> Unit, onExistingProfile: (() -> Unit)?) {
                     onGetStarted()
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = tokenColor(Iris.Light.onPrimaryContainer)),
-                modifier = Modifier.fillMaxWidth().height(BUTTON_DP.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = BUTTON_DP.dp),
             ) { Text("Get started", style = type.sectionHeader) }
             Spacer(Modifier.height(Grid.base.dp))
             // Signing in to your media server is how an existing profile comes back.
@@ -166,7 +167,7 @@ fun WelcomeScreen(onGetStarted: () -> Unit, onExistingProfile: (() -> Unit)?) {
                     disabledContainerColor = Color.White.copy(alpha = 0.08f),
                     disabledContentColor = Color.White.copy(alpha = 0.38f),
                 ),
-                modifier = Modifier.fillMaxWidth().height(BUTTON_DP.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = BUTTON_DP.dp),
             ) { Text("I already have a profile", style = type.sectionHeader) }
             Spacer(Modifier.height(Grid.base.dp))
             // Item 5: the policy links, readable on the dark field and always working. The

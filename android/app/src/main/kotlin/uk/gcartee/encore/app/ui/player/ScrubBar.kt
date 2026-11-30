@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.player
 
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -170,6 +171,8 @@ fun ScrubBar(
     val haptics = rememberHaptics()
     val still = reduceMotion()
     val duration = durationMs.coerceAtLeast(1)
+    // The bar is drawn from the right in right-to-left languages, so a touch is read from there too.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     var scrub by remember { mutableStateOf<Float?>(null) }
     // Board 09, States: "Buffering: bar shows a moving stripe", after 500 ms of stalling so a
     // quick load never flashes (board 20). The play button keeps its glyph (owner's choice).
@@ -193,7 +196,7 @@ fun ScrubBar(
                 progressBarRangeInfo = ProgressBarRangeInfo(reported, 0f..1f)
                 setProgress { v -> onSeek((v.coerceIn(0f, 1f) * duration).toLong()); true }
             }
-            .pointerInput(duration) {
+            .pointerInput(duration, rtl) {
                 val bands = Motion.scrubSlowdown
                 val band = BAND_DP.dp.toPx()
                 awaitEachGesture {
@@ -201,7 +204,7 @@ fun ScrubBar(
                     down.consume()
                     onHeld(true)
                     haptics.perform(Haptic.ScrubStart)
-                    var f = (down.position.x / size.width).coerceIn(0f, 1f)
+                    var f = (down.position.x / size.width).let { if (rtl) 1f - it else it }.coerceIn(0f, 1f)
                     scrub = f
                     onScrub((f * duration).toLong())
                     var lastX = down.position.x
@@ -212,7 +215,8 @@ fun ScrubBar(
                         change.consume()
                         val below = (change.position.y - size.height).coerceAtLeast(0f)
                         val speed = bands[(below / band).toInt().coerceAtMost(bands.lastIndex)].toFloat()
-                        f = (f + (change.position.x - lastX) / size.width * speed).coerceIn(0f, 1f)
+                        val moved = if (rtl) lastX - change.position.x else change.position.x - lastX
+                        f = (f + moved / size.width * speed).coerceIn(0f, 1f)
                         lastX = change.position.x
                         scrub = f
                         onScrub((f * duration).toLong())

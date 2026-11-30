@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.player
 
+import androidx.compose.foundation.layout.heightIn
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -296,7 +297,7 @@ fun SleepModeScreen(host: CoreHost, onExit: () -> Unit, onSleepTimer: () -> Unit
                 SleepButton(Icons.next(), "Next", SLEEP_BUTTON) { poke++; PlaybackHub.next(context) }
                 // The projector also gets the sleep timer and a way out; a phone swipes down.
                 if (tv) {
-                    Surface(onClick = { poke++; onSleepTimer() }, shape = CircleShape, color = SLEEP_BUTTON, contentColor = SLEEP_ICON, modifier = Modifier.height(52.dp)) {
+                    Surface(onClick = { poke++; onSleepTimer() }, shape = CircleShape, color = SLEEP_BUTTON, contentColor = SLEEP_ICON, modifier = Modifier.heightIn(min = 52.dp)) {
                         Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.sleepTimer(), contentDescription = null, modifier = Modifier.size(20.dp))
                             Text(if (timer == null) "Sleep timer" else sleepSummary(context, timer), style = type.buttonLabel)

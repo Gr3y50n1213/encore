@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.search
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -325,7 +326,7 @@ private fun BrowseTiles(host: CoreHost, onLibrary: () -> Unit) {
                         onClick = { haptics.perform(uk.gcartee.encore.app.ui.components.Haptic.Soft); open() },
                         shape = leaf,
                         color = colour,
-                        modifier = Modifier.weight(1f).height(TILE_HEIGHT_DP.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = TILE_HEIGHT_DP.dp),
                     ) {
                         androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = (Grid.base * 2).dp), contentAlignment = androidx.compose.ui.Alignment.CenterStart) {
                             Text(label, style = type.sectionHeader)

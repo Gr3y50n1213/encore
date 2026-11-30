@@ -96,7 +96,7 @@ import uk.gcartee.encore.tokens.EncoreTokens.Grid
  * words, tonal tints of it for containers. [onColour] is the field's base, the glyph on a
  * toggle that is on.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun QueuePanel(host: CoreHost, colour: Color, onPlayer: () -> Unit, modifier: Modifier = Modifier, onColour: Color = Color.Black) {
     val highlight = colour.copy(alpha = HIGHLIGHT_ALPHA)
@@ -257,8 +257,9 @@ fun QueuePanel(host: CoreHost, colour: Color, onPlayer: () -> Unit, modifier: Mo
             }
         }
         item {
-            Row(Modifier.fillMaxWidth().padding(start = (Grid.base * 2).dp, end = Grid.base.dp, top = (Grid.base * 2).dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Up next", style = type.caption, color = colour.copy(alpha = 0.72f), modifier = Modifier.weight(1f))
+            // With large text the buttons drop to a line of their own; the heading stays whole.
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(start = (Grid.base * 2).dp, end = Grid.base.dp, top = (Grid.base * 2).dp)) {
+                Text("Up next", style = type.caption, color = colour.copy(alpha = 0.72f), modifier = Modifier.weight(1f).align(Alignment.CenterVertically))
                 // Board 35: Smart shuffle reorders only what is up next.
                 if (q.upNext.isNotEmpty()) TextButton(onClick = { haptics.perform(Haptic.Soft); actions.smartShuffleUpNext() }) { Text("Smart shuffle", style = type.caption, color = colour.copy(alpha = 0.72f)) }
                 if (q.upNext.isNotEmpty()) TextButton(onClick = { confirmClear = true }) { Text("Clear", style = type.caption, color = colour.copy(alpha = 0.72f)) }
@@ -270,8 +271,8 @@ fun QueuePanel(host: CoreHost, colour: Color, onPlayer: () -> Unit, modifier: Mo
         reorderable(upShown, shown, host, colour, autoUids, ::edit, drag, onStep)
         item(key = "autoplay-heading") {
             // Measured: a pick dragged up past this heading joins Up Next.
-            Row(Modifier.fillMaxWidth().onSizeChanged { drag.headerH = it.height.toFloat() }.padding(start = (Grid.base * 2).dp, end = Grid.base.dp, top = (Grid.base * 2).dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Autoplay", style = type.caption, color = colour.copy(alpha = 0.72f), modifier = Modifier.weight(1f))
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().onSizeChanged { drag.headerH = it.height.toFloat() }.padding(start = (Grid.base * 2).dp, end = Grid.base.dp, top = (Grid.base * 2).dp)) {
+                Text("Autoplay", style = type.caption, color = colour.copy(alpha = 0.72f), modifier = Modifier.weight(1f).align(Alignment.CenterVertically))
                 // Item 1, HOLD on Autoplay: the Familiar to Adventurous slider, here as a link.
                 TextButton(onClick = { adventurous = true }) { Text("Familiar to adventurous", style = type.caption, color = colour.copy(alpha = 0.72f)) }
             }

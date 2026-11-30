@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.onboarding
 
+import androidx.compose.foundation.layout.heightIn
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -545,7 +546,7 @@ fun ConnectScreen(
                     onClick = ::signIn,
                     enabled = found != null && username.isNotBlank() && !signingIn && quick == null,
                     shapes = ButtonDefaults.shapes(),
-                    modifier = Modifier.fillMaxWidth().height(BUTTON_DP.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = BUTTON_DP.dp),
                 ) {
                     if (signingIn) {
                         androidx.compose.material3.LoadingIndicator(Modifier.size(LOADING_DP.dp), color = MaterialTheme.colorScheme.onPrimary)
@@ -571,7 +572,7 @@ fun ConnectScreen(
                         onClick = ::startQuickConnect,
                         enabled = found != null && !signingIn,
                         shapes = ButtonDefaults.shapes(),
-                        modifier = Modifier.fillMaxWidth().height(BUTTON_DP.dp).testTag("quick-connect"),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = BUTTON_DP.dp).testTag("quick-connect"),
                     ) {
                         Icon(Icons.devices(), contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.size(Grid.base.dp))
@@ -608,7 +609,7 @@ fun ConnectScreen(
                 if (offerDeviceMusic) {
                     TextButton(
                         onClick = { pickDeviceFolder.launch(null) },
-                        modifier = Modifier.fillMaxWidth().padding(top = Grid.base.dp).height(48.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = Grid.base.dp).heightIn(min = 48.dp),
                     ) { Text("Use music on this ${uk.gcartee.encore.app.ui.settings.deviceNoun()}", style = type.sectionHeader.copy(fontSize = 16.sp)) }
                 }
                 } // not Plex
@@ -629,7 +630,7 @@ fun ConnectScreen(
                                 makingDemo = false
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().padding(top = Grid.base.dp).height(48.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = Grid.base.dp).heightIn(min = 48.dp),
                     ) { Text(if (makingDemo) "Making the demo library\u2026" else "Try a demo library", style = type.sectionHeader.copy(fontSize = 16.sp)) }
                     if (demoFailed) Text("The demo library couldn't be made. Check that there is free space.", style = type.caption, color = MaterialTheme.colorScheme.error)
                 }
