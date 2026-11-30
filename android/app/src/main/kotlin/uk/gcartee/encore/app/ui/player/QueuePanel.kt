@@ -238,6 +238,8 @@ fun QueuePanel(host: CoreHost, colour: Color, onPlayer: () -> Unit, modifier: Mo
         item {
             Row(Modifier.fillMaxWidth().padding(start = (Grid.base * 2).dp, end = Grid.base.dp, top = (Grid.base * 2).dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Up next", style = type.caption, color = colour.copy(alpha = 0.72f), modifier = Modifier.weight(1f))
+                // Board 35: Smart shuffle reorders only what is up next.
+                if (q.upNext.isNotEmpty()) TextButton(onClick = { haptics.perform(Haptic.Soft); actions.smartShuffleUpNext() }) { Text("Smart shuffle", style = type.caption, color = colour.copy(alpha = 0.72f)) }
                 if (q.upNext.isNotEmpty()) TextButton(onClick = { confirmClear = true }) { Text("Clear", style = type.caption, color = colour.copy(alpha = 0.72f)) }
             }
         }

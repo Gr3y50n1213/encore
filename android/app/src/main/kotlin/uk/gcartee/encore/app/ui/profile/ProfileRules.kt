@@ -30,6 +30,14 @@ fun canMove(index: Int, by: Int, count: Int, activeFirst: Boolean): Boolean {
     return index >= first && index + by >= first && index + by < count
 }
 
+/** The middle square of a picture: where it starts and how long its sides are. */
+data class Square(val left: Int, val top: Int, val side: Int)
+
+fun middleSquare(width: Int, height: Int): Square {
+    val side = minOf(width, height)
+    return Square((width - side) / 2, (height - side) / 2, side)
+}
+
 /** `CoreHost.openRequest` for "switch to this profile" (the held avatar, an app-icon shortcut). */
 object SwitchRequest {
     private const val PREFIX = "switch-profile:"
