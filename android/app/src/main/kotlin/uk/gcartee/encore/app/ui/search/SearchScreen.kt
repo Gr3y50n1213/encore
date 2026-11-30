@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -105,6 +106,15 @@ fun SearchScreen(host: CoreHost, playingSongId: Long?, onOpen: (Route) -> Unit, 
     // not sitting under it the rest of the time.
     var fieldFocused by remember { mutableStateOf(false) }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    // Ctrl+F (board 29): the field takes the keyboard.
+    val fieldRequest = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(uk.gcartee.encore.app.ui.input.Shortcuts.searchRequests) {
+        val asked = uk.gcartee.encore.app.ui.input.Shortcuts.searchRequests
+        if (asked != uk.gcartee.encore.app.ui.input.Shortcuts.searchAnswered) {
+            uk.gcartee.encore.app.ui.input.Shortcuts.searchAnswered = asked
+            runCatching { fieldRequest.requestFocus() }
+        }
+    }
     Column(Modifier.fillMaxSize().topBarsPadding()) {
         // Item 1: Android docks a filled search bar at the top, the avatar inside it.
         androidx.compose.material3.TextField(
@@ -137,6 +147,7 @@ fun SearchScreen(host: CoreHost, playingSongId: Long?, onOpen: (Route) -> Unit, 
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = (Grid.base * 2).dp, vertical = Grid.base.dp)
+                .focusRequester(fieldRequest)
                 .onFocusChanged { fieldFocused = it.isFocused },
         )
         // Item 1: Android's scopes, as the same connected group as Library's shelves.
@@ -229,12 +240,12 @@ fun SearchScreen(host: CoreHost, playingSongId: Long?, onOpen: (Route) -> Unit, 
                     item {
                         when (top.kind) {
                             ResultKind.SONG -> top.song?.let { s -> uk.gcartee.encore.app.ui.components.SongItem(s, s.id == playingSongId, onClick = { playSong(s, results.songs.ifEmpty { listOf(s) }) }) }
-                            ResultKind.ALBUM -> top.album?.let { a -> ListRow(a.title, "Album · ${a.artist}", onClick = { open(Route.Album(a.id)) }) { Artwork(ArtworkOf.ALBUM, a.id, 48.dp, Modifier.size(48.dp)) } }
-                            ResultKind.ARTIST -> top.artist?.let { a -> ListRow(a.name, "Artist", onClick = { open(Route.Artist(a.id)) }) { Artwork(ArtworkOf.ARTIST, a.id, 48.dp, Modifier.size(48.dp), cornerRadius = 24.dp) } }
+                            ResultKind.ALBUM -> top.album?.let { a -> ListRow(a.title, "Album · ${a.artist}", onClick = { open(Route.Album(a.id)) }, drag = uk.gcartee.encore.app.ui.drag.DragPayload.Album(a.id, a.title, a.artist)) { Artwork(ArtworkOf.ALBUM, a.id, 48.dp, Modifier.size(48.dp)) } }
+                            ResultKind.ARTIST -> top.artist?.let { a -> ListRow(a.name, "Artist", onClick = { open(Route.Artist(a.id)) }, drag = uk.gcartee.encore.app.ui.drag.DragPayload.Artist(a.id, a.name)) { Artwork(ArtworkOf.ARTIST, a.id, 48.dp, Modifier.size(48.dp), cornerRadius = 24.dp) } }
                             ResultKind.PLAYLIST -> top.playlist?.let { p ->
                                 var menu by remember { mutableStateOf(false) }
                                 if (menu) uk.gcartee.encore.app.ui.library.PlaylistMenu(host, p) { menu = false }
-                                ListRow(p.name, "Playlist", onClick = { open(Route.Playlist(p.id)) }, onLongClick = { menu = true })
+                                ListRow(p.name, "Playlist", onClick = { open(Route.Playlist(p.id)) }, onLongClick = { menu = true }, drag = uk.gcartee.encore.app.ui.drag.DragPayload.Playlist(p.id, p.name))
                             }
                         }
                     }
@@ -250,13 +261,13 @@ fun SearchScreen(host: CoreHost, playingSongId: Long?, onOpen: (Route) -> Unit, 
                 if (results.albums.isNotEmpty()) {
                     item { SectionTitle("Albums") }
                     items(results.albums, key = { "a${it.id}" }) { a ->
-                        ListRow(a.title, a.artist, onClick = { open(Route.Album(a.id)) }) { Artwork(ArtworkOf.ALBUM, a.id, 48.dp, Modifier.size(48.dp)) }
+                        ListRow(a.title, a.artist, onClick = { open(Route.Album(a.id)) }, drag = uk.gcartee.encore.app.ui.drag.DragPayload.Album(a.id, a.title, a.artist)) { Artwork(ArtworkOf.ALBUM, a.id, 48.dp, Modifier.size(48.dp)) }
                     }
                 }
                 if (results.artists.isNotEmpty()) {
                     item { SectionTitle("Artists") }
                     items(results.artists, key = { "r${it.id}" }) { a ->
-                        ListRow(a.name, null, onClick = { open(Route.Artist(a.id)) }) { Artwork(ArtworkOf.ARTIST, a.id, 48.dp, Modifier.size(48.dp), cornerRadius = 24.dp) }
+                        ListRow(a.name, null, onClick = { open(Route.Artist(a.id)) }, drag = uk.gcartee.encore.app.ui.drag.DragPayload.Artist(a.id, a.name)) { Artwork(ArtworkOf.ARTIST, a.id, 48.dp, Modifier.size(48.dp), cornerRadius = 24.dp) }
                     }
                 }
                 if (results.playlists.isNotEmpty()) {
@@ -264,7 +275,7 @@ fun SearchScreen(host: CoreHost, playingSongId: Long?, onOpen: (Route) -> Unit, 
                     items(results.playlists, key = { "p${it.id}" }) { p ->
                         var menu by remember { mutableStateOf(false) }
                         if (menu) uk.gcartee.encore.app.ui.library.PlaylistMenu(host, p) { menu = false }
-                        ListRow(p.name, null, onClick = { open(Route.Playlist(p.id)) }, onLongClick = { menu = true })
+                        ListRow(p.name, null, onClick = { open(Route.Playlist(p.id)) }, onLongClick = { menu = true }, drag = uk.gcartee.encore.app.ui.drag.DragPayload.Playlist(p.id, p.name))
                     }
                 }
             }

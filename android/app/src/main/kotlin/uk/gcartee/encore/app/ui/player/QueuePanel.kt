@@ -77,6 +77,12 @@ import uk.gcartee.encore.app.ui.components.SwipeAction
 import uk.gcartee.encore.app.ui.components.rememberHaptics
 import uk.gcartee.encore.app.ui.theme.LocalEncoreType
 import uk.gcartee.encore.core.ChosenBy
+import uk.gcartee.encore.app.ui.drag.DragPayload
+import uk.gcartee.encore.app.ui.drag.DropPlace
+import uk.gcartee.encore.app.ui.drag.NOW_PLAYING_LAYER
+import uk.gcartee.encore.app.ui.drag.Resolved
+import uk.gcartee.encore.app.ui.drag.dropZone
+import uk.gcartee.encore.app.ui.drag.insertionAt
 import uk.gcartee.encore.core.NotInterestedReason
 import uk.gcartee.encore.core.QueueEntry
 import uk.gcartee.encore.core.QueueState
@@ -171,7 +177,22 @@ fun QueuePanel(host: CoreHost, colour: Color, onPlayer: () -> Unit, modifier: Mo
     }
     LazyColumn(
         // And the other way the owner asked for: one finger holds the row, another scrolls.
-        modifier.secondFingerScroll(drag, listState, onStep),
+        // Board 43, item 6: a drop on the queue inserts at the line; above Up Next it plays next.
+        modifier.secondFingerScroll(drag, listState, onStep)
+            .dropZone("queue", layer = NOW_PLAYING_LAYER, list = listState) { at, _ ->
+                val up = q.upNext
+                val gap = listState.insertionAt(at) { key ->
+                    (key as? String)?.takeIf { it.startsWith("q") }?.drop(1)?.toLongOrNull()
+                        ?.let { uid -> up.indexOfFirst { it.uid == uid }.takeIf { it >= 0 } }
+                }
+                val nowBottom = listState.layoutInfo.visibleItemsInfo.firstOrNull { (it.key as? String)?.startsWith("now") == true }
+                    ?.let { it.offset + it.size - listState.layoutInfo.viewportStartOffset }
+                when {
+                    nowBottom != null && at.y < nowBottom -> Resolved(DropPlace.PlayNext)
+                    gap == null || gap.first >= up.size -> Resolved(DropPlace.UpNext(), gap?.second)
+                    else -> Resolved(DropPlace.UpNext(gap.first), gap.second)
+                }
+            },
         state = listState,
         contentPadding = PaddingValues(bottom = (Grid.base * 2).dp),
     ) {
@@ -555,6 +576,8 @@ private fun LazyListScope.reorderable(
                     rowColor = Color.Transparent,
                     toEnd = toEnd,
                     toStart = toStart,
+                    // Board 03: with a mouse the whole row drags (board 43).
+                    drag = { DragPayload.Songs(listOf(e.song), queueUid = e.uid) },
                 )
             }
             if (e.chosenBy == ChosenBy.APP) Icon(Icons.spark(), contentDescription = "Picked for you", tint = colour.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))

@@ -399,6 +399,11 @@ RustBuffer uniffi_encore_core_fn_method_encorecore_drop_preview(uint64_t ptr, Ru
 RustBuffer uniffi_encore_core_fn_method_encorecore_export_profile(uint64_t ptr, RustBuffer profile_id, RustBuffer dest_path, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_FETCH_IMAGE
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_FETCH_IMAGE
+uint64_t uniffi_encore_core_fn_method_encorecore_fetch_image(uint64_t ptr, RustBuffer url, RustBuffer headers
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_FETCH_LYRICS_AHEAD
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_FETCH_LYRICS_AHEAD
 uint64_t uniffi_encore_core_fn_method_encorecore_fetch_lyrics_ahead(uint64_t ptr, uint32_t max_songs
@@ -767,6 +772,11 @@ RustBuffer uniffi_encore_core_fn_method_encorecore_take_over_queue(uint64_t ptr,
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_TRUST_CERTIFICATE
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_TRUST_CERTIFICATE
 void uniffi_encore_core_fn_method_encorecore_trust_certificate(uint64_t ptr, RustBuffer address, RustBuffer sha256, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_TRUSTED_CERTIFICATE
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_TRUSTED_CERTIFICATE
+RustBuffer uniffi_encore_core_fn_method_encorecore_trusted_certificate(uint64_t ptr, RustBuffer url, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_UNDO
@@ -1959,6 +1969,12 @@ uint16_t uniffi_encore_core_checksum_method_encorecore_export_profile(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_FETCH_IMAGE
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_FETCH_IMAGE
+uint16_t uniffi_encore_core_checksum_method_encorecore_fetch_image(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_FETCH_LYRICS_AHEAD
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_FETCH_LYRICS_AHEAD
 uint16_t uniffi_encore_core_checksum_method_encorecore_fetch_lyrics_ahead(void
@@ -2400,6 +2416,12 @@ uint16_t uniffi_encore_core_checksum_method_encorecore_take_over_queue(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_TRUST_CERTIFICATE
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_TRUST_CERTIFICATE
 uint16_t uniffi_encore_core_checksum_method_encorecore_trust_certificate(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_TRUSTED_CERTIFICATE
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_TRUSTED_CERTIFICATE
+uint16_t uniffi_encore_core_checksum_method_encorecore_trusted_certificate(void
     
 );
 #endif

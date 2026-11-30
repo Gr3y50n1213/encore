@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Stage W1 (docs/adr/android-0008-wear-os-app.md): Encore on a Wear OS watch. No
-     permissions: it talks only to the phone app, through Google Play services. -->
+<!-- Stage W1 (docs/adr/android-0008-wear-os-app.md): Encore on a Wear OS watch. It talks
+     only to the phone app, through Google Play services; it never uses the network. The
+     permissions are for playing the songs kept on it (docs/adr/android-0017). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-feature android:name="android.hardware.type.watch" />
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
         android:allowBackup="false"
@@ -40,6 +45,24 @@
                     android:scheme="wear"
                     android:host="*"
                     android:pathPrefix="/encore/" />
+            </intent-filter>
+            <!-- ADR android-0017: songs sent to the watch, one channel each. -->
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.CHANNEL_EVENT" />
+                <data
+                    android:scheme="wear"
+                    android:host="*"
+                    android:pathPrefix="/encore/song/" />
+            </intent-filter>
+        </service>
+
+        <!-- ADR android-0017: plays the songs kept on the watch. -->
+        <service
+            android:name=".KeptPlayerService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
 

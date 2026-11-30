@@ -1,60 +1,24 @@
 // The first screen and the theme, with a stand-in for the native core.
 // integration_test/ runs the real one.
-import 'package:encore/app.dart';
-import 'package:encore/core/app_controller.dart';
 import 'package:encore/core/bridge.dart';
 import 'package:encore/theme/encore_theme.dart';
 import 'package:encore/theme/size_class.dart';
 import 'package:encore/ui/material.dart';
-import 'package:encore_core/encore_core.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class _FakeCore implements Encore {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakeBridge implements CoreBridge {
-  _FakeBridge({this.broken = false});
-
-  final bool broken;
-
-  @override
-  Future<void> load() async {
-    if (broken) throw StateError('no library');
-  }
-
-  @override
-  Encore open() => _FakeCore();
-
-  @override
-  String appName() => 'Name from the core';
-
-  @override
-  String greeting() => 'Hello from the core.';
-
-  @override
-  String version() => '9.9.9';
-}
-
-Widget _app(CoreBridge bridge) => ProviderScope(
-      overrides: [coreBridgeProvider.overrideWithValue(bridge)],
-      child: const EncoreApp(),
-    );
+import 'support/fakes.dart';
 
 void main() {
-  testWidgets("the first screen shows the core's words", (tester) async {
-    await tester.pumpWidget(_app(_FakeBridge()));
-    await tester.pumpAndSettle();
+  testWidgets("with no profile the app goes on to Welcome, under the core's name", (tester) async {
+    final app = Harness();
+    await app.pump(tester);
     expect(find.text('Name from the core'), findsOneWidget);
-    expect(find.text('Hello from the core.'), findsOneWidget);
-    expect(find.text('Core 9.9.9'), findsOneWidget);
+    expect(find.text('Get started'), findsOneWidget);
   });
 
   testWidgets('a core that cannot start is said plainly', (tester) async {
-    await tester.pumpWidget(_app(_FakeBridge(broken: true)));
-    await tester.pumpAndSettle();
+    final app = Harness(brokenCore: true);
+    await app.pump(tester);
     expect(find.textContaining('could not start'), findsOneWidget);
   });
 

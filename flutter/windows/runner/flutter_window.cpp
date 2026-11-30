@@ -3,6 +3,7 @@
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "window_placement.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -13,6 +14,8 @@ bool FlutterWindow::OnCreate() {
   if (!Win32Window::OnCreate()) {
     return false;
   }
+
+  show_command_ = RestoreWindowPlacement(GetHandle());
 
   RECT frame = GetClientArea();
 
@@ -28,7 +31,7 @@ bool FlutterWindow::OnCreate() {
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
+    ::ShowWindow(this->GetHandle(), show_command_);
   });
 
   // Flutter can complete the first frame before the "show window" callback is
@@ -51,6 +54,22 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  // Before Flutter sees the messages: it may answer a close itself.
+  switch (message) {
+    case WM_CLOSE:
+    case WM_EXITSIZEMOVE:
+      SaveWindowPlacement(hwnd);
+      break;
+    case WM_SIZE:
+      if (wparam == SIZE_MAXIMIZED || wparam == SIZE_RESTORED) {
+        SaveWindowPlacement(hwnd);
+      }
+      break;
+    case WM_GETMINMAXINFO:
+      LimitWindowSize(hwnd, reinterpret_cast<MINMAXINFO*>(lparam));
+      return 0;
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

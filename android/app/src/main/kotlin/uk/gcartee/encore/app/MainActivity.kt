@@ -1,7 +1,16 @@
 package uk.gcartee.encore.app
 
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
+import android.view.Display
+import android.view.MotionEvent
+import uk.gcartee.encore.app.ui.input.Shortcuts
+import uk.gcartee.encore.app.ui.input.WakeTouchGuard
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -23,6 +32,8 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         clearSystemBars()
+        screenOn = getSystemService(PowerManager::class.java)?.isInteractive != false
+        getSystemService(DisplayManager::class.java).registerDisplayListener(displays, Handler(Looper.getMainLooper()))
         host = CoreHost.get(this)
         // Later launches go straight to the library (board 22, "First launch only").
         if (!host.profileOpen.value) host.openLastProfile()
@@ -55,6 +66,79 @@ class MainActivity : ComponentActivity() {
     private fun clearSystemBars() {
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) window.navigationBarDividerColor = android.graphics.Color.TRANSPARENT
+    }
+
+    /**
+     * The app's shortcuts (board 29), before the screen's focus can take the keys: Space
+     * plays or pauses even with a button focused (Enter presses it). While text is being
+     * typed every key is the field's.
+     */
+    // Lint takes the platform's Activity.dispatchKeyEvent for AndroidX's restricted one.
+    @android.annotation.SuppressLint("RestrictedApi")
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val typing = currentFocus?.onCheckIsTextEditor() == true
+        if (!typing) {
+            if (event.action == android.view.KeyEvent.ACTION_DOWN && Shortcuts.handle(event.keyCode, event)) {
+                takenKeys.add(event.keyCode)
+                onUserInteraction()
+                return true
+            }
+            // Its release too, or a focused button would act on it.
+            if (event.action == android.view.KeyEvent.ACTION_UP && takenKeys.remove(event.keyCode)) return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private val takenKeys = HashSet<Int>()
+
+    /** Meta+/ lists them. */
+    override fun onProvideKeyboardShortcuts(data: MutableList<android.view.KeyboardShortcutGroup>, menu: android.view.Menu?, deviceId: Int) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        val ctrl = android.view.KeyEvent.META_CTRL_ON
+        fun item(label: String, key: Int, meta: Int = ctrl) = android.view.KeyboardShortcutInfo(label, key, meta)
+        data.add(
+            android.view.KeyboardShortcutGroup(
+                getString(R.string.app_name),
+                listOf(
+                    item("Play or pause", android.view.KeyEvent.KEYCODE_SPACE, 0),
+                    item("Next song", android.view.KeyEvent.KEYCODE_DPAD_RIGHT),
+                    item("Previous song", android.view.KeyEvent.KEYCODE_DPAD_LEFT),
+                    item("Search", android.view.KeyEvent.KEYCODE_F),
+                    item("Select all", android.view.KeyEvent.KEYCODE_A),
+                    item("Undo the last drop", android.view.KeyEvent.KEYCODE_Z),
+                ),
+            ),
+        )
+    }
+
+    /** Board 03: a touch that lands as the screen wakes doesn't act. */
+    private val wakeGuard = WakeTouchGuard()
+    private var screenOn = true
+    private val displays = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = Unit
+        override fun onDisplayRemoved(displayId: Int) = Unit
+        override fun onDisplayChanged(displayId: Int) {
+            if (displayId != Display.DEFAULT_DISPLAY) return
+            val state = getSystemService(DisplayManager::class.java).getDisplay(displayId)?.state ?: return
+            val on = state == Display.STATE_ON
+            if (on && !screenOn) wakeGuard.woke(SystemClock.uptimeMillis())
+            screenOn = on
+        }
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        val action = ev.actionMasked
+        val dropped = wakeGuard.swallow(
+            starts = action == MotionEvent.ACTION_DOWN,
+            ends = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL,
+            downTimeMs = ev.downTime,
+        )
+        return dropped || super.dispatchTouchEvent(ev)
+    }
+
+    override fun onDestroy() {
+        getSystemService(DisplayManager::class.java).unregisterDisplayListener(displays)
+        super.onDestroy()
     }
 
     override fun onStart() {

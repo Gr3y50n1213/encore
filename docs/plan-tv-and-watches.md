@@ -23,7 +23,7 @@ As before, every build and test runs in CI, and the phones and the tablet are us
 - [x] **W1. Wear OS app** (the `wear` module; ADR android-0008, 27 November 2026):
   - Now Playing as screen 4: artist, title, the lyric line in italics, previous, play or pause and next, and a progress ring;
   - the crown or bezel sets the phone's volume;
-  - swipe up for Like and Up Next (the next song's title). Play on is left out: the phone can't open its sheet from the background (ADR android-0008);
+  - swipe up for Like and Up Next (the next song's title). "Play on" and songs on the watch came later (ADR android-0017);
   - a tile with up to four chips (the pinned mixes, then Liked songs) and "Tap a mix to play", and a complication with the playing song that opens Now Playing.
 
   The Wearable Data Layer carries it from the phone: two DataItems, sent only while a watch with Encore is reachable and at most twice a second, and commands back as messages. A locked watch shows no titles, only "Encore" and the controls. Guest, a PIN and Private listening send no mixes. Material 3 Expressive for Wear. CI builds, lints and tests it; the look, the bezel, the tile, the complication and the lock rules wait for the owner's Galaxy Watch 5.

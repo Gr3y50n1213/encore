@@ -1,0 +1,645 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:encore_core/encore_core.dart';
+import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier, immutable;
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Int64List;
+
+import 'audio_backend.dart';
+import 'loudness.dart';
+
+/// What the screens and the media keys see of playback.
+@immutable
+class PlaybackState {
+  const PlaybackState({
+    this.queue,
+    this.playing = false,
+    this.loading = false,
+    this.positionMs = 0,
+    this.problem,
+    this.volume = 1,
+    this.normalise = false,
+  });
+
+  /// The core's queue: the current song, Up next, Autoplay, shuffle and repeat.
+  final QueueState? queue;
+
+  /// Music is wanted: playing, or on its way.
+  final bool playing;
+
+  /// Playing, but no sound yet (opening or buffering).
+  final bool loading;
+  final int positionMs;
+
+  /// A sentence for the person, never an address or a token.
+  final String? problem;
+
+  /// The volume control's position, 0 to 1.
+  final double volume;
+  final bool normalise;
+
+  QueueEntry? get current => queue?.current;
+  int get durationMs => current?.song.durationMs ?? 0;
+
+  bool get canNext {
+    final q = queue;
+    if (q == null || q.current == null) return false;
+    return q.upNext.isNotEmpty ||
+        (q.autoplayEnabled && q.autoplay.isNotEmpty) ||
+        q.repeat != RepeatMode.off;
+  }
+
+  PlaybackState copyWith({
+    QueueState? queue,
+    bool? playing,
+    bool? loading,
+    int? positionMs,
+    String? problem,
+    bool clearProblem = false,
+    double? volume,
+    bool? normalise,
+  }) =>
+      PlaybackState(
+        queue: queue ?? this.queue,
+        playing: playing ?? this.playing,
+        loading: loading ?? this.loading,
+        positionMs: positionMs ?? this.positionMs,
+        problem: clearProblem ? null : (problem ?? this.problem),
+        volume: volume ?? this.volume,
+        normalise: normalise ?? this.normalise,
+      );
+}
+
+/// One song handed to the engine.
+class _Loaded {
+  _Loaded(this.entry, this.ticket, this.stream);
+
+  /// The queue entry's `uid`: it changes when the core renames the same song.
+  QueueEntry entry;
+  final int ticket;
+  final StreamInfo stream;
+
+  /// `playback_started` was reported.
+  bool started = false;
+
+  /// Heard on earlier tickets of the same play (a stream tried again).
+  int listenedBefore = 0;
+  int listenedMs = 0;
+  int reportedListenedMs = 0;
+  int reportedPositionMs = 0;
+}
+
+/// Turns buttons into core calls and engine commands, and the engine's events into
+/// what the core is told (CORE-API "Playback reporting"; ADR windows-0002).
+///
+/// The core owns the queue and the play log. `stream_for` gives what to load,
+/// `playback_started` is reported when sound starts, `playback_progress` about once a
+/// second, `playback_ended` when a song ends or fails. A song left by Next or
+/// Previous needs no call: the next `playback_started` closes it.
+class PlayerController {
+  PlayerController(
+    this._core,
+    this._audio, {
+    double volume = 1,
+    bool normalise = false,
+    Random? random,
+    int Function()? utcOffsetMinutes,
+  })  : _random = random ?? Random(),
+        _utcOffset = utcOffsetMinutes ?? (() => DateTime.now().timeZoneOffset.inMinutes),
+        _state = ValueNotifier(PlaybackState(volume: volume, normalise: normalise)) {
+    _audio.setVolume(volume);
+    _events = _audio.events.listen(_onAudio);
+  }
+
+  /// Songs that fail one after another before playback stops.
+  static const maxFailures = 3;
+
+  final Encore _core;
+  final AudioBackend _audio;
+  final Random _random;
+  final int Function() _utcOffset;
+  final ValueNotifier<PlaybackState> _state;
+  late final StreamSubscription<AudioEvent> _events;
+
+  /// Called after a seek, so the system's controls can jump too.
+  void Function(int positionMs)? onSeeked;
+
+  _Loaded? _loaded;
+  _Loaded? _next;
+
+  /// The core asked for the next song (`Preload`).
+  bool _preloadDue = false;
+  int? _nextFailedUid;
+  int _failures = 0;
+
+  /// Streams of the current entry that failed, by address.
+  final Set<String> _tried = {};
+  bool _retried = false;
+  bool _disposed = false;
+
+  ValueListenable<PlaybackState> get state => _state;
+  PlaybackState get _now => _state.value;
+  set _now(PlaybackState next) {
+    if (!_disposed) _state.value = next;
+  }
+
+  // ------------------------------------------------------------ profile
+
+  /// A profile opened: says what the engine plays and shows the queue it left,
+  /// paused.
+  void profileOpened() {
+    _forget();
+    _guard(() {
+      _core.setPlaybackCapabilities(
+        directPlayContainers: _audio.directPlayContainers,
+        transcodeCodec: TranscodeCodec.aac,
+      );
+      _now = PlaybackState(queue: _core.queue(), volume: _now.volume, normalise: _now.normalise);
+      _core.setVolumeLevel(level: _now.volume);
+    });
+  }
+
+  /// Closes the open play and stops the sound: before the app quits, or before the
+  /// profile closes.
+  void shutdown() {
+    final loaded = _loaded;
+    if (loaded != null && loaded.started) {
+      _guard(() => _core.playbackEnded(
+            reason: _now.playing ? EndReason.interrupted : EndReason.pausedAbandoned,
+            listenedMs: loaded.listenedMs,
+          ));
+    }
+    _forget();
+    _now = PlaybackState(volume: _now.volume, normalise: _now.normalise);
+  }
+
+  void _forget() {
+    _audio.stop();
+    _loaded = null;
+    _next = null;
+    _preloadDue = false;
+    _nextFailedUid = null;
+    _failures = 0;
+  }
+
+  // ------------------------------------------------------------ starting songs
+
+  /// Plays `songs` from `start` (an album, a playlist, search results).
+  void playSongs(
+    List<Song> songs,
+    int start,
+    StartedFrom from, {
+    String? contextId,
+    bool shuffle = false,
+  }) {
+    if (songs.isEmpty) return;
+    _guard(() {
+      final ids = Int64List.fromList([for (final s in songs) s.id]);
+      final first = shuffle ? _random.nextInt(songs.length) : start.clamp(0, songs.length - 1);
+      var queue = _core.play(songIds: ids, startIndex: first, startedFrom: from, contextId: contextId);
+      if (shuffle != queue.shuffle) queue = _core.setShuffle(on_: shuffle);
+      _failures = 0;
+      _show(queue, play: true, reload: true);
+    });
+  }
+
+  void playMix(String mixId) => _guard(() {
+        final queue = _core.playMix(mix: MixRef(kind: MixRefKind.id, mixId: mixId));
+        _failures = 0;
+        _show(queue, play: true, reload: true);
+      });
+
+  void jumpTo(int uid) => _guard(() {
+        _failures = 0;
+        _show(_core.jumpTo(uid: uid), play: true);
+      });
+
+  void replay(int uid) => _guard(() {
+        _failures = 0;
+        _show(_core.replayFromHistory(uid: uid), play: true);
+      });
+
+  // ------------------------------------------------------------ transport
+
+  void togglePlayPause() => _now.playing ? pause() : play();
+
+  void play() {
+    final current = _now.current;
+    if (current == null || _now.playing) return;
+    final loaded = _loaded;
+    if (loaded == null || loaded.entry.uid != current.uid) {
+      // The queue the profile left, or a song that failed while paused.
+      _failures = 0;
+      _guard(() => _load(current, play: true, startMs: loaded == null ? _now.positionMs : 0));
+      return;
+    }
+    _audio.play();
+    _now = _now.copyWith(playing: true, loading: !loaded.started, clearProblem: true);
+    if (loaded.started) _guard(() => _core.playbackResumed(positionMs: _now.positionMs));
+  }
+
+  void pause() {
+    if (!_now.playing) return;
+    _audio.pause();
+    _now = _now.copyWith(playing: false, loading: false);
+    if (_loaded?.started ?? false) {
+      _guard(() => _core.playbackPaused(positionMs: _now.positionMs));
+    }
+  }
+
+  void next({SkipOrigin origin = SkipOrigin.button}) => _guard(() {
+        _failures = 0;
+        _show(_core.skipNext(origin: origin), play: _now.playing);
+      });
+
+  void previous({SkipOrigin origin = SkipOrigin.button}) => _guard(() {
+        final result = _core.skipPrevious(origin: origin, positionMs: _now.positionMs);
+        if (result == PreviousResult.restarted) {
+          if (_loaded != null) _audio.seek(0);
+          _now = _now.copyWith(positionMs: 0);
+          onSeeked?.call(0);
+        } else {
+          _failures = 0;
+          _show(_core.queue(), play: _now.playing);
+        }
+      });
+
+  void seek(int positionMs) {
+    final current = _now.current;
+    if (current == null) return;
+    final to = positionMs.clamp(0, max(0, current.song.durationMs)).toInt();
+    _guard(() {
+      if (_loaded != null) {
+        final from = _now.positionMs;
+        _audio.seek(to);
+        if (_loaded!.started) _core.playbackSeeked(fromMs: from, toMs: to);
+      }
+      _now = _now.copyWith(positionMs: to);
+      onSeeked?.call(to);
+    });
+  }
+
+  void seekBy(int deltaMs) => seek(_now.positionMs + deltaMs);
+
+  void setVolume(double level) {
+    final v = level.clamp(0.0, 1.0);
+    _audio.setVolume(v);
+    _now = _now.copyWith(volume: v);
+    _guard(() => _core.setVolumeLevel(level: v));
+  }
+
+  /// Applies from the next song to be loaded.
+  void setNormalise(bool on) {
+    _now = _now.copyWith(normalise: on);
+    if (_next != null) {
+      _dropNext();
+      _guard(_keepNext);
+    }
+  }
+
+  // ------------------------------------------------------------ the queue
+
+  void setShuffle(bool on) => _edit(() => _core.setShuffle(on_: on));
+
+  void setRepeat(RepeatMode mode) => _edit(() => _core.setRepeat(mode: mode));
+
+  void cycleRepeat() => setRepeat(switch (_now.queue?.repeat ?? RepeatMode.off) {
+        RepeatMode.off => RepeatMode.all,
+        RepeatMode.all => RepeatMode.one,
+        RepeatMode.one => RepeatMode.off,
+      });
+
+  void setAutoplay(bool on) => _edit(() => _core.setAutoplay(enabled: on));
+
+  void remove(int uid) => _edit(() => _core.removeFromQueue(uid: uid));
+
+  /// `toIndex` is the place in Up next once the song has been taken out.
+  void move(int uid, int toIndex) => _edit(() => _core.moveInQueue(uid: uid, toIndex: toIndex));
+
+  void clearUpNext() => _edit(_core.clearUpNext);
+
+  void undo() => _edit(_core.undoQueue);
+
+  void playNext(List<Song> songs) =>
+      _edit(() => _core.playNext(songIds: Int64List.fromList([for (final s in songs) s.id])));
+
+  void addToQueue(List<Song> songs) =>
+      _edit(() => _core.addToUpNext(songIds: Int64List.fromList([for (final s in songs) s.id])));
+
+  void _edit(QueueState Function() change) => _guard(() => _onQueue(change()));
+
+  // ------------------------------------------------------------ the core's events
+
+  void onCoreEvent(CoreEvent event) {
+    switch (event.kind) {
+      case EventKind.queueChanged || EventKind.nowPlaying:
+        // Read afresh: an event can be older than what was just done here.
+        _guard(() => _onQueue(_core.queue()));
+      case EventKind.preload:
+        final entry = event.preload;
+        if (entry == null || _loaded == null) return;
+        _guard(() {
+          final target = _songAfterThis();
+          if (target?.uid != entry.uid) return;
+          _preloadDue = true;
+          _keepNext();
+        });
+      default:
+        break;
+    }
+  }
+
+  void _onQueue(QueueState queue) {
+    final loaded = _loaded;
+    if (loaded != null && queue.current?.uid != loaded.entry.uid) {
+      // Something else moved the queue (the current song left the library, say).
+      _show(queue, play: _now.playing);
+      return;
+    }
+    _now = _now.copyWith(queue: queue);
+    _keepNext();
+  }
+
+  /// Makes the queue's current song the loaded one.
+  void _show(QueueState queue, {required bool play, bool reload = false}) {
+    final entry = queue.current;
+    if (entry == null) {
+      _forget();
+      _now = _now.copyWith(queue: queue, playing: false, loading: false, positionMs: 0);
+      return;
+    }
+    if (!reload && _loaded?.entry.uid == entry.uid) {
+      _now = _now.copyWith(queue: queue);
+      if (play) this.play();
+      _keepNext();
+      return;
+    }
+    _now = _now.copyWith(queue: queue, positionMs: 0, clearProblem: true);
+    _load(entry, play: play);
+  }
+
+  void _load(QueueEntry entry, {required bool play, int startMs = 0}) {
+    _next = null;
+    _preloadDue = false;
+    _nextFailedUid = null;
+    _tried.clear();
+    _retried = false;
+    final StreamInfo stream;
+    try {
+      stream = _core.streamFor(songId: entry.song.id, network: Network.wifi);
+    } on ApiError catch (e) {
+      // Signed out, say. Nothing plays, and the sentence says why.
+      _audio.stop();
+      _loaded = null;
+      _now = _now.copyWith(playing: false, loading: false, problem: e.message);
+      return;
+    }
+    _open(entry, stream, play: play, startMs: startMs);
+  }
+
+  void _open(QueueEntry entry, StreamInfo stream, {required bool play, required int startMs}) {
+    final ticket = _audio.load(
+      id: entry.uid,
+      stream: stream,
+      gainDb: _gain(entry),
+      startMs: startMs,
+      certificate: _certificate(stream),
+      play: play,
+    );
+    _loaded = _Loaded(entry, ticket, stream);
+    _now = _now.copyWith(playing: play, loading: play, positionMs: startMs);
+  }
+
+  double? _gain(QueueEntry entry) => _now.normalise ? replayGainFor(_now.queue, entry) : null;
+
+  /// The certificate trusted for the stream's server, and the request counted in
+  /// "What this app connects to".
+  String? _certificate(StreamInfo stream) {
+    if (stream.local) return null;
+    _core.recordConnection(url: stream.url);
+    return _core.trustedCertificate(url: stream.url);
+  }
+
+  // ------------------------------------------------------------ the next song
+
+  /// What plays when the current song ends by itself.
+  QueueEntry? _songAfterThis() {
+    final queue = _now.queue;
+    if (queue?.repeat == RepeatMode.one) return queue?.current;
+    return _core.nextTarget().song;
+  }
+
+  void _keepNext() {
+    if (_loaded == null || !_preloadDue) return;
+    final target = _songAfterThis();
+    if (target == null || target.uid == _nextFailedUid) {
+      _dropNext();
+      return;
+    }
+    final next = _next;
+    if (next != null) {
+      if (next.entry.uid == target.uid) return;
+      if (next.entry.song.id == target.song.id) {
+        // The same song under a new uid (Autoplay refilled): keep what is loading.
+        next.entry = target;
+        return;
+      }
+    }
+    try {
+      final stream = _core.streamFor(songId: target.song.id, network: Network.wifi);
+      final ticket = _audio.setNext(
+        id: target.uid,
+        stream: stream,
+        gainDb: _gain(target),
+        certificate: _certificate(stream),
+      );
+      _next = ticket == 0 ? null : _Loaded(target, ticket, stream);
+    } on ApiError {
+      // It is tried again as the current song, and says why then.
+      _dropNext();
+    }
+  }
+
+  void _dropNext() {
+    if (_next == null) return;
+    _audio.clearNext();
+    _next = null;
+  }
+
+  // ------------------------------------------------------------ the engine's events
+
+  void _onAudio(AudioEvent event) {
+    if (_disposed) return;
+    if (event.kind == AudioEventKind.output) {
+      _onOutput(event);
+      return;
+    }
+    if (_next != null && event.ticket == _next!.ticket) {
+      if (event.kind == AudioEventKind.nextFailed) {
+        _nextFailedUid = _next!.entry.uid;
+        _next = null;
+      }
+      return;
+    }
+    final loaded = _loaded;
+    if (loaded == null || event.ticket != loaded.ticket) return;
+    _guard(() {
+      switch (event.kind) {
+        case AudioEventKind.started:
+          _onStarted(loaded);
+        case AudioEventKind.position:
+          _onPosition(loaded, event);
+        case AudioEventKind.buffering:
+          _now = _now.copyWith(loading: _now.playing && event.buffering);
+        case AudioEventKind.ended:
+          _onEnded(loaded, event);
+        case AudioEventKind.failed:
+          _onFailed(loaded, event);
+        case AudioEventKind.ready || AudioEventKind.nextFailed || AudioEventKind.output:
+          break;
+      }
+    });
+  }
+
+  void _onStarted(_Loaded loaded) {
+    _failures = 0;
+    _now = _now.copyWith(loading: false, clearProblem: true);
+    if (loaded.started) return;
+    loaded.started = true;
+    _core.playbackStarted(uid: loaded.entry.uid, utcOffsetMinutes: _utcOffset());
+  }
+
+  void _onPosition(_Loaded loaded, AudioEvent event) {
+    loaded.listenedMs = loaded.listenedBefore + event.listenedMs;
+    _now = _now.copyWith(positionMs: event.positionMs);
+    if (!loaded.started) return;
+    // The engine tells twice a second; the core wants about once.
+    if (loaded.listenedMs - loaded.reportedListenedMs >= 900 ||
+        (event.positionMs - loaded.reportedPositionMs).abs() >= 900) {
+      loaded.reportedListenedMs = loaded.listenedMs;
+      loaded.reportedPositionMs = event.positionMs;
+      _core.playbackProgress(positionMs: event.positionMs, listenedMs: loaded.listenedMs);
+    }
+  }
+
+  void _onEnded(_Loaded loaded, AudioEvent event) {
+    final listened = loaded.listenedBefore + event.listenedMs;
+    final prepared = _next;
+    _loaded = null;
+    _next = null;
+    _preloadDue = false;
+    // A song too short to have said it started still counts.
+    if (!loaded.started) {
+      _core.playbackStarted(uid: loaded.entry.uid, utcOffsetMinutes: _utcOffset());
+    }
+    final following = _core.playbackEnded(reason: EndReason.finished, listenedMs: listened);
+    final queue = _core.queue();
+    _now = _now.copyWith(queue: queue, positionMs: 0);
+    if (following == null) {
+      _audio.stop();
+      _now = _now.copyWith(playing: false, loading: false);
+      return;
+    }
+    final same = prepared != null &&
+        (prepared.entry.uid == following.uid || prepared.entry.song.id == following.song.id);
+    if (same && _audio.currentTicket() == prepared.ticket) {
+      // Gapless: it is already playing. Its `started` event reports it.
+      prepared.entry = following;
+      _loaded = prepared;
+      _tried.clear();
+      _retried = false;
+      _nextFailedUid = null;
+      return;
+    }
+    _load(following, play: _now.playing);
+  }
+
+  void _onFailed(_Loaded loaded, AudioEvent event) {
+    final listened = loaded.listenedBefore + event.listenedMs;
+    final at = max(event.positionMs, 0);
+    final playing = _now.playing;
+    if (event.failure == AudioFailKind.network) {
+      // Another server's copy first, then the same stream once more.
+      _tried.add(loaded.stream.url);
+      final copy = _core
+          .streamFallbacks(songId: loaded.entry.song.id, network: Network.wifi)
+          .where((s) => !_tried.contains(s.url))
+          .firstOrNull;
+      final again = copy ?? (_retried ? null : loaded.stream);
+      if (again != null) {
+        if (copy == null) _retried = true;
+        _next = null;
+        _preloadDue = false;
+        _open(loaded.entry, again, play: playing, startMs: at);
+        _loaded!
+          ..started = loaded.started
+          ..listenedBefore = listened
+          ..listenedMs = listened
+          ..reportedListenedMs = listened;
+        return;
+      }
+    }
+    final title = loaded.entry.song.title;
+    final why = switch (event.failure) {
+      AudioFailKind.network => "The server can't be reached",
+      AudioFailKind.unauthorized => 'Sign in to this server again',
+      AudioFailKind.notFound => "The server doesn't have it",
+      AudioFailKind.certificate => "The server's certificate is not trusted",
+      AudioFailKind.unsupported => "This computer can't play this format",
+      AudioFailKind.file || null => "The file can't be read",
+    };
+    _audio.stop();
+    _loaded = null;
+    _next = null;
+    _preloadDue = false;
+    if (!playing) {
+      // Nobody is waiting: Play tries it again, and the queue stays.
+      _now = _now.copyWith(loading: false, positionMs: at, problem: "Couldn't play $title. $why.");
+      return;
+    }
+    _failures++;
+    final stop = _failures >= maxFailures || event.failure == AudioFailKind.unauthorized;
+    if (!loaded.started) {
+      _core.playbackStarted(uid: loaded.entry.uid, utcOffsetMinutes: _utcOffset());
+    }
+    final following = _core.playbackEnded(reason: EndReason.error, listenedMs: listened);
+    _now = _now.copyWith(queue: _core.queue(), positionMs: 0);
+    if (following != null && !stop && following.uid != loaded.entry.uid) {
+      _load(following, play: true);
+      _now = _now.copyWith(problem: 'Skipped $title. $why.');
+    } else {
+      _now = _now.copyWith(playing: false, loading: false, problem: "Couldn't play $title. $why.");
+    }
+  }
+
+  void _onOutput(AudioEvent event) {
+    if (event.available) {
+      if (_now.problem == noOutput) _now = _now.copyWith(clearProblem: true);
+      return;
+    }
+    if (_now.playing) {
+      _guard(() => _core.playbackInterrupted(kind: InterruptionKind.outputChanged));
+      pause();
+    }
+    _now = _now.copyWith(problem: noOutput);
+  }
+
+  static const noOutput = 'No sound output. Connect one and press Play.';
+
+  void _guard(void Function() body) {
+    if (_disposed) return;
+    try {
+      body();
+    } on ApiError catch (e) {
+      // The core's sentence is written for people and holds no address or token.
+      _now = _now.copyWith(loading: false, problem: e.message);
+    }
+  }
+
+  void dispose() {
+    _disposed = true;
+    unawaited(_events.cancel());
+    _audio.dispose();
+    _state.dispose();
+  }
+}

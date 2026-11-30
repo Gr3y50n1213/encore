@@ -26,6 +26,9 @@ class FlutterWindow : public Win32Window {
   // The project to run.
   flutter::DartProject project_;
 
+  // How to show the window once it has drawn (maximized when it was left so).
+  int show_command_ = SW_SHOWNORMAL;
+
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
 };

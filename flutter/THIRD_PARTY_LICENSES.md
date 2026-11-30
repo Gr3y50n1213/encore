@@ -12,6 +12,8 @@ What `flutter/` adds to the core's list (`core/THIRD_PARTY_LICENSES.md`). Kept c
 | Material Icons (Flutter's own font) | Icons, until Material Symbols is bundled | Apache-2.0 |
 | integration_test, flutter_test (Flutter SDK) | Tests only, not shipped | BSD-3-Clause |
 
+Stage D3 added no Dart package. What it added is in the core (`core/THIRD_PARTY_LICENSES.md`, "Added with sign in and play"): `zbus` and `secret-service` on Linux, the `windows` and `windows-sys` crates on Windows.
+
 Packages these bring along are listed, with their versions, in `pubspec.lock`; their licence texts have not been read one by one.
 
 The Windows build also carries Microsoft's Visual C++ runtime files, redistributed as Visual Studio's licence allows. The Linux build uses the system's GTK 3 and ALSA libraries and ships neither.

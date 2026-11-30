@@ -166,6 +166,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  SleepTimer  extendSleepTimer({required int minutes });
 
 
+ Future<Uint8List>  fetchImage({required String url , required List<HttpHeader> headers });
+
+
  Future<int>  fetchLyricsAhead({required int maxSongs });
 
 
@@ -323,6 +326,18 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  List<PlaylistSummary>  playlists({required int offset , required int limit });
+
+
+ void  plexLinkCancel();
+
+
+ Future<PlexLinkStart>  plexLinkStart();
+
+
+ Future<List<PlexServerChoice>>  plexLinkWait();
+
+
+ Future<SignedIn>  plexSignIn({required String serverId });
 
 
  PreviousResult  previous({required PlatformInt64 positionMs , required bool fromSwipe });
@@ -675,6 +690,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  void  trustCertificate({required String address , required String sha256 });
+
+
+ String?  trustedCertificate({required String url });
 
 
  void  undo({required String editId });
@@ -2472,6 +2490,58 @@ final PlatformInt64 durationMs;
             other is PlaylistSummary &&
                 runtimeType == other.runtimeType
                 && id == other.id&& name == other.name&& songCount == other.songCount&& durationMs == other.durationMs;
+
+            }
+
+class PlexLinkStart  {
+                final String code;
+final String linkUrl;
+final String authUrl;
+final int expiresInSeconds;
+
+                const PlexLinkStart({required this.code ,required this.linkUrl ,required this.authUrl ,required this.expiresInSeconds ,});
+
+
+
+
+
+        @override
+        int get hashCode => code.hashCode^linkUrl.hashCode^authUrl.hashCode^expiresInSeconds.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is PlexLinkStart &&
+                runtimeType == other.runtimeType
+                && code == other.code&& linkUrl == other.linkUrl&& authUrl == other.authUrl&& expiresInSeconds == other.expiresInSeconds;
+
+            }
+
+class PlexServerChoice  {
+                final String serverId;
+final String name;
+final String version;
+final bool owned;
+
+                const PlexServerChoice({required this.serverId ,required this.name ,required this.version ,required this.owned ,});
+
+
+
+
+
+        @override
+        int get hashCode => serverId.hashCode^name.hashCode^version.hashCode^owned.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is PlexServerChoice &&
+                runtimeType == other.runtimeType
+                && serverId == other.serverId&& name == other.name&& version == other.version&& owned == other.owned;
 
             }
 

@@ -30,8 +30,8 @@ The owner wants Encore on a Wear OS watch (the Galaxy Watch 4 and later, the Pix
 
 ## What isn't done
 
-- **Play on** from the watch is left out. Opening the phone's Play on sheet needs an activity started on the phone from the background, which Android refuses, or another library (`wear-remote-interactions`), which wasn't approved.
-- **Songs on the watch** for runs without the phone (downloads to the watch, its own playback and Bluetooth headphones) is later work, as mock-up 50 says.
+- **Play on** from the watch was added later (ADR android-0017). When this was written it was left out: Opening the phone's Play on sheet needs an activity started on the phone from the background, which Android refuses, or another library (`wear-remote-interactions`), which wasn't approved.
+- **Songs on the watch** for runs without the phone were added later (ADR android-0017).
 - **Up Next** shows the next song's title only, not the queue.
 - **Starting music with Encore closed.** Android 12 and later may refuse a foreground-service start from the background. Then a mix or Play from a watch with Encore closed on the phone does nothing, and the reason is logged. The tile on the phone opens the app instead, which a watch can't do.
 - **The complication and the lock.** Wear OS doesn't tell a data source when the watch locks. The complication is redrawn whenever the song or its play state changes, and at least every 5 minutes, so a watch face may keep the last text for up to that long after the watch locks.

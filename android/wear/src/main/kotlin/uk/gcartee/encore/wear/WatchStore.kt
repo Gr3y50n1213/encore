@@ -25,7 +25,11 @@ import kotlinx.coroutines.launch
 import uk.gcartee.encore.wearlink.Mixes
 import uk.gcartee.encore.wearlink.MixesCodec
 import uk.gcartee.encore.wearlink.NowCodec
+import uk.gcartee.encore.wearlink.Notice
+import uk.gcartee.encore.wearlink.NoticeCodec
 import uk.gcartee.encore.wearlink.NowPlaying
+import uk.gcartee.encore.wearlink.Outputs
+import uk.gcartee.encore.wearlink.OutputsCodec
 import uk.gcartee.encore.wearlink.Paths
 import uk.gcartee.encore.wearlink.WearCommand
 import uk.gcartee.encore.wearlink.WearGms
@@ -59,6 +63,12 @@ object WatchStore {
 
     private val _mixes = MutableStateFlow(Mixes.EMPTY)
     val mixes: StateFlow<Mixes> = _mixes.asStateFlow()
+
+    /** ADR android-0017: the phone's Play on list and its last sentence, kept in memory only. */
+    private val _outputs = MutableStateFlow<Outputs?>(null)
+    val outputs: StateFlow<Outputs?> = _outputs.asStateFlow()
+    private val _notice = MutableStateFlow<Notice?>(null)
+    val notice: StateFlow<Notice?> = _notice.asStateFlow()
 
     /** Bumped when the cover file changes. */
     private val _cover = MutableStateFlow(0)
@@ -129,6 +139,9 @@ object WatchStore {
                     updateComplication(context)
                 }
             }
+            // An old answer, read back when the app opens, is no news.
+            Paths.OUTPUTS -> OutputsCodec.decode(WearGms.values(map))?.takeIf { recent(it.atUtcMs) }?.let { _outputs.value = it }
+            Paths.NOTICE -> NoticeCodec.decode(WearGms.values(map))?.takeIf { recent(it.atUtcMs) }?.let { _notice.value = it }
             Paths.MIXES -> {
                 val mixes = MixesCodec.decode(WearGms.values(map)) ?: return
                 val p = prefs(context)
@@ -141,6 +154,10 @@ object WatchStore {
             }
         }
     }
+
+    private fun recent(atUtcMs: Long): Boolean = kotlin.math.abs(System.currentTimeMillis() - atUtcMs) < FRESH_MS
+
+    private const val FRESH_MS = 60_000L
 
     /** The phone deleted an item (it never does now): forget it. */
     fun forget(context: Context, path: String?) {
