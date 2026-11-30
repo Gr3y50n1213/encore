@@ -120,6 +120,96 @@
     },
     {
       "shot": "09-just-started"
+    },
+    {
+      "key": "Play"
+    },
+    {
+      "wait": 600
+    },
+    {
+      "input": {
+        "action": "seek",
+        "pos": "0"
+      }
+    },
+    {
+      "wait": 700
+    },
+    {
+      "shot": "10-playing-start"
+    },
+    {
+      "input": {
+        "action": "seek",
+        "pos": "1300"
+      }
+    },
+    {
+      "wait": 700
+    },
+    {
+      "shot": "11-playing-at-4-percent"
+    },
+    {
+      "input": {
+        "action": "seek",
+        "pos": "3000"
+      }
+    },
+    {
+      "wait": 700
+    },
+    {
+      "shot": "12-playing-at-10-percent"
+    },
+    {
+      "input": {
+        "action": "seek",
+        "pos": "5200"
+      }
+    },
+    {
+      "wait": 700
+    },
+    {
+      "shot": "13-playing-rising"
+    },
+    {
+      "input": {
+        "action": "seek",
+        "pos": "8000"
+      }
+    },
+    {
+      "wait": 700
+    },
+    {
+      "shot": "14-playing-wave-up"
+    },
+    {
+      "input": {
+        "action": "seek",
+        "pos": "24500"
+      }
+    },
+    {
+      "wait": 700
+    },
+    {
+      "shot": "15-playing-settling"
+    },
+    {
+      "input": {
+        "action": "seek",
+        "pos": "27500"
+      }
+    },
+    {
+      "wait": 700
+    },
+    {
+      "shot": "16-playing-nearly-over"
     }
   ]
 }

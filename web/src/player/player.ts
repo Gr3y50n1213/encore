@@ -8,8 +8,8 @@ import { Song } from "../media/model";
 import { MediaServer } from "../media/server";
 import { Entry, Mode, MODE_WORDS, MODES, Pool, Queue, Source } from "./queue";
 
-/** What changed: the song, whether it plays, the time, the queue or the words. */
-export type Change = "song" | "state" | "time" | "queue" | "words";
+/** What changed: the song, whether it plays, the time, the queue, the words or the volume. */
+export type Change = "song" | "state" | "time" | "queue" | "words" | "volume";
 
 /** The part of an audio element the player uses (a test gives a stand-in). */
 export interface Sound {
@@ -20,6 +20,8 @@ export interface Sound {
   readonly seekable?: { length: number; start(i: number): number; end(i: number): number };
   readonly paused: boolean;
   readonly ended: boolean;
+  volume: number;
+  muted: boolean;
   play(): unknown;
   pause(): void;
   load(): void;
@@ -46,6 +48,7 @@ export type SleepTimer = { kind: "off" } | { kind: "at"; at: number } | { kind: 
 const QUEUE = "queue";
 const REPORT_MS = 10000;
 const KEPT_SONGS = 300;
+const VOLUME = "volume";
 
 export class Player {
   readonly queue = new Queue();
@@ -76,6 +79,9 @@ export class Player {
 
   constructor(private readonly parts: PlayerParts) {
     const sound = parts.sound;
+    const kept = obj(readJson(parts.store, VOLUME));
+    if (typeof kept.level === "number") sound.volume = Math.max(0, Math.min(1, num(kept.level)));
+    if (kept.muted === true) sound.muted = true;
     sound.addEventListener("playing", () => this.onPlaying());
     sound.addEventListener("pause", () => this.onPause());
     sound.addEventListener("waiting", () => {
@@ -312,6 +318,34 @@ export class Player {
 
   cycleMode(): void {
     this.setMode(this.queue.nextMode());
+  }
+
+  // --- Volume (a browser; a TV's remote sets its own). ---
+
+  volume(): number {
+    return this.parts.sound.volume;
+  }
+
+  muted(): boolean {
+    return this.parts.sound.muted;
+  }
+
+  /** 0 to 1; moving it also takes the sound off mute. */
+  setVolume(level: number): void {
+    if (!isFinite(level)) return;
+    this.parts.sound.muted = false;
+    this.parts.sound.volume = Math.max(0, Math.min(1, level));
+    this.keepVolume();
+  }
+
+  toggleMute(): void {
+    this.parts.sound.muted = !this.parts.sound.muted;
+    this.keepVolume();
+  }
+
+  private keepVolume(): void {
+    writeJson(this.parts.store, VOLUME, { level: this.parts.sound.volume, muted: this.parts.sound.muted });
+    this.emit("volume");
   }
 
   setFavourite(id: string, on: boolean): Promise<boolean> {

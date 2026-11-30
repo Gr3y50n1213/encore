@@ -67,15 +67,14 @@ h2 { font-size: 1.7vw; margin: 1.6vw 0 0.9vw; }
 .playing { padding-bottom: 2.4vw; overflow: hidden; }
 .np-left { width: 32vw; max-width: none; margin-right: 3vw; }
 .np-left .big { width: 25vw; max-width: none; border-radius: 2.4vw; }
-.np-left .title { font-size: 2.2vw; margin-top: 0.9vw; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.np-left .sub { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.scrub { padding: 0.5vw 0; margin-top: 0.4vw; border-radius: 1vw; }
-.scrub .track { height: 0.5vw; border-radius: 1vw; }
+.np-left .title { font-size: 2.2vw; margin-top: 0.9vw; }
+.scrub { height: 2.4vw; margin-top: 0.4vw; border-radius: 1vw; }
 .times { font-size: 1.05vw; }
 .controls { margin-top: 0.5vw; }
 .controls > button { margin: 0 0.6vw; }
 .extras { margin-top: 1vw; flex-wrap: nowrap; }
 .extras .chip { margin: 0 0.3vw; font-size: 1.15vw; }
+.extras .chip .icon { margin-right: 0.6vw; }
 .extras .chip > .in { padding: 0.5vw 0.8vw; }
 .panel { overflow: hidden; padding: 0.8vw; }
 .lyrics .line { font-size: 2.3vw; margin-bottom: 1.5vw; }
@@ -92,7 +91,7 @@ h2 { font-size: 1.7vw; margin: 1.6vw 0 0.9vw; }
 .sleep-words p { margin: 1.4vw 0; }
 .sleep-words .far { font-size: 2.4vw; }
 .sleep-words .near { font-size: 2.8vw; }
-.sleep-words .now { font-size: 5vw; }
+.sleep-words .now, .sleep-words .only { font-size: 5vw; }
 .sleep .song-name { bottom: 9vw; font-size: 1.3vw; }
 .sleep-bar { bottom: 3vw; }
 

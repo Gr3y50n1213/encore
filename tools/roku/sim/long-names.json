@@ -1,0 +1,52 @@
+{
+ "start": {
+  "url": "{relay}/song/1",
+  "title": "The Longest Evening on the Water When Every Lantern Came Home Again (Extended Reprise)",
+  "artist": "Harbor Lights and The Quiet Fields with the Northern Window Chamber Ensemble",
+  "album": "Harbor Songs for the Whole Long Winter",
+  "art": "{relay}/art/1",
+  "info": "{relay}/info/1",
+  "ctl": "{relay}/ctl",
+  "from": "Sam's phone"
+ },
+ "steps": [
+  { "shot": "01-holding" },
+  { "wait": 5000 },
+  { "shot": "02-gliding" },
+  { "key": "Up" },
+  { "wait": 500 },
+  { "key": "Select" },
+  { "wait": 3000 },
+  { "shot": "03-sleep-without-words" },
+  { "key": "Back" },
+  { "wait": 1500 },
+  {
+   "input": {
+    "url": "{relay}/song/0",
+    "title": "Paper Lanterns on the Water for Anyone Still Out Tonight",
+    "artist": "June Avenue",
+    "album": "Low Tide",
+    "art": "{relay}/art/0",
+    "info": "{relay}/info/0",
+    "ctl": "{relay}/ctl"
+   }
+  },
+  { "wait": 3000 },
+  { "shot": "04-with-lyrics-holding" },
+  { "wait": 4000 },
+  { "shot": "05-with-lyrics-gliding" },
+  {
+   "input": {
+    "url": "{relay}/song/1",
+    "title": "Slow Harbor",
+    "artist": "Harbor Lights",
+    "album": "Harbor Songs",
+    "art": "{relay}/art/1",
+    "info": "{relay}/info/1",
+    "ctl": "{relay}/ctl"
+   }
+  },
+  { "wait": 3000 },
+  { "shot": "06-short-name-same-places" }
+ ]
+}
