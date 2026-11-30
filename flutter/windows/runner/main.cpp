@@ -1,5 +1,6 @@
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
+#include <shobjidl_core.h>
 #include <windows.h>
 
 #include "flutter_window.h"
@@ -16,6 +17,12 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // Initialize COM, so that it is available for use in the library and/or
   // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+
+  // The name Windows knows the app by, the same as on the installer's shortcut, so
+  // the media controls show "Encore" and its icon. The mutex of that name tells the
+  // installer and the uninstaller that the app is running.
+  ::SetCurrentProcessExplicitAppUserModelID(L"uk.gcartee.encore");
+  ::CreateMutexW(nullptr, FALSE, L"uk.gcartee.encore");
 
   flutter::DartProject project(L"data");
 

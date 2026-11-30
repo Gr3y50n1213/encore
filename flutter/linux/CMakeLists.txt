@@ -106,6 +106,10 @@ foreach(bundled_library ${PLUGIN_BUNDLED_LIBRARIES})
     COMPONENT Runtime)
 endforeach(bundled_library)
 
+# The window's icon (made by tools/desktop/icons.py).
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/packaging/icons/hicolor/256x256/apps/encore.png"
+  DESTINATION "${INSTALL_BUNDLE_DATA_DIR}" COMPONENT Runtime)
+
 # The Rust core: built and put into the bundle.
 include("${CMAKE_CURRENT_SOURCE_DIR}/../encore_core.cmake")
 
