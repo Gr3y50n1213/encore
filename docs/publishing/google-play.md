@@ -37,7 +37,7 @@ Give this list to whoever writes the code.
 
 | # | What | Where | Why |
 | --- | --- | --- | --- |
-| 1 | Make the watch's version code different from the phone's. Both are `10000`. Example scheme: phone `10000`, watch `1010000`, and keep both rising | `android/wear/build.gradle.kts`, `android/app/build.gradle.kts` | Every file in one app needs its own version code [5][6]. Check `.github/workflows/release.yml` still passes |
+| 1 | Done in 1.1.0: the watch's version code (`1010100`) differs from the phone's (`10100`). Keep both rising with each release, the watch's always its own | `android/wear/build.gradle.kts`, `android/app/build.gradle.kts` | Every file in one app needs its own version code [5][6] |
 | 2 | Add a way to sign with your upload key | both `build.gradle.kts` files, and a CI job | Today release builds are signed only with the key named `encore-test` (or the debug key) |
 | 3 | Add a CI job that makes `.aab` files | `.github/workflows/` | `release.yml` makes only APKs. TV apps must be uploaded as bundles [7] |
 | 4 | TV banner must show the app's name | `android/app/src/tv/res/drawable/tv_banner.xml` | It shows only the logo mark today; the name is required (TV-BN) [7] |
