@@ -51,6 +51,74 @@ fn a_past_year_makes_a_time_capsule() {
     ));
 }
 
+/// The library screens' calls: Smart shuffle of Up Next, the artist page and Remove
+/// from Library.
+#[test]
+fn up_next_is_smart_shuffled_and_songs_can_be_removed_and_restored() {
+    let dir = temp_dir("library-actions");
+    let (core, _) = core_on_recording(&dir);
+    signed_in(&core);
+    block(core.sync_library()).unwrap();
+    let ids: Vec<i64> = core
+        .songs(SongSort::Title, 0, 1000)
+        .unwrap()
+        .iter()
+        .map(|s| s.id)
+        .collect();
+    assert!(matches!(
+        core.smart_shuffle_up_next(),
+        Err(EncoreError::NotAllowed { .. })
+    ));
+    let before = core
+        .play(ids[..13].to_vec(), 0, StartedFrom::Songs, None)
+        .unwrap();
+    let order = |q: &QueueState| q.up_next.iter().map(|e| e.song.id).collect::<Vec<_>>();
+    let mixed = core.smart_shuffle_up_next().unwrap();
+    assert_eq!(mixed.current, before.current);
+    assert!(mixed.shuffle);
+    let mine: Vec<i64> = mixed
+        .up_next
+        .iter()
+        .filter(|e| e.chosen_by == ChosenBy::User)
+        .map(|e| e.song.id)
+        .collect();
+    let mut sorted = mine.clone();
+    sorted.sort_unstable();
+    let mut wanted = order(&before);
+    wanted.sort_unstable();
+    assert_eq!(sorted, wanted, "every song stays up next");
+    assert!(mixed.up_next.len() > mine.len(), "suggestions were added");
+    // Again: the old suggestions make way for new ones, never piling up.
+    let again = core.smart_shuffle_up_next().unwrap();
+    assert_eq!(again.up_next.len(), mixed.up_next.len());
+    let off = core.set_shuffle(false).unwrap();
+    assert_eq!(order(&off), order(&before));
+
+    let artist = core.artists(0, 1).unwrap()[0].clone();
+    let top = core.artist_top_songs(artist.id, 3).unwrap();
+    assert!(!top.is_empty() && top.len() <= 3);
+    core.similar_artists(artist.id, 5).unwrap();
+
+    let gone = ids[20];
+    assert_eq!(core.remove_from_library(vec![gone]).unwrap(), 1);
+    let listed = |core: &EncoreCore| -> bool {
+        core.songs(SongSort::Title, 0, 1000)
+            .unwrap()
+            .iter()
+            .any(|s| s.id == gone)
+    };
+    assert!(!listed(&core));
+    let removed = core.removed_from_library().unwrap();
+    assert_eq!(removed.len(), 1);
+    assert_eq!(
+        core.restore_to_library(vec![removed[0].song_key.clone()])
+            .unwrap(),
+        1
+    );
+    assert!(listed(&core));
+    assert!(core.removed_from_library().unwrap().is_empty());
+}
+
 #[test]
 fn a_mix_can_be_renamed_and_refreshed_and_is_swapped_after_three_skips() {
     let dir = temp_dir("mix-actions");

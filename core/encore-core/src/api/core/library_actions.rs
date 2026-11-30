@@ -199,14 +199,12 @@ impl EncoreCore {
             .filter_map(|(key, is_suggestion)| {
                 if *is_suggestion {
                     let id = *ids.get(key)?;
-                    can_play.contains(&id).then(|| {
-                        Err(NewItem {
-                            track_id: id,
-                            chosen_by: QueueChosen::App,
-                            started_from: QueueFrom::SmartShuffle,
-                            context_id: None,
-                        })
-                    })
+                    can_play.contains(&id).then_some(Err(NewItem {
+                        track_id: id,
+                        chosen_by: QueueChosen::App,
+                        started_from: QueueFrom::SmartShuffle,
+                        context_id: None,
+                    }))
                 } else {
                     let at = left.iter().position(|l| &l.1 == key)?;
                     Some(Ok(left.remove(at).0))
