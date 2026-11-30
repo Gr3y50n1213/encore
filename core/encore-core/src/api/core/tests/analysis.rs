@@ -122,6 +122,7 @@ impl Transport for Server {
                 body: Vec::new(),
                 server_date_utc_ms: None,
                 content_range_total: None,
+                retry_after_s: None,
             };
             if broken {
                 return Ok(empty(503));
@@ -137,6 +138,7 @@ impl Transport for Server {
                     body: body.to_vec(),
                     server_date_utc_ms: None,
                     content_range_total: None,
+                    retry_after_s: None,
                 });
             };
             if a >= total {
@@ -148,6 +150,7 @@ impl Transport for Server {
                 body: body[a as usize..=end as usize].to_vec(),
                 server_date_utc_ms: None,
                 content_range_total: Some(total),
+                retry_after_s: None,
             })
         })
     }

@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
         if (intent?.getStringExtra(EXTRA_OPEN) == OPEN_DOWNLOADS) host.openRequest.value = OPEN_DOWNLOADS
         if (intent?.getStringExtra(EXTRA_OPEN) == OPEN_SLEEP_TIMER) host.openRequest.value = OPEN_SLEEP_TIMER
         openFromWidget(intent) // Phase 9 (WP6)
+        if (savedInstanceState == null) openFromShortcut(intent)
         playFromSearch(intent)
         // Encore TV (the projector build, or any television): its layout, focus and limits.
         val tv = uk.gcartee.encore.app.ui.tv.isTv(this)
@@ -58,6 +59,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Guest may have ended while the app was away.
+        host.checkGuest()
         if (host.profileOpen.value) PlaybackHub.connect(this)
         host.sync.onForeground()
         // Sync that was waiting to try again tries as the app comes forward.
@@ -71,7 +74,15 @@ class MainActivity : ComponentActivity() {
         if (intent.getStringExtra(EXTRA_OPEN) == OPEN_DOWNLOADS) host.openRequest.value = OPEN_DOWNLOADS
         if (intent.getStringExtra(EXTRA_OPEN) == OPEN_SLEEP_TIMER) host.openRequest.value = OPEN_SLEEP_TIMER
         openFromWidget(intent) // Phase 9 (WP6)
+        openFromShortcut(intent)
         playFromSearch(intent)
+    }
+
+    /** Board 14: an app-icon shortcut asks to switch to its profile (EncoreRoot asks for the PIN). */
+    private fun openFromShortcut(intent: android.content.Intent?) {
+        if (intent?.getStringExtra(EXTRA_OPEN) != uk.gcartee.encore.app.ui.profile.ProfileShortcuts.OPEN_SWITCH) return
+        val profileId = intent.getStringExtra(EXTRA_PROFILE_ID) ?: return
+        host.openRequest.value = uk.gcartee.encore.app.ui.profile.SwitchRequest.encode(profileId)
     }
 
     // --- Phase 9 (WP6): a widget's cover or text opens Now Playing; a widget set to
@@ -124,6 +135,12 @@ class MainActivity : ComponentActivity() {
         const val OPEN_ALBUM = "album"
         const val EXTRA_ALBUM_ID = "uk.gcartee.encore.app.ALBUM_ID"
         const val EXTRA_PROFILE_ID = "uk.gcartee.encore.app.PROFILE_ID"
+    }
+
+    /** Any key or touch: Encore TV's "Sleep mode by itself" starts its wait again. */
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        uk.gcartee.encore.app.ui.tv.IdleSleep.touched()
     }
 
     override fun onStop() {

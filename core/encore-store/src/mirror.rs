@@ -38,6 +38,13 @@ impl Store {
     pub fn apply_delta(&self, source_id: i64, d: &LibraryDelta) -> Result<ApplyStats> {
         let tx = self.conn.unchecked_transaction()?;
         let mut stats = ApplyStats::default();
+        // A full sync says everything the source marks explicit (ADR core-0026).
+        if d.full {
+            tx.execute(
+                "DELETE FROM explicit_marks WHERE source_id = ?1",
+                [source_id],
+            )?;
+        }
         for a in &d.artists {
             upsert_artist(&tx, source_id, a)?;
             stats.artists += 1;
@@ -91,8 +98,82 @@ impl Store {
                 st.execute(rusqlite::params![source_id, item, count, last])?;
             }
         }
+        self.refresh_twins()?;
+        self.refresh_explicit()?;
+        self.refresh_removed()?;
         tx.commit()?;
         Ok(stats)
+    }
+
+    /// Remove this source's artists that no mirrored song or album credits. A Jellyfin
+    /// sync limited to some libraries gets every artist; those of the other libraries go
+    /// again here. Returns how many went.
+    pub fn drop_uncredited_artists(&self, source_id: i64) -> Result<usize> {
+        let ids: Vec<String> = {
+            let mut st = self.conn.prepare(
+                "SELECT ar.source_item_id FROM artists ar WHERE ar.source_id = ?1
+                 AND NOT EXISTS (SELECT 1 FROM track_artists ta JOIN tracks t ON t.id = ta.track_id
+                                 WHERE ta.source_item_id = ar.source_item_id AND t.source_id = ?1)
+                 AND NOT EXISTS (SELECT 1 FROM album_artists aa JOIN albums al ON al.id = aa.album_id
+                                 WHERE aa.source_item_id = ar.source_item_id AND al.source_id = ?1)",
+            )?;
+            let rows = st.query_map([source_id], |r| r.get(0))?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        if ids.is_empty() {
+            return Ok(0);
+        }
+        let tx = self.conn.unchecked_transaction()?;
+        let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
+        let gone = remove_items(&tx, source_id, &refs)?;
+        tx.commit()?;
+        Ok(gone)
+    }
+
+    /// Set or clear a source's explicit mark on a song key by hand, then work the marks
+    /// out again. For tests and tools; syncs set marks from what the source says.
+    pub fn set_explicit_mark(&self, source_id: i64, song_key: &str, explicit: bool) -> Result<()> {
+        if explicit {
+            self.conn.execute(
+                "INSERT OR IGNORE INTO explicit_marks (source_id, song_key) VALUES (?1, ?2)",
+                params![source_id, song_key],
+            )?;
+        } else {
+            self.conn.execute(
+                "DELETE FROM explicit_marks WHERE source_id = ?1 AND song_key = ?2",
+                params![source_id, song_key],
+            )?;
+        }
+        self.refresh_explicit()
+    }
+
+    /// Work out every song's explicit mark again from what the sources mark (ADR
+    /// core-0026): explicit when any source marks the same song, by key or, for a `t1`
+    /// key, by artist and title within the song key's duration tolerance. Called after
+    /// every sync and when a source goes.
+    pub fn refresh_explicit(&self) -> Result<()> {
+        let keys: Vec<String> = {
+            let mut st = self
+                .conn
+                .prepare_cached("SELECT DISTINCT song_key FROM explicit_marks")?;
+            st.query_map([], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?
+        };
+        let marked = self.track_ids_with_keys(&keys)?;
+        let before = self.explicit_track_ids()?;
+        let mut clear = self
+            .conn
+            .prepare_cached("UPDATE tracks SET explicit = 0 WHERE id = ?1")?;
+        for id in before.difference(&marked) {
+            clear.execute([id])?;
+        }
+        let mut set = self
+            .conn
+            .prepare_cached("UPDATE tracks SET explicit = 1 WHERE id = ?1")?;
+        for id in marked.difference(&before) {
+            set.execute([id])?;
+        }
+        Ok(())
     }
 
     /// A song both on a server and in the device's own files is listed once, as the
@@ -163,6 +244,8 @@ impl Store {
                 &artists.iter().map(String::as_str).collect::<Vec<_>>(),
             )?;
         }
+        self.refresh_twins()?;
+        self.refresh_explicit()?;
         tx.commit()?;
         Ok(removed)
     }
@@ -313,9 +396,9 @@ fn upsert_track(tx: &Transaction<'_>, source_id: i64, t: &Track) -> Result<()> {
                                  album_item_id, album_title, artist_display, album_artist_display,
                                  disc_number, track_number, duration_ms, year, container, bitrate,
                                  mbid_recording, song_key, date_added_utc_ms, has_lyrics,
-                                 track_gain_db, album_gain_db)
+                                 track_gain_db, album_gain_db, explicit)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
-                     ?19, ?20, ?21, ?22)
+                     ?19, ?20, ?21, ?22, ?23)
              ON CONFLICT (source_id, source_item_id) DO UPDATE SET
                  title = excluded.title, sort_title = excluded.sort_title,
                  search_name = excluded.search_name, album_id = excluded.album_id,
@@ -327,7 +410,8 @@ fn upsert_track(tx: &Transaction<'_>, source_id: i64, t: &Track) -> Result<()> {
                  container = excluded.container, bitrate = excluded.bitrate,
                  mbid_recording = excluded.mbid_recording, song_key = excluded.song_key,
                  date_added_utc_ms = excluded.date_added_utc_ms, has_lyrics = excluded.has_lyrics,
-                 track_gain_db = excluded.track_gain_db, album_gain_db = excluded.album_gain_db
+                 track_gain_db = excluded.track_gain_db, album_gain_db = excluded.album_gain_db,
+                 explicit = excluded.explicit
              RETURNING id",
         )?
         .query_row(
@@ -353,10 +437,21 @@ fn upsert_track(tx: &Transaction<'_>, source_id: i64, t: &Track) -> Result<()> {
                 t.date_added_utc_ms,
                 t.has_lyrics,
                 t.track_gain_db,
-                t.album_gain_db
+                t.album_gain_db,
+                t.explicit
             ],
             |r| r.get(0),
         )?;
+    // The source's own mark (ADR core-0026); `tracks.explicit` is worked out from these.
+    if t.explicit {
+        tx.prepare_cached(
+            "INSERT OR IGNORE INTO explicit_marks (source_id, song_key) VALUES (?1, ?2)",
+        )?
+        .execute(params![source_id, t.song_key()])?;
+    } else {
+        tx.prepare_cached("DELETE FROM explicit_marks WHERE source_id = ?1 AND song_key = ?2")?
+            .execute(params![source_id, t.song_key()])?;
+    }
     tx.prepare_cached("DELETE FROM track_artists WHERE track_id = ?1")?
         .execute([id])?;
     let mut ins = tx.prepare_cached(
@@ -565,6 +660,7 @@ pub(crate) mod tests {
             has_lyrics: n == 1,
             track_gain_db: Some(-6.5),
             album_gain_db: None,
+            explicit: false,
         }
     }
 
@@ -641,6 +737,34 @@ pub(crate) mod tests {
         let (prefix, secs) = encore_sources::song_key::t1_parts(&key).unwrap();
         let shifted = format!("{prefix}{}", secs + 2);
         assert_eq!(store.track_ids_with_keys(&[shifted]).unwrap().len(), 1);
+    }
+
+    /// A sync limited to some libraries gets every artist; the uncredited ones go, and a
+    /// changed choice makes the next sync a full one.
+    #[test]
+    fn a_limited_sync_drops_uncredited_artists_and_a_new_choice_resyncs() {
+        let (store, src) = crate::test_support::store_with_source();
+        let mut d = sample_delta();
+        d.artists.push(Artist {
+            source_item_id: "ar9".into(),
+            name: "Elsewhere".into(),
+            sort_name: "Elsewhere".into(),
+            mbid: None,
+        });
+        store.apply_delta(src, &d).unwrap();
+        assert_eq!(store.drop_uncredited_artists(src).unwrap(), 1);
+        assert_eq!(store.drop_uncredited_artists(src).unwrap(), 0);
+        assert!(!store.mirrored_item_ids(src).unwrap().contains("ar9"));
+        assert!(store.mirrored_item_ids(src).unwrap().contains("ar1"));
+
+        store.set_sync_state(src, Some("cursor"), 5).unwrap();
+        store.set_excluded_libraries(src, &[]).unwrap();
+        assert!(store.source(src).unwrap().sync_cursor.is_some());
+        store.set_excluded_libraries(src, &["lib2".into()]).unwrap();
+        assert_eq!(store.source(src).unwrap().sync_cursor, None);
+        assert!(store.excluded_libraries(src).unwrap().contains("lib2"));
+        store.remove_source(src).unwrap();
+        assert!(store.excluded_libraries(src).unwrap().is_empty());
     }
 
     pub(crate) fn sample_delta() -> LibraryDelta {

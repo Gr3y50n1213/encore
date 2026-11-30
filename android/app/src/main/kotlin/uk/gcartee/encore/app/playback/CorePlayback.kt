@@ -24,6 +24,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import uk.gcartee.encore.app.core.CoreHost
+import uk.gcartee.encore.app.core.userMessage
+import uk.gcartee.encore.app.playback.audio.AudioEffects
+import uk.gcartee.encore.app.playback.audio.EncoreAudioProcessor
 import uk.gcartee.encore.app.playback.tv.TvTarget
 import uk.gcartee.encore.core.ArtworkOf
 import uk.gcartee.encore.core.CoreEvent
@@ -76,6 +79,10 @@ class CorePlayback(
     private val wholeInCache: (String) -> Boolean = { false },
     /** The device's own media volume (the service's AudioManager); null in tests. */
     private val deviceVolume: DeviceVolume? = null,
+    /** The audio step in [local]'s path (equalizer and crossfade curves); null in tests. */
+    private val effects: EncoreAudioProcessor? = null,
+    /** Makes the helper player that plays the end of a song fading out (ADR android-0011). */
+    private val tails: (() -> TailPlayer)? = null,
 ) : Player.Listener {
     private val core get() = host.core
     /**
@@ -91,7 +98,9 @@ class CorePlayback(
     /** The play the core was told about (`playback_started`), by queue uid. */
     private var startedUid: Long? = null
     private var ownSeek = false
-    private var errorsInARow = 0
+    private val problems = PlaybackProblems(MAX_ERRORS_IN_A_ROW)
+    /** Paused after songs failed in a row: nothing loads by itself until Play. */
+    private var halted = false
     private var pendingSettle: Job? = null
     private var pendingPlay = false
     private var scanJob: Job? = null
@@ -107,6 +116,20 @@ class CorePlayback(
     /** A seek asked for while a transcoded song is still arriving: done once it's whole. */
     private var pendingSeekMs: Long? = null
     private var pendingSeekUid: Long? = null
+
+    // --- ADR android-0011: crossfade. ---
+    /** Set while this moves to the next song for a crossfade: that change isn't one that ends it. */
+    private var switching = false
+    private val crossfader: Crossfader? by lazy {
+        val e = effects ?: return@lazy null
+        val t = tails ?: return@lazy null
+        Crossfader(local, e, t, crossfadeHost)
+    }
+
+    /** Crossfades that reached the next song (tests read it). */
+    @VisibleForTesting
+    val crossfades: Int
+        get() = crossfader?.completed ?: 0
 
     /** How many times the player said a song ended when it hadn't (tests read it). */
     @VisibleForTesting
@@ -144,8 +167,22 @@ class CorePlayback(
         runCatching { core.queue() }.getOrNull()?.current?.let { load(it, play = false) }
     }
 
+    /** The open profile has gone (removed or deleted): drop its music without a word to the core. */
+    fun forget() {
+        crossfader?.cancel("the profile closed")
+        pendingSettle?.cancel()
+        pendingSettle = null
+        pendingPlay = false
+        startedUid = null
+        exo.pause()
+        exo.stop()
+        exo.clearMediaItems()
+        _state.value = PlayerState()
+    }
+
     /** The profile is closing or the service stops: close the open play honestly. */
     fun stop() {
+        crossfader?.release()
         main.removeCallbacksAndMessages(null)
         tidyPending = false
         if (startedUid != null) {
@@ -179,6 +216,7 @@ class CorePlayback(
         scanJob?.cancel()
         scanJob = null
         abortFade()
+        crossfader?.cancel("the music moved")
         main.removeCallbacksAndMessages(null)
         tidyPending = false
         // The old player's own reports of its stop aren't the listener's pause.
@@ -355,6 +393,7 @@ class CorePlayback(
         // Phase 9: during the sleep timer's fade the new volume is what the fade starts
         // from and what comes back after it; the fade applies it.
         if (fadeBase != null) fadeBase = volume else exo.volume = volume
+        crossfader?.followVolume(exo.volume)
         runCatching { core.setVolumeLevel(volume.toDouble()) }
     }
 
@@ -449,6 +488,7 @@ class CorePlayback(
             EventKind.QUEUE_CHANGED -> event.queue?.let(::queueChanged)
             EventKind.HANDOFF_INCOMING -> event.handoff?.let(::handoffIncoming)
             EventKind.HANDOFF_CONFIRMED -> {
+                crossfader?.cancel("handed off")
                 // Phase 9: a handoff ends the sleep timer; its fade stops first.
                 abortFade()
                 fadeOutAndPause()
@@ -465,6 +505,7 @@ class CorePlayback(
      * sender's position plus the time since).
      */
     private fun handoffIncoming(h: HandoffInfo) {
+        crossfader?.cancel("a handoff arrived")
         val entry = h.entry ?: run {
             runCatching { core.handoffFailed(h.transferId, "Nothing to play") }
             return
@@ -531,6 +572,11 @@ class CorePlayback(
 
     /** Makes `entry` the playing item, reusing the preloaded one when it matches. */
     private fun show(entry: QueueEntry?, play: Boolean) {
+        // After songs failed in a row, a late NowPlaying only shows the song.
+        if (halted && !play) {
+            publish(entry)
+            return
+        }
         if (entry == null) {
             exo.stop()
             exo.clearMediaItems()
@@ -557,8 +603,16 @@ class CorePlayback(
     }
 
     private fun load(entry: QueueEntry, play: Boolean) {
-        val item = mediaItem(entry) ?: return
+        val item = mediaItem(entry) ?: run {
+            // The core refused an address for it (signed out, say): say so, don't fail silently.
+            if (play) {
+                val why = runCatching { core.streamFor(entry.song.id, host.network()) }.exceptionOrNull()
+                if (why != null) host.playbackProblem.value = playbackProblemText(entry.song.title, why.userMessage(), stopped = false)
+            }
+            return
+        }
         Log.i(TAG, "load uid ${entry.uid} (play=$play)")
+        halted = false
         exo.setMediaItem(item)
         exo.prepare()
         exo.playWhenReady = play
@@ -687,8 +741,10 @@ class CorePlayback(
         if (isPlaying && uid != null && startedUid != uid) {
             started(uid)
         } else if (startedUid == uid && uid != null) {
-            if (isPlaying) core.playbackResumed(exo.currentPosition)
-            else if (!exo.playWhenReady) core.playbackPaused(exo.currentPosition)
+            runCatching {
+                if (isPlaying) core.playbackResumed(exo.currentPosition)
+                else if (!exo.playWhenReady) core.playbackPaused(exo.currentPosition)
+            }
         }
         publish()
     }
@@ -755,6 +811,7 @@ class CorePlayback(
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        if (!switching) crossfader?.cancel("the song changed")
         // A seek waiting for its song to arrive whole doesn't carry over to another song.
         if (currentUid() != pendingSeekUid) pendingSeekMs = null
         if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
@@ -798,18 +855,47 @@ class CorePlayback(
 
     override fun onPlayerError(error: PlaybackException) {
         // Never logged with its URL: stream URLs carry the token.
-        errorsInARow++
-        val next = if (startedUid != null || currentUid() != null) {
+        crossfader?.cancel("a playback error")
+        // Paused, nobody is waiting for the song: Play tries it again, and the queue stays.
+        if (!exo.playWhenReady) {
+            publish()
+            return
+        }
+        val uid = currentUid()
+        val action = problems.failed(uid, exo.currentPosition.coerceAtLeast(0), canRetry = output == null)
+        if (action == PlaybackProblems.Action.RETRY) {
+            Log.i(TAG, "uid $uid failed (${error.errorCodeName}); trying it once more")
+            // Not inside the player's own callback.
+            main.post { if (currentUid() == uid && exo.playbackState == Player.STATE_IDLE) exo.prepare() }
+            return
+        }
+        val title = runCatching { core.queue().current?.song?.title }.getOrNull()
+        val stopped = action == PlaybackProblems.Action.STOP
+        // Paused first, so the core's NowPlaying for the next song doesn't play it.
+        if (stopped) exo.pause()
+        val next = if (startedUid != null || uid != null) {
             runCatching { core.playbackEnded(EndReason.ERROR, clock.listenedMs) }.getOrNull()
         } else {
             null
         }
         startedUid = null
-        if (next != null && errorsInARow < MAX_ERRORS_IN_A_ROW) load(next, play = true) else exo.stop()
+        if (next != null && !stopped) {
+            load(next, play = true)
+        } else {
+            // Paused, with the failed song out of the player: Play loads the queue's song.
+            halted = true
+            exo.pause()
+            exo.stop()
+            exo.clearMediaItems()
+        }
+        val status = (error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode
+        host.playbackProblem.value = playbackProblemText(title, playbackReason(error.errorCode, status, host.connectivity.offline.value), stopped)
         publish()
     }
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        // A pause during a crossfade ends it (whatever paused: a button, a call, unplugging).
+        if (!playWhenReady) crossfader?.cancel("paused")
         if (playWhenReady || startedUid == null) return
         when (reason) {
             Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY ->
@@ -821,6 +907,7 @@ class CorePlayback(
 
     override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
         if (reason != Player.DISCONTINUITY_REASON_SEEK || old.mediaItemIndex != new.mediaItemIndex) return
+        crossfader?.cancel("a seek")
         if (scanJob != null) {
             // Scanning reports one seek when it ends.
             publish()
@@ -840,8 +927,13 @@ class CorePlayback(
         clock.reset()
         clock.playing(exo.isPlaying)
         val offsetMinutes = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60_000
+        // An earlier version's "learning off" reaches the core before anything is written.
+        host.listening.carryOver()
         try {
             core.playbackStarted(uid, offsetMinutes)
+        } catch (e: uk.gcartee.encore.core.EncoreException.NoProfile) {
+            // The profile was removed while this song was loading.
+            return
         } catch (e: uk.gcartee.encore.core.EncoreException.NotFound) {
             // The player still holds a song the core's queue has moved on from (a queue change
             // that hasn't reached the player yet, found on a slow tablet in CI): that isn't a
@@ -851,7 +943,7 @@ class CorePlayback(
             return
         }
         startedUid = uid
-        errorsInARow = 0
+        problems.started()
         if (replayedUid != uid) replayedUid = null
         // Load the song after this one now, so it's ready long before the end.
         tidy()
@@ -869,7 +961,8 @@ class CorePlayback(
 
     private fun tick() {
         if (exo.isPlaying && startedUid != null) {
-            core.playbackProgress(exo.currentPosition, clock.listenedMs)
+            // The profile may be closing under the player.
+            runCatching { core.playbackProgress(exo.currentPosition, clock.listenedMs) }
         }
         // A TV playing a long song asks the relay for nothing for a while: not idle.
         if (exo.isPlaying) output?.touch()
@@ -878,6 +971,8 @@ class CorePlayback(
         // Phase 9: the sleep timer's fade while playing; its end while paused.
         if (exo.isPlaying) sleepTick() else if (!exo.playWhenReady) endSleepTimerIfRunOut()
         if (transcodeKeys.isNotEmpty() && exo.mediaItemCount > 0) useWholeSongs()
+        // ADR android-0011: only on this device's own player.
+        if (output == null) crossfader?.tick()
         publish()
     }
 
@@ -931,6 +1026,8 @@ class CorePlayback(
     /** Ramps the player's own volume about 16 times a second until the fade ends or stops. */
     private fun beginFade() {
         if (fadeBase == null) {
+            // The sleep timer's fade comes first: no crossfade under it.
+            crossfader?.cancel("the sleep timer is fading")
             fadeBase = exo.volume
             Log.i(TAG, "sleep timer: fading out")
             // A song that ends during the fade is where the music stops: nothing behind it.
@@ -1035,6 +1132,86 @@ class CorePlayback(
         val timer = sleepTimer ?: return false
         return timer.mode != SleepTimerMode.MINUTES && timer.stopAfterUid == uid
     }
+
+    // --- ADR android-0011: crossfade. The rules are CrossfadeRules; the two players, Crossfader. ---
+
+    private val crossfadeHost = object : Crossfader.Host {
+        override fun facts(durationMs: Long, positionMs: Long): CrossfadeRules.Facts? {
+            if (output != null) return null
+            val queue = runCatching { core.queue() }.getOrNull() ?: return null
+            val current = queue.current?.takeIf { it.uid == currentUid() } ?: return null
+            val next = songAfterThis()
+            val timer = sleepTimer
+            return CrossfadeRules.Facts(
+                choice = AudioEffects.crossfade.value,
+                onThisDevice = true,
+                repeatOne = queue.repeat == RepeatMode.ONE,
+                current = current.song.crossfadeFacts(),
+                next = next?.song?.crossfadeFacts(),
+                durationMs = durationMs,
+                positionMs = positionMs,
+                sleepStopsHere = sleepStopsAfter(current.uid) || fadeBase != null,
+                sleepEndsInMs = timer?.takeIf { it.mode == SleepTimerMode.MINUTES }?.let { it.endsAtUtcMs - System.currentTimeMillis() },
+            )
+        }
+
+        override fun tailItem(): MediaItem? {
+            val item = exo.currentMediaItem ?: return null
+            val config = item.localConfiguration ?: return null
+            val uri = config.uri.toString()
+            val key = config.customCacheKey
+            return when {
+                // A downloaded song: the file.
+                key == null -> item.takeIf { config.uri.scheme == "file" || config.uri.scheme == "content" }
+                uri.endsWith(WHOLE) -> item
+                // Never read from the server again: on a capped quality that is a new transcode.
+                !wholeInCache(key) -> null
+                key in transcodeKeys -> {
+                    headers[uri]?.let { headers[uri + WHOLE] = it }
+                    item.buildUpon().setUri(uri + WHOLE).build()
+                }
+                // A stream as it is, whole in the rolling cache: read from there.
+                else -> item
+            }
+        }
+
+        override fun nextMediaId(strict: Boolean): String? {
+            val next = nextIndex()
+            val uid = uidAt(next) ?: return null
+            if (strict && songAfterThis()?.uid != uid) return null
+            return exo.getMediaItemAt(next).mediaId
+        }
+
+        override fun switchToNext(fadeMs: Long): Boolean = crossfadeInto(fadeMs)
+    }
+
+    /**
+     * The crossfade has begun (the old song plays on, fading, on the helper): the song is
+     * finished, with what is still to be heard of it counted, and the next one starts, already
+     * loaded. The play log reads it as an ordinary finish; the change isn't one that ends the fade.
+     */
+    private fun crossfadeInto(fadeMs: Long): Boolean {
+        val uid = startedUid ?: return false
+        if (currentUid() != uid || output != null) return false
+        switching = true
+        try {
+            val next = runCatching { core.playbackEnded(EndReason.FINISHED, clock.listenedMs + fadeMs) }.getOrNull()
+            startedUid = null
+            if (next == null) {
+                exo.stop()
+                return false
+            }
+            Log.i(TAG, "crossfade: uid $uid finished, on to uid ${next.uid}")
+            show(next, play = true)
+        } finally {
+            switching = false
+        }
+        publish()
+        return true
+    }
+
+    private fun uk.gcartee.encore.core.Song.crossfadeFacts() =
+        CrossfadeRules.Song(albumId, discNumber?.toInt(), trackNumber?.toInt(), durationMs)
 
     // --- Helpers. ---
 

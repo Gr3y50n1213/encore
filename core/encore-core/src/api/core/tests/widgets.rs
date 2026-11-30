@@ -57,6 +57,7 @@ impl Transport for Guard {
                     body: COVER.to_vec(),
                     server_date_utc_ms: None,
                     content_range_total: None,
+                    retry_after_s: None,
                 })
             });
         }
@@ -68,6 +69,7 @@ impl Transport for Guard {
                     body: PALETTE_PNG.to_vec(),
                     server_date_utc_ms: None,
                     content_range_total: None,
+                    retry_after_s: None,
                 })
             });
         }
@@ -311,7 +313,10 @@ fn the_snapshot_is_schema_1_written_atomically_with_its_covers() {
     assert_eq!(v["schema"], 1);
     assert_eq!(v["profileId"], me.as_str());
     assert_eq!(v["privacy"], "normal");
-    assert!(v.as_object().unwrap().contains_key("recap") && v["recap"].is_null());
+    // The Recap widget: this year so far; one play still going counts for nothing.
+    assert!(v["recap"]["year"].as_i64().unwrap() >= 2026);
+    assert_eq!(v["recap"]["ready"], false);
+    assert!(v["recap"]["pack"].is_null());
     assert_eq!(v["reachable"], true);
     assert!(v["writtenAtUtcMs"].as_i64().unwrap() > 0);
     assert_eq!(v["song"]["songId"], ids[0]);

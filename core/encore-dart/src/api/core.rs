@@ -45,6 +45,74 @@ pub use encore_core::api::{
     WidgetSong,
 };
 pub use encore_core::api::{PowerState, SoundRun, SoundSettings, SoundStatus, SoundStop};
+// API 16.
+pub use encore_core::api::FoundCompanion;
+pub use encore_core::api::{ContactedAddress, RemovedSong, ServerHealth};
+
+#[frb(mirror(RemovedSong))]
+pub struct _RemovedSong {
+    pub song_key: String,
+    pub title: String,
+    pub artist: String,
+    pub album: Option<String>,
+    pub removed_utc_ms: i64,
+}
+
+#[frb(mirror(ServerHealth))]
+pub struct _ServerHealth {
+    pub source_id: i64,
+    pub ok: bool,
+    pub kind: Option<ErrorKind>,
+    pub reason: Option<String>,
+    pub checked_utc_ms: i64,
+}
+
+#[frb(mirror(ContactedAddress))]
+pub struct _ContactedAddress {
+    pub address: String,
+    pub count: i64,
+    pub last_utc_ms: i64,
+}
+pub use encore_core::api::{HouseholdLearning, MediaLibrary, ServerProblem, WidgetRecap};
+
+#[frb(mirror(FoundCompanion))]
+pub struct _FoundCompanion {
+    pub url: String,
+    pub name: String,
+    pub version: String,
+}
+
+#[frb(mirror(ServerProblem))]
+pub struct _ServerProblem {
+    pub source_id: i64,
+    pub kind: ErrorKind,
+    pub reason: String,
+    pub at_utc_ms: i64,
+}
+
+#[frb(mirror(HouseholdLearning))]
+pub struct _HouseholdLearning {
+    pub available: bool,
+    pub enabled: bool,
+    pub others: u32,
+    pub privacy: String,
+}
+
+#[frb(mirror(WidgetRecap))]
+pub struct _WidgetRecap {
+    pub year: i32,
+    pub ready: bool,
+    pub top_artist: Option<String>,
+    pub minutes: i64,
+    pub plays: i64,
+    pub pack: Option<String>,
+    pub colors: Vec<String>,
+}
+// API 15.
+pub use encore_core::api::{
+    ExplicitFilter, ExplicitSource, ListeningState, OnlineLyrics, OnlineLyricsState, PendingDelete,
+    PendingDeleteState, ProfileDeletion, RecapProgress, RecapSong,
+};
 pub use encore_core::api::{
     SleepFadeAction, SleepFadePlan, SleepTimer, SleepTimerMode, SleepTimerSpec,
 };
@@ -200,6 +268,7 @@ pub enum _MixKind {
     Family,
     Starter,
     Mood,
+    Capsule,
 }
 
 #[frb(mirror(MixSummary))]
@@ -489,6 +558,97 @@ pub struct _CoreEvent {
     pub widget_profile_id: Option<String>,
     pub sleep_timer: Option<SleepTimer>,
     pub sound: Option<SoundStatus>,
+    pub listening: Option<ListeningState>,
+}
+
+// API 15: what is recorded.
+#[frb(mirror(ListeningState))]
+pub struct _ListeningState {
+    pub mode: ListeningMode,
+    pub learning: bool,
+    pub private_listening: bool,
+    pub private_ends_if_idle_utc_ms: Option<i64>,
+    pub guest: bool,
+}
+
+// API 15: hide explicit songs (ADR core-0026).
+#[frb(mirror(ExplicitFilter))]
+pub struct _ExplicitFilter {
+    pub hide_explicit: bool,
+    pub pin_needed_to_turn_off: bool,
+    pub marked_songs: u32,
+    pub sources: Vec<ExplicitSource>,
+}
+
+#[frb(mirror(ExplicitSource))]
+pub struct _ExplicitSource {
+    pub source_id: i64,
+    pub name: String,
+    pub kind: String,
+    pub can_mark: bool,
+    pub marked_songs: u32,
+    pub note: Option<String>,
+}
+
+// API 15: online lyrics (ADR core-0027).
+#[frb(mirror(OnlineLyrics))]
+pub struct _OnlineLyrics {
+    pub enabled: bool,
+    pub provider: String,
+    pub state: OnlineLyricsState,
+    pub privacy: String,
+}
+
+#[frb(mirror(OnlineLyricsState))]
+pub enum _OnlineLyricsState {
+    Off,
+    NeedsCompanion,
+    Ready,
+}
+
+// API 15: a delete that waits for the companion (board 19).
+#[frb(mirror(PendingDeleteState))]
+pub enum _PendingDeleteState {
+    Waiting,
+    SignInNeeded,
+}
+
+#[frb(mirror(PendingDelete))]
+pub struct _PendingDelete {
+    pub profile_id: String,
+    pub display_name: String,
+    pub server_url: String,
+    pub credential_key: String,
+    pub queued_utc_ms: i64,
+    pub last_try_utc_ms: Option<i64>,
+    pub reason: Option<String>,
+    pub state: PendingDeleteState,
+}
+
+#[frb(mirror(ProfileDeletion))]
+pub struct _ProfileDeletion {
+    pub finished: bool,
+    pub waiting: Option<PendingDelete>,
+    pub token: Option<String>,
+}
+
+// API 15: the year recap (ADR core-0028).
+#[frb(mirror(RecapProgress))]
+pub struct _RecapProgress {
+    pub year: i32,
+    pub card: u32,
+    pub finished: bool,
+    pub updated_utc_ms: i64,
+}
+
+#[frb(mirror(RecapSong))]
+pub struct _RecapSong {
+    pub song_key: String,
+    pub song: Option<Song>,
+    pub fallback_start_ms: i64,
+    pub snippet_ms: i64,
+    pub crossfade_ms: i64,
+    pub playable_now: bool,
 }
 
 // Phase 10: sound analysis.
@@ -801,6 +961,8 @@ pub enum _AlbumSort {
     Artist,
     Year,
     RecentlyAdded,
+    MostPlayed,
+    FewestSkips,
 }
 
 #[frb(mirror(SongSort))]
@@ -809,6 +971,16 @@ pub enum _SongSort {
     Artist,
     Album,
     RecentlyAdded,
+    MostPlayed,
+    FewestSkips,
+}
+
+#[frb(mirror(MediaLibrary))]
+pub struct _MediaLibrary {
+    pub id: String,
+    pub name: String,
+    pub song_count: Option<u32>,
+    pub included: bool,
 }
 
 #[frb(mirror(ResultKind))]
@@ -919,6 +1091,7 @@ pub enum _EventKind {
     WidgetSnapshotChanged,
     SleepTimerChanged,
     SoundAnalysisChanged,
+    ListeningChanged,
 }
 
 #[frb(mirror(ErrorKind))]
@@ -1062,6 +1235,7 @@ pub struct _SongLyrics {
     pub instrumental: bool,
     pub language: Option<String>,
     pub fetched_utc_ms: i64,
+    pub provider: Option<String>,
 }
 
 #[frb(mirror(PaletteScheme))]
@@ -1234,6 +1408,7 @@ pub struct _WidgetSnapshot {
     pub pinned_mixes: Vec<WidgetMix>,
     pub next_up: Option<WidgetMix>,
     pub recent_albums: Vec<WidgetAlbum>,
+    pub recap: Option<WidgetRecap>,
     pub reachable: bool,
     pub written_at_utc_ms: i64,
 }
@@ -1465,6 +1640,18 @@ impl Encore {
         Ok(self.core.save_mix_as_playlist(mix_id)?)
     }
     #[frb(sync)]
+    pub fn time_capsules(&self, southern: bool) -> Result<Vec<MixSummary>, ApiError> {
+        Ok(self.core.time_capsules(southern)?)
+    }
+    #[frb(sync)]
+    pub fn rename_mix(&self, mix_id: String, title: String) -> Result<(), ApiError> {
+        Ok(self.core.rename_mix(mix_id, title)?)
+    }
+    #[frb(sync)]
+    pub fn refresh_mix(&self, mix_id: String) -> Result<MixPage, ApiError> {
+        Ok(self.core.refresh_mix(mix_id)?)
+    }
+    #[frb(sync)]
     pub fn suggestion_stats(&self) -> Result<SuggestionStats, ApiError> {
         Ok(self.core.suggestion_stats()?)
     }
@@ -1590,12 +1777,76 @@ impl Encore {
     pub async fn revoke_device(&self, device_id: String) -> Result<(), ApiError> {
         Ok(self.core.revoke_device(device_id).await?)
     }
+    pub async fn forget_device(&self, device_id: String) -> Result<(), ApiError> {
+        Ok(self.core.forget_device(device_id).await?)
+    }
+    pub async fn delete_profile_everywhere_or_queue(
+        &self,
+        profile_id: String,
+        typed_name: String,
+    ) -> Result<ProfileDeletion, ApiError> {
+        Ok(self
+            .core
+            .delete_profile_everywhere_or_queue(profile_id, typed_name)
+            .await?)
+    }
+    #[frb(sync)]
+    pub fn pending_profile_deletes(&self) -> Result<Vec<PendingDelete>, ApiError> {
+        Ok(self.core.pending_profile_deletes()?)
+    }
+    pub async fn finish_profile_delete(
+        &self,
+        profile_id: String,
+        companion_token: String,
+    ) -> Result<ProfileDeletion, ApiError> {
+        Ok(self
+            .core
+            .finish_profile_delete(profile_id, companion_token)
+            .await?)
+    }
+    #[frb(sync)]
+    pub fn cancel_profile_delete(&self, profile_id: String) -> Result<(), ApiError> {
+        Ok(self.core.cancel_profile_delete(profile_id)?)
+    }
     pub async fn sign_out(&self, source_id: i64) -> Result<(), ApiError> {
         Ok(self.core.sign_out(source_id).await?)
     }
     #[frb(sync)]
     pub fn remove_server(&self, source_id: i64) -> Result<(), ApiError> {
         Ok(self.core.remove_server(source_id)?)
+    }
+    pub async fn add_server(
+        &self,
+        base_url: String,
+        username: String,
+        password: String,
+    ) -> Result<SignedIn, ApiError> {
+        Ok(self.core.add_server(base_url, username, password).await?)
+    }
+    pub async fn add_server_quick_connect_wait(&self) -> Result<SignedIn, ApiError> {
+        Ok(self.core.add_server_quick_connect_wait().await?)
+    }
+    pub async fn add_server_plex(&self, server_id: String) -> Result<SignedIn, ApiError> {
+        Ok(self.core.add_server_plex(server_id).await?)
+    }
+    #[frb(sync)]
+    pub fn server_problems(&self) -> Result<Vec<ServerProblem>, ApiError> {
+        Ok(self.core.server_problems()?)
+    }
+    #[frb(sync)]
+    pub fn stream_fallbacks(
+        &self,
+        song_id: i64,
+        network: Network,
+    ) -> Result<Vec<StreamInfo>, ApiError> {
+        Ok(self.core.stream_fallbacks(song_id, network)?)
+    }
+    pub async fn media_libraries(&self, source_id: i64) -> Result<Vec<MediaLibrary>, ApiError> {
+        Ok(self.core.media_libraries(source_id).await?)
+    }
+    #[frb(sync)]
+    pub fn set_included_libraries(&self, source_id: i64, ids: Vec<String>) -> Result<(), ApiError> {
+        Ok(self.core.set_included_libraries(source_id, ids)?)
     }
 
     // browse
@@ -1895,6 +2146,162 @@ impl Encore {
     #[frb(sync)]
     pub fn set_listening_mode(&self, mode: ListeningMode) -> Result<(), ApiError> {
         Ok(self.core.set_listening_mode(mode)?)
+    }
+    #[frb(sync)]
+    pub fn listening_state(&self) -> Result<ListeningState, ApiError> {
+        Ok(self.core.listening_state()?)
+    }
+    #[frb(sync)]
+    pub fn set_learning(&self, on: bool) -> Result<ListeningState, ApiError> {
+        Ok(self.core.set_learning(on)?)
+    }
+    #[frb(sync)]
+    pub fn set_private_listening(&self, on: bool) -> Result<ListeningState, ApiError> {
+        Ok(self.core.set_private_listening(on)?)
+    }
+    #[frb(sync)]
+    pub fn explicit_filter(&self) -> Result<ExplicitFilter, ApiError> {
+        Ok(self.core.explicit_filter()?)
+    }
+    #[frb(sync)]
+    pub fn set_hide_explicit(
+        &self,
+        hide: bool,
+        pin: Option<String>,
+    ) -> Result<ExplicitFilter, ApiError> {
+        Ok(self.core.set_hide_explicit(hide, pin)?)
+    }
+    #[frb(sync)]
+    pub fn online_lyrics(&self) -> Result<OnlineLyrics, ApiError> {
+        Ok(self.core.online_lyrics()?)
+    }
+    #[frb(sync)]
+    pub fn set_online_lyrics(&self, enabled: bool) -> Result<OnlineLyrics, ApiError> {
+        Ok(self.core.set_online_lyrics(enabled)?)
+    }
+    pub async fn recap(
+        &self,
+        year: i32,
+        packs: Vec<String>,
+        southern: bool,
+        utc_offset_minutes: i32,
+    ) -> Result<String, ApiError> {
+        Ok(self
+            .core
+            .recap(year, packs, southern, utc_offset_minutes)
+            .await?)
+    }
+    pub async fn recap_month(
+        &self,
+        year: i32,
+        month: u32,
+        packs: Vec<String>,
+        southern: bool,
+        utc_offset_minutes: i32,
+    ) -> Result<String, ApiError> {
+        Ok(self
+            .core
+            .recap_month(year, month, packs, southern, utc_offset_minutes)
+            .await?)
+    }
+    #[frb(sync)]
+    pub fn remove_from_library(&self, song_ids: Vec<i64>) -> Result<u32, ApiError> {
+        Ok(self.core.remove_from_library(song_ids)?)
+    }
+    #[frb(sync)]
+    pub fn removed_from_library(&self) -> Result<Vec<RemovedSong>, ApiError> {
+        Ok(self.core.removed_from_library()?)
+    }
+    #[frb(sync)]
+    pub fn restore_to_library(&self, song_keys: Vec<String>) -> Result<u32, ApiError> {
+        Ok(self.core.restore_to_library(song_keys)?)
+    }
+    #[frb(sync)]
+    pub fn artist_top_songs(&self, artist_id: i64, limit: u32) -> Result<Vec<Song>, ApiError> {
+        Ok(self.core.artist_top_songs(artist_id, limit)?)
+    }
+    #[frb(sync)]
+    pub fn similar_artists(
+        &self,
+        artist_id: i64,
+        limit: u32,
+    ) -> Result<Vec<ArtistSummary>, ApiError> {
+        Ok(self.core.similar_artists(artist_id, limit)?)
+    }
+    #[frb(sync)]
+    pub fn smart_shuffle_up_next(&self) -> Result<QueueState, ApiError> {
+        Ok(self.core.smart_shuffle_up_next()?)
+    }
+    #[frb(sync)]
+    pub fn rename_server(&self, source_id: i64, name: Option<String>) -> Result<(), ApiError> {
+        Ok(self.core.rename_server(source_id, name)?)
+    }
+    pub async fn check_server(&self, source_id: i64) -> Result<ServerHealth, ApiError> {
+        Ok(self.core.check_server(source_id).await?)
+    }
+    #[frb(sync)]
+    pub fn sync_listening(&self) -> Result<bool, ApiError> {
+        Ok(self.core.sync_listening()?)
+    }
+    #[frb(sync)]
+    pub fn set_sync_listening(&self, on: bool) -> Result<(), ApiError> {
+        Ok(self.core.set_sync_listening(on)?)
+    }
+    #[frb(sync)]
+    pub fn connections(&self) -> Result<Vec<ContactedAddress>, ApiError> {
+        Ok(self.core.connections()?)
+    }
+    #[frb(sync)]
+    pub fn record_connection(&self, url: String) {
+        self.core.record_connection(url)
+    }
+    #[frb(sync)]
+    pub fn set_profile_avatar(
+        &self,
+        profile_id: String,
+        image_path: Option<String>,
+    ) -> Result<(), ApiError> {
+        Ok(self.core.set_profile_avatar(profile_id, image_path)?)
+    }
+    pub async fn sign_out_profile(
+        &self,
+        profile_id: String,
+        tokens: Vec<SourceToken>,
+    ) -> Result<bool, ApiError> {
+        Ok(self.core.sign_out_profile(profile_id, tokens).await?)
+    }
+    pub async fn discover_companions(
+        &self,
+        timeout_ms: u32,
+    ) -> Result<Vec<FoundCompanion>, ApiError> {
+        Ok(self.core.discover_companions(timeout_ms).await?)
+    }
+    pub async fn household_learning(&self) -> Result<HouseholdLearning, ApiError> {
+        Ok(self.core.household_learning().await?)
+    }
+    pub async fn set_household_learning(&self, on: bool) -> Result<HouseholdLearning, ApiError> {
+        Ok(self.core.set_household_learning(on).await?)
+    }
+    #[frb(sync)]
+    pub fn recap_years(&self) -> Result<Vec<i32>, ApiError> {
+        Ok(self.core.recap_years()?)
+    }
+    #[frb(sync)]
+    pub fn recap_progress(&self, year: i32) -> Result<Option<RecapProgress>, ApiError> {
+        Ok(self.core.recap_progress(year)?)
+    }
+    #[frb(sync)]
+    pub fn set_recap_progress(
+        &self,
+        year: i32,
+        card: u32,
+        finished: bool,
+    ) -> Result<RecapProgress, ApiError> {
+        Ok(self.core.set_recap_progress(year, card, finished)?)
+    }
+    #[frb(sync)]
+    pub fn recap_songs(&self, song_keys: Vec<String>) -> Result<Vec<RecapSong>, ApiError> {
+        Ok(self.core.recap_songs(song_keys)?)
     }
 
     // streams, artwork, lyrics

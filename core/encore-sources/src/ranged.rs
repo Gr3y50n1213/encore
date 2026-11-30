@@ -253,6 +253,7 @@ mod tests {
                             body: Vec::new(),
                             server_date_utc_ms: None,
                             content_range_total: None,
+                            retry_after_s: None,
                         });
                     }
                 }
@@ -263,6 +264,7 @@ mod tests {
                         body: self.data.clone(),
                         server_date_utc_ms: None,
                         content_range_total: None,
+                        retry_after_s: None,
                     });
                 };
                 let (a, b) = range.trim_start_matches("bytes=").split_once('-').unwrap();
@@ -273,6 +275,7 @@ mod tests {
                         body: Vec::new(),
                         server_date_utc_ms: None,
                         content_range_total: None,
+                        retry_after_s: None,
                     });
                 }
                 let end = b.min(total - 1);
@@ -281,6 +284,7 @@ mod tests {
                     body: self.data[a as usize..=end as usize].to_vec(),
                     server_date_utc_ms: None,
                     content_range_total: Some(total),
+                    retry_after_s: None,
                 })
             })
         }

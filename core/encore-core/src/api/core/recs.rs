@@ -21,13 +21,13 @@ use crate::queue::{ChosenBy as QueueChosen, NewItem, StartedFrom as QueueFrom};
 
 const MODEL_MAX_AGE_MS: i64 = 10 * 60_000;
 const SESSION_GAP_MS: i64 = 30 * 60_000;
-const MIX_SET_KEY: &str = "mixSet";
-const PINNED_KEY: &str = "pinnedMixes";
+pub(super) const MIX_SET_KEY: &str = "mixSet";
+pub(super) const PINNED_KEY: &str = "pinnedMixes";
 const HIDDEN_KEY: &str = "hiddenMixes";
 const TITLES_KEY: &str = "recentTitles";
 const ADVENTURE_KEY: &str = "recs.adventurousness";
 /// The mood mixes opened (Browse by mood), kept so pins, downloads and widgets find them.
-const MOOD_MIXES_KEY: &str = "moodMixes";
+pub(super) const MOOD_MIXES_KEY: &str = "moodMixes";
 /// The learned ranker and what it was trained from (`recs::learn::Trained`; docs/adr/core-0020).
 const RANKER_KEY: &str = "trainedRanker";
 
@@ -104,6 +104,7 @@ fn mix_kind(s: recs::MixSlot) -> MixKind {
         recs::MixSlot::Family => MixKind::Family,
         recs::MixSlot::Starter => MixKind::Starter,
         recs::MixSlot::Mood => MixKind::Mood,
+        recs::MixSlot::Capsule => MixKind::Capsule,
     }
 }
 
@@ -144,12 +145,32 @@ fn sounds_of(store: &Store) -> Result<HashMap<String, recs::Sound>, EncoreError>
 }
 
 /// The engine's inputs from the store. `learn`: false gives the model only the
-/// library (Guest and Learn-from-my-listening-off use the plain fallbacks).
+/// library (Guest and Learn-from-my-listening-off use the plain fallbacks). While the
+/// profile hides explicit songs they aren't in the catalog at all, so nothing the engine
+/// makes (mixes, Autoplay, radio, moods, "sounds like") can hold one (ADR core-0026).
 fn inputs(
     store: &Store,
     learn: bool,
 ) -> Result<(recs::Catalog, recs::History, HashMap<String, i64>), EncoreError> {
-    let rows = store.recs_songs()?;
+    inputs_with(store, learn, store.hides_explicit())
+}
+
+/// The whole library as the smart-picks catalog has it, explicit songs included (the
+/// recap reads it, and the companion server gets the same list).
+pub(super) fn library_songs(store: &Store) -> Result<Vec<recs::Song>, EncoreError> {
+    Ok(inputs_with(store, false, false)?.0.songs().to_vec())
+}
+
+/// [`inputs`], keeping or leaving out the songs marked explicit.
+fn inputs_with(
+    store: &Store,
+    learn: bool,
+    drop_explicit: bool,
+) -> Result<(recs::Catalog, recs::History, HashMap<String, i64>), EncoreError> {
+    let mut rows = store.recs_songs()?;
+    if drop_explicit {
+        rows.retain(|r| !r.explicit);
+    }
     let mut ids = HashMap::new();
     // What the analysed songs sound like (Phase 10). Without Learn from my listening the engine
     // still gets it: it is about the songs, not the person.
@@ -176,7 +197,7 @@ fn inputs(
                     None
                 },
                 server_favorite: r.favorite,
-                explicit: false,
+                explicit: r.explicit,
             }
         })
         .collect();
@@ -184,8 +205,21 @@ fn inputs(
     if !learn {
         return Ok((catalog, recs::History::default(), ids));
     }
-    let plays = store
-        .recs_plays()?
+    let rows = store.recs_plays()?;
+    let mix_plays = rows
+        .iter()
+        .filter(|p| p.started_from == "mix")
+        .filter_map(|p| {
+            Some(recs::MixPlay {
+                mix_id: p.context_id.clone()?,
+                song_key: p.song_key.clone(),
+                started_utc_ms: p.started_utc_ms,
+                listened_ms: p.listened_ms,
+                outcome: p.signal.as_deref().and_then(recs::Outcome::from_signal),
+            })
+        })
+        .collect();
+    let plays = rows
         .into_iter()
         .map(|p| recs::Play {
             outcome: p.signal.as_deref().and_then(recs::Outcome::from_signal),
@@ -199,6 +233,7 @@ fn inputs(
         .collect();
     let history = recs::History {
         plays,
+        mix_plays,
         likes: store.likes_with_times()?,
         // Songs added to a playlist, and songs downloaded by hand (section 21, +1.5).
         added: {
@@ -234,6 +269,7 @@ fn inputs(
         epoch_start_utc_ms: store
             .state_number(encore_store::EPOCH_KEY)?
             .unwrap_or(i64::MIN),
+        household: super::household::household_pairs(store)?,
     };
     Ok((catalog, history, ids))
 }
@@ -247,7 +283,7 @@ impl Inner {
         ))
     }
 
-    fn utc_offset(&self, p: &Profile) -> i32 {
+    pub(super) fn utc_offset(&self, p: &Profile) -> i32 {
         lock(&p.playback)
             .map(|pb| pb.utc_offset_minutes)
             .unwrap_or(0)
@@ -308,14 +344,18 @@ impl Inner {
         Ok(pct)
     }
 
-    fn key_of(store: &Store, track_id: i64) -> Option<String> {
+    pub(super) fn key_of(store: &Store, track_id: i64) -> Option<String> {
         store.track(track_id).ok().map(|t| t.song_key)
     }
 
     /// What the moment looks like for the engine: the current song and the last 5
     /// finished as seeds, everything queued excluded, and this session's skips and
     /// likes (the in-session adjustment), read from the log.
-    fn context(&self, p: &Profile, model: &recs::Model) -> Result<recs::Context, EncoreError> {
+    pub(super) fn context(
+        &self,
+        p: &Profile,
+        model: &recs::Model,
+    ) -> Result<recs::Context, EncoreError> {
         // Playback before store, as everywhere else (the lock order).
         let pb = lock(&p.playback)?;
         let store = lock(&p.store)?;
@@ -390,7 +430,8 @@ impl Inner {
             exploration_percent: self.adventurousness_percent(p, model.plays_counted)?,
             // Offline (Phase 8; board 37): picks only from what can play.
             only,
-            hide_explicit: false,
+            // ADR core-0026 (the catalog has none of them then either).
+            hide_explicit: lock(&p.store)?.hides_explicit(),
             seed: now as u64,
         })
     }
@@ -527,11 +568,11 @@ impl Inner {
 
     // ------------------------------------------------------------- mixes
 
-    fn local_day(&self, p: &Profile, t: i64) -> i64 {
+    pub(super) fn local_day(&self, p: &Profile, t: i64) -> i64 {
         (t + i64::from(self.utc_offset(p)) * 60_000).div_euclid(recs::DAY_MS)
     }
 
-    fn stored<T: serde::de::DeserializeOwned>(store: &Store, key: &str) -> Option<T> {
+    pub(super) fn stored<T: serde::de::DeserializeOwned>(store: &Store, key: &str) -> Option<T> {
         store
             .recs_state(key)
             .ok()
@@ -539,7 +580,11 @@ impl Inner {
             .and_then(|v| serde_json::from_str(&v).ok())
     }
 
-    fn store_json<T: serde::Serialize>(store: &Store, key: &str, v: &T) -> Result<(), EncoreError> {
+    pub(super) fn store_json<T: serde::Serialize>(
+        store: &Store,
+        key: &str,
+        v: &T,
+    ) -> Result<(), EncoreError> {
         let json = serde_json::to_string(v).map_err(EncoreError::internal)?;
         Ok(store.set_recs_state(key, Some(&json))?)
     }
@@ -579,7 +624,7 @@ impl Inner {
             .filter(|(d, _)| today - d <= 14)
             .map(|(_, t)| t.clone())
             .collect();
-        let set = recs::build_mixes(
+        let mut set = recs::build_mixes(
             &model,
             &catalog,
             &params(),
@@ -590,6 +635,8 @@ impl Inner {
                 regenerate,
             },
         );
+        // The listener's own names stay with the mixes (mix_edits.rs).
+        super::mix_edits::apply_edits(&store, set.made_utc_ms, &mut set.mixes);
         Self::store_json(&store, MIX_SET_KEY, &set)?;
         let mut titles: Vec<(i64, String)> = recent
             .into_iter()
@@ -659,7 +706,8 @@ impl Inner {
         }
         // A mood's mix as last opened; else today's set, where a new listener's calm and lively
         // mixes are mood mixes too.
-        if mix_id.starts_with("mood-") {
+        // Time capsules are kept the same way, as last listed.
+        if mix_id.starts_with("mood-") || mix_id.starts_with("capsule-") {
             let kept: Vec<recs::Mix> = Self::stored(store, MOOD_MIXES_KEY).unwrap_or_default();
             if let Some(m) = kept.into_iter().find(|m| m.id == mix_id) {
                 return Some((m, false, 0));
@@ -991,6 +1039,10 @@ impl EncoreCore {
     pub async fn regenerate_mixes(&self) -> Result<Home, EncoreError> {
         let inner = self.inner.clone();
         self.spawn(async move {
+            // A new set starts over: no kept names or refreshed songs.
+            if let Ok(p) = inner.profile() {
+                super::mix_edits::forget_edits(&*lock(&p.store)?)?;
+            }
             let from_server = server_set(&inner, true).await;
             let home = tokio::task::block_in_place(|| home_of(&inner, true, from_server));
             // A new set: Next up follows it (Phase 9).
@@ -1016,6 +1068,37 @@ impl EncoreCore {
             .collect())
     }
 
+    /// Time capsules (plan section 7: "Your 2023", "Summer favorites"): the last of each
+    /// season that is over, then each past year, with enough listening behind it.
+    /// `southern` turns the seasons round. Empty with learning off, in Guest, or while the
+    /// history is short. Open one with `mix(mix_id)`; it can be pinned, saved, renamed and
+    /// downloaded like any mix.
+    pub fn time_capsules(&self, southern: bool) -> Result<Vec<MixSummary>, EncoreError> {
+        let p = self.inner.profile()?;
+        if !self.inner.learns(&p)? {
+            return Ok(Vec::new());
+        }
+        let (model, catalog, ids) = self.inner.recs_model(&p)?;
+        let day = self.inner.local_day(&p, now_ms());
+        let store = lock(&p.store)?;
+        let (_, history, _) = inputs(&store, true)?;
+        let mut made = recs::time_capsules(&model, &history, &catalog, southern);
+        let mut kept: Vec<recs::Mix> = Inner::stored(&store, MOOD_MIXES_KEY).unwrap_or_default();
+        kept.retain(|m| !m.id.starts_with("capsule-"));
+        super::mix_edits::apply_edits(&store, day, &mut made);
+        kept.extend(made.iter().cloned());
+        Inner::store_json(&store, MOOD_MIXES_KEY, &kept)?;
+        let pinned = self.inner.pinned(&store);
+        Ok(made
+            .iter()
+            .map(|m| match pinned.iter().find(|p| p.id == m.id) {
+                // A pinned capsule shows as it was pinned.
+                Some(p) => self.inner.summary(&ids, &store, p, true, 0),
+                None => self.inner.summary(&ids, &store, m, false, 0),
+            })
+            .collect())
+    }
+
     /// Train this profile's learned ranker if it is due (docs/adr/core-0020): with a companion
     /// server, the server trains it from every device's plays and this device keeps a copy;
     /// without one, it trains here. Call it from the platform's background job (while charging).
@@ -1029,7 +1112,8 @@ impl EncoreCore {
     /// A mix's page (board 15), each song with one reason.
     pub fn mix(&self, mix_id: String) -> Result<MixPage, EncoreError> {
         let p = self.inner.profile()?;
-        let (model, catalog, ids) = self.inner.recs_model(&p)?;
+        let day = self.inner.local_day(&p, now_ms());
+        let (model, catalog, _) = self.inner.recs_model(&p)?;
         if let Some(mood) = mix_id.strip_prefix("mood-") {
             // A mood's mix is made fresh each time it opens (Phase 10), then kept so a pin, a
             // download or a widget finds it.
@@ -1044,33 +1128,11 @@ impl EncoreCore {
                 Inner::stored(&store, MOOD_MIXES_KEY).unwrap_or_default();
             kept.retain(|m| m.id != made.id);
             kept.push(made);
+            // Its name, and today's refreshed songs, if the listener asked for them.
+            super::mix_edits::apply_edits(&store, day, &mut kept);
             Inner::store_json(&store, MOOD_MIXES_KEY, &kept)?;
         }
-        let store = lock(&p.store)?;
-        let (m, pinned, made) =
-            self.inner
-                .find_mix(&store, &mix_id)
-                .ok_or_else(|| EncoreError::NotFound {
-                    reason: "That mix is no longer here".into(),
-                })?;
-        Ok(MixPage {
-            summary: self.inner.summary(&ids, &store, &m, pinned, made),
-            songs: m
-                .songs
-                .iter()
-                .filter_map(|s| {
-                    let t = store.track(*ids.get(&s.song_key)?).ok()?;
-                    Some(MixSong {
-                        song: Song::from(t),
-                        reason: s
-                            .reasons
-                            .first()
-                            .map(|r| self.inner.pick_reason(&store, &ids, r)),
-                        new_to_you: s.exploration,
-                    })
-                })
-                .collect(),
-        })
+        self.mix_page(&mix_id)
     }
 
     /// Pin (kept past tomorrow; up to 10) or unpin a mix.
@@ -1204,6 +1266,41 @@ impl EncoreCore {
 }
 
 impl EncoreCore {
+    /// A mix as it is kept now, as its page shows it.
+    pub(super) fn mix_page(&self, mix_id: &str) -> Result<MixPage, EncoreError> {
+        let p = self.inner.profile()?;
+        let (_, _, ids) = self.inner.recs_model(&p)?;
+        let store = lock(&p.store)?;
+        let (m, pinned, made) =
+            self.inner
+                .find_mix(&store, mix_id)
+                .ok_or_else(|| EncoreError::NotFound {
+                    reason: "That mix is no longer here".into(),
+                })?;
+        Ok(MixPage {
+            summary: self.inner.summary(&ids, &store, &m, pinned, made),
+            songs: m
+                .songs
+                .iter()
+                .filter_map(|s| {
+                    let t = store.track(*ids.get(&s.song_key)?).ok()?;
+                    // A server's mix may hold a song hidden here (ADR core-0026).
+                    if t.explicit && store.hides_explicit() {
+                        return None;
+                    }
+                    Some(MixSong {
+                        song: Song::from(t),
+                        reason: s
+                            .reasons
+                            .first()
+                            .map(|r| self.inner.pick_reason(&store, &ids, r)),
+                        new_to_you: s.exploration,
+                    })
+                })
+                .collect(),
+        })
+    }
+
     fn feedback(&self, song_id: i64, more: bool) -> Result<(), EncoreError> {
         let p = self.inner.profile()?;
         if !self.inner.learns(&p)? {
@@ -1293,9 +1390,12 @@ fn home_of(
     };
     let shelves = recs::build_shelves(&model, &catalog, &params());
     let store = lock(&p.store)?;
+    // Never a song hidden as explicit (ADR core-0026): `ids` holds none of them then,
+    // and the check stays for a song the play log names.
     let song = |k: &str| {
         ids.get(k)
             .and_then(|id| store.track(*id).ok())
+            .filter(|t| !(t.explicit && store.hides_explicit()))
             .map(Song::from)
     };
     let pinned = inner.pinned(&store);
@@ -1346,6 +1446,7 @@ fn home_of(
         .most_played(12)?
         .into_iter()
         .filter_map(|id| store.track(id).ok())
+        .filter(|t| !(t.explicit && store.hides_explicit()))
         .map(Song::from)
         .collect();
     Ok(Home {
@@ -1378,7 +1479,10 @@ fn home_of(
 /// the JSON, so an unchanged list isn't sent again).
 fn catalog_payload(store: &Store) -> Result<(serde_json::Value, String), EncoreError> {
     use sha2::{Digest, Sha256};
-    let (catalog, _, _) = inputs(store, true)?;
+    // Every song with its explicit mark: the server leaves marked ones out of the mixes
+    // of a profile that hides them (`hideExplicit` in `/recs/home`) and out of a kid's
+    // recap (ADR core-0026).
+    let (catalog, _, _) = inputs_with(store, true, false)?;
     let songs = serde_json::to_value(catalog.songs()).map_err(EncoreError::internal)?;
     let hash: String = Sha256::digest(songs.to_string().as_bytes())
         .iter()
@@ -1394,6 +1498,11 @@ pub(super) async fn upload_catalog(
     s: &super::sync_loop::Session,
 ) -> Result<bool, crate::companion::CompanionError> {
     let local = |e: EncoreError| crate::companion::CompanionError::Refused(e.to_string());
+    // The song list carries the media server's play counts: it stays here while
+    // listening doesn't sync.
+    if !inner.syncs_listening(p).map_err(local)? {
+        return Ok(false);
+    }
     let (songs, hash) = {
         let store = lock(&p.store).map_err(local)?;
         catalog_payload(&store).map_err(local)?
@@ -1420,7 +1529,14 @@ async fn server_set(inner: &Arc<Inner>, regenerate: bool) -> Option<recs::MixSet
     if lock(&p.playback).ok()?.log.mode() == M::LearningOff {
         return None;
     }
+    // Without "Sync listening to my server" the companion hasn't this listening: the
+    // device builds the mixes.
+    if !inner.syncs_listening(&p).ok()? {
+        return None;
+    }
     let s = lock(&p.companion).ok()?.clone()?;
+    // The household's counts for this device's own ranking, once a day (best effort).
+    let _ = inner.refresh_household(&p, &s, None).await;
     let (offset, playing) = {
         let pb = lock(&p.playback).ok()?;
         (
@@ -1428,17 +1544,19 @@ async fn server_set(inner: &Arc<Inner>, regenerate: bool) -> Option<recs::MixSet
             pb.queue.current().and_then(|c| c.context_id.clone()),
         )
     };
-    let (hidden, titles) = {
+    let (hidden, titles, hide_explicit) = {
         let store = lock(&p.store).ok()?;
         let hidden: Vec<String> = Inner::stored(&store, HIDDEN_KEY).unwrap_or_default();
         let titles: Vec<(i64, String)> = Inner::stored(&store, TITLES_KEY).unwrap_or_default();
         (
             hidden,
             titles.into_iter().map(|(_, t)| t).collect::<Vec<String>>(),
+            store.hides_explicit(),
         )
     };
     let body = serde_json::json!({ "utcOffsetMinutes": offset, "hidden": hidden,
-        "recentTitles": titles, "regenerate": regenerate, "playingMixId": playing });
+        "recentTitles": titles, "regenerate": regenerate, "playingMixId": playing,
+        "hideExplicit": hide_explicit });
     let ask = || {
         let (s, body) = (&s, &body);
         super::sync_loop::signed(inner, s, move |a| async move {
@@ -1453,8 +1571,9 @@ async fn server_set(inner: &Arc<Inner>, regenerate: bool) -> Option<recs::MixSet
         }
         other => other.ok()?,
     };
-    let set: recs::MixSet = serde_json::from_value(reply).ok()?;
+    let mut set: recs::MixSet = serde_json::from_value(reply).ok()?;
     if let Ok(store) = lock(&p.store) {
+        super::mix_edits::apply_edits(&store, set.made_utc_ms, &mut set.mixes);
         let _ = Inner::store_json(&store, MIX_SET_KEY, &set);
     }
     Some(set)
@@ -1493,6 +1612,9 @@ async fn train_ranker(inner: &Arc<Inner>) -> Result<bool, EncoreError> {
 /// The learned ranker from the companion server: Some(None) when it has none yet, None when the
 /// profile has no server or it did not answer (the device trains itself).
 async fn server_ranker(inner: &Arc<Inner>, p: &Profile) -> Option<Option<recs::learn::Trained>> {
+    if !inner.syncs_listening(p).ok()? {
+        return None;
+    }
     let s = lock(&p.companion).ok()?.clone()?;
     let offset = inner.utc_offset(p);
     let ask = || {

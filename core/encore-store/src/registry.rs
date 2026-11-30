@@ -13,7 +13,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::{Result, StoreError};
 
-const MIGRATIONS: &[&str] = &[R1, R2, R3];
+const MIGRATIONS: &[&str] = &[R1, R2, R3, R4];
 
 const R1: &str = r#"
 CREATE TABLE profiles (
@@ -65,6 +65,37 @@ CREATE TABLE sleep_timer (
     ends_at_utc_ms  INTEGER
 );
 "#;
+
+/// Deletes waiting to finish on a companion server (board 19, "Waiting to finish on
+/// server"; DECISIONS.md section 5): the profile is gone from this device, and its data
+/// on the server goes once the server can be reached. The address and name only; the
+/// companion token stays in the platform's keychain under `credential_key`.
+const R4: &str = r#"
+CREATE TABLE pending_deletes (
+    profile_id      TEXT    PRIMARY KEY,
+    display_name    TEXT    NOT NULL,
+    server_url      TEXT    NOT NULL,
+    credential_key  TEXT    NOT NULL,
+    queued_utc_ms   INTEGER NOT NULL,
+    last_try_utc_ms INTEGER,
+    reason          TEXT,
+    sign_in_needed  INTEGER NOT NULL DEFAULT 0
+);
+"#;
+
+/// A profile's delete waiting to finish on its companion server.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PendingDeleteRecord {
+    pub profile_id: String,
+    pub display_name: String,
+    pub server_url: String,
+    pub credential_key: String,
+    pub queued_utc_ms: i64,
+    pub last_try_utc_ms: Option<i64>,
+    pub reason: Option<String>,
+    /// The server no longer takes this device's sign-in.
+    pub sign_in_needed: bool,
+}
 
 /// The device's sleep timer as stored (the rules are encore-core's).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -394,6 +425,58 @@ impl Registry {
     /// Clear the sleep timer. Returns whether there was one.
     pub fn clear_sleep_timer(&self) -> Result<bool> {
         Ok(self.conn.execute("DELETE FROM sleep_timer", [])? > 0)
+    }
+
+    pub fn add_pending_delete(&self, d: &PendingDeleteRecord) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO pending_deletes (profile_id, display_name, server_url, credential_key,
+                 queued_utc_ms, last_try_utc_ms, reason, sign_in_needed)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+             ON CONFLICT (profile_id) DO UPDATE SET display_name = excluded.display_name,
+                 server_url = excluded.server_url, credential_key = excluded.credential_key,
+                 queued_utc_ms = excluded.queued_utc_ms, last_try_utc_ms = excluded.last_try_utc_ms,
+                 reason = excluded.reason, sign_in_needed = excluded.sign_in_needed",
+            params![
+                d.profile_id,
+                d.display_name,
+                d.server_url,
+                d.credential_key,
+                d.queued_utc_ms,
+                d.last_try_utc_ms,
+                d.reason,
+                d.sign_in_needed
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Every waiting delete, oldest first.
+    pub fn pending_deletes(&self) -> Result<Vec<PendingDeleteRecord>> {
+        let mut st = self.conn.prepare(
+            "SELECT profile_id, display_name, server_url, credential_key, queued_utc_ms,
+                    last_try_utc_ms, reason, sign_in_needed
+             FROM pending_deletes ORDER BY queued_utc_ms, profile_id",
+        )?;
+        let rows = st.query_map([], |r| {
+            Ok(PendingDeleteRecord {
+                profile_id: r.get(0)?,
+                display_name: r.get(1)?,
+                server_url: r.get(2)?,
+                credential_key: r.get(3)?,
+                queued_utc_ms: r.get(4)?,
+                last_try_utc_ms: r.get(5)?,
+                reason: r.get(6)?,
+                sign_in_needed: r.get(7)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn remove_pending_delete(&self, profile_id: &str) -> Result<bool> {
+        Ok(self.conn.execute(
+            "DELETE FROM pending_deletes WHERE profile_id = ?1",
+            [profile_id],
+        )? > 0)
     }
 
     pub fn set_state(&self, key: &str, value: Option<&str>) -> Result<()> {

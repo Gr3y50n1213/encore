@@ -13,6 +13,8 @@ mod android;
 pub mod api;
 pub mod brand;
 mod companion;
+mod contacts;
+pub mod discovery;
 pub mod edits;
 mod handoff;
 pub mod library;
@@ -20,9 +22,13 @@ pub mod palette;
 pub mod pin;
 pub mod playlog;
 pub mod queue;
+pub mod recap_input;
 pub mod signal;
 pub mod source_any;
 pub mod tokens;
+
+/// The year recap engine, for the companion server (the same code as the devices').
+pub use encore_recap;
 
 #[cfg(feature = "uniffi")]
 uniffi::setup_scaffolding!();

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import uk.gcartee.encore.app.ui.components.holdForCoverMenu
 import uk.gcartee.encore.app.ui.components.topBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -134,7 +135,7 @@ fun rememberAlbumTint(host: CoreHost, albumId: Long): PageTint = rememberTint({ 
 /** A page header (boards 08 and 15): back, the cover, title, subtitle lines, Play and Shuffle. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Header(
+internal fun Header(
     tint: PageTint,
     title: String,
     subtitle: String?,
@@ -145,6 +146,7 @@ private fun Header(
     onSubtitle: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     third: GroupButton? = null,
+    onSmartShuffle: (() -> Unit)? = null,
     cover: @Composable () -> Unit,
 ) {
     val type = LocalEncoreType.current
@@ -177,6 +179,7 @@ private fun Header(
         Spacer(Modifier.height((Grid.base * 2).dp))
         if (onPlay != null || onShuffle != null) {
             // Item 4: one connected group; the pressed button rounds fully and widens.
+            ShuffleChoices(onShuffle = { onShuffle?.invoke() }, onSmart = { onSmartShuffle?.invoke() }) { hold ->
             ConnectedButtons(
                 listOfNotNull(
                     // Play is the widest, Download an icon at the end (boards 08 and 24).
@@ -186,14 +189,15 @@ private fun Header(
                         GroupButton("Play", tint.content, tint.field, icon = Icons.play(), weight = PLAY_WEIGHT, enabled = onPlay != null) { onPlay?.invoke() }
                     },
                     if (tint.themed) {
-                        GroupButton("Shuffle", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, icon = Icons.shuffle(), enabled = onShuffle != null) { onShuffle?.invoke() }
+                        GroupButton("Shuffle", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, icon = Icons.shuffle(), enabled = onShuffle != null, onHold = if (onSmartShuffle == null) null else hold) { onShuffle?.invoke() }
                     } else {
-                        GroupButton("Shuffle", tint.content.copy(alpha = 0.16f), tint.content, icon = Icons.shuffle(), enabled = onShuffle != null) { onShuffle?.invoke() }
+                        GroupButton("Shuffle", tint.content.copy(alpha = 0.16f), tint.content, icon = Icons.shuffle(), enabled = onShuffle != null, onHold = if (onSmartShuffle == null) null else hold) { onShuffle?.invoke() }
                     },
                     third,
                 ),
                 height = BUTTON_DP.dp,
             )
+            }
             Spacer(Modifier.height((Grid.base * 2).dp))
         }
     }
@@ -216,7 +220,7 @@ private fun iconButton(tint: PageTint, icon: androidx.compose.ui.graphics.painte
  * mark (tap retries). Filled like Pin once everything is here.
  */
 @Composable
-private fun downloadButton(tint: PageTint, item: uk.gcartee.encore.core.DownloadedItem?, onClick: () -> Unit): GroupButton {
+internal fun downloadButton(tint: PageTint, item: uk.gcartee.encore.core.DownloadedItem?, onClick: () -> Unit): GroupButton {
     val saved = item?.state == uk.gcartee.encore.core.DownloadState.SAVED
     val (container, content) = when {
         saved && tint.themed -> MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.onPrimary
@@ -237,7 +241,7 @@ private fun downloadButton(tint: PageTint, item: uk.gcartee.encore.core.Download
 
 /** Board 08's quiet line under the header: "7 of 12 saved". */
 @Composable
-private fun DownloadLine(item: uk.gcartee.encore.core.DownloadedItem?, tint: PageTint) {
+internal fun DownloadLine(item: uk.gcartee.encore.core.DownloadedItem?, tint: PageTint) {
     val line = uk.gcartee.encore.app.ui.components.downloadLine(item, uk.gcartee.encore.app.ui.components.LocalDownloads.current.waitReason) ?: return
     Text(line, style = LocalEncoreType.current.caption, color = tint.secondary, modifier = Modifier.padding(horizontal = (Grid.base * 2).dp, vertical = 4.dp))
 }
@@ -291,6 +295,13 @@ fun AlbumScreen(host: CoreHost, albumId: Long, playingSongId: Long?, onBack: () 
     val download = uk.gcartee.encore.app.ui.components.LocalDownloads.current.album(album.id)
     val target = uk.gcartee.encore.app.core.albumTarget(album.id)
     var confirmRemove by remember { mutableStateOf(false) }
+    // Board 08, item 2: holding the cover offers Share and Save image.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val tv = uk.gcartee.encore.app.ui.tv.isTv(context)
+    val shareAlbum = { uk.gcartee.encore.app.ui.components.shareText(context, uk.gcartee.encore.app.ui.components.shareAlbumText(album.title, album.artist, album.year)); Unit }
+    val saveCover = uk.gcartee.encore.app.ui.components.rememberCoverSaver(ArtworkOf.ALBUM, listOf(album.id))
+    var coverMenu by remember { mutableStateOf(false) }
+    if (coverMenu) uk.gcartee.encore.app.ui.components.CoverSheet({ coverMenu = false }, shareAlbum) { saveCover(album.title) }
     // A search of the whole library: off the main thread, so the page opens at once and the
     // row fills in when it is ready (owner, 23 November 2026: pages felt laggy).
     val more by androidx.compose.runtime.produceState(emptyList<uk.gcartee.encore.core.AlbumSummary>(), album.id) {
@@ -311,6 +322,7 @@ fun AlbumScreen(host: CoreHost, albumId: Long, playingSongId: Long?, onBack: () 
                     onPlay = { actions.play(ids, 0, StartedFrom.ALBUM, album.id.toString(), album.title) },
                     onShuffle = { actions.play(ids, ids.indices.random(), StartedFrom.ALBUM, album.id.toString(), album.title, shuffle = true) },
                     onSubtitle = { detail.songs.firstOrNull()?.let(actions::goToArtist) },
+                    onSmartShuffle = { actions.smartShuffle(ids, StartedFrom.ALBUM, album.id.toString(), album.title) },
                     // An album on this phone has nothing to download (mock-up 49).
                     third = if (album.onDevice) null else downloadButton(tint, download) { actions.tapDownload(target, album.title, download) { confirmRemove = true } },
                     trailing = {
@@ -325,6 +337,10 @@ fun AlbumScreen(host: CoreHost, albumId: Long, playingSongId: Long?, onBack: () 
                                 val artistIcon = Icons.artist()
                                 val addIcon = Icons.playlistAdd()
                                 val selectIcon = Icons.check()
+                                val radioIcon = Icons.radio()
+                                val sparkIcon = Icons.spark()
+                                val shareIcon = Icons.share()
+                                val imageIcon = Icons.download()
                                 uk.gcartee.encore.app.ui.components.ActionSheet(
                                     onDismiss = { open = false },
                                     header = { SheetHeader(album.title, album.artist) { Artwork(ArtworkOf.ALBUM, album.id, 56.dp, Modifier.size(56.dp), cornerRadius = 14.dp) } },
@@ -346,6 +362,10 @@ fun AlbumScreen(host: CoreHost, albumId: Long, playingSongId: Long?, onBack: () 
                                             uk.gcartee.encore.app.ui.components.SheetAction("Add all to a playlist", addIcon) { addAll = true },
                                             selection?.let { sel -> uk.gcartee.encore.app.ui.components.SheetAction("Select songs", selectIcon) { sel.start() } },
                                             uk.gcartee.encore.app.ui.components.SheetAction("Go to artist", artistIcon) { detail.songs.firstOrNull()?.let(actions::goToArtist) },
+                                            uk.gcartee.encore.app.ui.components.SheetAction("Start radio", radioIcon) { actions.startRadio(uk.gcartee.encore.core.RadioSeed.ALBUM, album.id, album.title) },
+                                            uk.gcartee.encore.app.ui.components.SheetAction("Smart shuffle", sparkIcon) { actions.smartShuffle(ids, StartedFrom.ALBUM, album.id.toString(), album.title) },
+                                            if (tv) null else uk.gcartee.encore.app.ui.components.SheetAction("Share", shareIcon) { shareAlbum() },
+                                            if (tv) null else uk.gcartee.encore.app.ui.components.SheetAction("Save cover image", imageIcon) { saveCover(album.title) },
                                         ),
                                     ),
                                 )
@@ -353,7 +373,9 @@ fun AlbumScreen(host: CoreHost, albumId: Long, playingSongId: Long?, onBack: () 
                         }
                     },
                 ) {
-                    Artwork(ArtworkOf.ALBUM, album.id, COVER_DP.dp, Modifier.fillMaxWidth(), cornerRadius = COVER_RADIUS_DP.dp)
+                    Box(Modifier.holdForCoverMenu(!tv) { coverMenu = true }) {
+                        Artwork(ArtworkOf.ALBUM, album.id, COVER_DP.dp, Modifier.fillMaxWidth(), cornerRadius = COVER_RADIUS_DP.dp)
+                    }
                 }
                 // States: a partial album; partly downloaded ("7 of 12 saved").
                 if (detail.songs.size.toUInt() < album.songCount) {
@@ -392,7 +414,11 @@ fun AlbumScreen(host: CoreHost, albumId: Long, playingSongId: Long?, onBack: () 
                 item { SectionTitle("More by ${album.artist}", tint.content) }
                 item {
                     LazyRow(contentPadding = PaddingValues(horizontal = (Grid.base * 2).dp), horizontalArrangement = Arrangement.spacedBy((Grid.base * 2).dp)) {
-                        items(more, key = { it.id }) { a -> AlbumTile(a, onClick = { actions.open(Route.Album(a.id)) }, modifier = Modifier.width(ROW_TILE_DP.dp)) }
+                        items(more, key = { it.id }) { a ->
+                            var menu by remember { mutableStateOf(false) }
+                            AlbumTile(a, onClick = { actions.open(Route.Album(a.id)) }, onLongClick = { menu = true }, modifier = Modifier.width(ROW_TILE_DP.dp))
+                            if (menu) AlbumSheet(host, a) { menu = false }
+                        }
                     }
                 }
             }
@@ -417,6 +443,11 @@ fun PlaylistScreen(host: CoreHost, playlistId: Long, playingSongId: Long?, onBac
     val tint = rememberTint({ host.core.playlistPalette(playlistId) ?: firstAlbum?.let { host.core.albumPalette(it) } }, playlistId to firstAlbum)
     if (detail == null) {
         EmptyState("This playlist isn't in your library", "It may have been removed from the server.")
+        return
+    }
+    var reordering by remember(playlistId) { mutableStateOf(false) }
+    if (reordering) {
+        ReorderPlaylist(host, detail, onChanged = { version++ }, onDone = { reordering = false }, contentPadding = contentPadding)
         return
     }
     SystemBarIconsFor(tint.top)
@@ -465,6 +496,7 @@ fun PlaylistScreen(host: CoreHost, playlistId: Long, playingSongId: Long?, onBac
                     onPlay = if (ids.isEmpty()) null else ({ actions.play(ids, 0, StartedFrom.PLAYLIST, playlistId.toString(), name) }),
                     onShuffle = if (ids.isEmpty()) null else ({ actions.play(ids, ids.indices.random(), StartedFrom.PLAYLIST, playlistId.toString(), name, shuffle = true) }),
                     third = downloadButton(tint, download) { actions.tapDownload(target, name, download) { confirmRemove = true } },
+                    onSmartShuffle = { actions.smartShuffle(ids, StartedFrom.PLAYLIST, playlistId.toString(), name) },
                     trailing = {
                         // More: Play next, Add to queue and Rename (owner, 24 November 2026:
                         // there was no way to rename a playlist). The new name goes to the
@@ -479,6 +511,9 @@ fun PlaylistScreen(host: CoreHost, playlistId: Long, playingSongId: Long?, onBac
                                 val addIcon = Icons.playlistAdd()
                                 val selectIcon = Icons.check()
                                 val deleteIcon = Icons.delete()
+                                val orderIcon = Icons.dragHandle()
+                                val radioIcon = Icons.radio()
+                                val sparkIcon = Icons.spark()
                                 uk.gcartee.encore.app.ui.components.ActionSheet(
                                     onDismiss = { open = false },
                                     header = { SheetHeader(name, songs(detail.playlist.songCount.toInt())) { Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp))) { MosaicFill(coverSongs(playable), Modifier.fillMaxSize()) } } },
@@ -490,6 +525,9 @@ fun PlaylistScreen(host: CoreHost, playlistId: Long, playingSongId: Long?, onBac
                                         listOfNotNull(
                                             if (playable.isEmpty()) null else uk.gcartee.encore.app.ui.components.SheetAction("Add all to a playlist", addIcon) { addAll = true },
                                             if (playable.isEmpty()) null else selection?.let { sel -> uk.gcartee.encore.app.ui.components.SheetAction("Select songs", selectIcon) { sel.start() } },
+                                            if (playable.isEmpty()) null else uk.gcartee.encore.app.ui.components.SheetAction("Start radio", radioIcon) { actions.startRadio(uk.gcartee.encore.core.RadioSeed.PLAYLIST, playlistId, name) },
+                                            if (playable.isEmpty()) null else uk.gcartee.encore.app.ui.components.SheetAction("Smart shuffle", sparkIcon) { actions.smartShuffle(ids, StartedFrom.PLAYLIST, playlistId.toString(), name) },
+                                            if (detail.entries.size < 2) null else uk.gcartee.encore.app.ui.components.SheetAction("Reorder songs", orderIcon) { reordering = true },
                                             uk.gcartee.encore.app.ui.components.SheetAction("Rename", editIcon) { renaming = true },
                                         ),
                                         listOf(uk.gcartee.encore.app.ui.components.SheetAction("Delete playlist", deleteIcon, destructive = true) { deleting = true }),
@@ -546,58 +584,6 @@ fun PlaylistScreen(host: CoreHost, playlistId: Long, playingSongId: Long?, onBac
     }
 }
 
-/** An artist: albums newest first, then their songs. */
-@Composable
-fun ArtistScreen(host: CoreHost, artistId: Long, playingSongId: Long?, onBack: () -> Unit, contentPadding: PaddingValues) {
-    val actions = LocalAppActions.current
-    val detail = remember(artistId) { runCatching { host.core.artist(artistId) }.getOrNull() }
-    val songs = remember(artistId) { runCatching { host.core.artistSongs(artistId, 0u, ARTIST_SONGS.toUInt()) }.getOrDefault(emptyList()) }
-    if (detail == null) {
-        EmptyState("This artist isn't in your library", "They may have been removed from the server.")
-        return
-    }
-    val name = detail.artist.name
-    val ids = remember(songs) { songs.map { it.id } }
-    uk.gcartee.encore.app.ui.components.SelectableSongs(songs, label = name)
-    val tint = PageTint(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.onSurfaceVariant, themed = true)
-    LazyColumn(Modifier.fillMaxSize().background(tint.field), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + (Grid.base * 2).dp)) {
-        item {
-            val n = detail.albums.size
-            Header(
-                tint,
-                name,
-                null,
-                if (n == 1) "1 album" else "$n albums",
-                onBack,
-                onPlay = if (ids.isEmpty()) null else ({ actions.play(ids, 0, StartedFrom.ARTIST, artistId.toString(), name) }),
-                onShuffle = if (ids.isEmpty()) null else ({ actions.play(ids, ids.indices.random(), StartedFrom.ARTIST, artistId.toString(), name, shuffle = true) }),
-            ) {
-                Artwork(ArtworkOf.ARTIST, artistId, COVER_DP.dp, Modifier.fillMaxWidth().clip(RoundedCornerShape(50)), cornerRadius = (COVER_DP / 2).dp)
-            }
-        }
-        if (detail.albums.isNotEmpty()) {
-            item { SectionTitle("Albums", tint.content) }
-            item {
-                LazyRow(contentPadding = PaddingValues(horizontal = (Grid.base * 2).dp), horizontalArrangement = Arrangement.spacedBy((Grid.base * 2).dp)) {
-                    items(detail.albums, key = { it.id }) { a -> AlbumTile(a, onClick = { actions.open(Route.Album(a.id)) }, modifier = Modifier.width(ROW_TILE_DP.dp)) }
-                }
-            }
-        }
-        if (songs.isNotEmpty()) {
-            item { SectionTitle("Songs", tint.content) }
-            itemsIndexed(songs, key = { _, s -> s.id }) { i, song ->
-                SongItem(
-                    song,
-                    playing = song.id == playingSongId,
-                    onClick = { actions.play(ids, i, StartedFrom.ARTIST, artistId.toString(), name) },
-                    subtitle = song.albumTitle,
-                    place = MenuPlace(onArtist = true),
-                )
-            }
-        }
-    }
-}
-
 /**
  * Board 15, a Made for you mix: a 2x2 mosaic of four of its songs' covers, tinted from
  * the first; a plain description and when it was made; Play and Shuffle; Pin (the button
@@ -639,6 +625,14 @@ fun MixScreen(host: CoreHost, mixId: String, playingSongId: Long?, onBack: () ->
     val download = uk.gcartee.encore.app.ui.components.LocalDownloads.current.mix(mixId)
     val target = uk.gcartee.encore.app.core.mixTarget(mixId)
     var confirmRemove by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val tv = uk.gcartee.encore.app.ui.tv.isTv(context)
+    val shareMix = { uk.gcartee.encore.app.ui.components.shareText(context, uk.gcartee.encore.app.ui.components.shareListText(summary.title, mixSongs.map { it.title to it.artist })); Unit }
+    val saveCover = uk.gcartee.encore.app.ui.components.rememberCoverSaver(ArtworkOf.SONG, summary.coverSongIds)
+    var coverMenu by remember { mutableStateOf(false) }
+    if (coverMenu) uk.gcartee.encore.app.ui.components.CoverSheet({ coverMenu = false }, shareMix) { saveCover(summary.title) }
+    var why by remember { mutableStateOf(false) }
+    if (why) WhyTheseSongsSheet(page) { why = false }
     Box(Modifier.fillMaxSize().background(field.base)) {
         uk.gcartee.encore.app.ui.player.AlbumField(field, Modifier.matchParentSize())
         LazyColumn(contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + (Grid.base * 2).dp)) {
@@ -651,6 +645,7 @@ fun MixScreen(host: CoreHost, mixId: String, playingSongId: Long?, onBack: () ->
                     onBack,
                     onPlay = { actions.play(ids, 0, StartedFrom.MIX, mixId, summary.title) },
                     onShuffle = { actions.play(ids, ids.indices.random(), StartedFrom.MIX, mixId, summary.title, shuffle = true) },
+                    onSmartShuffle = { actions.smartShuffle(ids, StartedFrom.MIX, mixId, summary.title) },
                     // Item 4: Pin ends the group and fills when pinned.
                     third = iconButton(tint, Icons.pin(pinned), if (pinned) "Unpin" else "Pin", filled = pinned) {
                         val on = !pinned
@@ -667,11 +662,19 @@ fun MixScreen(host: CoreHost, mixId: String, playingSongId: Long?, onBack: () ->
                                 val save = Icons.playlistAdd()
                                 val hide = Icons.block()
                                 val downloadIcon = if (download == null) Icons.download() else Icons.delete()
+                                val infoIcon = Icons.info()
+                                val sparkIcon = Icons.spark()
+                                val shareIcon = Icons.share()
+                                val imageIcon = Icons.download()
                                 uk.gcartee.encore.app.ui.components.ActionSheet(
                                     onDismiss = { open = false },
                                     header = { SheetHeader(summary.title, summary.subtitle) { Box(Modifier.size(56.dp).clip(uk.gcartee.encore.app.ui.home.shapeFor(mixId))) { MosaicFill(summary.coverSongIds, Modifier.fillMaxSize()) } } },
                                     groups = listOf(
-                                        listOf(
+                                        listOfNotNull(
+                                            uk.gcartee.encore.app.ui.components.SheetAction("Why these songs", infoIcon) { why = true },
+                                            uk.gcartee.encore.app.ui.components.SheetAction("Smart shuffle", sparkIcon) { actions.smartShuffle(ids, StartedFrom.MIX, mixId, summary.title) },
+                                            if (tv) null else uk.gcartee.encore.app.ui.components.SheetAction("Share", shareIcon) { shareMix() },
+                                            if (tv) null else uk.gcartee.encore.app.ui.components.SheetAction("Save cover image", imageIcon) { saveCover(summary.title) },
                                             // A downloaded mix is pinned, so it keeps its songs (CORE-API).
                                             uk.gcartee.encore.app.ui.components.SheetAction(if (download == null) "Download" else "Remove download", downloadIcon) {
                                                 if (download == null) {
@@ -698,7 +701,7 @@ fun MixScreen(host: CoreHost, mixId: String, playingSongId: Long?, onBack: () ->
                 ) {
                     // Item 1: the mosaic in this mix's own Material shape, as on the Mixes tab.
                     val shape = uk.gcartee.encore.app.ui.home.shapeFor(mixId)
-                    Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(shape).background(tint.content.copy(alpha = 0.22f)).padding(MIX_RING_DP.dp).clip(shape)) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(1f).holdForCoverMenu(!tv) { coverMenu = true }.clip(shape).background(tint.content.copy(alpha = 0.22f)).padding(MIX_RING_DP.dp).clip(shape)) {
                         MosaicFill(summary.coverSongIds, Modifier.fillMaxSize())
                     }
                 }
@@ -796,7 +799,6 @@ fun SectionTitle(text: String, colour: Color = MaterialTheme.colorScheme.onSurfa
 private const val COVER_DP = 280
 private const val COVER_RADIUS_DP = 28
 private const val BUTTON_DP = 56
-private const val ARTIST_SONGS = 200
 private const val ROW_TILE_DP = TILE_ART_DP * 3 / 4
 private const val PAGE_BUTTON_DP = 48
 // Concentric with a 28 dp pane corner 16 dp away: 28 - 16.

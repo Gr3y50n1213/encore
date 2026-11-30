@@ -19,6 +19,16 @@ pub const DATA_DIR_ENV: &str = "ENCORE_DATA_DIR";
 /// in with an account on one of these: the server never takes a Jellyfin address
 /// from a device, or a fake Jellyfin could claim to be anyone.
 pub const JELLYFIN_URLS_ENV: &str = "ENCORE_JELLYFIN_URLS";
+/// `off` turns online lyrics lookups (LRCLIB, ADR core-0027) off on this server. On
+/// otherwise: each profile still chooses on its devices, and it is off there by default.
+pub const ONLINE_LYRICS_ENV: &str = "ENCORE_ONLINE_LYRICS";
+/// `off` stops the server answering apps that search the home network for it (ADR
+/// core-0032). On otherwise, for a server that listens beyond its own machine.
+pub const DISCOVERY_ENV: &str = "ENCORE_DISCOVERY";
+/// An https address to announce to those searches, instead of the plain one.
+pub const ANNOUNCE_URL_ENV: &str = "ENCORE_ANNOUNCE_URL";
+/// The name those searches show.
+pub const SERVER_NAME_ENV: &str = "ENCORE_SERVER_NAME";
 /// The media servers this server trusts, Jellyfin or OpenSubsonic (Navidrome and others):
 /// the new name for `ENCORE_JELLYFIN_URLS`, which is still read when this isn't set.
 pub const MEDIA_URLS_ENV: &str = "ENCORE_MEDIA_URLS";
@@ -34,6 +44,14 @@ pub struct Config {
     pub refresh_ttl: Duration,
     /// The longest a pull may wait for something new.
     pub max_wait: Duration,
+    /// Devices may ask this server for lyrics from LRCLIB (`ENCORE_ONLINE_LYRICS`).
+    pub online_lyrics: bool,
+    /// Answer searches of the home network (`ENCORE_DISCOVERY`).
+    pub discovery: bool,
+    /// The https address announced to them (`ENCORE_ANNOUNCE_URL`).
+    pub announce_url: Option<String>,
+    /// The name they show (`ENCORE_SERVER_NAME`).
+    pub server_name: String,
 }
 
 impl Config {
@@ -50,13 +68,32 @@ impl Config {
             .or_else(|| get(JELLYFIN_URLS_ENV))
             .unwrap_or_default();
         let jellyfin_urls = jellyfin_urls(&urls)?;
+        let set = |k: &str| {
+            get(k)
+                .map(|v| v.trim().to_owned())
+                .filter(|v| !v.is_empty())
+        };
+        let announce_url = set(ANNOUNCE_URL_ENV);
+        if announce_url
+            .as_deref()
+            .is_some_and(|u| !u.starts_with("https://"))
+        {
+            return Err(format!(
+                "{ANNOUNCE_URL_ENV} must be an https address like https://music.example:8443"
+            ));
+        }
         Ok(Config {
+            discovery: !set(DISCOVERY_ENV).is_some_and(|v| v.eq_ignore_ascii_case("off")),
+            announce_url,
+            server_name: set(SERVER_NAME_ENV).unwrap_or_else(|| "Encore server".to_owned()),
             bind,
             data_dir: PathBuf::from(data_dir),
             jellyfin_urls,
             access_ttl: Duration::from_secs(60 * 60),
             refresh_ttl: Duration::from_secs(180 * 24 * 60 * 60),
             max_wait: Duration::from_secs(25),
+            online_lyrics: !get(ONLINE_LYRICS_ENV)
+                .is_some_and(|v| v.trim().eq_ignore_ascii_case("off")),
         })
     }
 }

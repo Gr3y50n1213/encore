@@ -29,7 +29,8 @@ mod year;
 
 pub use build::{ENGINE, SCHEMA};
 pub use input::{
-    ArtistBefore, Fingerprint, Hemisphere, LyricJump, PackInfo, PastRecap, Play, RecapInput,
+    ArtistBefore, Fingerprint, Hemisphere, Household, LyricJump, PackInfo, PastRecap, Play,
+    RecapInput,
 };
 pub use output::{
     AlbumEntry, ArtistEntry, Beat, BeatData, Count, Detail, Drift, GenreEntry, Kind, Math, Metric,

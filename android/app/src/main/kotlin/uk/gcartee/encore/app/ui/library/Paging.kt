@@ -1,5 +1,7 @@
 package uk.gcartee.encore.app.ui.library
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
@@ -23,6 +25,18 @@ class Pager<T>(private val pageSize: Int, private val read: (offset: Int, limit:
         items.clear()
         done = false
         more()
+    }
+
+    /** The rest of the list, read off the main thread (the fast-scroll handle needs it all). */
+    suspend fun loadAll() {
+        while (!done) {
+            val offset = items.size
+            val page = withContext(Dispatchers.IO) { runCatching { read(offset, pageSize) }.getOrDefault(emptyList()) }
+            // A page read meanwhile by the list itself: ask again from the new end.
+            if (items.size != offset) continue
+            items.addAll(page)
+            if (page.size < pageSize) done = true
+        }
     }
 
     fun more() {

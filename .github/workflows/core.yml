@@ -281,12 +281,10 @@ jobs:
         working-directory: core
         run: |
           kotlinc -version
-          curl -fsSL --retry 3 -o target/jna.jar \
-            "https://repo1.maven.org/maven2/net/java/dev/jna/jna/$JNA_VERSION/jna-$JNA_VERSION.jar"
-          echo "$JNA_SHA256  target/jna.jar" | sha256sum -c -
-          curl -fsSL --retry 3 -o target/coroutines.jar \
-            "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/$COROUTINES_VERSION/kotlinx-coroutines-core-jvm-$COROUTINES_VERSION.jar"
-          echo "$COROUTINES_SHA256  target/coroutines.jar" | sha256sum -c -
+          bash ../tools/ci/maven.sh "net/java/dev/jna/jna/$JNA_VERSION/jna-$JNA_VERSION.jar" \
+            "$JNA_SHA256" target/jna.jar
+          bash ../tools/ci/maven.sh "org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/$COROUTINES_VERSION/kotlinx-coroutines-core-jvm-$COROUTINES_VERSION.jar" \
+            "$COROUTINES_SHA256" target/coroutines.jar
           kotlinc -cp target/jna.jar:target/coroutines.jar -include-runtime -d target/smoke-kotlin.jar \
             bindings/kotlin/uk/gcartee/encore/core/encore_core.kt bindings/tokens/EncoreTokens.kt smoke/kotlin/Main.kt
           source ../tools/ci/replay.sh && start_replay
@@ -574,12 +572,10 @@ jobs:
           kotlinc -version
           b=target/android-smoke
           rm -rf "$b" && mkdir -p "$b/bundle" "$b/aar"
-          curl -fsSL --retry 3 -o "$b/jna.aar" \
-            "https://repo1.maven.org/maven2/net/java/dev/jna/jna/$JNA_VERSION/jna-$JNA_VERSION.aar"
-          echo "$JNA_AAR_SHA256  $b/jna.aar" | sha256sum -c -
-          curl -fsSL --retry 3 -o "$b/coroutines.jar" \
-            "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/$COROUTINES_VERSION/kotlinx-coroutines-core-jvm-$COROUTINES_VERSION.jar"
-          echo "$COROUTINES_SHA256  $b/coroutines.jar" | sha256sum -c -
+          bash ../tools/ci/maven.sh "net/java/dev/jna/jna/$JNA_VERSION/jna-$JNA_VERSION.aar" \
+            "$JNA_AAR_SHA256" "$b/jna.aar"
+          bash ../tools/ci/maven.sh "org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/$COROUTINES_VERSION/kotlinx-coroutines-core-jvm-$COROUTINES_VERSION.jar" \
+            "$COROUTINES_SHA256" "$b/coroutines.jar"
           unzip -q "$b/jna.aar" -d "$b/aar"
           kotlinc -cp "$b/aar/classes.jar:$b/coroutines.jar" -include-runtime -d "$b/smoke.jar" \
             bindings/kotlin/uk/gcartee/encore/core/encore_core.kt bindings/tokens/EncoreTokens.kt smoke/kotlin/Main.kt

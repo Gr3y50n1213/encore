@@ -1,0 +1,9 @@
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+body { margin: 0; padding: 16px; line-height: 1.4; }
+main { max-width: 60rem; margin: 0 auto; }
+[hidden] { display: none !important; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+input, button { font: inherit; padding: 6px 12px; min-height: 40px; }
+.hint { opacity: 0.75; }

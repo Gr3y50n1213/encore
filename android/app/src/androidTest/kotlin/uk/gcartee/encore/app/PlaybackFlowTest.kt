@@ -26,6 +26,8 @@ import uk.gcartee.encore.app.playback.CorePlayback
 import uk.gcartee.encore.app.playback.PlaybackHub
 import uk.gcartee.encore.app.playback.PlaybackService
 import uk.gcartee.encore.app.playback.SleepTimerNotifier
+import uk.gcartee.encore.app.playback.audio.AudioEffects
+import uk.gcartee.encore.app.playback.audio.CrossfadeChoice
 import uk.gcartee.encore.core.AlbumSort
 import uk.gcartee.encore.core.SleepTimerMode
 import uk.gcartee.encore.core.SleepTimerSpec
@@ -243,6 +245,79 @@ class PlaybackFlowTest {
     }
 
     /**
+     * ADR android-0011: with crossfade on (3 s), a song followed by one from another album hands
+     * over to it before its end: the next song is the current one while the first still has
+     * about 3 s to go, the first is logged as finished (never a skip), and nothing ended falsely.
+     * The next track of the same album stays gapless: no crossfade there.
+     */
+    @Test
+    fun crossfadeStartsTheNextSongEarlyAndLogsAFinishButNotInsideAnAlbum() {
+        assumeTrue("needs the Jellyfin replay (replayUrl)", replayUrl != null)
+        val host = CoreHost.get(rule.activity)
+        step("the profile from the sign-in test is open", TIMEOUT) { host.profileOpen.value }
+        val context = rule.activity
+        val was = AudioEffects.crossfade.value
+        val network = host.network()
+        val quality = host.core.streamQuality(network)
+        host.core.setStreamQuality(network, StreamQuality.ORIGINAL)
+        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        val controller = onMain { MediaController.Builder(context, token).buildAsync() }.get(TIMEOUT, TimeUnit.MILLISECONDS)
+        try {
+            rule.runOnUiThread { AudioEffects.setCrossfade(context, CrossfadeChoice(on = true, seconds = CROSSFADE_S)) }
+            val albums = host.core.albums(AlbumSort.TITLE, 0u, 200u).filter { it.songCount >= 2u }
+            assumeTrue("needs two albums", albums.size >= 2)
+            val first = host.core.album(albums[0].id).songs
+            val other = host.core.album(albums[1].id).songs
+
+            // Two albums: a crossfade.
+            val before = crossfades()
+            host.core.play(listOf(first[0].id, other[0].id), 0u, StartedFrom.ALBUM, null)
+            rule.runOnUiThread { PlaybackHub.playCurrent(rule.activity) }
+            step("the first song plays", TIMEOUT) { host.core.queue().current?.song?.id == first[0].id && playing() }
+            step("the second song is loaded behind it", TIMEOUT) { onMain { controller.mediaItemCount == 2 } }
+            step("the first song's length is known", TIMEOUT) { onMain { controller.duration } > 0 }
+            val length = onMain { controller.duration }
+            Thread.sleep(SETTLE_MS) // the song arrives whole in the rolling cache
+            onMain { controller.seekTo((length - CROSSFADE_FROM_END_MS).coerceAtLeast(0)) }
+            step("the second song takes over before the first one ends", END_TIMEOUT) {
+                host.core.queue().current?.song?.id == other[0].id
+            }
+            assertEquals("it was a crossfade", before + 1, crossfades())
+            step("the second song plays", TIMEOUT) { playing() }
+            Thread.sleep(SETTLE_MS)
+            assertEquals("still the second song", other[0].id, host.core.queue().current?.song?.id)
+            assertEquals("no false ends", 0, onMain { PlaybackHub.isConnected.value?.falseEnds ?: -1 })
+            val log = plays(host)
+            val ended = log.getJSONObject(log.length() - 2)
+            assertEquals("the first song's play", first[0].title, ended.optString("title"))
+            assertEquals("it finished: a crossfade is never a skip", "finished", ended.optString("end_reason"))
+            assertTrue("the second song's play is open", isOpen(log.getJSONObject(log.length() - 1)))
+            assertEquals("full volume after", 1f, volume(), 0.001f)
+
+            // The next track of the same album: gapless, no crossfade.
+            val gapless = crossfades()
+            host.core.play(first.take(2).map { it.id }, 0u, StartedFrom.ALBUM, null)
+            rule.runOnUiThread { PlaybackHub.playCurrent(rule.activity) }
+            step("the album's first song plays", TIMEOUT) { host.core.queue().current?.song?.id == first[0].id && playing() }
+            step("its length is known", TIMEOUT) { onMain { controller.duration } > 0 }
+            Thread.sleep(SETTLE_MS)
+            val albumLength = onMain { controller.duration }
+            onMain { controller.seekTo((albumLength - CROSSFADE_FROM_END_MS).coerceAtLeast(0)) }
+            step("the album's second song plays after the first ends", END_TIMEOUT) {
+                host.core.queue().current?.song?.id == first[1].id && playing()
+            }
+            assertEquals("no crossfade inside an album", gapless, crossfades())
+            onMain { controller.pause() }
+        } finally {
+            rule.runOnUiThread { AudioEffects.setCrossfade(context, was) }
+            host.core.setStreamQuality(network, quality)
+            onMain { controller.release() }
+        }
+    }
+
+    private fun crossfades(): Int = onMain { PlaybackHub.isConnected.value?.crossfades ?: -1 }
+
+    /**
      * A play still going. EXPORT-FORMAT.md says `end_reason` is null then, but the export
      * writes the stored value, "inProgress" (encore-store export.rs reads the column as is).
      */
@@ -326,5 +401,8 @@ class PlaybackFlowTest {
         const val SLEEP_SECONDS = 15
         const val SLEEP_TIMEOUT = 22_000L
         const val FADING_BELOW = 0.95f
+        // ADR android-0011: a 3 s crossfade, started 12 s from the end (the helper is made 7 s before the fade).
+        const val CROSSFADE_S = 3
+        const val CROSSFADE_FROM_END_MS = 12_000L
     }
 }

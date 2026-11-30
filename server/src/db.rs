@@ -13,7 +13,44 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 /// Every migration, oldest first. Append only.
-const MIGRATIONS: &[&str] = &[V1, V2, V3];
+const MIGRATIONS: &[&str] = &[V1, V2, V3, V4, V5];
+
+/// The year recap's archive (plan section 5: "Recap data by year"; ADR core-0028): one
+/// document per profile and year, exactly as the engine wrote it, whether it is locked,
+/// when it was built and the newest play event it saw (late plays build it again).
+const V5: &str = r#"
+CREATE TABLE recap_archive (
+    profile_id      INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    year            INTEGER NOT NULL,
+    document        TEXT    NOT NULL,
+    locked          INTEGER NOT NULL,
+    built_utc_ms    INTEGER NOT NULL,
+    events_seen     INTEGER NOT NULL,
+    PRIMARY KEY (profile_id, year)
+);
+"#;
+
+/// A kept recap.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RecapRow {
+    pub document: String,
+    pub locked: bool,
+    pub built_utc_ms: i64,
+    pub events_seen: i64,
+}
+
+/// Online lyrics (ADR core-0027): LRCLIB's answers by song (a hash of the title, artist,
+/// album and length), shared by every profile, each kept until `expires_utc_ms`. About
+/// songs, not people: nothing says who asked.
+const V4: &str = r#"
+CREATE TABLE lyrics_cache (
+    key             TEXT    PRIMARY KEY,
+    reply_json      TEXT    NOT NULL,
+    fetched_utc_ms  INTEGER NOT NULL,
+    expires_utc_ms  INTEGER NOT NULL
+);
+CREATE INDEX lyrics_cache_expires ON lyrics_cache (expires_utc_ms);
+"#;
 
 /// Shared sound analysis (Phase 10, docs/adr/core-0019): one row per song per media server,
 /// made by whichever device analysed it first (`sound.rs`), and short claims so two devices
@@ -522,6 +559,195 @@ impl Db {
         Ok(mine)
     }
 
+    /// Set a value in profile_state.
+    pub(crate) fn set_profile_value(&self, profile_id: i64, key: &str, value: &str) -> Result<()> {
+        self.conn().execute(
+            "INSERT INTO profile_state (profile_id, key, value) VALUES (?1, ?2, ?3)
+             ON CONFLICT (profile_id, key) DO UPDATE SET value = excluded.value",
+            params![profile_id, key, value],
+        )?;
+        Ok(())
+    }
+
+    /// The other profiles of this one's media server whose `key` is "1", oldest first;
+    /// none unless this profile's is too.
+    pub(crate) fn household_others(&self, profile_id: i64, key: &str) -> Result<Vec<i64>> {
+        let c = self.conn();
+        let mut st = c.prepare(
+            "SELECT p.id FROM profiles me
+             JOIN profile_state mine ON mine.profile_id = me.id AND mine.key = ?2
+                 AND mine.value = '1'
+             JOIN profiles p ON p.media_server_id = me.media_server_id AND p.id <> me.id
+             JOIN profile_state s ON s.profile_id = p.id AND s.key = ?2 AND s.value = '1'
+             WHERE me.id = ?1 ORDER BY p.id",
+        )?;
+        st.query_map(params![profile_id, key], |r| r.get(0))?
+            .collect()
+    }
+
+    /// The profiles with this value set.
+    pub(crate) fn profiles_with(&self, key: &str) -> Result<Vec<i64>> {
+        let c = self.conn();
+        let mut st = c.prepare("SELECT profile_id FROM profile_state WHERE key = ?1 ORDER BY 1")?;
+        st.query_map([key], |r| r.get(0))?.collect()
+    }
+
+    /// The newest play event the profile has (its `seq`; 0 for none): a recap that saw
+    /// less is built again in the final run.
+    pub(crate) fn play_watermark(&self, profile_id: i64) -> Result<i64> {
+        self.conn().query_row(
+            "SELECT coalesce(max(seq), 0) FROM events WHERE profile_id = ?1 AND kind = 'play'",
+            [profile_id],
+            |r| r.get(0),
+        )
+    }
+
+    pub(crate) fn recap(&self, profile_id: i64, year: i32) -> Result<Option<RecapRow>> {
+        self.conn()
+            .query_row(
+                "SELECT document, locked, built_utc_ms, events_seen FROM recap_archive
+                 WHERE profile_id = ?1 AND year = ?2",
+                params![profile_id, year],
+                |r| {
+                    Ok(RecapRow {
+                        document: r.get(0)?,
+                        locked: r.get(1)?,
+                        built_utc_ms: r.get(2)?,
+                        events_seen: r.get(3)?,
+                    })
+                },
+            )
+            .optional()
+    }
+
+    /// Every kept year's document, oldest first.
+    pub(crate) fn recaps(&self, profile_id: i64) -> Result<Vec<(i32, String)>> {
+        let c = self.conn();
+        let mut st = c.prepare(
+            "SELECT year, document FROM recap_archive WHERE profile_id = ?1 ORDER BY year",
+        )?;
+        st.query_map([profile_id], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect()
+    }
+
+    /// Keep a year's document; a locked one is never replaced.
+    pub(crate) fn put_recap(
+        &self,
+        profile_id: i64,
+        year: i32,
+        document: &str,
+        locked: bool,
+        built_utc_ms: i64,
+        events_seen: i64,
+    ) -> Result<()> {
+        self.conn().execute(
+            "INSERT INTO recap_archive (profile_id, year, document, locked, built_utc_ms, events_seen)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT (profile_id, year) DO UPDATE SET document = excluded.document,
+                 locked = excluded.locked, built_utc_ms = excluded.built_utc_ms,
+                 events_seen = excluded.events_seen
+             WHERE recap_archive.locked = 0",
+            params![profile_id, year, document, locked, built_utc_ms, events_seen],
+        )?;
+        Ok(())
+    }
+
+    /// A kept LRCLIB answer for this song, while it is fresh.
+    pub(crate) fn cached_lyrics(&self, key: &str, now: i64) -> Result<Option<String>> {
+        self.conn()
+            .query_row(
+                "SELECT reply_json FROM lyrics_cache WHERE key = ?1 AND expires_utc_ms > ?2",
+                params![key, now],
+                |r| r.get(0),
+            )
+            .optional()
+    }
+
+    /// Keep an LRCLIB answer; answers past their time go.
+    pub(crate) fn put_lyrics(&self, key: &str, json: &str, now: i64, expires: i64) -> Result<()> {
+        let c = self.conn();
+        c.execute(
+            "INSERT INTO lyrics_cache (key, reply_json, fetched_utc_ms, expires_utc_ms)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (key) DO UPDATE SET reply_json = excluded.reply_json,
+                 fetched_utc_ms = excluded.fetched_utc_ms, expires_utc_ms = excluded.expires_utc_ms",
+            params![key, json, now, expires],
+        )?;
+        c.execute("DELETE FROM lyrics_cache WHERE expires_utc_ms <= ?1", [now])?;
+        Ok(())
+    }
+
+    /// Whether this app install was signed out of the profile (revoked). It can't sign
+    /// itself in again: a lost phone still holds a media-server token, so signing in
+    /// again would undo the revocation. Forgetting the device (`forget_device`) allows it.
+    pub(crate) fn is_revoked(&self, profile_id: i64, client_device_id: &str) -> Result<bool> {
+        Ok(self
+            .conn()
+            .query_row(
+                "SELECT revoked_utc_ms IS NOT NULL FROM devices
+                 WHERE profile_id = ?1 AND client_device_id = ?2",
+                params![profile_id, client_device_id],
+                |r| r.get(0),
+            )
+            .optional()?
+            .unwrap_or(false))
+    }
+
+    /// Remove a signed-out device's record, so that install may sign in again. Only a
+    /// revoked device of this profile (`profile_id` None: any profile, for the server's
+    /// owner). False when there is no such revoked device.
+    pub(crate) fn forget_device(&self, profile_id: Option<i64>, device_id: &str) -> Result<bool> {
+        let n = self.conn().execute(
+            "DELETE FROM devices WHERE id = ?1 AND revoked_utc_ms IS NOT NULL
+                 AND (?2 IS NULL OR profile_id = ?2)",
+            params![device_id, profile_id],
+        )?;
+        Ok(n > 0)
+    }
+
+    /// Every device of every profile, for the server's owner (`encore-server devices`):
+    /// (profile ID, the profile's user name, the device).
+    pub(crate) fn all_devices(&self) -> Result<Vec<(i64, String, DeviceRow)>> {
+        let c = self.conn();
+        let mut st = c.prepare(
+            "SELECT p.id, p.user_name, d.id, d.name, d.platform, d.created_utc_ms,
+                    d.last_seen_utc_ms, d.revoked_utc_ms IS NOT NULL
+             FROM devices d JOIN profiles p ON p.id = d.profile_id
+             ORDER BY p.id, d.created_utc_ms, d.id",
+        )?;
+        st.query_map([], |r| {
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                DeviceRow {
+                    id: r.get(2)?,
+                    name: r.get(3)?,
+                    platform: r.get(4)?,
+                    created_utc_ms: r.get(5)?,
+                    last_seen_utc_ms: r.get(6)?,
+                    revoked: r.get(7)?,
+                },
+            ))
+        })?
+        .collect()
+    }
+
+    /// Revoke any device, for the server's owner. False when there is no such device.
+    pub(crate) fn revoke_any_device(&self, device_id: &str, now: i64) -> Result<bool> {
+        let mut c = self.conn();
+        let tx = c.transaction()?;
+        let found: bool = tx.query_row(
+            "SELECT count(*) > 0 FROM devices WHERE id = ?1",
+            [device_id],
+            |r| r.get(0),
+        )?;
+        if found {
+            revoke(&tx, device_id, now)?;
+        }
+        tx.commit()?;
+        Ok(found)
+    }
+
     /// Board 19: delete the profile and everything synced for it, on the server.
     pub(crate) fn delete_profile(&self, profile_id: i64) -> Result<()> {
         self.conn()
@@ -943,6 +1169,57 @@ impl Db {
         )
     }
 
+    /// Every profile's ID and user name, for the status page.
+    pub(crate) fn profile_names(&self) -> Result<Vec<(i64, String)>> {
+        let c = self.conn();
+        let mut st = c.prepare("SELECT id, user_name FROM profiles ORDER BY id")?;
+        st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect()
+    }
+
+    /// The profile a device belongs to.
+    pub(crate) fn profile_of_device(&self, device_id: &str) -> Result<Option<i64>> {
+        self.conn()
+            .query_row(
+                "SELECT profile_id FROM devices WHERE id = ?1",
+                [device_id],
+                |r| r.get(0),
+            )
+            .optional()
+    }
+
+    /// What the server keeps: shared sound analyses, cached lyrics, and per profile its
+    /// events, song list and recaps.
+    pub(crate) fn storage(&self) -> Result<(i64, i64, Vec<crate::admin::ProfileStorage>)> {
+        let c = self.conn();
+        let (sounds, lyrics) = c.query_row(
+            "SELECT (SELECT count(*) FROM sounds), (SELECT count(*) FROM lyrics_cache)",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        let mut st = c.prepare(
+            "SELECT p.user_name,
+                    (SELECT count(*) FROM events e WHERE e.profile_id = p.id),
+                    (SELECT coalesce(sum(length(CAST(e.payload AS BLOB))), 0) FROM events e
+                     WHERE e.profile_id = p.id),
+                    (SELECT coalesce(sum(length(CAST(k.songs AS BLOB))), 0) FROM catalogs k
+                     WHERE k.profile_id = p.id),
+                    (SELECT count(*) FROM recap_archive r WHERE r.profile_id = p.id)
+             FROM profiles p ORDER BY p.id",
+        )?;
+        let profiles = st
+            .query_map([], |r| {
+                Ok(crate::admin::ProfileStorage {
+                    user_name: r.get(0)?,
+                    events: r.get(1)?,
+                    event_bytes: r.get(2)?,
+                    song_list_bytes: r.get(3)?,
+                    recaps: r.get(4)?,
+                })
+            })?
+            .collect::<Result<_>>()?;
+        Ok((sounds, lyrics, profiles))
+    }
+
     pub(crate) fn status(&self) -> Result<Status> {
         self.conn().query_row(
             "SELECT (SELECT count(*) FROM profiles), (SELECT count(*) FROM devices
@@ -1030,6 +1307,66 @@ mod tests {
             version,
             payload: serde_json::json!({"songKey": "k"}),
             created_utc_ms: 5,
+        }
+    }
+
+    /// Asked for by an earlier review: a database made by the first release, holding a
+    /// profile, a device, its token and events, comes forward to today's schema with all
+    /// of it, and what was added since works on it.
+    #[test]
+    fn a_version_1_database_with_data_migrates_forward() {
+        let file =
+            std::env::temp_dir().join(format!("encore-server-v1-{}.sqlite", std::process::id()));
+        let _ = std::fs::remove_file(&file);
+        let access = "eat_from-version-1";
+        {
+            let c = Connection::open(&file).unwrap();
+            c.execute_batch(V1).unwrap();
+            c.pragma_update(None, "user_version", 1).unwrap();
+            c.execute_batch(
+                "INSERT INTO profiles VALUES (1, 'srv', 'user-1', 'Sam', 10);
+                 INSERT INTO devices VALUES ('dev-1', 1, 'phone', 'Phone', 'ios', 10, 20, NULL);
+                 INSERT INTO events (profile_id, id, device_id, kind, hlc, version, payload,
+                     created_utc_ms, received_utc_ms)
+                 VALUES (1, 'e1', 'dev-1', 'like', '0000000000001-0000', 0,
+                         '{\"songKey\":\"k\"}', 5, 6),
+                        (1, 'e2', 'dev-1', 'play', '0000000000002-0000', 1,
+                         '{\"songKey\":\"k\"}', 7, 8);",
+            )
+            .unwrap();
+            c.execute(
+                "INSERT INTO access_tokens VALUES (?1, 'dev-1', 1000000)",
+                [hash(access)],
+            )
+            .unwrap();
+        }
+        let db = Db::open(&file).unwrap();
+        let version: u32 = db
+            .conn()
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(version as usize, MIGRATIONS.len());
+        let authed = db.authed(access, 100).unwrap().expect("still signed in");
+        assert_eq!(authed.profile_id, 1);
+        let events = db.all_events(1).unwrap();
+        assert_eq!(
+            events.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(),
+            ["e1", "e2"]
+        );
+        assert_eq!(events[0].payload["songKey"], "k");
+        assert_eq!(db.play_watermark(1).unwrap(), 2);
+        // The tables added since version 1.
+        db.set_profile_value(1, "householdLearning", "1").unwrap();
+        assert!(db.catalog(1).unwrap().is_none());
+        assert!(db.recap(1, 2025).unwrap().is_none());
+        let (sounds, lyrics, profiles) = db.storage().unwrap();
+        assert_eq!((sounds, lyrics, profiles.len()), (0, 0, 1));
+        assert_eq!(profiles[0].events, 2);
+        drop(db);
+        // Opening again changes nothing.
+        assert_eq!(Db::open(&file).unwrap().status().unwrap().events, 2);
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", file.display()));
         }
     }
 

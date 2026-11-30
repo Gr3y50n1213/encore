@@ -21,7 +21,7 @@ use super::dto::{Directory, Metadata};
 use super::map;
 use crate::error::Result;
 use crate::jellyfin::SyncProgress;
-use crate::model::{Cursor, LibraryDelta, Playlist};
+use crate::model::{Cursor, LibraryDelta, Playlist, SourceLibrary};
 
 /// The largest page asked for.
 pub const MAX_PAGE: u32 = 1000;
@@ -80,6 +80,47 @@ pub async fn sync_library(
     sync_library_at(client, since, known_ids, page_size, progress, now_ms()).await
 }
 
+/// The server's music libraries with their song counts.
+pub async fn libraries(client: &PlexClient) -> Result<Vec<SourceLibrary>> {
+    let mut out = Vec::new();
+    for s in client.music_sections().await? {
+        let Some(key) = s.key else { continue };
+        // One item asked for: only the total is wanted.
+        let count = client
+            .page(&key, 10, 0, 1, &[])
+            .await?
+            .total_size
+            .map(|n| n.max(0) as u64);
+        out.push(SourceLibrary {
+            name: s.title.unwrap_or_else(|| "Music".to_owned()),
+            id: key,
+            song_count: count,
+        });
+    }
+    Ok(out)
+}
+
+/// [`sync_library`] leaving out the sections in `excluded`.
+pub async fn sync_selected(
+    client: &PlexClient,
+    since: Option<&Cursor>,
+    known_ids: &HashSet<String>,
+    page_size: u32,
+    excluded: &HashSet<String>,
+    progress: &(dyn Fn(SyncProgress) + Send + Sync),
+) -> Result<LibraryDelta> {
+    sync_at(
+        client,
+        since,
+        known_ids,
+        page_size,
+        excluded,
+        progress,
+        now_ms(),
+    )
+    .await
+}
+
 /// [`sync_library`] at a given time, for the tests.
 pub(crate) async fn sync_library_at(
     client: &PlexClient,
@@ -89,9 +130,31 @@ pub(crate) async fn sync_library_at(
     progress: &(dyn Fn(SyncProgress) + Send + Sync),
     now: i64,
 ) -> Result<LibraryDelta> {
+    sync_at(
+        client,
+        since,
+        known_ids,
+        page_size,
+        &HashSet::new(),
+        progress,
+        now,
+    )
+    .await
+}
+
+async fn sync_at(
+    client: &PlexClient,
+    since: Option<&Cursor>,
+    known_ids: &HashSet<String>,
+    page_size: u32,
+    excluded: &HashSet<String>,
+    progress: &(dyn Fn(SyncProgress) + Send + Sync),
+    now: i64,
+) -> Result<LibraryDelta> {
     let _ = known_ids;
     // Read first, so a change made while the sync runs moves it past this cursor.
-    let sections = client.music_sections().await?;
+    let mut sections = client.music_sections().await?;
+    sections.retain(|s| s.key.as_ref().is_none_or(|k| !excluded.contains(k)));
     let now_counters = counters(&sections);
     if let (Some((before, at)), Some(c)) = (since.and_then(read_cursor), &now_counters)
         && before == c

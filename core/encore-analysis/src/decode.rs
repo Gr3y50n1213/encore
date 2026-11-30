@@ -343,6 +343,48 @@ mod tests {
         assert!((p.bpm - 90.0).abs() <= 2.0, "read as {} BPM", p.bpm);
     }
 
+    /// The compressed formats besides MP3 (asked for by the Phase 10 review): each reads
+    /// whole, at its own rate, and says 120 beats a minute. The files are clicks made by
+    /// `tests/fixtures/make.sh`.
+    #[test]
+    fn flac_aac_alac_and_vorbis_are_read_and_analysed() {
+        let files: [(&str, &[u8], u32); 4] = [
+            (
+                "flac",
+                include_bytes!("../tests/fixtures/clicks-flac.flac"),
+                22_050,
+            ),
+            (
+                "m4a",
+                include_bytes!("../tests/fixtures/clicks-aac.m4a"),
+                22_050,
+            ),
+            (
+                "m4a",
+                include_bytes!("../tests/fixtures/clicks-alac.m4a"),
+                11_025,
+            ),
+            (
+                "ogg",
+                include_bytes!("../tests/fixtures/clicks-vorbis.ogg"),
+                22_050,
+            ),
+        ];
+        for (n, (extension, bytes, rate)) in files.into_iter().enumerate() {
+            // With the extension as a hint, and from the bytes alone.
+            for hint in [Some(extension), None] {
+                let source = Box::new(Cursor::new(bytes.to_vec()));
+                let window = decode_window(source, hint)
+                    .unwrap_or_else(|e| panic!("file {n} ({extension}): {e}"));
+                assert_eq!(window.rate, rate, "file {n}");
+                let seconds = window.samples.len() as f64 / f64::from(rate);
+                assert!((11.5..=12.5).contains(&seconds), "file {n}: {seconds} s");
+                let p = analyse(&window.samples, window.rate).unwrap();
+                assert!((p.bpm - 120.0).abs() <= 2.0, "file {n}: {} BPM", p.bpm);
+            }
+        }
+    }
+
     #[test]
     fn what_is_not_audio_is_refused() {
         let err = analyse_source(Box::new(Cursor::new(vec![7u8; 5_000])), None).unwrap_err();

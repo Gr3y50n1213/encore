@@ -482,8 +482,59 @@ CREATE TABLE sound_profiles (
 );
 "#;
 
+/// Migration 10: the explicit mark (ADR core-0026). A song the source marks explicit (an
+/// OpenSubsonic `explicitStatus` of "explicit", a device file's iTunes advisory) is
+/// hidden from a profile that hides explicit songs.
+///
+/// `explicit_marks` holds each source's own marks by song key, kept even when the song's
+/// row leaves the mirror (a device file listed as its server's copy, ADR core-0024), so
+/// the server's copy of a song a file marks is marked too. `tracks.explicit` is worked
+/// out from it after every sync: a song is explicit when any source marks the same song
+/// (the same key, or a `t1` key within the song key's tolerance). Subsonic sources sync in
+/// full once more, so songs already mirrored get their mark; the device's files are read
+/// again at their next look (`LocalIndex::known`).
+const V10: &str = r#"
+ALTER TABLE tracks ADD COLUMN explicit INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX tracks_explicit ON tracks (explicit) WHERE explicit = 1;
+CREATE TABLE explicit_marks (
+    source_id  INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+    song_key   TEXT    NOT NULL,
+    PRIMARY KEY (song_key, source_id)
+);
+CREATE INDEX explicit_marks_source ON explicit_marks (source_id);
+UPDATE sources SET sync_cursor = NULL WHERE kind = 'subsonic';
+"#;
+
+/// Migration 11: several servers in one profile (ADR core-0031). A later server's copy of
+/// a song, album or artist stands behind the earlier one's (`twin_of`).
+const V11: &str = r#"
+ALTER TABLE tracks ADD COLUMN twin_of INTEGER;
+ALTER TABLE albums ADD COLUMN twin_of INTEGER;
+ALTER TABLE artists ADD COLUMN twin_of INTEGER;
+CREATE INDEX tracks_twins ON tracks (twin_of) WHERE twin_of IS NOT NULL;
+CREATE INDEX albums_twins ON albums (twin_of) WHERE twin_of IS NOT NULL;
+CREATE INDEX artists_twins ON artists (twin_of) WHERE twin_of IS NOT NULL;
+"#;
+
+/// Migration 12: Remove from Library (ADR core-0033). The profile's decisions by song key,
+/// and each song's mark.
+const V12: &str = r#"
+ALTER TABLE tracks ADD COLUMN removed INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX tracks_removed ON tracks (removed) WHERE removed = 1;
+CREATE TABLE removed_songs (
+    song_key   TEXT    PRIMARY KEY,
+    title      TEXT    NOT NULL,
+    artist     TEXT    NOT NULL,
+    album      TEXT,
+    removed    INTEGER NOT NULL,
+    at_utc_ms  INTEGER NOT NULL,
+    hlc        TEXT    NOT NULL,
+    device_id  TEXT    NOT NULL
+);
+"#;
+
 /// Every migration, oldest first. Append only.
-pub(crate) const MIGRATIONS: &[&str] = &[V1, V2, V3, V4, V5, V6, V7, V8, V9];
+pub(crate) const MIGRATIONS: &[&str] = &[V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12];
 
 /// Bring the database up to the newest schema. Returns the version it ended at.
 #[cfg(test)]

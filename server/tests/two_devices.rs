@@ -48,6 +48,37 @@ struct Split {
     http: encore_sources::http::HttpTransport,
     recording: FixtureTransport,
     audio_requests: Arc<std::sync::atomic::AtomicUsize>,
+    /// With `Some`, one song serves real audio: the first one asked for, kept here.
+    real: Option<Mutex<Option<String>>>,
+}
+
+/// A 9.5 s mono WAV at 16 kHz: a tone and a click every half second.
+fn tone_wav() -> Vec<u8> {
+    let rate = 16_000u32;
+    let n = (9.5 * rate as f32) as usize;
+    let data: Vec<u8> = (0..n)
+        .flat_map(|i| {
+            let t = i as f32 / rate as f32;
+            let click = if (i % 8_000) < 300 { 0.5 } else { 0.0 };
+            let v = 0.2 * (2.0 * std::f32::consts::PI * 440.0 * t).sin() + click;
+            ((v.clamp(-1.0, 1.0) * 32_000.0) as i16).to_le_bytes()
+        })
+        .collect();
+    let mut out = Vec::new();
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&(36 + data.len() as u32).to_le_bytes());
+    out.extend_from_slice(b"WAVEfmt ");
+    out.extend_from_slice(&16u32.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&rate.to_le_bytes());
+    out.extend_from_slice(&(rate * 2).to_le_bytes());
+    out.extend_from_slice(&2u16.to_le_bytes());
+    out.extend_from_slice(&16u16.to_le_bytes());
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    out.extend_from_slice(&data);
+    out
 }
 
 impl Transport for Split {
@@ -60,12 +91,18 @@ impl Transport for Split {
         } else if audio {
             self.audio_requests
                 .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let real = self.real.as_ref().is_some_and(|chosen| {
+                let path = req.url.path().to_owned();
+                *chosen.lock().unwrap().get_or_insert_with(|| path.clone()) == path
+            });
             Box::pin(async move {
                 Ok(Response {
+                    // The whole file whatever range is asked, as some servers answer.
                     status: 200,
-                    body: vec![0x42; 3_000],
+                    body: if real { tone_wav() } else { vec![0x42; 3_000] },
                     server_date_utc_ms: None,
                     content_range_total: None,
+                    retry_after_s: None,
                 })
             })
         } else {
@@ -170,6 +207,15 @@ fn start_server(data: &TempDir) -> (SocketAddr, tokio::runtime::Runtime) {
 
 /// The same on `port` (0: any free one). Dropping the runtime stops the server.
 fn start_server_at(data: &TempDir, port: u16) -> (SocketAddr, tokio::runtime::Runtime) {
+    start_server_with(data, port, None)
+}
+
+/// A server that asks `lyrics` (a stand-in for LRCLIB) for online lyrics.
+fn start_server_with(
+    data: &TempDir,
+    port: u16,
+    lyrics: Option<Arc<dyn Transport>>,
+) -> (SocketAddr, tokio::runtime::Runtime) {
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
@@ -181,7 +227,11 @@ fn start_server_at(data: &TempDir, port: u16) -> (SocketAddr, tokio::runtime::Ru
         _ => None,
     })
     .unwrap();
-    let state = Arc::new(AppState::open(config, Arc::new(AnyToken)).unwrap());
+    let mut state = AppState::open(config, Arc::new(AnyToken)).unwrap();
+    if let Some(t) = lyrics {
+        state = state.with_lyrics(t, "https://lrclib.test");
+    }
+    let state = Arc::new(state);
     let listener = rt
         .block_on(tokio::net::TcpListener::bind(("127.0.0.1", port)))
         .unwrap();
@@ -212,6 +262,11 @@ type CountedDevice = (
 
 /// A device, and how many audio requests it made.
 fn device_counting_audio(name: &str, companion: SocketAddr) -> CountedDevice {
+    device_with_audio(name, companion, false)
+}
+
+/// [`device_counting_audio`]; with `one_real`, the first song asked for is real audio.
+fn device_with_audio(name: &str, companion: SocketAddr, one_real: bool) -> CountedDevice {
     let dir = temp_dir(name);
     let audio_requests = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let transport = Arc::new(Split {
@@ -219,6 +274,7 @@ fn device_counting_audio(name: &str, companion: SocketAddr) -> CountedDevice {
         http: encore_sources::http::HttpTransport::new(None, Duration::from_secs(5)).unwrap(),
         recording: FixtureTransport::from_json(RECORDED).unwrap(),
         audio_requests: audio_requests.clone(),
+        real: one_real.then(|| Mutex::new(None)),
     });
     let core = EncoreCore::with_transport_for_tests(
         CoreConfig {
@@ -368,6 +424,19 @@ fn a_like_on_the_phone_shows_on_the_mac_within_a_second() {
         )
         .unwrap();
     assert_eq!(phone.sync_status().unwrap().state, SyncState::SignedOut);
+
+    // It can't sign itself back in with the media sign-in it still holds; once the Mac
+    // forgets it (it was found), it can.
+    assert!(block(phone.connect_companion(url.clone())).is_err());
+    block(mac.forget_device(phone_device.device_id.clone())).unwrap();
+    assert!(
+        block(mac.companion_devices())
+            .unwrap()
+            .iter()
+            .all(|d| d.device_id != phone_device.device_id)
+    );
+    block(phone.connect_companion(url)).unwrap();
+    assert_ne!(phone.sync_status().unwrap().state, SyncState::SignedOut);
 }
 
 /// Replace the files of `to` with those of `from` (the server must be stopped).
@@ -537,6 +606,222 @@ fn a_profile_reopened_with_its_kept_token_syncs_again() {
     );
     assert!(phone.are_liked(vec![song]).unwrap()[0]);
     let _ = mac_events;
+}
+
+/// Board 19: deleting while the companion is away. The profile goes from this device at
+/// once and its server part waits ("Waiting to finish on server"); handed the kept token
+/// once the server is back, it finishes, and every other device is signed out.
+#[test]
+fn a_delete_while_the_server_is_away_finishes_when_it_is_back() {
+    use encore_core::api::PendingDeleteState;
+    let server_dir = temp_dir("server-queued-delete");
+    let (addr, server) = start_server(&server_dir);
+    let url = format!("http://127.0.0.1:{}", addr.port());
+    let (pd, phone, phone_events, profile) = device("phone", addr);
+    let (_md, mac, mac_events, _) = device("mac", addr);
+    block(phone.connect_companion(url.clone())).unwrap();
+    block(mac.connect_companion(url)).unwrap();
+    let name = phone.profiles().unwrap()[0].display_name.clone();
+    drop(server);
+
+    let done = block(phone.delete_profile_everywhere_or_queue(profile.clone(), name)).unwrap();
+    assert!(!done.finished);
+    let waiting = done.waiting.expect("the server part waits");
+    assert_eq!(waiting.state, PendingDeleteState::Waiting);
+    assert!(waiting.reason.is_some());
+    assert!(phone.current_profile().is_none());
+    assert!(!pd.0.join("profiles").join(&profile).exists());
+    assert_ne!(
+        phone_events.latest_token().as_deref(),
+        Some(""),
+        "the companion token is kept to finish"
+    );
+    assert_eq!(
+        phone.pending_profile_deletes().unwrap(),
+        vec![waiting.clone()]
+    );
+    let token = phone_events.latest_token().unwrap();
+
+    // Still away: it keeps waiting.
+    let again = block(phone.finish_profile_delete(profile.clone(), token.clone())).unwrap();
+    assert!(!again.finished);
+    assert_eq!(phone.pending_profile_deletes().unwrap().len(), 1);
+
+    let (_addr, _server) = start_server_at(&server_dir, addr.port());
+    let done = block(phone.finish_profile_delete(profile.clone(), token)).unwrap();
+    assert!(done.finished, "{done:?}");
+    assert!(phone.pending_profile_deletes().unwrap().is_empty());
+    // The Mac is signed out by the server.
+    let _ = block(mac.sync_now());
+    assert!(
+        mac_events
+            .wait_for(Duration::from_secs(15), |e| e
+                .sync_status
+                .as_ref()
+                .is_some_and(|s| s.state == SyncState::SignedOut))
+            .is_some(),
+        "the other device is signed out once it finishes"
+    );
+}
+
+/// LRCLIB as a stand-in: every song has the same two synced lines; it counts requests.
+#[derive(Debug, Default)]
+struct FakeLrclib(std::sync::atomic::AtomicUsize);
+
+impl Transport for FakeLrclib {
+    fn send(&self, req: Request) -> BoxFuture<'_, encore_sources::Result<Response>> {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        assert_eq!(
+            req.url.host_str(),
+            Some("lrclib.test"),
+            "only the server asks"
+        );
+        Box::pin(async {
+            Ok(Response {
+                status: 200,
+                body: serde_json::json!({
+                    "instrumental": false,
+                    "plainLyrics": "First line
+                Second line",
+                    "syncedLyrics": "[00:01.00]First line
+                [00:05.00]Second line",
+                })
+                .to_string()
+                .into_bytes(),
+                server_date_utc_ms: None,
+                content_range_total: None,
+                retry_after_s: None,
+            })
+        })
+    }
+}
+
+/// ADR core-0027: a song with no lyrics on the media server gets LRCLIB's, through the
+/// companion server, once the profile turns it on; without a companion it says it needs
+/// one; the server asks LRCLIB once for every device.
+#[test]
+fn lyrics_come_from_lrclib_through_the_companion_when_turned_on() {
+    use encore_core::api::{LyricsOrigin, LyricsSync, OnlineLyricsState};
+    let fake = Arc::new(FakeLrclib::default());
+    let server_dir = temp_dir("server-lyrics");
+    let (addr, _server) = start_server_with(&server_dir, 0, Some(fake.clone()));
+    let url = format!("http://127.0.0.1:{}", addr.port());
+    let (_pd, phone, _pe, _) = device("phone", addr);
+    let (_md, mac, _me, _) = device("mac", addr);
+    let song = phone
+        .songs(SongSort::Title, 0, 10_000)
+        .unwrap()
+        .into_iter()
+        .find(|s| !s.has_lyrics)
+        .expect("a song with no lyrics on the media server");
+    // Off by default: nothing is asked.
+    assert_eq!(phone.online_lyrics().unwrap().state, OnlineLyricsState::Off);
+    assert!(block(phone.lyrics(song.id)).unwrap().is_none());
+    // On without a companion: it says it needs one.
+    let st = phone.set_online_lyrics(true).unwrap();
+    assert_eq!(st.state, OnlineLyricsState::NeedsCompanion);
+    assert!(st.privacy.contains("LRCLIB") && st.privacy.contains("title, artist, album"));
+    assert!(block(phone.lyrics(song.id)).unwrap().is_none());
+    assert_eq!(fake.0.load(std::sync::atomic::Ordering::SeqCst), 0);
+
+    block(phone.connect_companion(url.clone())).unwrap();
+    assert_eq!(
+        phone.online_lyrics().unwrap().state,
+        OnlineLyricsState::Ready
+    );
+    let l = block(phone.lyrics(song.id))
+        .unwrap()
+        .expect("LRCLIB's lyrics");
+    assert_eq!(l.origin, LyricsOrigin::Provider);
+    assert_eq!(l.provider.as_deref(), Some("LRCLIB"));
+    assert_eq!(l.sync_level, LyricsSync::Line);
+    assert_eq!(l.lines[1].text, "Second line");
+    // Kept on the phone; the Mac's ask is answered from the server's cache.
+    assert!(block(phone.lyrics(song.id)).unwrap().is_some());
+    block(mac.connect_companion(url)).unwrap();
+    mac.set_online_lyrics(true).unwrap();
+    assert!(block(mac.lyrics(song.id)).unwrap().is_some());
+    assert_eq!(fake.0.load(std::sync::atomic::Ordering::SeqCst), 1);
+}
+
+/// ADR core-0028: the server builds the same recap a device builds from the same plays
+/// (the same log hash, story and look); a play another device syncs later is in the next
+/// build; and the card a profile stopped at reaches the other device.
+#[test]
+fn the_server_and_a_device_make_the_same_recap_and_the_card_is_shared() {
+    let server_dir = temp_dir("server-recap");
+    let (addr, _server) = start_server(&server_dir);
+    let url = format!("http://127.0.0.1:{}", addr.port());
+    let (_pd, phone, _pe, _) = device("phone", addr);
+    let (_md, mac, mac_events, _) = device("mac", addr);
+    let ids: Vec<i64> = phone
+        .songs(SongSort::Title, 0, 1000)
+        .unwrap()
+        .iter()
+        .map(|s| s.id)
+        .collect();
+    for k in 0..12 {
+        let state = phone
+            .play(vec![ids[k % ids.len()]], 0, StartedFrom::Songs, None)
+            .unwrap();
+        phone
+            .playback_started(state.current.unwrap().uid, 60)
+            .unwrap();
+        phone.playback_ended(EndReason::Finished, 200_000).unwrap();
+    }
+    let packs: Vec<String> = ["editorial", "tide", "bloom", "glass"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    let year: i32 = {
+        let days = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        encore_core::recap_input::day_of(days, 60)[..4]
+            .parse()
+            .unwrap()
+    };
+    // Built on the phone with no server.
+    let local = block(phone.recap(year, packs.clone(), false, 60)).unwrap();
+    block(phone.connect_companion(url.clone())).unwrap();
+    block(phone.sync_now()).unwrap();
+    block(phone.sync_library()).unwrap();
+    let served = block(phone.recap(year, packs.clone(), false, 60)).unwrap();
+    let a: serde_json::Value = serde_json::from_str(&local).unwrap();
+    let b: serde_json::Value = serde_json::from_str(&served).unwrap();
+    assert_eq!(a["kind"], "short", "{local}");
+    for field in [
+        "kind", "logHash", "totals", "pack", "seed", "palette", "beats",
+    ] {
+        assert_eq!(a[field], b[field], "{field}");
+    }
+    // A late play from another device is in the next build.
+    block(mac.connect_companion(url)).unwrap();
+    let state = mac.play(vec![ids[0]], 0, StartedFrom::Songs, None).unwrap();
+    mac.playback_started(state.current.unwrap().uid, 60)
+        .unwrap();
+    mac.playback_ended(EndReason::Finished, 200_000).unwrap();
+    block(mac.sync_now()).unwrap();
+    let again: serde_json::Value =
+        serde_json::from_str(&block(phone.recap(year, packs, false, 60)).unwrap()).unwrap();
+    assert_eq!(again["totals"]["plays"], 13);
+
+    // The phone stopped at card 4; the Mac resumes there.
+    phone.set_recap_progress(year, 4, false).unwrap();
+    block(phone.sync_now()).unwrap();
+    let _ = mac_events;
+    let mut on_mac = None;
+    for _ in 0..50 {
+        block(mac.sync_now()).unwrap();
+        on_mac = mac.recap_progress(year).unwrap();
+        if on_mac.is_some() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let on_mac = on_mac.expect("the card position reached the Mac");
+    assert_eq!((on_mac.card, on_mac.finished), (4, false));
 }
 
 #[test]
@@ -734,6 +1019,62 @@ fn sound_analysis_is_done_once_and_shared_through_the_server() {
     );
     let status = mac.sound_status().unwrap();
     assert_eq!(status.unavailable, songs, "{status:?}");
+}
+
+/// Asked for by the Phase 10 review: a real analysis, with its embedding, is made on one
+/// device, kept by the server and arrives on the other, which never reads the audio.
+#[test]
+fn a_real_sound_embedding_reaches_the_other_device() {
+    use encore_core::api::{Network, PowerState, SoundSettings, SoundStop};
+    const MODEL: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../core/encore-analysis/model/yamnet-v1.bin"
+    );
+    let server_dir = temp_dir("server-embedding");
+    let (addr, _server) = start_server(&server_dir);
+    let url = format!("http://127.0.0.1:{}", addr.port());
+    let (_pd, phone, _pe, profile, _) = device_with_audio("phone", addr, true);
+    let (md, mac, _me, _, mac_audio) = device_counting_audio("mac", addr);
+    let on = SoundSettings {
+        enabled: true,
+        wifi_only: true,
+        charging_only: true,
+    };
+    let power = PowerState {
+        charging: true,
+        battery_saver: false,
+        hot: false,
+    };
+    for core in [&phone, &mac] {
+        block(core.connect_companion(url.clone())).unwrap();
+        core.set_sound_model(MODEL.into()).unwrap();
+        core.set_sound_settings(on).unwrap();
+    }
+    let run = block(phone.run_sound_analysis(Network::Wifi, power)).unwrap();
+    assert_eq!(run.stop, SoundStop::Done, "{run:?}");
+    assert_eq!(run.analysed, 1, "{run:?}");
+
+    let run = block(mac.run_sound_analysis(Network::Wifi, power)).unwrap();
+    assert_eq!(run.stop, SoundStop::Done, "{run:?}");
+    assert_eq!(mac_audio.load(std::sync::atomic::Ordering::SeqCst), 0);
+    assert_eq!(mac.sound_status().unwrap().analysed, 1);
+    // The embedding itself is in the Mac's database, byte for byte as the phone made it.
+    let embedding = |core: &EncoreCore, to: std::path::PathBuf| -> (String, Vec<u8>) {
+        core.backup_profile(profile.clone(), to.to_string_lossy().into_owned())
+            .unwrap();
+        rusqlite::Connection::open(&to)
+            .unwrap()
+            .query_row(
+                "SELECT song_key, embedding FROM sound_profiles WHERE embedding IS NOT NULL",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap()
+    };
+    let made = embedding(&phone, md.0.join("phone.sqlite"));
+    let got = embedding(&mac, md.0.join("mac.sqlite"));
+    assert!(made.1.len() > 1_000, "{} bytes", made.1.len());
+    assert_eq!(made, got);
 }
 
 /// Phase 7's "done when", core part: phone-to-desktop transfer starts in under 1

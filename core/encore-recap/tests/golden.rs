@@ -16,7 +16,7 @@ mod common;
 use std::path::PathBuf;
 
 use common::{Spec, input, input_file, jan1_utc};
-use encore_recap::{BeatData, Kind, PastRecap, RecapData, RecapInput, build_recap};
+use encore_recap::{BeatData, Household, Kind, PastRecap, RecapData, RecapInput, build_recap};
 
 fn dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/golden")
@@ -249,6 +249,60 @@ fn a_heavy_profile_gets_the_full_story() {
     ));
     // No household deep cut, ever.
     assert!(!ids.contains(&"householdDeepCut"));
+}
+
+/// A month is the short form of that month only; a household's counts allow the deep
+/// cut, which never appears without them.
+#[test]
+fn monthly_recaps_and_the_household_deep_cut() {
+    let year = CASES
+        .iter()
+        .map(|n| read_input(n))
+        .find(|i| {
+            let d = build(i);
+            d.kind == Kind::Full && d.totals.plays > 500
+        })
+        .expect("a full case");
+    let whole = build(&year);
+    let mut month = year.clone();
+    month.month = Some(3);
+    let m = build(&month);
+    assert_eq!((m.month, m.kind), (Some(3), Kind::Short));
+    assert!(m.totals.plays > 0 && m.totals.plays < whole.totals.plays);
+    assert!(m.detail.is_none() && m.year_line.is_none());
+    let ids: Vec<&str> = m.beats.iter().map(|b| b.id.as_str()).collect();
+    assert!(
+        ids.contains(&"minutes") && ids.contains(&"topSong"),
+        "{ids:?}"
+    );
+    assert!(m.to_json().contains("\"month\":3,\"kind\":\"short\""));
+    // A year's document has no month of its own (its detail page lists months).
+    assert_eq!(whole.month, None);
+    assert!(
+        whole
+            .to_json()
+            .starts_with("{\"schema\":1,\"engine\":1,\"year\":")
+    );
+    assert!(!whole.to_json().contains("\"month\":null"));
+    month.month = Some(13);
+    assert!(build_recap(&month).is_err());
+
+    // With nobody else listening to anything, a loved song is a deep cut. It rotates,
+    // so across a few profiles at least one story picks it.
+    let picked = (0..40).any(|n| {
+        let mut home = year.clone();
+        home.profile_id = format!("household-{n}");
+        home.household = Some(Household {
+            others: 1,
+            listeners: Default::default(),
+        });
+        build(&home)
+            .beats
+            .iter()
+            .any(|b| matches!(b.data, BeatData::HouseholdDeepCut { listeners: 0, .. }))
+    });
+    assert!(picked);
+    assert!(whole.beats.iter().all(|b| b.id != "householdDeepCut"));
 }
 
 #[test]

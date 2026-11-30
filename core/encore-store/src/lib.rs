@@ -6,6 +6,7 @@
 
 #![forbid(unsafe_code)]
 
+use std::collections::HashSet;
 use std::path::Path;
 
 use rusqlite::{Connection, OptionalExtension, params};
@@ -13,6 +14,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 mod backup;
 mod browse;
 mod cache;
+mod connections;
 mod downloads;
 mod edits;
 mod export;
@@ -21,27 +23,34 @@ mod playlog;
 mod recap;
 mod recs;
 mod registry;
+mod removed;
 mod schema;
 mod search;
 mod sound;
 mod sync;
+mod twins;
 
 pub use backup::{BackupInfo, migration_copies};
 pub use browse::*;
 pub use cache::{CachedLyrics, CachedPalette};
+pub use connections::{CONNECTION_DAYS, ConnectionLog, ContactRow};
 pub use downloads::{DownloadCollectionRow, DownloadCounts, DownloadSongRow};
 pub use edits::{EventRecord, OutboxRow, PlaylistItemRow, PlaylistRecord, UndoRow};
 pub use export::{EXPORT_FORMAT, EXPORT_VERSION, ExportCounts, ExportHeader};
 pub use mirror::{ApplyStats, LOCAL_ITEM_PREFIX};
 pub use playlog::*;
-pub use recap::{ArtistBeforeRow, RecapPlayRow};
+pub use recap::{ArtistBeforeRow, RecapHeadline, RecapPlayRow};
 pub use recs::{FeedbackRow, NotInterestedRow, RecsPlayRow, RecsSongRow};
-pub use registry::{DownloadFileRecord, PinRecord, Registry, RegistryProfile, SleepTimerRecord};
+pub use registry::{
+    DownloadFileRecord, PendingDeleteRecord, PinRecord, Registry, RegistryProfile, SleepTimerRecord,
+};
+pub use removed::RemovedRow;
 pub use search::{LyricHit, SearchLimits, SearchResults, TopResult, fold_for_search};
 pub use sound::{PendingSound, SoundCounts, SoundRow};
 pub use sync::{
     Applied, CLEARED_KEY, EPOCH_KEY, InEvent, OutEvent, SOUNDS_CLEARED_KEY, like_effect,
 };
+pub use twins::SongCopy;
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -65,6 +74,15 @@ pub type Result<T> = std::result::Result<T, StoreError>;
 #[derive(Debug)]
 pub struct Store {
     conn: Connection,
+    /// The profile hides songs marked explicit (ADR core-0026): every list this store
+    /// gives (browse, search, playlists, liked songs, the smart-picks catalog) leaves
+    /// them out. Single songs by ID (`track`) are still found, for the play log.
+    hide_explicit: std::cell::Cell<bool>,
+    /// Something stands behind another server's copy (ADR core-0031): lists leave those
+    /// rows out and merge their albums and artists. False with one server.
+    merged: std::cell::Cell<bool>,
+    /// A song is removed from this profile's library (ADR core-0033).
+    any_removed: std::cell::Cell<bool>,
 }
 
 /// A media server this profile signs in to.
@@ -119,7 +137,64 @@ impl Store {
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         schema::migrate_with(&mut conn, migrations)?;
-        Ok(Store { conn })
+        let store = Store {
+            conn,
+            hide_explicit: std::cell::Cell::new(false),
+            merged: std::cell::Cell::new(false),
+            any_removed: std::cell::Cell::new(false),
+        };
+        store.read_merged()?;
+        store.read_removed()?;
+        Ok(store)
+    }
+
+    /// Hide songs marked explicit from every list (ADR core-0026).
+    pub fn set_hide_explicit(&self, hide: bool) {
+        self.hide_explicit.set(hide);
+    }
+
+    pub fn hides_explicit(&self) -> bool {
+        self.hide_explicit.get()
+    }
+
+    /// The songs a list may hold, as conditions on the tracks table `alias`: not explicit
+    /// while those are hidden, and not standing behind another server's copy. Nothing
+    /// when neither applies.
+    pub(crate) fn clean(&self, alias: &str) -> String {
+        let mut out = String::new();
+        if self.hide_explicit.get() {
+            out.push_str(&format!(" AND {alias}.explicit = 0"));
+        }
+        if self.merged.get() {
+            out.push_str(&format!(" AND {alias}.twin_of IS NULL"));
+        }
+        if self.any_removed.get() {
+            out.push_str(&format!(" AND {alias}.removed = 0"));
+        }
+        out
+    }
+
+    /// Whether some songs are left out of lists besides merged servers' copies.
+    pub(crate) fn leaves_songs_out(&self) -> bool {
+        self.hide_explicit.get() || self.any_removed.get()
+    }
+
+    /// The songs marked explicit (whether hidden or not).
+    pub fn explicit_track_ids(&self) -> Result<std::collections::HashSet<i64>> {
+        let mut st = self
+            .conn
+            .prepare_cached("SELECT id FROM tracks WHERE explicit = 1")?;
+        let rows = st.query_map([], |r| r.get::<_, i64>(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// How many songs each source marks explicit, by source ID.
+    pub fn explicit_counts(&self) -> Result<std::collections::HashMap<i64, u32>> {
+        let mut st = self.conn.prepare_cached(
+            "SELECT source_id, count(*) FROM tracks WHERE explicit = 1 GROUP BY source_id",
+        )?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, u32>(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     /// The schema version this database is at.
@@ -190,6 +265,15 @@ impl Store {
             [id],
         )?;
         tx.execute("DELETE FROM sources WHERE id = ?1", [id])?;
+        // Another server's copies of its songs come forward (ADR core-0031).
+        self.refresh_twins()?;
+        tx.execute(
+            "DELETE FROM settings WHERE key IN (?1, ?2, ?3)",
+            params![libraries_key(id), excluded_key(id), name_key(id)],
+        )?;
+        // Its marks went with it: another source's copy of a song it marked is no longer
+        // explicit unless something else marks it (ADR core-0026).
+        self.refresh_explicit()?;
         tx.commit()?;
         Ok(())
     }
@@ -204,6 +288,55 @@ impl Store {
             "UPDATE sources SET sync_cursor = ?2, last_sync_utc_ms = ?3 WHERE id = ?1",
             params![id, cursor, last_sync_utc_ms],
         )?;
+        Ok(())
+    }
+
+    /// The listener's own name for a source, when they gave one.
+    pub fn server_name(&self, source_id: i64) -> Result<Option<String>> {
+        Ok(self
+            .setting(&name_key(source_id))?
+            .filter(|n| !n.is_empty()))
+    }
+
+    /// Set it, or (None) go back to the server's own.
+    pub fn set_server_name(&self, source_id: i64, name: Option<&str>) -> Result<()> {
+        self.set_setting(&name_key(source_id), name.unwrap_or(""))
+    }
+
+    // ------------------------------------------------------------- libraries
+
+    /// The libraries the server listed last for this source (their IDs).
+    pub fn known_libraries(&self, source_id: i64) -> Result<Vec<String>> {
+        Ok(ids_of(self.setting(&libraries_key(source_id))?))
+    }
+
+    pub fn set_known_libraries(&self, source_id: i64, ids: &[String]) -> Result<()> {
+        self.set_setting(&libraries_key(source_id), &ids.join("\n"))
+    }
+
+    /// The libraries left out of this source's sync. Everything else is included, a
+    /// library added on the server later too.
+    pub fn excluded_libraries(&self, source_id: i64) -> Result<HashSet<String>> {
+        Ok(ids_of(self.setting(&excluded_key(source_id))?)
+            .into_iter()
+            .collect())
+    }
+
+    /// Change what is left out. When it differs from before, the next sync is a full
+    /// one, so what came back is fetched and what left goes.
+    pub fn set_excluded_libraries(&self, source_id: i64, ids: &[String]) -> Result<()> {
+        let before = self.excluded_libraries(source_id)?;
+        let after: HashSet<String> = ids.iter().cloned().collect();
+        if before == after {
+            return Ok(());
+        }
+        let tx = self.conn.unchecked_transaction()?;
+        self.set_setting(&excluded_key(source_id), &ids.join("\n"))?;
+        self.conn.execute(
+            "UPDATE sources SET sync_cursor = NULL WHERE id = ?1",
+            [source_id],
+        )?;
+        tx.commit()?;
         Ok(())
     }
 
@@ -226,6 +359,28 @@ impl Store {
         )?;
         Ok(())
     }
+}
+
+fn name_key(source_id: i64) -> String {
+    format!("source.{source_id}.name")
+}
+
+fn libraries_key(source_id: i64) -> String {
+    format!("source.{source_id}.libraries")
+}
+
+fn excluded_key(source_id: i64) -> String {
+    format!("source.{source_id}.excludedLibraries")
+}
+
+/// A saved list of IDs, one per line.
+fn ids_of(saved: Option<String>) -> Vec<String> {
+    saved
+        .unwrap_or_default()
+        .lines()
+        .filter(|l| !l.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 const SOURCE_SELECT: &str = "SELECT id, kind, name, base_url, server_id, server_version, user_id, user_name,

@@ -146,6 +146,9 @@ pub struct Queue {
     /// Moving forward or back passes over the rest (board 11: "skipped
     /// automatically"); None plays everything. Not part of the undo state.
     playable: Option<std::collections::HashSet<i64>>,
+    /// Songs hidden as explicit (ADR core-0026): never added, never played, and taken
+    /// out of every part of the queue when the set changes. Not part of the undo state.
+    hidden: std::collections::HashSet<i64>,
 }
 
 /// A read-only view for the UI.
@@ -173,7 +176,67 @@ impl Queue {
             next_order: 0,
             rng: SplitMix64(seed),
             playable: None,
+            hidden: std::collections::HashSet::new(),
         }
+    }
+
+    /// The songs hidden as explicit (ADR core-0026). They leave History, the current
+    /// place, Up Next, Autoplay and the session at once, and nothing can add them again;
+    /// a hidden current song gives way to the next one that may play (the player is told
+    /// through `QueueChanged` and `NowPlaying`). Undo is cleared, so it can't bring them
+    /// back. Returns whether the queue changed.
+    pub fn set_hidden(&mut self, hidden: std::collections::HashSet<i64>) -> bool {
+        self.hidden = hidden;
+        if self.hidden.is_empty() {
+            return false;
+        }
+        let before = self.state.clone();
+        let h = &self.hidden;
+        self.state.history.retain(|i| !h.contains(&i.track_id));
+        self.state.up_next.retain(|i| !h.contains(&i.track_id));
+        self.state.autoplay.retain(|i| !h.contains(&i.track_id));
+        self.state.session.retain(|i| !h.contains(&i.track_id));
+        if self
+            .state
+            .current
+            .as_ref()
+            .is_some_and(|c| h.contains(&c.track_id))
+        {
+            self.state.current = if self.state.up_next.is_empty() {
+                (!self.state.autoplay.is_empty()).then(|| self.state.autoplay.remove(0))
+            } else {
+                Some(self.state.up_next.remove(0))
+            };
+        }
+        let changed = self.state != before;
+        if changed {
+            self.undo = None;
+        }
+        changed
+    }
+
+    /// An empty queue that keeps the songs hidden as explicit (a Guest session or a
+    /// profile's queue starting over), so nothing slips past the filter.
+    pub fn emptied(&self, seed: u64) -> Queue {
+        let mut q = Queue::new(seed);
+        q.hidden = self.hidden.clone();
+        q
+    }
+
+    /// Whether this song is hidden as explicit.
+    pub fn is_hidden(&self, track_id: i64) -> bool {
+        self.hidden.contains(&track_id)
+    }
+
+    /// The songs that may be added: hidden ones are dropped.
+    fn shown(&self, items: Vec<NewItem>) -> Vec<NewItem> {
+        if self.hidden.is_empty() {
+            return items;
+        }
+        items
+            .into_iter()
+            .filter(|n| !self.hidden.contains(&n.track_id))
+            .collect()
     }
 
     /// Offline: only these songs can play; None when online.
@@ -183,7 +246,8 @@ impl Queue {
 
     /// Whether this song can play now.
     pub fn can_play(&self, track_id: i64) -> bool {
-        self.playable.as_ref().is_none_or(|p| p.contains(&track_id))
+        !self.hidden.contains(&track_id)
+            && self.playable.as_ref().is_none_or(|p| p.contains(&track_id))
     }
 
     fn ok(&self, i: &QueueItem) -> bool {
@@ -238,6 +302,13 @@ impl Queue {
     /// Play a list (an album, a playlist, search results) from `start`. The current
     /// song moves to History; the rest of the list becomes Up Next.
     pub fn play(&mut self, items: Vec<NewItem>, start: usize) {
+        // Hidden songs never join: the start moves to the next song that may play.
+        let start = items
+            .iter()
+            .take(start)
+            .filter(|n| !self.hidden.contains(&n.track_id))
+            .count();
+        let items = self.shown(items);
         if items.is_empty() {
             return;
         }
@@ -274,6 +345,22 @@ impl Queue {
         repeat: RepeatMode,
         autoplay_enabled: bool,
     ) {
+        let history = self.shown(history);
+        let mut up_next = self.shown(up_next);
+        let mut autoplay = self.shown(autoplay);
+        // A hidden current song gives way to the next that may play; with none, the
+        // queue is left as it was.
+        let current = if self.hidden.contains(&current.track_id) {
+            if !up_next.is_empty() {
+                up_next.remove(0)
+            } else if autoplay_enabled && !autoplay.is_empty() {
+                autoplay.remove(0)
+            } else {
+                return;
+            }
+        } else {
+            current
+        };
         self.save_undo();
         let history: Vec<QueueItem> = history.into_iter().map(|n| self.make(n)).collect();
         let current = self.make(current);
@@ -299,6 +386,10 @@ impl Queue {
 
     /// Insert at the top of Up Next.
     pub fn play_next(&mut self, items: Vec<NewItem>) {
+        let items = self.shown(items);
+        if items.is_empty() {
+            return;
+        }
         self.save_undo();
         let first_order = self
             .state
@@ -319,6 +410,10 @@ impl Queue {
 
     /// Add to the end of Up Next.
     pub fn add_to_up_next(&mut self, items: Vec<NewItem>) {
+        let items = self.shown(items);
+        if items.is_empty() {
+            return;
+        }
         self.save_undo();
         let made: Vec<QueueItem> = items.into_iter().map(|n| self.make(n)).collect();
         self.state.up_next.extend(made);
@@ -328,6 +423,10 @@ impl Queue {
     /// it is Play Next; past the end it is Add to Queue. The original order keeps
     /// the songs where they were dropped, so turning shuffle off leaves them there.
     pub fn insert_up_next(&mut self, items: Vec<NewItem>, index: usize) {
+        let items = self.shown(items);
+        if items.is_empty() {
+            return;
+        }
         let len = self.state.up_next.len();
         if index == 0 {
             return self.play_next(items);
@@ -353,8 +452,69 @@ impl Queue {
 
     /// Replace the Autoplay part (the smart-picks engine calls this).
     pub fn set_autoplay(&mut self, items: Vec<NewItem>) {
+        let items = self.shown(items);
         let made: Vec<QueueItem> = items.into_iter().map(|n| self.make(n)).collect();
         self.state.autoplay = made;
+    }
+
+    /// A quiet swap (a mix skipped through, PLAN-PRODUCT 7.1): Up Next's songs of
+    /// `context_id` give their places, first to last, to `replacements`; places left over
+    /// keep their song. Nothing else moves, and Undo is untouched. Returns how many
+    /// changed.
+    pub fn swap_context(
+        &mut self,
+        context_id: &str,
+        started_from: StartedFrom,
+        replacements: Vec<NewItem>,
+    ) -> usize {
+        let mut next = self
+            .shown(replacements)
+            .into_iter()
+            .filter(|n| self.can_play(n.track_id))
+            .collect::<Vec<_>>()
+            .into_iter();
+        let mut changed = 0;
+        for at in 0..self.state.up_next.len() {
+            let old = &self.state.up_next[at];
+            if old.started_from != started_from || old.context_id.as_deref() != Some(context_id) {
+                continue;
+            }
+            let (uid, order) = (old.uid, old.order);
+            let Some(new) = next.next() else { break };
+            let mut made = self.make(new);
+            // The same place when shuffle is turned off again.
+            made.order = order;
+            if let Some(s) = self.state.session.iter_mut().find(|i| i.uid == uid) {
+                *s = made.clone();
+            }
+            self.state.up_next[at] = made;
+            changed += 1;
+        }
+        changed
+    }
+
+    /// Smart shuffle of what is up next: `places` in the new order, each an item already
+    /// up next (by uid) or a suggestion to put there. Items not named (earlier
+    /// suggestions) go; the current song and History stay. Shuffle is on after it.
+    pub fn smart_reorder(&mut self, places: Vec<Result<u64, NewItem>>) {
+        self.save_undo();
+        let mut before = std::mem::take(&mut self.state.up_next);
+        for place in places {
+            match place {
+                Ok(uid) => {
+                    if let Some(at) = before.iter().position(|i| i.uid == uid) {
+                        self.state.up_next.push(before.remove(at));
+                    }
+                }
+                Err(new) => {
+                    if !self.hidden.contains(&new.track_id) {
+                        let made = self.make(new);
+                        self.state.up_next.push(made);
+                    }
+                }
+            }
+        }
+        self.state.shuffle = true;
     }
 
     pub fn set_autoplay_enabled(&mut self, on: bool) {
@@ -627,6 +787,10 @@ impl Queue {
         if on {
             self.shuffle_up_next();
         } else {
+            // Smart shuffle's suggestions go with the shuffle.
+            self.state
+                .up_next
+                .retain(|i| i.started_from != StartedFrom::SmartShuffle);
             self.state.up_next.sort_by_key(|i| i.order);
         }
     }
@@ -732,6 +896,50 @@ mod tests {
         // Online again, every song plays.
         q.set_playable(None);
         assert_eq!(q.peek_skip().map(|i| i.track_id), Some(4));
+    }
+
+    /// ADR core-0026: songs hidden as explicit leave every part of the queue, can't be
+    /// added again by any call, and a hidden current song gives way to the next.
+    #[test]
+    fn hidden_songs_leave_the_queue_and_never_come_back() {
+        let mut q = Queue::new(1);
+        q.play(album(&[1, 2, 3, 4]), 1);
+        q.set_autoplay(picks(&[90, 91]));
+        let hidden: std::collections::HashSet<i64> = [2, 3, 90].into_iter().collect();
+        assert!(q.set_hidden(hidden.clone()));
+        assert_eq!(cur(&q), Some(4), "the hidden current song gave way");
+        assert!(q.view().up_next.is_empty());
+        assert_eq!(ids(q.view().autoplay), [91]);
+        assert!(!q.undo(), "Undo can't bring them back");
+        // Nothing adds them again, by any route.
+        q.play_next(album(&[2]));
+        q.add_to_up_next(album(&[3, 5]));
+        q.insert_up_next(album(&[90]), 1);
+        q.set_autoplay(picks(&[90, 92]));
+        assert_eq!(ids(q.view().up_next), [5]);
+        assert_eq!(ids(q.view().autoplay), [92]);
+        // A list starting on a hidden song starts on the next one that shows.
+        q.play(album(&[2, 6, 3, 7]), 0);
+        assert_eq!(cur(&q), Some(6));
+        assert_eq!(ids(q.view().up_next), [7]);
+        // A handoff whose current song is hidden starts on the next.
+        q.restore(
+            album(&[1, 2]),
+            album(&[3]).remove(0),
+            album(&[8, 2]),
+            picks(&[90]),
+            false,
+            RepeatMode::Off,
+            true,
+        );
+        assert_eq!(cur(&q), Some(8));
+        assert_eq!(ids(q.view().history), [1]);
+        assert!(q.view().up_next.is_empty());
+        assert!(!q.can_play(2));
+        // Shown again once the filter is off.
+        assert!(!q.set_hidden(Default::default()));
+        q.add_to_up_next(album(&[2]));
+        assert_eq!(ids(q.view().up_next), [2]);
     }
 
     #[test]

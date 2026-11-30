@@ -18,7 +18,7 @@ pub use client::{
     ArtworkInfo, EMBY_MIN_VERSION, Flavor, JellyfinClient, Me, QuickConnectCode, RawLyrics,
     ServerInfo, Session, StreamCodec, StreamInfo, StreamQuality, StreamRequest, probe,
 };
-pub use sync::{SyncProgress, sync_library};
+pub use sync::{SyncProgress, libraries, sync_library, sync_selected};
 
 use crate::model::Capabilities;
 

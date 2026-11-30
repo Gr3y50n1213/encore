@@ -18,6 +18,9 @@ sealed interface Route {
     data class Artist(val id: Long) : Route
     data class Playlist(val id: Long) : Route
     data class Mix(val id: String) : Route
+    /** Liked Songs, and one genre's songs (Library). */
+    data object Liked : Route
+    data class Genre(val name: String) : Route
     /** Settings and its pages (board 17): "settings", "servers", "privacy", "licences", "playback", "suggestions", "appearance". */
     data class Settings(val page: String = "settings") : Route
 
@@ -26,6 +29,8 @@ sealed interface Route {
         is Artist -> "artist:$id"
         is Playlist -> "playlist:$id"
         is Mix -> "mix:$id"
+        Liked -> "liked:all"
+        is Genre -> "genre:$name"
         is Settings -> "settings:$page"
     }
 
@@ -34,6 +39,8 @@ sealed interface Route {
             val (kind, id) = s.split(':', limit = 2).takeIf { it.size == 2 } ?: return null
             when (kind) {
                 "mix" -> return id.takeIf { it.isNotEmpty() }?.let(::Mix)
+                "liked" -> return Liked
+                "genre" -> return id.takeIf { it.isNotEmpty() }?.let(::Genre)
                 "settings" -> return id.takeIf { it.isNotEmpty() }?.let(::Settings)
             }
             val n = id.toLongOrNull() ?: return null

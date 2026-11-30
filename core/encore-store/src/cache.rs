@@ -40,6 +40,14 @@ impl Store {
             .optional()?)
     }
 
+    /// Forget the kept "no lyrics" answers, so each song is asked again (online lyrics
+    /// were just turned on, ADR core-0027). Kept lyrics stay.
+    pub fn forget_missing_lyrics(&self) -> Result<u32> {
+        Ok(self
+            .conn
+            .execute("DELETE FROM lyrics_cache WHERE model_json IS NULL", [])? as u32)
+    }
+
     pub fn save_lyrics(&self, track_id: i64, cached: &CachedLyrics) -> Result<()> {
         self.conn
             .prepare_cached(

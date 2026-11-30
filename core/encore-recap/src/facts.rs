@@ -3,10 +3,9 @@
 //! baseline (`distance`) and how personal it is (`personal`), both 0 to 1000, or
 //! nothing when the data is missing or too thin. Nothing is ever faked.
 //!
-//! Not built: the household deep cut (plan section 25, opt-in household learning).
-//! It needs other profiles' plays and both profiles' consent, which this engine is
-//! never given. TODO(phase 11 household): add it behind an explicit input; until
-//! then it is never emitted.
+//! The household deep cut (plan section 25) is made only from the `household` input: counts
+//! from other profiles that opted in to household learning, as this one did. Without it
+//! the beat is never emitted.
 
 use std::collections::BTreeMap;
 
@@ -22,6 +21,8 @@ use crate::year::{PART_LATE_NIGHT, PART_NAMES, Year, part_of_day, percent, permi
 
 /// `recap.data.streakMinDays`.
 pub(crate) const STREAK_MIN_DAYS: u64 = 7;
+/// A household deep cut needs this many plays: loved, not merely heard.
+pub(crate) const HOUSEHOLD_MIN_PLAYS: u64 = 5;
 /// `recap.data.discoveryMinPlays`.
 pub(crate) const DISCOVERY_MIN_PLAYS: u64 = 50;
 /// Comeback: plays before this year, a silence of this many days, and plays now.
@@ -270,7 +271,15 @@ impl Ctx<'_, '_> {
         });
         let peak = self.peak_part();
         let last_year = (self.input.year - 1).to_string();
-        let (template, text) = if short {
+        let (template, text) = if self.input.month.is_some() {
+            let title = self
+                .y
+                .song_rank
+                .first()
+                .map(|&s| clip(self.y.songs[s].title))
+                .unwrap_or_default();
+            say(self.seed, &words::MINUTES_MONTH, &[arg("title", title)])
+        } else if short {
             let title = self
                 .y
                 .song_rank
@@ -354,7 +363,11 @@ impl Ctx<'_, '_> {
         let s = &self.y.songs[top];
         let (template, text) = say(
             self.seed,
-            &words::TOP_SONG,
+            if self.input.month.is_some() {
+                &words::TOP_SONG_MONTH
+            } else {
+                &words::TOP_SONG
+            },
             &[arg("plays", thousands(s.plays))],
         );
         Some(Candidate {
@@ -387,7 +400,11 @@ impl Ctx<'_, '_> {
         let a = &self.y.artists[top];
         let (template, text) = say(
             self.seed,
-            &words::TOP_ARTIST,
+            if self.input.month.is_some() {
+                &words::TOP_ARTIST_MONTH
+            } else {
+                &words::TOP_ARTIST
+            },
             &[
                 arg("plays", thousands(a.plays)),
                 arg("hours", thousands(a.ms / MS_PER_HOUR as u64)),
@@ -709,6 +726,60 @@ impl Ctx<'_, '_> {
             personal,
             themes,
         }
+    }
+
+    /// The most played song (not the year's number one, which has its own card) that at
+    /// most one in five of the other opted-in profiles played.
+    pub(crate) fn household_deep_cut(&self) -> Option<Candidate> {
+        let home = self.input.household.as_ref().filter(|h| h.others > 0)?;
+        let (song, listeners) = self
+            .y
+            .song_rank
+            .iter()
+            .skip(1)
+            .take_while(|&&s| self.y.songs[s].plays >= HOUSEHOLD_MIN_PLAYS)
+            .find_map(|&s| {
+                let n = home
+                    .listeners
+                    .get(self.y.songs[s].key)
+                    .copied()
+                    .unwrap_or(0);
+                (u64::from(n) * 5 <= u64::from(home.others)).then_some((s, n))
+            })?;
+        let entry = self.song(song);
+        let said = say(
+            self.seed,
+            &words::HOUSEHOLD,
+            &[
+                arg("title", entry.title.clone()),
+                arg("plays", thousands(entry.plays)),
+            ],
+        );
+        let plays = entry.plays;
+        Some(self.rotating(
+            "householdDeepCut",
+            Role::Surprise,
+            false,
+            said,
+            BeatData::HouseholdDeepCut {
+                song: entry,
+                others: home.others,
+                listeners,
+            },
+            Math {
+                counts: vec![
+                    count("Your plays", plays, "plays"),
+                    count("Others at home who played it", u64::from(listeners), "count"),
+                    count("Others counted", u64::from(home.others), "count"),
+                ],
+                rule: format!(
+                    "Your most played song, after your number one, that at most one in five of the other profiles at home played this year; needs {HOUSEHOLD_MIN_PLAYS} plays. Only profiles that turned household learning on are counted, and never by name."
+                ),
+            },
+            700,
+            700,
+            &["song"],
+        ))
     }
 
     pub(crate) fn listening_clock(&self) -> Option<Candidate> {
@@ -1243,7 +1314,7 @@ impl Ctx<'_, '_> {
             self.most_replayed_day(),
             self.mood_arc(),
             self.most_sung_line(),
-            // householdDeepCut: never emitted (see the module note).
+            self.household_deep_cut(),
         ]
         .into_iter()
         .flatten()

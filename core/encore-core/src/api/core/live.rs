@@ -564,6 +564,11 @@ impl Inner {
             let Some(current) = item_of(&store, &snapshot.current) else {
                 return Ok(None);
             };
+            // ADR core-0026: a song hidden here as explicit isn't taken (the rest of the
+            // queue would arrive without it, but the music can't start on it).
+            if pb.queue.is_hidden(current.track_id) {
+                return Err(super::explicit::hidden_error());
+            }
             let duration = store.track(current.track_id)?.duration_ms as i64;
             let (history, up_next, autoplay) = (
                 map(&snapshot.history),
@@ -1038,14 +1043,17 @@ pub(super) async fn run(inner: Arc<Inner>, p: Arc<Profile>, s: Arc<Session>) {
             Ok(a) => {
                 let url = s.client.base().join("ws").ok();
                 match url {
-                    Some(url) => encore_sources::ws::connect(
-                        &url,
-                        &[("Authorization".into(), format!("Bearer {a}"))],
-                        None,
-                        Duration::from_secs(10),
-                    )
-                    .await
-                    .map_err(|e| e.to_string()),
+                    Some(url) => {
+                        inner.contacts.note(&url);
+                        encore_sources::ws::connect(
+                            &url,
+                            &[("Authorization".into(), format!("Bearer {a}"))],
+                            None,
+                            Duration::from_secs(10),
+                        )
+                        .await
+                        .map_err(|e| e.to_string())
+                    }
                     None => Err("the companion's address can't take a live link".into()),
                 }
             }

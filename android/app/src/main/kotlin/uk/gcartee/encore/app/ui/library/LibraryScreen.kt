@@ -43,6 +43,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.combinedClickable
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,7 +55,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.semantics.heading
-import androidx.compose.foundation.clickable
 import uk.gcartee.encore.app.ui.components.LIST_ART_RADIUS_DP
 import uk.gcartee.encore.app.ui.components.LIST_ART_DP
 import kotlin.math.roundToInt
@@ -88,7 +90,7 @@ import uk.gcartee.encore.core.SongSort
 import uk.gcartee.encore.core.StartedFrom
 import uk.gcartee.encore.tokens.EncoreTokens.Grid
 
-enum class Shelf(val label: String) { Albums("Albums"), Playlists("Playlists"), Artists("Artists"), Songs("Songs"), Downloaded("Downloaded") }
+enum class Shelf(val label: String) { Albums("Albums"), Playlists("Playlists"), Artists("Artists"), Songs("Songs"), Genres("Genres"), Downloaded("Downloaded") }
 
 /** Board 06's sort menu, limited to the orders the core offers today. */
 private enum class SortChoice(val label: String, val album: AlbumSort?, val song: SongSort?) {
@@ -233,6 +235,7 @@ fun LibraryScreen(host: CoreHost, onOpen: (Route) -> Unit, playingSongId: Long?,
                 Shelf.Songs -> SongsList(host, sort.song ?: SongSort.RECENTLY_ADDED, sync.generation, playingSongId, contentPadding)
                 Shelf.Artists -> ArtistsList(host, sync.generation, onOpen, contentPadding)
                 Shelf.Playlists -> PlaylistsList(host, sync.generation, onOpen, contentPadding)
+                Shelf.Genres -> GenresList(host, sync.generation, onOpen, contentPadding)
                 Shelf.Downloaded -> DownloadedList(host, onOpen, playingSongId, contentPadding) {
                     shelf = Shelf.Albums
                     prefs.shelf = Shelf.Albums
@@ -294,12 +297,27 @@ private fun AlbumsList(host: CoreHost, sort: AlbumSort, grid: Boolean, generatio
     } else {
         val state = rememberLazyListState()
         LoadMore(state, pager)
-        LazyColumn(state = state, contentPadding = PaddingValues(bottom = padding.calculateBottomPadding())) {
-            items(pager.items, key = { it.id }) { album ->
-                ListRow(album.title, album.artist, onClick = { onOpen(Route.Album(album.id)) }) {
-                    uk.gcartee.encore.app.ui.components.Artwork(uk.gcartee.encore.core.ArtworkOf.ALBUM, album.id, LIST_ART_DP.dp, Modifier.size(LIST_ART_DP.dp), cornerRadius = LIST_ART_RADIUS_DP.dp)
+        val scope = rememberCoroutineScope()
+        Box(Modifier.fillMaxSize()) {
+            LazyColumn(state = state, contentPadding = PaddingValues(bottom = padding.calculateBottomPadding())) {
+                items(pager.items, key = { it.id }) { album ->
+                    var menu by remember { mutableStateOf(false) }
+                    if (menu) AlbumSheet(host, album) { menu = false }
+                    ListRow(album.title, album.artist, onClick = { onOpen(Route.Album(album.id)) }, onLongClick = { menu = true }) {
+                        uk.gcartee.encore.app.ui.components.Artwork(uk.gcartee.encore.core.ArtworkOf.ALBUM, album.id, LIST_ART_DP.dp, Modifier.size(LIST_ART_DP.dp), cornerRadius = LIST_ART_RADIUS_DP.dp)
+                    }
                 }
             }
+            FastScroller(state, pager.items.size, padding.calculateBottomPadding(), label = { i ->
+                pager.items.getOrNull(i)?.let { a ->
+                    when (sort) {
+                        AlbumSort.TITLE -> fastScrollLetter(a.title)
+                        AlbumSort.ARTIST -> fastScrollLetter(a.artist)
+                        AlbumSort.YEAR -> a.year?.toString()
+                        else -> null
+                    }
+                }
+            }) { scope.launch { pager.loadAll() } }
         }
     }
 }
@@ -316,16 +334,30 @@ private fun SongsList(host: CoreHost, sort: SongSort, generation: Int, playingSo
     LoadMore(state, pager)
     // Mock-up 46: Select all picks the songs loaded so far.
     uk.gcartee.encore.app.ui.components.SelectableSongs(pager.items, label = "Songs")
-    LazyColumn(state = state, contentPadding = PaddingValues(bottom = padding.calculateBottomPadding())) {
-        itemsIndexed(pager.items, key = { _, s -> s.id }) { i, song ->
-            uk.gcartee.encore.app.ui.components.SongItem(song, playing = song.id == playingSongId, onClick = {
-                // The loaded pages play from this song (StartedFrom Songs).
-                actions.play(pager.items.map { it.id }, i, StartedFrom.SONGS, null, "Songs")
-            })
+    val scope = rememberCoroutineScope()
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(state = state, contentPadding = PaddingValues(bottom = padding.calculateBottomPadding())) {
+            itemsIndexed(pager.items, key = { _, s -> s.id }) { i, song ->
+                uk.gcartee.encore.app.ui.components.SongItem(song, playing = song.id == playingSongId, onClick = {
+                    // The loaded pages play from this song (StartedFrom Songs).
+                    actions.play(pager.items.map { it.id }, i, StartedFrom.SONGS, null, "Songs")
+                })
+            }
         }
+        FastScroller(state, pager.items.size, padding.calculateBottomPadding(), label = { i ->
+            pager.items.getOrNull(i)?.let { s ->
+                when (sort) {
+                    SongSort.TITLE -> fastScrollLetter(s.title)
+                    SongSort.ARTIST -> fastScrollLetter(s.artist)
+                    SongSort.ALBUM -> fastScrollLetter(s.albumTitle.orEmpty())
+                    else -> null
+                }
+            }
+        }) { scope.launch { pager.loadAll() } }
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun ArtistsList(host: CoreHost, generation: Int, onOpen: (Route) -> Unit, padding: PaddingValues) {
     val type = LocalEncoreType.current
@@ -346,10 +378,16 @@ private fun ArtistsList(host: CoreHost, generation: Int, onOpen: (Route) -> Unit
     ) {
         items(pager.items, key = { it.id }) { artist ->
             val n = artist.albumCount.toInt()
+            var menu by remember { mutableStateOf(false) }
+            if (menu) ArtistMenu(host, artist.id, artist.name) { menu = false }
+            val haptics = rememberHaptics()
             Column(
                 Modifier
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(ARTIST_PRESS_RADIUS_DP.dp))
-                    .clickable { onOpen(Route.Artist(artist.id)) }
+                    .combinedClickable(
+                        onLongClickLabel = "More options",
+                        onLongClick = { haptics.perform(Haptic.LongPress); menu = true },
+                    ) { onOpen(Route.Artist(artist.id)) }
                     .padding(6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -365,13 +403,11 @@ private fun ArtistsList(host: CoreHost, generation: Int, onOpen: (Route) -> Unit
 @Composable
 private fun PlaylistsList(host: CoreHost, generation: Int, onOpen: (Route) -> Unit, padding: PaddingValues) {
     val pager = rememberPager(generation) { o, l -> host.core.playlists(o.toUInt(), l.toUInt()) }
-    if (pager.items.isEmpty()) {
-        EmptyState("Nothing here yet", "Playlists from your server appear here.")
-        return
-    }
     val state = rememberLazyListState()
     LoadMore(state, pager)
     LazyColumn(state = state, contentPadding = PaddingValues(bottom = padding.calculateBottomPadding())) {
+        item(key = "liked") { LikedSongsRow(onOpen) }
+        if (pager.items.isEmpty()) item(key = "none") { Text("Playlists from your server appear here.", style = LocalEncoreType.current.body, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding((Grid.base * 3).dp)) }
         items(pager.items, key = { it.id }) { p ->
             val n = p.songCount.toInt()
             // Mock-up 47, board 3: press and hold for the playlist's menu.
@@ -521,19 +557,33 @@ internal fun <T> ChoiceGroup(
 
 /** Board 06, item 4: an album's actions, in the app's one action sheet. */
 @Composable
-private fun AlbumSheet(host: CoreHost, album: uk.gcartee.encore.core.AlbumSummary, onDismiss: () -> Unit) {
+internal fun AlbumSheet(host: CoreHost, album: uk.gcartee.encore.core.AlbumSummary, onDismiss: () -> Unit) {
     val actions = uk.gcartee.encore.app.ui.components.LocalAppActions.current
+    val context = LocalContext.current
     val type = LocalEncoreType.current
     val songs = { runCatching { host.core.album(album.id).songs }.getOrDefault(emptyList()) }
+    // The sheet closes before its action runs; what an action opens keeps this alive.
+    var sheet by remember { mutableStateOf(true) }
+    var addAll by remember { mutableStateOf<List<uk.gcartee.encore.core.Song>?>(null) }
+    LaunchedEffect(sheet, addAll) { if (!sheet && addAll == null) onDismiss() }
+    addAll?.let { uk.gcartee.encore.app.ui.components.AddToPlaylistSheet(it) { addAll = null } }
+    if (!sheet) return
     val playIcon = Icons.play()
     val next = Icons.playNext()
     val queue = Icons.queue()
     val artist = Icons.artist()
     val download = Icons.download()
+    val add = Icons.playlistAdd()
+    val shuffle = Icons.shuffle()
+    val spark = Icons.spark()
+    val radio = Icons.radio()
+    val share = Icons.share()
+    val tv = uk.gcartee.encore.app.ui.tv.isTv(context)
     val downloads = uk.gcartee.encore.app.ui.components.LocalDownloads.current
     val kept = downloads.album(album.id)
+    fun ids() = songs().map { it.id }
     uk.gcartee.encore.app.ui.components.ActionSheet(
-        onDismiss = onDismiss,
+        onDismiss = { sheet = false },
         header = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 uk.gcartee.encore.app.ui.components.Artwork(uk.gcartee.encore.core.ArtworkOf.ALBUM, album.id, 56.dp, Modifier.size(56.dp), cornerRadius = 14.dp)
@@ -546,7 +596,7 @@ private fun AlbumSheet(host: CoreHost, album: uk.gcartee.encore.core.AlbumSummar
         },
         quick = listOf(
             uk.gcartee.encore.app.ui.components.SheetAction("Play", playIcon) {
-                val ids = songs().map { it.id }
+                val ids = ids()
                 if (ids.isNotEmpty()) actions.play(ids, 0, StartedFrom.ALBUM, album.id.toString(), album.title)
             },
             uk.gcartee.encore.app.ui.components.SheetAction("Play next", next) { actions.playNext(songs()) },
@@ -554,6 +604,13 @@ private fun AlbumSheet(host: CoreHost, album: uk.gcartee.encore.core.AlbumSummar
         ),
         groups = listOf(
             listOfNotNull(
+                uk.gcartee.encore.app.ui.components.SheetAction("Shuffle", shuffle) {
+                    val ids = ids()
+                    if (ids.isNotEmpty()) actions.play(ids, ids.indices.random(), StartedFrom.ALBUM, album.id.toString(), album.title, shuffle = true)
+                },
+                uk.gcartee.encore.app.ui.components.SheetAction("Smart shuffle", spark) { actions.smartShuffle(ids(), StartedFrom.ALBUM, album.id.toString(), album.title) },
+                uk.gcartee.encore.app.ui.components.SheetAction("Add to playlist", add) { addAll = songs() },
+                uk.gcartee.encore.app.ui.components.SheetAction("Start radio", radio) { actions.startRadio(uk.gcartee.encore.core.RadioSeed.ALBUM, album.id, album.title) },
                 uk.gcartee.encore.app.ui.components.SheetAction("Go to artist", artist) { songs().firstOrNull()?.let(actions::goToArtist) },
                 // An album on this phone is already here: nothing to download (mock-up 49).
                 if (album.onDevice) {
@@ -566,6 +623,9 @@ private fun AlbumSheet(host: CoreHost, album: uk.gcartee.encore.core.AlbumSummar
                     uk.gcartee.encore.app.ui.components.SheetAction("Remove download", Icons.delete()) {
                         actions.removeDownload(uk.gcartee.encore.app.core.albumTarget(album.id), album.title)
                     }
+                },
+                if (tv) null else uk.gcartee.encore.app.ui.components.SheetAction("Share", share) {
+                    uk.gcartee.encore.app.ui.components.shareText(context, uk.gcartee.encore.app.ui.components.shareAlbumText(album.title, album.artist, album.year))
                 },
             ),
         ),
@@ -629,10 +689,7 @@ private fun DownloadedList(host: CoreHost, onOpen: (Route) -> Unit, playingSongI
                             uk.gcartee.encore.core.DownloadKind.ALBUM -> onOpen(Route.Album(target.id))
                             uk.gcartee.encore.core.DownloadKind.PLAYLIST -> onOpen(Route.Playlist(target.id))
                             uk.gcartee.encore.core.DownloadKind.MIX -> target.mixId?.let { onOpen(Route.Mix(it)) }
-                            uk.gcartee.encore.core.DownloadKind.LIKED_SONGS -> {
-                                val ids = runCatching { host.core.likedSongs(0u, 5000u).map { it.id } }.getOrDefault(emptyList()).filter(view::canPlay)
-                                if (ids.isNotEmpty()) actions.play(ids, 0, uk.gcartee.encore.core.StartedFrom.PLAYLIST, null, item.title)
-                            }
+                            uk.gcartee.encore.core.DownloadKind.LIKED_SONGS -> onOpen(Route.Liked)
                             else -> onOpen(Route.Settings("downloads"))
                         }
                 },

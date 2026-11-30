@@ -11,6 +11,12 @@ use super::*;
 // Phase 10.
 mod analysis;
 mod downloads;
+// ADR core-0026.
+mod explicit;
+mod mixes;
+mod servers;
+// What is recorded (API 15).
+mod listening;
 // Phase 9, WP1.
 mod sleep;
 // Phase 9, WP2.
@@ -345,6 +351,30 @@ fn navidrome_flow_over_http() {
             .iter()
             .any(|s| s.id == all[0].id)
     );
+
+    libraries_agree_with_the_server(&core, signed.source_id);
+}
+
+/// Board 21's "Choose what to include" against a real server (API 16): its libraries are
+/// listed, and a sync through the chosen-libraries requests (here nothing real is left out)
+/// finds the same songs.
+fn libraries_agree_with_the_server(core: &EncoreCore, source_id: i64) {
+    let songs = core.songs(SongSort::Title, 0, 10_000).unwrap().len();
+    let libraries = block(core.media_libraries(source_id)).unwrap();
+    println!("libraries: {libraries:?}");
+    assert!(!libraries.is_empty());
+    assert!(libraries.iter().all(|l| l.included));
+    let all: Vec<String> = libraries.iter().map(|l| l.id.clone()).collect();
+    core.set_included_libraries(source_id, all).unwrap();
+    {
+        let p = core.inner.profile().unwrap();
+        let store = p.store.lock().unwrap();
+        store
+            .set_excluded_libraries(source_id, &["none-such".into()])
+            .unwrap();
+    }
+    block(core.sync_library()).unwrap();
+    assert_eq!(core.songs(SongSort::Title, 0, 10_000).unwrap().len(), songs);
 }
 
 /// Phase 12, stage 3 (ADR core-0022): the production path against a real Emby, which CI
@@ -584,6 +614,8 @@ fn emby_flow_over_http() {
     assert_eq!((sent.refused, sent.waiting), (0, 0), "{sent:?}");
     block(core.sync_library()).unwrap();
     assert!(find_list("From CI").is_none());
+
+    libraries_agree_with_the_server(&core, signed.source_id);
 }
 
 /// ADR core-0022 on the invented Emby replies (tools/fixtures/emby/): found as Emby,
@@ -959,6 +991,8 @@ fn plex_flow_over_http() {
     let restored = block(core.sync_library()).unwrap();
     assert_eq!(restored.len(), 1, "{restored:?}");
     assert_eq!(core.songs(SongSort::Title, 0, 1000).unwrap().len(), songs);
+
+    libraries_agree_with_the_server(&core, signed.source_id);
 }
 
 /// GET a URL with the real transport, for the Plex flow's checks.

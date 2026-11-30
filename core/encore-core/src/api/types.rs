@@ -200,6 +200,61 @@ pub struct ServerRow {
     pub signed_in: bool,
 }
 
+/// A companion server that answered a search of the home network (ADR core-0032).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct FoundCompanion {
+    /// What to give `connect_companion`.
+    pub url: String,
+    pub name: String,
+    pub version: String,
+}
+
+/// A song this profile removed from its library.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct RemovedSong {
+    /// What `restore_to_library` takes.
+    pub song_key: String,
+    pub title: String,
+    pub artist: String,
+    pub album: Option<String>,
+    pub removed_utc_ms: i64,
+}
+
+/// One server asked now (board 18).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct ServerHealth {
+    pub source_id: i64,
+    pub ok: bool,
+    /// What is wrong, and in words; None when `ok`.
+    pub kind: Option<ErrorKind>,
+    pub reason: Option<String>,
+    pub checked_utc_ms: i64,
+}
+
+/// An address the app contacted in the last 7 days (board 19).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct ContactedAddress {
+    /// Scheme, host and port, such as "https://music.example:8443".
+    pub address: String,
+    pub count: i64,
+    pub last_utc_ms: i64,
+}
+
+/// What failed in a server's last sync (ADR core-0031).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct ServerProblem {
+    pub source_id: i64,
+    pub kind: ErrorKind,
+    /// In words a person can act on.
+    pub reason: String,
+    pub at_utc_ms: i64,
+}
+
 /// A folder of the device's music (ADR core-0024, mock-up 49 screen 2). `uri` is the
 /// platform's address for it and never leaves this device.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -357,6 +412,10 @@ pub enum AlbumSort {
     Artist,
     Year,
     RecentlyAdded,
+    /// Most plays in this profile's history first; ties by title.
+    MostPlayed,
+    /// Fewest skips in this profile's history first; ties by title.
+    FewestSkips,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -366,6 +425,22 @@ pub enum SongSort {
     Artist,
     Album,
     RecentlyAdded,
+    /// Most plays in this profile's history first; ties by title.
+    MostPlayed,
+    /// Fewest skips in this profile's history first; ties by title.
+    FewestSkips,
+}
+
+/// One of a server's music libraries (board 21's "Choose what to include").
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct MediaLibrary {
+    /// The server's own ID for it.
+    pub id: String,
+    pub name: String,
+    /// None when the server doesn't say.
+    pub song_count: Option<u32>,
+    pub included: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -867,6 +942,35 @@ pub struct SongLyrics {
     pub instrumental: bool,
     pub language: Option<String>,
     pub fetched_utc_ms: i64,
+    /// The online provider the lyrics came from ("LRCLIB") when `origin` is `Provider`:
+    /// show it under the lyrics. None for lyrics from the media server or the file.
+    pub provider: Option<String>,
+}
+
+/// Settings > Lyrics > "Find lyrics online" (ADR core-0027): off by default, per
+/// profile. LRCLIB only, asked by the companion server, never by the device.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct OnlineLyrics {
+    pub enabled: bool,
+    /// "LRCLIB".
+    pub provider: String,
+    pub state: OnlineLyricsState,
+    /// What is sent and to whom, for under the switch and Settings > Privacy.
+    pub privacy: String,
+}
+
+/// Whether online lyrics can be looked up now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+pub enum OnlineLyricsState {
+    /// Turned off (the default).
+    Off,
+    /// Turned on, but the profile has no companion server, which does the lookups:
+    /// "Needs a companion server" with a way to connect one.
+    NeedsCompanion,
+    /// On, through the profile's companion server.
+    Ready,
 }
 
 // ---------------------------------------------------------------- palettes
@@ -1118,6 +1222,8 @@ pub enum MixKind {
     Starter,
     /// Browse by mood: a mood from what songs sound like (Phase 10).
     Mood,
+    /// A time capsule: a past year or season (`time_capsules`).
+    Capsule,
 }
 
 /// A mix tile (Home's Made for you, the Mixes tab).
@@ -1598,10 +1704,43 @@ pub struct WidgetSnapshot {
     pub next_up: Option<WidgetMix>,
     /// Up to 8, newest first, from this profile's play log.
     pub recent_albums: Vec<WidgetAlbum>,
+    /// This year so far, for the Recap widget; None when locked or in Guest.
+    pub recap: Option<WidgetRecap>,
     /// The media server could be reached when this was written: false shows
     /// "Saved mixes / Server not reachable".
     pub reachable: bool,
     pub written_at_utc_ms: i64,
+}
+
+/// The Recap widget (PLAN-UX section 20): the top artist and minutes of this year so far,
+/// in the year's design pack.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct WidgetRecap {
+    pub year: i32,
+    /// Enough plays for a recap (10): otherwise show "Your recap builds as you listen".
+    pub ready: bool,
+    /// The most played artist this year; None before the first play of the year.
+    pub top_artist: Option<String>,
+    pub minutes: i64,
+    pub plays: i64,
+    /// The design pack and colors ("#rrggbb", the lead first) of this year's recap, as the
+    /// app last opened it; None and empty before that.
+    pub pack: Option<String>,
+    pub colors: Vec<String>,
+}
+
+/// Household learning (opt-in): the profile's switch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct HouseholdLearning {
+    /// This profile has a companion server, which it needs.
+    pub available: bool,
+    pub enabled: bool,
+    /// Other profiles of the same media server that turned it on; 0 while this one is off.
+    pub others: u32,
+    /// What to show beside the switch.
+    pub privacy: String,
 }
 
 /// Which mix `play_mix` starts.
@@ -1620,6 +1759,133 @@ pub enum MixRefKind {
 pub struct MixRef {
     pub kind: MixRefKind,
     pub mix_id: Option<String>,
+}
+
+// ---------------------------------------------------------------- year recap (API 15)
+
+/// Where a profile stopped in a year's recap story (synced; board 41).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct RecapProgress {
+    pub year: i32,
+    /// The card on screen, from 0.
+    pub card: u32,
+    /// The story was seen to the end once: no "new" dot, on any device.
+    pub finished: bool,
+    /// When it was last changed, on whichever device: resume within
+    /// `recap.taps.resumeWithinDays` of it.
+    pub updated_utc_ms: i64,
+}
+
+/// What a recap song card needs to play its snippet.
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct RecapSong {
+    /// As the document names it (`key`).
+    pub song_key: String,
+    /// The library's song to stream; None when it left the library or is hidden.
+    pub song: Option<Song>,
+    /// Where the snippet starts when the document gives no `snippetStartMs` (30% in).
+    pub fallback_start_ms: i64,
+    /// How long it plays (12 s).
+    pub snippet_ms: i64,
+    pub crossfade_ms: i64,
+    /// It can play now (offline: downloaded or cached). Otherwise silent, with the note.
+    pub playable_now: bool,
+}
+
+// ---------------------------------------------------------------- a delete that waits (API 15)
+
+/// Where a waiting delete stands (board 19).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+pub enum PendingDeleteState {
+    /// "Waiting to finish on server": it finishes once the server can be reached.
+    Waiting,
+    /// The server no longer takes this device's sign-in: connect the account to it again
+    /// (which finishes it), or delete the profile from another device.
+    SignInNeeded,
+}
+
+/// A profile deleted here whose data on the companion server is still to go.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct PendingDelete {
+    pub profile_id: String,
+    /// The name for the row.
+    pub display_name: String,
+    pub server_url: String,
+    /// Where the app keeps the companion token: keep it until the delete finishes.
+    pub credential_key: String,
+    pub queued_utc_ms: i64,
+    pub last_try_utc_ms: Option<i64>,
+    /// Why it hasn't finished yet.
+    pub reason: Option<String>,
+    pub state: PendingDeleteState,
+}
+
+/// What a delete everywhere did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct ProfileDeletion {
+    /// Done on the server and here: delete every keychain entry of the profile.
+    pub finished: bool,
+    /// Gone here, waiting for the server: keep `credential_key`, delete the rest.
+    pub waiting: Option<PendingDelete>,
+    /// `finish_profile_delete` only: the companion token rotated; store it under
+    /// `credential_key` in place of the old one.
+    pub token: Option<String>,
+}
+
+// ---------------------------------------------------------------- what is recorded (API 15)
+
+/// What is recorded now: the profile's own choice (Learn from my listening) and the
+/// sessions on top of it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct ListeningState {
+    /// The mode in force (Guest, then Private, then the profile's choice).
+    pub mode: ListeningMode,
+    /// Learn from my listening, as the profile chose it (kept while Private or Guest).
+    pub learning: bool,
+    /// Private listening is on (show the badge).
+    pub private_listening: bool,
+    /// When Private listening ends unless a song starts first.
+    pub private_ends_if_idle_utc_ms: Option<i64>,
+    pub guest: bool,
+}
+
+// ---------------------------------------------------------------- explicit filter (ADR core-0026)
+
+/// Settings > "Hide explicit songs", for the open profile on this device.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct ExplicitFilter {
+    /// Songs marked explicit are hidden everywhere: lists, search, the queue, mixes,
+    /// Autoplay, radio, widgets, the car, handoff and remote control.
+    pub hide_explicit: bool,
+    /// Turning it off asks for the profile's PIN (the profile has one).
+    pub pin_needed_to_turn_off: bool,
+    /// Songs in this library marked explicit (hidden while it is on).
+    pub marked_songs: u32,
+    /// Each source, and whether it can mark a song explicit at all.
+    pub sources: Vec<ExplicitSource>,
+}
+
+/// One source's part in the explicit filter.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct ExplicitSource {
+    pub source_id: i64,
+    pub name: String,
+    /// As `ServerRow.kind`: "jellyfin", "subsonic", "emby", "plex", "local".
+    pub kind: String,
+    /// False for Jellyfin, Emby and Plex, which have no explicit mark for songs.
+    pub can_mark: bool,
+    /// Songs this source itself marks explicit.
+    pub marked_songs: u32,
+    /// A sentence to show under the switch when it can't mark songs; None when it can.
+    pub note: Option<String>,
 }
 
 // ---------------------------------------------------------------- sound analysis (Phase 10)
@@ -1771,6 +2037,9 @@ pub enum EventKind {
     // Phase 10 (sound analysis).
     /// `sound` is set: sound analysis made progress, started, stopped, or its settings changed.
     SoundAnalysisChanged,
+    /// `listening` is set: what is recorded changed (Learn from my listening, Private
+    /// listening on, off or run out, Guest, a profile opening). API 15.
+    ListeningChanged,
 }
 
 /// One event. Only the fields its `kind` names are set.
@@ -1798,6 +2067,8 @@ pub struct CoreEvent {
     pub sleep_timer: Option<SleepTimer>,
     /// Phase 10: `SoundAnalysisChanged`'s status.
     pub sound: Option<SoundStatus>,
+    /// API 15: for `ListeningChanged`.
+    pub listening: Option<ListeningState>,
 }
 
 impl CoreEvent {
@@ -1821,6 +2092,7 @@ impl CoreEvent {
             widget_profile_id: None,
             sleep_timer: None,
             sound: None,
+            listening: None,
         }
     }
 }
@@ -2288,6 +2560,8 @@ impl SongLyrics {
                     end_ms: g.end_ms,
                 })
                 .collect(),
+            provider: (l.origin == m::Origin::Provider)
+                .then(|| crate::api::core::LYRICS_PROVIDER.to_owned()),
             instrumental: l.instrumental,
             language: l.language,
             fetched_utc_ms,

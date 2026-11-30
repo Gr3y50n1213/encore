@@ -27,6 +27,8 @@ services:
       ENCORE_JELLYFIN_URLS: "http://jellyfin:8096"
     ports:
       - "8097:8097"
+      # Lets apps on the home network find this server by themselves.
+      - "8097:8097/udp"
     volumes:
       - encore-data:/data
     # If Jellyfin runs in compose too, join its network so "jellyfin" resolves:

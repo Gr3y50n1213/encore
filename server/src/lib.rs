@@ -3,12 +3,17 @@
 //! status are Phase 4; mixes Phase 5; the live link (`/ws`: presence, handoff,
 //! remote control) Phase 7; jobs and recaps arrive in their own phases.
 
+mod admin;
 mod auth;
 mod config;
 mod db;
+mod discovery;
 mod error;
+mod household;
 mod limit;
 mod live;
+mod lyrics;
+mod recap;
 mod recs;
 mod sound;
 mod sync;
@@ -28,12 +33,16 @@ use serde::Serialize;
 use tokio::sync::Notify;
 
 pub use auth::{CheckError, CheckFuture, CheckedUser, JellyfinCheck, MediaCheck};
+pub use config::{ANNOUNCE_URL_ENV, DISCOVERY_ENV, SERVER_NAME_ENV};
 pub use config::{
-    BIND_ENV, Config, DATA_DIR_ENV, DEFAULT_BIND, JELLYFIN_URLS_ENV, MEDIA_URLS_ENV, bind_address,
-    jellyfin_urls,
+    BIND_ENV, Config, DATA_DIR_ENV, DEFAULT_BIND, JELLYFIN_URLS_ENV, MEDIA_URLS_ENV,
+    ONLINE_LYRICS_ENV, bind_address, jellyfin_urls,
 };
 pub use db::{DeviceRow, Event, Status};
+pub use discovery::start_discovery;
 pub use live::{MAX_MESSAGE_BYTES, MAX_PER_SECOND, PING_EVERY};
+pub use lyrics::{LRCLIB_URL, PROVIDER as LYRICS_PROVIDER, user_agent as lyrics_user_agent};
+pub use recap::run_due as run_due_recaps;
 pub use recs::history_from;
 pub use sync::{MAX_PULL, MAX_PUSH};
 
@@ -63,8 +72,17 @@ pub struct AppState {
     waiters: Mutex<HashMap<i64, Arc<Notify>>>,
     /// Open live links (Phase 7).
     live: live::Hub,
-    /// Heavy jobs running now, one of each kind per profile.
-    jobs: Mutex<std::collections::HashSet<(i64, &'static str)>>,
+    /// Heavy jobs running now (with when each began), one of each kind per profile.
+    jobs: Mutex<HashMap<(i64, &'static str), i64>>,
+    /// The jobs finished since the server started, newest last: for the status page.
+    finished: Mutex<std::collections::VecDeque<JobRun>>,
+    /// When the hourly recap job last looked (0: not yet).
+    recap_checked: std::sync::atomic::AtomicI64,
+    /// The status page's key, and the wrong guesses at it per client.
+    admin_key: String,
+    admin_tries: limit::RateLimiter,
+    /// Online lyrics from LRCLIB (ADR core-0027).
+    lyrics: lyrics::Lyrics,
     config: Config,
     started: Instant,
 }
@@ -76,7 +94,10 @@ impl AppState {
             .map_err(|e| format!("can't make {}: {e}", config.data_dir.display()))?;
         let path = config.data_dir.join(DB_FILE);
         let db = db::Db::open(&path).map_err(|e| format!("can't open {}: {e}", path.display()))?;
-        Ok(AppState::with_db(db, config, check))
+        let key = admin::ensure_key(&config.data_dir)?;
+        let mut state = AppState::with_db(db, config, check);
+        state.admin_key = key;
+        Ok(state)
     }
 
     fn with_db(db: db::Db, config: Config, check: Arc<dyn MediaCheck>) -> AppState {
@@ -88,10 +109,33 @@ impl AppState {
             refreshes: limit::RateLimiter::new(120, Duration::from_secs(60)),
             waiters: Mutex::new(HashMap::new()),
             live: live::Hub::default(),
-            jobs: Mutex::new(std::collections::HashSet::new()),
+            jobs: Mutex::new(HashMap::new()),
+            finished: Mutex::new(Default::default()),
+            recap_checked: std::sync::atomic::AtomicI64::new(0),
+            // `open` replaces this with the data folder's own.
+            admin_key: admin::new_key(),
+            admin_tries: limit::RateLimiter::new(10, Duration::from_secs(60)),
+            lyrics: lyrics::Lyrics::new(
+                None,
+                url::Url::parse(lyrics::LRCLIB_URL).expect("LRCLIB's address"),
+            ),
             config,
             started: Instant::now(),
         }
+    }
+
+    /// Ask LRCLIB through `transport` (the real HTTP client, or a stand-in in tests), at
+    /// `base` (LRCLIB's own address unless a test says otherwise). Without this, lookups
+    /// answer "try later".
+    pub fn with_lyrics(
+        mut self,
+        transport: Arc<dyn encore_sources::Transport>,
+        base: &str,
+    ) -> Self {
+        let base = url::Url::parse(base)
+            .unwrap_or_else(|_| url::Url::parse(lyrics::LRCLIB_URL).expect("LRCLIB's address"));
+        self.lyrics = lyrics::Lyrics::new(Some(transport), base);
+        self
     }
 
     fn ttl(&self) -> (i64, i64) {
@@ -119,10 +163,37 @@ impl AppState {
         kind: &'static str,
     ) -> Option<JobGuard> {
         let mut jobs = self.jobs.lock().unwrap_or_else(|p| p.into_inner());
-        jobs.insert((profile_id, kind)).then(|| JobGuard {
+        if jobs.contains_key(&(profile_id, kind)) {
+            return None;
+        }
+        jobs.insert((profile_id, kind), now_ms());
+        Some(JobGuard {
             state: self.clone(),
             key: (profile_id, kind),
         })
+    }
+
+    /// The jobs for the status page: running ones, then finished ones, newest first.
+    pub(crate) fn job_list(&self) -> Vec<JobRun> {
+        let mut running: Vec<JobRun> = self
+            .jobs
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .iter()
+            .map(|(&(profile, kind), &started)| (profile, kind, started, None))
+            .collect();
+        running.sort_by_key(|j| std::cmp::Reverse(j.2));
+        let finished = self.finished.lock().unwrap_or_else(|p| p.into_inner());
+        running.extend(finished.iter().rev().copied());
+        running
+    }
+
+    pub(crate) fn recap_checked(&self) -> Option<i64> {
+        Some(
+            self.recap_checked
+                .load(std::sync::atomic::Ordering::Relaxed),
+        )
+        .filter(|&t| t > 0)
     }
 
     fn wake(&self, profile_id: i64) {
@@ -135,6 +206,12 @@ impl AppState {
     }
 }
 
+/// A heavy job: (profile, kind, started, finished).
+pub(crate) type JobRun = (i64, &'static str, i64, Option<i64>);
+
+/// The finished jobs the status page remembers.
+const JOBS_KEPT: usize = 50;
+
 /// A running heavy job; dropping it (when the work ends) lets the next one start.
 #[derive(Debug)]
 pub(crate) struct JobGuard {
@@ -144,12 +221,107 @@ pub(crate) struct JobGuard {
 
 impl Drop for JobGuard {
     fn drop(&mut self) {
-        self.state
+        let started = self
+            .state
             .jobs
             .lock()
             .unwrap_or_else(|p| p.into_inner())
             .remove(&self.key);
+        if let Some(started) = started {
+            let mut finished = self
+                .state
+                .finished
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            finished.push_back((self.key.0, self.key.1, started, Some(now_ms())));
+            while finished.len() > JOBS_KEPT {
+                finished.pop_front();
+            }
+        }
     }
+}
+
+/// `encore-server admin-key`: the status page's key, made now if the server hasn't yet.
+pub fn admin_key(data_dir: &Path) -> Result<String, String> {
+    if !data_dir.is_dir() {
+        return Err(format!("no data folder at {}", data_dir.display()));
+    }
+    admin::ensure_key(data_dir)
+}
+
+/// `encore-server devices`, `revoke-device <id>` and `forget-device <id>`: the server's
+/// owner lists every profile's devices and signs one out (a lost phone), or forgets a
+/// signed-out one so it may sign in again, from the machine itself, with no sign-in.
+/// A running server stops the revoked device's requests at once (its tokens are gone)
+/// and closes its live link within a minute. Returns the lines to print.
+pub fn devices_command(data_dir: &Path, args: &[String]) -> Result<Vec<String>, String> {
+    let path = data_dir.join(DB_FILE);
+    if !path.exists() {
+        return Err(format!("no database at {}", path.display()));
+    }
+    let db = db::Db::open(&path).map_err(|e| e.to_string())?;
+    devices_command_on(&db, args, now_ms())
+}
+
+pub(crate) fn devices_command_on(
+    db: &db::Db,
+    args: &[String],
+    now: i64,
+) -> Result<Vec<String>, String> {
+    let id = || {
+        args.get(1)
+            .map(String::as_str)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| format!("usage: encore-server {} <device-id>", args[0]))
+    };
+    match args.first().map(String::as_str) {
+        Some("devices") => {
+            let rows = db.all_devices().map_err(|e| e.to_string())?;
+            let mut out =
+                vec!["profile\tuser\tdevice\tname\tplatform\tlast seen (UTC ms)\tstate".into()];
+            for (profile, user, d) in rows {
+                out.push(format!(
+                    "{profile}\t{user}\t{}\t{}\t{}\t{}\t{}",
+                    d.id,
+                    d.name,
+                    d.platform,
+                    d.last_seen_utc_ms,
+                    if d.revoked { "signed out" } else { "signed in" }
+                ));
+            }
+            Ok(out)
+        }
+        Some("revoke-device") => {
+            let id = id()?;
+            if db.revoke_any_device(id, now).map_err(|e| e.to_string())? {
+                Ok(vec![format!(
+                    "signed {id} out: it can't sign in again until forgotten"
+                )])
+            } else {
+                Err(format!("no device {id}"))
+            }
+        }
+        Some("forget-device") => {
+            let id = id()?;
+            if db.forget_device(None, id).map_err(|e| e.to_string())? {
+                Ok(vec![format!("forgot {id}: it may sign in again")])
+            } else {
+                Err(format!("no signed-out device {id}"))
+            }
+        }
+        _ => Err("usage: encore-server devices | revoke-device <id> | forget-device <id>".into()),
+    }
+}
+
+/// The recap job (plan section 5, "Background jobs"): every hour, build the recaps that are
+/// due (`recap::run_due`). Runs until the server stops.
+pub fn start_recap_jobs(state: Arc<AppState>) {
+    tokio::spawn(async move {
+        loop {
+            recap::run_due(&state, now_ms()).await;
+            tokio::time::sleep(Duration::from_secs(3600)).await;
+        }
+    });
 }
 
 /// `encore-server backup <file>`: a consistent copy of the database in
@@ -192,12 +364,23 @@ pub fn app(state: Arc<AppState>) -> Router {
         .route("/sync/push", post(sync::push))
         .route("/sync/pull", get(sync::pull))
         .route("/admin/status", get(admin_status))
+        .route("/admin", get(admin::page))
+        .route("/admin/app.js", get(admin::script))
+        .route("/admin/style.css", get(admin::style))
+        .route("/admin/overview", get(admin::overview))
+        .route("/admin/devices/{id}/sign-out", post(admin::sign_out_device))
+        .route("/admin/devices/{id}/forget", post(admin::forget_device))
         .route("/recs/home", post(recs::home))
         .route("/recs/model", post(recs::model))
         .route("/sound/lookup", post(sound::lookup))
         .route("/sound/claim", post(sound::claim))
         .route("/sound", axum::routing::put(sound::put))
         .route("/catalog/hash", get(recs::catalog_hash))
+        .route("/lyrics/lookup", post(lyrics::lookup))
+        .route("/recap/context", axum::routing::put(recap::put_context))
+        .route("/recap/{year}", get(recap::get))
+        .route("/household", get(household::get).put(household::put))
+        .route("/household/co-listens", get(household::co_listens))
         .layer(DefaultBodyLimit::max(4 * 1024 * 1024))
         // A big library's song list is larger than any other request.
         .route(
@@ -262,18 +445,6 @@ struct AdminStatus {
     counts: Status,
 }
 
-/// Headers a reverse proxy or tunnel adds. A request carrying one came through a
-/// proxy, whose own address (often this machine's) says nothing about where the
-/// request started, so it is not taken as from the home network.
-const PROXY_HEADERS: [&str; 6] = [
-    "forwarded",
-    "x-forwarded-for",
-    "x-real-ip",
-    "cf-connecting-ip",
-    "true-client-ip",
-    "tailscale-user-login",
-];
-
 /// `GET /admin/status`: counts only, and only from the home network, never through a
 /// proxy or tunnel (security review, 27 November 2026).
 async fn admin_status(
@@ -281,12 +452,7 @@ async fn admin_status(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     headers: axum::http::HeaderMap,
 ) -> Result<Json<AdminStatus>, ApiError> {
-    let proxied = PROXY_HEADERS.iter().any(|h| headers.contains_key(*h));
-    if proxied || !is_local(addr.ip()) {
-        return Err(ApiError::Forbidden(
-            "The status page answers only on the home network.".into(),
-        ));
-    }
+    admin::require_local(addr, &headers)?;
     Ok(Json(AdminStatus {
         status: "ok",
         server_version: env!("CARGO_PKG_VERSION"),

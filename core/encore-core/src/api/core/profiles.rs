@@ -18,7 +18,7 @@ use crate::tokens::tokens;
 
 pub(super) const SESSION_ENDED_KEY: &str = "media.session_ended";
 const LAST_ACTIVE: &str = "last_active";
-const GUEST_STARTED: &str = "guest.started";
+pub(super) const GUEST_STARTED: &str = "guest.started";
 const GUEST_ACTIVITY: &str = "guest.activity";
 const GUEST_PREVIOUS_MODE: &str = "guest.previous_mode";
 
@@ -180,6 +180,14 @@ impl Inner {
     /// After a profile opened: its own queue comes back, paused. A Guest session
     /// doesn't outlive a profile opening (its queue never meets the next listener).
     pub(super) fn after_open(&self) -> Result<(), EncoreError> {
+        // This profile's explicit filter is in force before anything is listed or queued
+        // (ADR core-0026).
+        if let Ok(p) = self.profile() {
+            self.apply_explicit(&p)?;
+            // Learn from my listening and Private listening are the profile's, whatever the
+            // app re-applies (core-side, so no opening misses them).
+            self.apply_listening(&p)?;
+        }
         // This profile's widget snapshot catches up (Phase 9).
         self.widgets_soon();
         if lock(&self.registry)?.state(GUEST_STARTED)?.is_some() {
@@ -239,8 +247,11 @@ impl Inner {
                 let listened = pb.last_listened_ms;
                 let mode = mode_from(previous.as_deref().unwrap_or("normal"));
                 pb.log.set_mode(&store, mode, listened, now_ms())?;
-                pb.queue = crate::queue::Queue::new(now_ms() as u64);
+                pb.queue = pb.queue.emptied(now_ms() as u64);
             }
+            // Back to the profile's own choice (and Private, if it is still on here).
+            self.apply_listening(&p)?;
+            self.emit_listening(&p);
             self.restore_queue()?;
             // Guest is over: the profile's widgets show it again (Phase 9).
             self.widgets_soon();
@@ -317,7 +328,9 @@ impl EncoreCore {
         self.open_profile(profile_id, tokens_in)?;
         if let Some((ids, index)) = carried {
             let p = self.inner.profile()?;
-            lock(&p.playback)?.queue = crate::queue::Queue::new(now_ms() as u64);
+            let mut pb = lock(&p.playback)?;
+            pb.queue = pb.queue.emptied(now_ms() as u64);
+            drop(pb);
             self.inner.load_queue(&ids, index)?;
         }
         self.queue()
@@ -468,6 +481,8 @@ impl EncoreCore {
         // Its widget snapshot and covers go too; its widgets say "Profile removed"
         // (Phase 9).
         self.inner.remove_widgets(&profile_id);
+        self.inner.forget_explicit_setting(&profile_id);
+        self.inner.contacts.forget(&profile_id);
         let reg = lock(&self.inner.registry)?;
         reg.remove(&profile_id)?;
         if reg.state(LAST_ACTIVE)?.as_deref() == Some(profile_id.as_str()) {
@@ -502,10 +517,13 @@ impl EncoreCore {
             reg.set_state(GUEST_ACTIVITY, Some(&now.to_string()))?;
             let listened = pb.last_listened_ms;
             pb.log.set_mode(&store, LogMode::Guest, listened, now)?;
-            pb.queue = crate::queue::Queue::new(now as u64);
+            pb.queue = pb.queue.emptied(now as u64);
         }
         // The widgets show the neutral "Open Encore" card at once (Phase 9).
         self.inner.widgets_now();
+        if let Ok(p) = self.inner.profile() {
+            self.inner.emit_listening(&p);
+        }
         self.queue()
     }
 
@@ -549,9 +567,12 @@ impl EncoreCore {
                 p.display_name = name;
             }
             p.initials = initials(&p.display_name);
-            p.avatar_url = entry
-                .and_then(|e| e.avatar.clone())
-                .map(|(b, u, t)| avatar_url(&b, &u, &t));
+            // The profile's own picture, else the media server's user image.
+            p.avatar_url = self.inner.own_avatar(&p.profile_id).or_else(|| {
+                entry
+                    .and_then(|e| e.avatar.clone())
+                    .map(|(b, u, t)| avatar_url(&b, &u, &t))
+            });
             p.locked = reg.pin(&p.profile_id)?.is_some();
             p.active = current.as_deref() == Some(p.profile_id.as_str());
             p.needs_sign_in = needs_sign_in.contains(&p.profile_id);

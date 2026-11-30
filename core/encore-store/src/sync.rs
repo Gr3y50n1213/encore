@@ -16,10 +16,38 @@
 use rusqlite::{OptionalExtension, params};
 use serde_json::{Value, json};
 
-use crate::{PlayEventRecord, Result, Store};
+use crate::{PlayEventRecord, Result, Store, StoreError};
 
 /// The settings key of the pull cursor.
 const CURSOR_KEY: &str = "companion.cursor";
+
+/// The spans "Sync listening to my server" was off, as JSON [[from, to or null], ...].
+const LISTENING_OFF_KEY: &str = "sync.listeningOff";
+
+/// SQL: `column` is outside every span (the spans are this database's own integers).
+fn outside(spans: &[(i64, Option<i64>)], column: &str) -> String {
+    spans
+        .iter()
+        .map(|(from, to)| {
+            let to = to.unwrap_or(i64::MAX);
+            format!(" AND NOT ({column} >= {from} AND {column} < {to})")
+        })
+        .collect()
+}
+
+/// SQL for the events table: what says something about taste stays here too.
+fn taste_outside(spans: &[(i64, Option<i64>)]) -> String {
+    spans
+        .iter()
+        .map(|(from, to)| {
+            let to = to.unwrap_or(i64::MAX);
+            format!(
+                " AND NOT (kind IN ('feedback', 'notInterested', 'resetSuggestions')
+                   AND created_utc_ms >= {from} AND created_utc_ms < {to})"
+            )
+        })
+        .collect()
+}
 /// Smart picks' learning epoch (Reset suggestions), in `recs_state`.
 pub const EPOCH_KEY: &str = "epochUtcMs";
 /// Plays before this were cleared (Clear listening history), in `recs_state`.
@@ -151,13 +179,15 @@ impl Store {
     /// (so a jump never arrives before its play), then edit events.
     pub fn pending_out(&self, own_device: &str, limit: u32) -> Result<Vec<OutEvent>> {
         let mut out = Vec::new();
+        let spans = self.listening_off_spans()?;
         {
             let mut st = self.conn.prepare_cached(&format!(
                 "SELECT {PLAY_COLS} FROM play_events
                  WHERE device_id = ?1
-                   AND synced < CASE WHEN end_reason = '{}' THEN 1 ELSE 2 END
+                   AND synced < CASE WHEN end_reason = '{}' THEN 1 ELSE 2 END{}
                  ORDER BY hlc LIMIT ?2",
-                crate::playlog::IN_PROGRESS
+                crate::playlog::IN_PROGRESS,
+                outside(&spans, "started_utc_ms")
             ))?;
             let rows = st.query_map(params![own_device, limit], crate::playlog::row)?;
             for p in rows {
@@ -174,10 +204,11 @@ impl Store {
         }
         let left = limit.saturating_sub(out.len() as u32);
         if left > 0 {
-            let mut st = self.conn.prepare_cached(
+            let mut st = self.conn.prepare_cached(&format!(
                 "SELECT id, play_event_id, hlc, line_index, line_start_ms, at_utc_ms
-                 FROM lyric_jumps WHERE synced = 0 AND device_id = ?1 ORDER BY hlc LIMIT ?2",
-            )?;
+                 FROM lyric_jumps WHERE synced = 0 AND device_id = ?1{} ORDER BY hlc LIMIT ?2",
+                outside(&spans, "at_utc_ms")
+            ))?;
             let rows = st.query_map(params![own_device, left], |r| {
                 Ok(OutEvent {
                     id: r.get(0)?,
@@ -198,10 +229,11 @@ impl Store {
         }
         let left = limit.saturating_sub(out.len() as u32);
         if left > 0 {
-            let mut st = self.conn.prepare_cached(
+            let mut st = self.conn.prepare_cached(&format!(
                 "SELECT id, hlc, kind, payload, created_utc_ms FROM events
-                 WHERE synced = 0 AND device_id = ?1 ORDER BY hlc LIMIT ?2",
-            )?;
+                 WHERE synced = 0 AND device_id = ?1{} ORDER BY hlc LIMIT ?2",
+                taste_outside(&spans)
+            ))?;
             let rows = st.query_map(params![own_device, left], |r| {
                 let payload: String = r.get(3)?;
                 Ok(OutEvent {
@@ -222,17 +254,52 @@ impl Store {
 
     /// How many things are waiting to be sent (for "Waiting to sync").
     pub fn pending_out_count(&self, own_device: &str) -> Result<u32> {
+        let spans = self.listening_off_spans()?;
         Ok(self.conn.query_row(
             &format!(
                 "SELECT (SELECT count(*) FROM play_events WHERE device_id = ?1
-                     AND synced < CASE WHEN end_reason = '{}' THEN 1 ELSE 2 END)
-                  + (SELECT count(*) FROM lyric_jumps WHERE synced = 0 AND device_id = ?1)
-                  + (SELECT count(*) FROM events WHERE synced = 0 AND device_id = ?1)",
-                crate::playlog::IN_PROGRESS
+                     AND synced < CASE WHEN end_reason = '{}' THEN 1 ELSE 2 END{})
+                  + (SELECT count(*) FROM lyric_jumps WHERE synced = 0 AND device_id = ?1{})
+                  + (SELECT count(*) FROM events WHERE synced = 0 AND device_id = ?1{})",
+                crate::playlog::IN_PROGRESS,
+                outside(&spans, "started_utc_ms"),
+                outside(&spans, "at_utc_ms"),
+                taste_outside(&spans)
             ),
             [own_device],
             |r| r.get(0),
         )?)
+    }
+
+    /// The times "Sync listening to my server" was off (board 19), as (from, to); `to` is
+    /// None while it still is.
+    fn listening_off_spans(&self) -> Result<Vec<(i64, Option<i64>)>> {
+        Ok(self
+            .setting(LISTENING_OFF_KEY)?
+            .and_then(|j| serde_json::from_str(&j).ok())
+            .unwrap_or_default())
+    }
+
+    /// Whether listening goes to the companion now.
+    pub fn syncs_listening(&self) -> Result<bool> {
+        Ok(self
+            .listening_off_spans()?
+            .last()
+            .is_none_or(|s| s.1.is_some()))
+    }
+
+    /// Turn it on or off. What was listened to while it was off is never sent, not even
+    /// after it is on again, or to a server connected later.
+    pub fn set_syncs_listening(&self, on: bool, now_utc_ms: i64) -> Result<()> {
+        let mut spans = self.listening_off_spans()?;
+        match spans.last_mut() {
+            Some((_, to @ None)) if on => *to = Some(now_utc_ms),
+            Some((_, None)) => return Ok(()),
+            _ if !on => spans.push((now_utc_ms, None)),
+            _ => return Ok(()),
+        }
+        let json = serde_json::to_string(&spans).map_err(|e| StoreError::Edit(e.to_string()))?;
+        self.set_setting(LISTENING_OFF_KEY, &json)
     }
 
     /// Count everything this device made as not sent: the companion server may not
@@ -269,6 +336,31 @@ impl Store {
             }
             Ok(())
         })
+    }
+
+    /// The songs this device or another liked or unliked since `since_utc_ms`: a sync
+    /// that began before then may have read the server's favourites before the change
+    /// reached it.
+    pub fn like_decisions_since(
+        &self,
+        since_utc_ms: i64,
+    ) -> Result<std::collections::HashSet<String>> {
+        let mut st = self.conn.prepare(
+            "SELECT payload FROM events
+             WHERE kind IN ('like', 'unlike', 'undo') AND created_utc_ms >= ?1",
+        )?;
+        let mut keys = std::collections::HashSet::new();
+        for payload in st.query_map([since_utc_ms], |r| r.get::<_, String>(0))? {
+            let v: Value = serde_json::from_str(&payload?).unwrap_or(Value::Null);
+            keys.extend(
+                v["songKeys"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|k| k.as_str().map(str::to_owned)),
+            );
+        }
+        Ok(keys)
     }
 
     /// Record who last decided each song's like (called for every local like,
@@ -309,6 +401,30 @@ impl Store {
                         }
                     }
                     "lyricJump" => s.apply_jump(e)?,
+                    "libraryRemove" => {
+                        let removed = e.payload["removed"].as_bool().unwrap_or(false);
+                        let mut changed = false;
+                        for song in e.payload["songs"].as_array().into_iter().flatten() {
+                            if let Some(key) = song["key"].as_str() {
+                                let text = |k: &str| song[k].as_str().unwrap_or("").to_owned();
+                                changed |= s.put_removed(&crate::RemovedRow {
+                                    song_key: key.to_owned(),
+                                    title: text("title"),
+                                    artist: text("artist"),
+                                    album: song["album"].as_str().map(str::to_owned),
+                                    removed,
+                                    at_utc_ms: e.created_utc_ms,
+                                    hlc: e.hlc.clone(),
+                                    device_id: e.device_id.clone(),
+                                })?;
+                            }
+                        }
+                        if changed {
+                            s.refresh_removed()?;
+                            // Smart picks read the library again.
+                            a.recs = true;
+                        }
+                    }
                     "notInterested" => {
                         let v = &e.payload;
                         if let (Some(scope), Some(value)) =
@@ -365,6 +481,20 @@ impl Store {
                             s.delete_sounds()?;
                             a.sounds_cleared = true;
                             a.recs = true;
+                        }
+                    }
+                    // Where the profile stopped in a recap story (board 41).
+                    "recapProgress" => {
+                        let v = &e.payload;
+                        if let (Some(year), Some(card)) = (v["year"].as_i64(), v["card"].as_u64()) {
+                            s.apply_recap_progress(
+                                year as i32,
+                                card as u32,
+                                v["finished"].as_bool().unwrap_or(false),
+                                &e.hlc,
+                                &e.device_id,
+                                e.created_utc_ms,
+                            )?;
                         }
                     }
                     "playlistCreate" => a.new_playlists = true,
@@ -601,6 +731,49 @@ mod tests {
             origin: None,
             seeks: 0,
         }
+    }
+
+    /// Board 19: what is listened to while "Sync listening" is off never leaves, not even
+    /// once it is on again or after everything is sent anew; likes still go.
+    #[test]
+    fn listening_made_while_sync_is_off_stays_here() {
+        let (store, _) = crate::test_support::store_with_source();
+        store.set_syncs_listening(false, 500).unwrap();
+        assert!(!store.syncs_listening().unwrap());
+        // Started at 1,000: inside the span.
+        store
+            .insert_play_event(&play("p1", "phone", "1", true))
+            .unwrap();
+        local_event(&store, "e1", "like", json!({ "songKeys": ["k"] }), "2");
+        let kinds = |store: &Store| -> Vec<String> {
+            store
+                .pending_out("phone", 100)
+                .unwrap()
+                .into_iter()
+                .map(|e| e.kind)
+                .collect()
+        };
+        assert_eq!(kinds(&store), ["like"]);
+        assert_eq!(store.pending_out_count("phone").unwrap(), 1);
+        store.set_syncs_listening(true, 2_000).unwrap();
+        assert!(store.syncs_listening().unwrap());
+        store.resend_all("phone").unwrap();
+        assert_eq!(kinds(&store), ["like"]);
+        let mut later = play("p2", "phone", "3", true);
+        later.started_utc_ms = 3_000;
+        store.insert_play_event(&later).unwrap();
+        assert_eq!(kinds(&store), ["play", "like"]);
+    }
+
+    /// The race behind a like that vanished: one made while a sync was reading the
+    /// server's favourites is protected from that sync's reading.
+    #[test]
+    fn likes_decided_during_a_sync_are_known() {
+        let (store, _) = crate::test_support::store_with_source();
+        local_event(&store, "e1", "like", json!({ "songKeys": ["a", "b"] }), "1");
+        assert!(store.like_decisions_since(2).unwrap().is_empty());
+        let since = store.like_decisions_since(1).unwrap();
+        assert!(since.contains("a") && since.contains("b"));
     }
 
     fn incoming(o: &OutEvent, device: &str) -> InEvent {

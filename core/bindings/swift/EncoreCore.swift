@@ -995,6 +995,14 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
      */
     func fetchLyricsAhead(maxSongs: UInt32) async throws  -> UInt32
     
+    /**
+     * A signed-out device (`CompanionDevice.signed_out`) may sign in again: its record
+     * goes from the list (it was found, say). Until then the companion refuses it, even
+     * with a valid media-server sign-in. `NotFound` for a device that is still signed in.
+     * Async.
+     */
+    func forgetDevice(deviceId: String) async throws 
+    
     func genreSongs(genre: String, offset: UInt32, limit: UInt32) throws  -> [Song]
     
     func genres() throws  -> [GenreSummary]
@@ -1215,7 +1223,8 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
     
     /**
      * Sign one of the profile's devices out everywhere (a lost phone, plan section
-     * 12). Async.
+     * 12): its requests stop at once, its live link closes, and it can't sign itself
+     * in again until it is forgotten (`forget_device`). Async.
      */
     func revokeDevice(deviceId: String) async throws 
     
@@ -1308,6 +1317,12 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
     func songsFromServer(serverId: String, itemIds: [String]) throws  -> [Song]
     
     /**
+     * The song's copies on the profile's other servers, best first, for a player whose
+     * stream from `stream_for` fails (ADR core-0031). Empty when there is no other copy.
+     */
+    func streamFallbacks(songId: Int64, network: Network) throws  -> [StreamInfo]
+    
+    /**
      * Where to load a song from, for this network's quality setting.
      */
     func streamFor(songId: Int64, network: Network) throws  -> StreamInfo
@@ -1364,6 +1379,64 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
     func unlike(songIds: [Int64]) throws  -> EditResult
     
     /**
+     * Ask one server now whether it answers and still takes the sign-in (board 18,
+     * "TAP retries"). The answer also updates `server_problems`. Async.
+     */
+    func checkServer(sourceId: Int64) async throws  -> ServerHealth
+    
+    /**
+     * Every address contacted in the last 7 days, with counts, most contacted first
+     * (board 19, "What this app connects to"): the open profile's, and those contacted
+     * with no profile open. Scheme, host and port only.
+     */
+    func connections() throws  -> [ContactedAddress]
+    
+    /**
+     * Count a request the platform made itself (a stream, a cover, a request to a TV),
+     * so `connections` lists it. Only the scheme, host and port are kept; anything that
+     * isn't a network address is ignored.
+     */
+    func recordConnection(url: String) 
+    
+    /**
+     * Give a server the listener's own name (board 18, Rename), at most 60 characters;
+     * null or empty brings back the server's. Kept through new sign-ins.
+     */
+    func renameServer(sourceId: Int64, name: String?) throws 
+    
+    /**
+     * Give a profile its own picture (board 14, "change the avatar"): the path of a PNG,
+     * JPEG or WebP file the platform already cropped, at most 5 MB, which is copied;
+     * null goes back to the media server's user image (or the initials). This device's
+     * only. `profiles()` then gives its `file:` address as `avatar_url`.
+     */
+    func setProfileAvatar(profileId: String, imagePath: String?) throws 
+    
+    /**
+     * Off: plays, lyric taps, "more like this", Not interested and Reset suggestions
+     * made from now on stay on this device, for good (turning it on again doesn't send
+     * them), and the companion isn't asked for mixes, a ranker or a recap: this device
+     * makes them. Likes, playlists, the queue's handoff and Clear listening history
+     * still sync. `NotAllowed` in Guest.
+     */
+    func setSyncListening(on: Bool) throws 
+    
+    /**
+     * Sign a profile out on this device (board 14, "Sign out"), open or not: each
+     * media-server sign-in the app hands over is ended on its server, and with the
+     * companion's token (`source_id` 0) this device is signed out there. The profile and
+     * its data stay, and it reads "Sign in again"; delete its keychain entries. True
+     * when every server handed a token was told; false when one couldn't be reached
+     * (its sign-in may still stand there). An open profile is closed first. Async.
+     */
+    func signOutProfile(profileId: String, tokens: [SourceToken]) async throws  -> Bool
+    
+    /**
+     * Board 19's "Sync listening to my server" for the open profile.
+     */
+    func syncListening() throws  -> Bool
+    
+    /**
      * Forget every analysis (Settings > Sound analysis > Delete). Returns how many songs.
      */
     func deleteSoundAnalysis() throws  -> UInt32
@@ -1403,6 +1476,15 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
      * End the run in progress after the song it is on.
      */
     func stopSoundAnalysis() 
+    
+    /**
+     * The companion servers that answer on this network, within `timeout_ms` (500 to
+     * 10,000; 3,000 is a good value). Empty when none does: the typed address still works,
+     * and away from home nothing changes. Show each one's name and address and let the
+     * listener choose; then `connect_companion(url)`. On Android hold a Wi-Fi multicast
+     * lock while it runs. Async.
+     */
+    func discoverCompanions(timeoutMs: UInt32) async throws  -> [FoundCompanion]
     
     /**
      * Keep a song, album, playlist or mix on this device (board 13, item 3;
@@ -1492,6 +1574,108 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
      * stopped). The part fetched so far is kept and resumed next time.
      */
     func stopDownloads() 
+    
+    /**
+     * The open profile's "Hide explicit songs" setting (Settings, and the kid-profile
+     * switch), with which of its sources can mark a song explicit at all: only
+     * OpenSubsonic servers (Navidrome and others) and the device's own files do;
+     * Jellyfin, Emby and Plex have no explicit mark for songs, so nothing from them is
+     * hidden, and `note` says so for each.
+     */
+    func explicitFilter() throws  -> ExplicitFilter
+    
+    /**
+     * Turn "Hide explicit songs" on or off for the open profile on this device. On takes
+     * effect at once everywhere (lists, the queue, smart picks, widgets). Off needs the
+     * profile's PIN when it has one (`pin`; a wrong one counts towards the lock-out as
+     * `unlock_profile` does): `NotAllowed` otherwise. Guest can't change it.
+     */
+    func setHideExplicit(hide: Bool, pin: String?) throws  -> ExplicitFilter
+    
+    /**
+     * The profile's household learning switch, asked of the companion server when it
+     * answers (else as last known). Async.
+     */
+    func householdLearning() async throws  -> HouseholdLearning
+    
+    /**
+     * Turn household learning on or off for the profile, on every device. `NotAllowed`
+     * without a companion server and in Guest; `Unreachable` when it doesn't answer
+     * (nothing changes). Async.
+     */
+    func setHouseholdLearning(on: Bool) async throws  -> HouseholdLearning
+    
+    /**
+     * The server's music libraries, each with whether this profile includes it. Empty
+     * for a source with nothing to choose between (the device's own music). Async.
+     */
+    func mediaLibraries(sourceId: Int64) async throws  -> [MediaLibrary]
+    
+    /**
+     * Include exactly these libraries of a server, from the list `media_libraries` gave
+     * last. The next `sync_library` mirrors only them and removes the rest from this
+     * device (history stays); nothing changes on the server.
+     */
+    func setIncludedLibraries(sourceId: Int64, ids: [String]) throws 
+    
+    /**
+     * An artist's top songs (their page): the most played here first, then the most
+     * played in other apps, then the newest, at most `limit`.
+     */
+    func artistTopSongs(artistId: Int64, limit: UInt32) throws  -> [Song]
+    
+    /**
+     * Remove from Library (after the confirm sheet): these songs leave this profile's
+     * lists, search, smart picks and widgets on every device of the profile. Nothing on
+     * the media server changes. For an album, hand over its songs. Returns how many went.
+     * `NotAllowed` in Guest.
+     */
+    func removeFromLibrary(songIds: [Int64]) throws  -> UInt32
+    
+    /**
+     * The songs this profile removed, the latest first.
+     */
+    func removedFromLibrary() throws  -> [RemovedSong]
+    
+    /**
+     * Put removed songs back (their `song_key`s). Returns how many came back.
+     */
+    func restoreToLibrary(songKeys: [String]) throws  -> UInt32
+    
+    /**
+     * Similar artists in the library (their page), the closest first, at most `limit`:
+     * shared genres, and songs heard in the same sessions. Empty when nothing links any.
+     */
+    func similarArtists(artistId: Int64, limit: UInt32) throws  -> [ArtistSummary]
+    
+    /**
+     * Smart shuffle from the queue (board 35, hold Shuffle): only what is up next is
+     * reordered, with one suggestion after every 4 songs (`chosen_by` App, the spark
+     * mark); the song playing and the history stay. Shuffle reads on; turning it off
+     * restores the order and drops the suggestions. `NotAllowed` with nothing up next.
+     */
+    func smartShuffleUpNext() throws  -> QueueState
+    
+    /**
+     * What is recorded now, for Settings ("Learn from my listening") and the Private
+     * listening badge. `ListeningChanged` brings each change, Private's end included.
+     */
+    func listeningState() throws  -> ListeningState
+    
+    /**
+     * Learn from my listening, on or off, for the open profile (kept in it, on every
+     * device that opens it here, from the moment it opens). Private listening stays as
+     * it is. `NotAllowed` during Guest.
+     */
+    func setLearning(on: Bool) throws  -> ListeningState
+    
+    /**
+     * Private listening on or off. Off goes back to the profile's choice (learning on or
+     * off). It also ends by itself after `smartPicks.privateListeningEndsAfterHoursSilent`
+     * without a song starting, and stays on across a restart until then. `NotAllowed`
+     * during Guest.
+     */
+    func setPrivateListening(on: Bool) throws  -> ListeningState
     
     /**
      * "Control only" (board 12, Hold menu) or the "Playing on…" capsule: send
@@ -1627,6 +1811,65 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
     func setLocalFolderAvailable(folderId: UInt32, available: Bool) throws 
     
     /**
+     * Other songs for this one mix, in the same mood (Regenerate on a mix's page); the
+     * rest of the set stays. `NotAllowed` when the library has no other songs for it.
+     */
+    func refreshMix(mixId: String) throws  -> MixPage
+    
+    /**
+     * Give a mix the listener's own name (up to 60 characters); an empty one brings back
+     * the name it had. The name is kept when the mix is pinned or saved as a playlist.
+     */
+    func renameMix(mixId: String, title: String) throws 
+    
+    /**
+     * The open profile's "Find lyrics online" setting (Settings > Lyrics and Settings >
+     * Privacy): LRCLIB, off by default; `state` says whether it works now (it needs a
+     * companion server) and `privacy` what it sends. Synchronous.
+     */
+    func onlineLyrics() throws  -> OnlineLyrics
+    
+    /**
+     * Turn "Find lyrics online" on or off for the open profile. On without a companion
+     * server is kept, with `NeedsCompanion`, and works once one is connected. Songs that
+     * had no lyrics are looked up the next time they open. `NotAllowed` in Guest.
+     */
+    func setOnlineLyrics(enabled: Bool) throws  -> OnlineLyrics
+    
+    /**
+     * Stop waiting to delete this profile on its companion server: its data stays there
+     * (say so before calling). Then delete the companion keychain entry.
+     */
+    func cancelProfileDelete(profileId: String) throws 
+    
+    /**
+     * Board 19's "Delete profile and its data" that also works while the companion
+     * server is away: as `delete_profile_everywhere`, but when the companion can't be
+     * reached the profile still goes from this device and the server part waits
+     * (`ProfileDeletion.waiting`, the "Waiting to finish on server" row). Then delete
+     * every keychain entry of the profile except `waiting.credential_key` (the
+     * companion token, needed to finish); with `finished`, delete them all. Async.
+     */
+    func deleteProfileEverywhereOrQueue(profileId: String, typedName: String) async throws  -> ProfileDeletion
+    
+    /**
+     * Try to finish a waiting delete with the companion token kept under its
+     * `credential_key`: call it at launch, when the network comes back, and on Try
+     * again. `finished`: done on the server; delete that keychain entry. Otherwise the
+     * row stays (`waiting`, with the reason); when `token` is set, store it under the
+     * key in place of the old one first (the old one no longer works). `NotFound` when
+     * no delete waits for that profile. Async.
+     */
+    func finishProfileDelete(profileId: String, companionToken: String) async throws  -> ProfileDeletion
+    
+    /**
+     * The deletes waiting to finish on a companion server, oldest first: show each as
+     * "Waiting to finish on server" (with `reason` and Try again), or with
+     * `SignInNeeded` as "Connect <name> again to finish". Synchronous.
+     */
+    func pendingProfileDeletes() throws  -> [PendingDelete]
+    
+    /**
      * The device's biometrics changed: every PIN is needed once before biometric
      * unlock works again (board 14, States).
      */
@@ -1709,15 +1952,48 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
      * (schema 1, `docs/core/recap-engine.md`). `packs` are the design packs this app
      * draws ("editorial", "tide", "bloom", "glass"); `southern` turns the seasons
      * round; `utc_offset_minutes` (the device's now) dates a Clear listening history.
-     * A year built on or after 8 January is locked: kept and given back unchanged from
-     * then on. Async: a year of plays is read and counted off the caller's thread.
+     * With a companion server that answers, it is the server's document (every device's
+     * plays, late ones included until 8 January); otherwise built here. A year built on
+     * or after 8 January is locked: kept and given back unchanged from then on (a
+     * device's own locked copy gives way to the server's once it answers). Async.
      */
     func recap(year: Int32, packs: [String], southern: Bool, utcOffsetMinutes: Int32) async throws  -> String
+    
+    /**
+     * The monthly recap (plan section 10) of `month` (1 to 12) in `year`: the same
+     * engine and document, kind `short` (minutes, top song, top artist, top album) with
+     * `month` set, or `none` under 10 plays. Built here from this device's copy of the
+     * log, never kept. Async.
+     */
+    func recapMonth(year: Int32, month: UInt32, packs: [String], southern: Bool, utcOffsetMinutes: Int32) async throws  -> String
+    
+    /**
+     * Where the profile stopped in `year`'s story (board 41: "Open it on the Mac and it
+     * resumes where the phone stopped"; resume only within `recap.taps.resumeWithinDays`
+     * of `updated_utc_ms`). Synced across the profile's devices. None: not opened yet.
+     */
+    func recapProgress(year: Int32) throws  -> RecapProgress?
+    
+    /**
+     * What song cards need to play their snippet (plan section 25, "Sound": 12 s from
+     * the line jumped to most, else 30% in): for each song key in the document (`key` of
+     * its song entries), the library's song to stream (None when it left the library or
+     * is hidden as explicit), where to start when the document gives no
+     * `snippetStartMs`, and whether it plays offline now.
+     */
+    func recapSongs(songKeys: [String]) throws  -> [RecapSong]
     
     /**
      * The years with a kept (locked) recap on this device, newest first.
      */
     func recapYears() throws  -> [Int32]
+    
+    /**
+     * The card now on screen, and whether the story was finished (it stays finished, so
+     * the "new" dot clears on every device). The latest change wins on every device.
+     * Nothing is kept in Guest.
+     */
+    func setRecapProgress(year: Int32, card: UInt32, finished: Bool) throws  -> RecapProgress
     
     func adventurousness() throws  -> Adventurousness
     
@@ -1847,6 +2123,15 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
     func suggestionStats() throws  -> SuggestionStats
     
     /**
+     * Time capsules (plan section 7: "Your 2023", "Summer favorites"): the last of each
+     * season that is over, then each past year, with enough listening behind it.
+     * `southern` turns the seasons round. Empty with learning off, in Guest, or while the
+     * history is short. Open one with `mix(mix_id)`; it can be pinned, saved, renamed and
+     * downloaded like any mix.
+     */
+    func timeCapsules(southern: Bool) throws  -> [MixSummary]
+    
+    /**
      * Train this profile's learned ranker if it is due (docs/adr/core-0020): with a companion
      * server, the server trains it from every device's plays and this device keeps a copy;
      * without one, it trains here. Call it from the platform's background job (while charging).
@@ -1859,6 +2144,33 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
      * Why this song (board 38): one or two reasons and up to two "sounds like".
      */
     func whyThisSong(songId: Int64) throws  -> WhyThisSong
+    
+    /**
+     * Add another media server to the open profile (board 18, "Add"): Jellyfin, Emby or
+     * an OpenSubsonic server, with a user name and password. The library merges them.
+     * Keep the returned token under its `credential_key`, with the profile's others, and
+     * call `sync_library`. A server the profile already has gets a new sign-in. Ask
+     * `check_address` first, as when signing in. `NotAllowed` in Guest. Async.
+     */
+    func addServer(baseUrl: String, username: String, password: String) async throws  -> SignedIn
+    
+    /**
+     * `plex_sign_in`, adding the Plex server to the open profile (after `plex_link_start`
+     * and `plex_link_wait`). Async.
+     */
+    func addServerPlex(serverId: String) async throws  -> SignedIn
+    
+    /**
+     * `quick_connect_wait`, adding the Jellyfin server to the open profile instead of
+     * opening its own (start with `quick_connect_start`). Async.
+     */
+    func addServerQuickConnectWait() async throws  -> SignedIn
+    
+    /**
+     * What failed in the last sync, by server (empty when all went well): the server
+     * rows' red dots, with the reason in words (board 18, item 3).
+     */
+    func serverProblems() throws  -> [ServerProblem]
     
     /**
      * Cancel timer (no confirmation): returns the timer it cancelled, for the
@@ -2412,6 +2724,28 @@ open func fetchLyricsAhead(maxSongs: UInt32)async throws  -> UInt32  {
             completeFunc: ffi_encore_core_rust_future_complete_u32,
             freeFunc: ffi_encore_core_rust_future_free_u32,
             liftFunc: FfiConverterUInt32.lift,
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
+}
+    
+    /**
+     * A signed-out device (`CompanionDevice.signed_out`) may sign in again: its record
+     * goes from the list (it was found, say). Until then the companion refuses it, even
+     * with a valid media-server sign-in. `NotFound` for a device that is still signed in.
+     * Async.
+     */
+open func forgetDevice(deviceId: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_forget_device(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(deviceId)
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_void,
+            completeFunc: ffi_encore_core_rust_future_complete_void,
+            freeFunc: ffi_encore_core_rust_future_free_void,
+            liftFunc: { $0 },
             errorHandler: FfiConverterTypeEncoreError_lift
         )
 }
@@ -3041,7 +3375,8 @@ open func restoreProfile(profileId: String, fromPath: String)throws   {try rustC
     
     /**
      * Sign one of the profile's devices out everywhere (a lost phone, plan section
-     * 12). Async.
+     * 12): its requests stop at once, its live link closes, and it can't sign itself
+     * in again until it is forgotten (`forget_device`). Async.
      */
 open func revokeDevice(deviceId: String)async throws   {
     return
@@ -3311,6 +3646,21 @@ open func songsFromServer(serverId: String, itemIds: [String])throws  -> [Song] 
 }
     
     /**
+     * The song's copies on the profile's other servers, best first, for a player whose
+     * stream from `stream_for` fails (ADR core-0031). Empty when there is no other copy.
+     */
+open func streamFallbacks(songId: Int64, network: Network)throws  -> [StreamInfo]  {
+    return try  FfiConverterSequenceTypeStreamInfo.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_stream_fallbacks(
+            self.uniffiCloneHandle(),
+        FfiConverterInt64.lower(songId),
+        FfiConverterTypeNetwork_lower(network),uniffiCallStatus
+    )
+})
+}
+    
+    /**
      * Where to load a song from, for this network's quality setting.
      */
 open func streamFor(songId: Int64, network: Network)throws  -> StreamInfo  {
@@ -3460,6 +3810,136 @@ open func unlike(songIds: [Int64])throws  -> EditResult  {
 }
     
     /**
+     * Ask one server now whether it answers and still takes the sign-in (board 18,
+     * "TAP retries"). The answer also updates `server_problems`. Async.
+     */
+open func checkServer(sourceId: Int64)async throws  -> ServerHealth  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_check_server(
+                        self.uniffiCloneHandle(),FfiConverterInt64.lower(sourceId)
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_rust_buffer,
+            completeFunc: ffi_encore_core_rust_future_complete_rust_buffer,
+            freeFunc: ffi_encore_core_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeServerHealth_lift,
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
+}
+    
+    /**
+     * Every address contacted in the last 7 days, with counts, most contacted first
+     * (board 19, "What this app connects to"): the open profile's, and those contacted
+     * with no profile open. Scheme, host and port only.
+     */
+open func connections()throws  -> [ContactedAddress]  {
+    return try  FfiConverterSequenceTypeContactedAddress.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_connections(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Count a request the platform made itself (a stream, a cover, a request to a TV),
+     * so `connections` lists it. Only the scheme, host and port are kept; anything that
+     * isn't a network address is ignored.
+     */
+open func recordConnection(url: String)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_record_connection(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(url),uniffiCallStatus
+    )
+}
+}
+    
+    /**
+     * Give a server the listener's own name (board 18, Rename), at most 60 characters;
+     * null or empty brings back the server's. Kept through new sign-ins.
+     */
+open func renameServer(sourceId: Int64, name: String?)throws   {try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_rename_server(
+            self.uniffiCloneHandle(),
+        FfiConverterInt64.lower(sourceId),
+        FfiConverterOptionString.lower(name),uniffiCallStatus
+    )
+}
+}
+    
+    /**
+     * Give a profile its own picture (board 14, "change the avatar"): the path of a PNG,
+     * JPEG or WebP file the platform already cropped, at most 5 MB, which is copied;
+     * null goes back to the media server's user image (or the initials). This device's
+     * only. `profiles()` then gives its `file:` address as `avatar_url`.
+     */
+open func setProfileAvatar(profileId: String, imagePath: String?)throws   {try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_set_profile_avatar(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(profileId),
+        FfiConverterOptionString.lower(imagePath),uniffiCallStatus
+    )
+}
+}
+    
+    /**
+     * Off: plays, lyric taps, "more like this", Not interested and Reset suggestions
+     * made from now on stay on this device, for good (turning it on again doesn't send
+     * them), and the companion isn't asked for mixes, a ranker or a recap: this device
+     * makes them. Likes, playlists, the queue's handoff and Clear listening history
+     * still sync. `NotAllowed` in Guest.
+     */
+open func setSyncListening(on: Bool)throws   {try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_set_sync_listening(
+            self.uniffiCloneHandle(),
+        FfiConverterBool.lower(on),uniffiCallStatus
+    )
+}
+}
+    
+    /**
+     * Sign a profile out on this device (board 14, "Sign out"), open or not: each
+     * media-server sign-in the app hands over is ended on its server, and with the
+     * companion's token (`source_id` 0) this device is signed out there. The profile and
+     * its data stay, and it reads "Sign in again"; delete its keychain entries. True
+     * when every server handed a token was told; false when one couldn't be reached
+     * (its sign-in may still stand there). An open profile is closed first. Async.
+     */
+open func signOutProfile(profileId: String, tokens: [SourceToken])async throws  -> Bool  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_sign_out_profile(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(profileId),FfiConverterSequenceTypeSourceToken.lower(tokens)
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_i8,
+            completeFunc: ffi_encore_core_rust_future_complete_i8,
+            freeFunc: ffi_encore_core_rust_future_free_i8,
+            liftFunc: FfiConverterBool.lift,
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
+}
+    
+    /**
+     * Board 19's "Sync listening to my server" for the open profile.
+     */
+open func syncListening()throws  -> Bool  {
+    return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_sync_listening(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
      * Forget every analysis (Settings > Sound analysis > Delete). Returns how many songs.
      */
 open func deleteSoundAnalysis()throws  -> UInt32  {
@@ -3560,6 +4040,29 @@ open func stopSoundAnalysis()  {try! rustCall() {
             self.uniffiCloneHandle(),uniffiCallStatus
     )
 }
+}
+    
+    /**
+     * The companion servers that answer on this network, within `timeout_ms` (500 to
+     * 10,000; 3,000 is a good value). Empty when none does: the typed address still works,
+     * and away from home nothing changes. Show each one's name and address and let the
+     * listener choose; then `connect_companion(url)`. On Android hold a Wi-Fi multicast
+     * lock while it runs. Async.
+     */
+open func discoverCompanions(timeoutMs: UInt32)async throws  -> [FoundCompanion]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_discover_companions(
+                        self.uniffiCloneHandle(),FfiConverterUInt32.lower(timeoutMs)
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_rust_buffer,
+            completeFunc: ffi_encore_core_rust_future_complete_rust_buffer,
+            freeFunc: ffi_encore_core_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceTypeFoundCompanion.lift,
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
 }
     
     /**
@@ -3765,6 +4268,245 @@ open func stopDownloads()  {try! rustCall() {
             self.uniffiCloneHandle(),uniffiCallStatus
     )
 }
+}
+    
+    /**
+     * The open profile's "Hide explicit songs" setting (Settings, and the kid-profile
+     * switch), with which of its sources can mark a song explicit at all: only
+     * OpenSubsonic servers (Navidrome and others) and the device's own files do;
+     * Jellyfin, Emby and Plex have no explicit mark for songs, so nothing from them is
+     * hidden, and `note` says so for each.
+     */
+open func explicitFilter()throws  -> ExplicitFilter  {
+    return try  FfiConverterTypeExplicitFilter_lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_explicit_filter(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Turn "Hide explicit songs" on or off for the open profile on this device. On takes
+     * effect at once everywhere (lists, the queue, smart picks, widgets). Off needs the
+     * profile's PIN when it has one (`pin`; a wrong one counts towards the lock-out as
+     * `unlock_profile` does): `NotAllowed` otherwise. Guest can't change it.
+     */
+open func setHideExplicit(hide: Bool, pin: String?)throws  -> ExplicitFilter  {
+    return try  FfiConverterTypeExplicitFilter_lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_set_hide_explicit(
+            self.uniffiCloneHandle(),
+        FfiConverterBool.lower(hide),
+        FfiConverterOptionString.lower(pin),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The profile's household learning switch, asked of the companion server when it
+     * answers (else as last known). Async.
+     */
+open func householdLearning()async throws  -> HouseholdLearning  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_household_learning(
+                        self.uniffiCloneHandle()
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_rust_buffer,
+            completeFunc: ffi_encore_core_rust_future_complete_rust_buffer,
+            freeFunc: ffi_encore_core_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeHouseholdLearning_lift,
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
+}
+    
+    /**
+     * Turn household learning on or off for the profile, on every device. `NotAllowed`
+     * without a companion server and in Guest; `Unreachable` when it doesn't answer
+     * (nothing changes). Async.
+     */
+open func setHouseholdLearning(on: Bool)async throws  -> HouseholdLearning  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_set_household_learning(
+                        self.uniffiCloneHandle(),FfiConverterBool.lower(on)
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_rust_buffer,
+            completeFunc: ffi_encore_core_rust_future_complete_rust_buffer,
+            freeFunc: ffi_encore_core_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeHouseholdLearning_lift,
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
+}
+    
+    /**
+     * The server's music libraries, each with whether this profile includes it. Empty
+     * for a source with nothing to choose between (the device's own music). Async.
+     */
+open func mediaLibraries(sourceId: Int64)async throws  -> [MediaLibrary]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_media_libraries(
+                        self.uniffiCloneHandle(),FfiConverterInt64.lower(sourceId)
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_rust_buffer,
+            completeFunc: ffi_encore_core_rust_future_complete_rust_buffer,
+            freeFunc: ffi_encore_core_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceTypeMediaLibrary.lift,
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
+}
+    
+    /**
+     * Include exactly these libraries of a server, from the list `media_libraries` gave
+     * last. The next `sync_library` mirrors only them and removes the rest from this
+     * device (history stays); nothing changes on the server.
+     */
+open func setIncludedLibraries(sourceId: Int64, ids: [String])throws   {try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_set_included_libraries(
+            self.uniffiCloneHandle(),
+        FfiConverterInt64.lower(sourceId),
+        FfiConverterSequenceString.lower(ids),uniffiCallStatus
+    )
+}
+}
+    
+    /**
+     * An artist's top songs (their page): the most played here first, then the most
+     * played in other apps, then the newest, at most `limit`.
+     */
+open func artistTopSongs(artistId: Int64, limit: UInt32)throws  -> [Song]  {
+    return try  FfiConverterSequenceTypeSong.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_artist_top_songs(
+            self.uniffiCloneHandle(),
+        FfiConverterInt64.lower(artistId),
+        FfiConverterUInt32.lower(limit),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Remove from Library (after the confirm sheet): these songs leave this profile's
+     * lists, search, smart picks and widgets on every device of the profile. Nothing on
+     * the media server changes. For an album, hand over its songs. Returns how many went.
+     * `NotAllowed` in Guest.
+     */
+open func removeFromLibrary(songIds: [Int64])throws  -> UInt32  {
+    return try  FfiConverterUInt32.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_remove_from_library(
+            self.uniffiCloneHandle(),
+        FfiConverterSequenceInt64.lower(songIds),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The songs this profile removed, the latest first.
+     */
+open func removedFromLibrary()throws  -> [RemovedSong]  {
+    return try  FfiConverterSequenceTypeRemovedSong.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_removed_from_library(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Put removed songs back (their `song_key`s). Returns how many came back.
+     */
+open func restoreToLibrary(songKeys: [String])throws  -> UInt32  {
+    return try  FfiConverterUInt32.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_restore_to_library(
+            self.uniffiCloneHandle(),
+        FfiConverterSequenceString.lower(songKeys),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Similar artists in the library (their page), the closest first, at most `limit`:
+     * shared genres, and songs heard in the same sessions. Empty when nothing links any.
+     */
+open func similarArtists(artistId: Int64, limit: UInt32)throws  -> [ArtistSummary]  {
+    return try  FfiConverterSequenceTypeArtistSummary.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_similar_artists(
+            self.uniffiCloneHandle(),
+        FfiConverterInt64.lower(artistId),
+        FfiConverterUInt32.lower(limit),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Smart shuffle from the queue (board 35, hold Shuffle): only what is up next is
+     * reordered, with one suggestion after every 4 songs (`chosen_by` App, the spark
+     * mark); the song playing and the history stay. Shuffle reads on; turning it off
+     * restores the order and drops the suggestions. `NotAllowed` with nothing up next.
+     */
+open func smartShuffleUpNext()throws  -> QueueState  {
+    return try  FfiConverterTypeQueueState_lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_smart_shuffle_up_next(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * What is recorded now, for Settings ("Learn from my listening") and the Private
+     * listening badge. `ListeningChanged` brings each change, Private's end included.
+     */
+open func listeningState()throws  -> ListeningState  {
+    return try  FfiConverterTypeListeningState_lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_listening_state(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Learn from my listening, on or off, for the open profile (kept in it, on every
+     * device that opens it here, from the moment it opens). Private listening stays as
+     * it is. `NotAllowed` during Guest.
+     */
+open func setLearning(on: Bool)throws  -> ListeningState  {
+    return try  FfiConverterTypeListeningState_lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_set_learning(
+            self.uniffiCloneHandle(),
+        FfiConverterBool.lower(on),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Private listening on or off. Off goes back to the profile's choice (learning on or
+     * off). It also ends by itself after `smartPicks.privateListeningEndsAfterHoursSilent`
+     * without a song starting, and stays on across a restart until then. `NotAllowed`
+     * during Guest.
+     */
+open func setPrivateListening(on: Bool)throws  -> ListeningState  {
+    return try  FfiConverterTypeListeningState_lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_set_private_listening(
+            self.uniffiCloneHandle(),
+        FfiConverterBool.lower(on),uniffiCallStatus
+    )
+})
 }
     
     /**
@@ -4126,6 +4868,138 @@ open func setLocalFolderAvailable(folderId: UInt32, available: Bool)throws   {tr
 }
     
     /**
+     * Other songs for this one mix, in the same mood (Regenerate on a mix's page); the
+     * rest of the set stays. `NotAllowed` when the library has no other songs for it.
+     */
+open func refreshMix(mixId: String)throws  -> MixPage  {
+    return try  FfiConverterTypeMixPage_lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_refresh_mix(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(mixId),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Give a mix the listener's own name (up to 60 characters); an empty one brings back
+     * the name it had. The name is kept when the mix is pinned or saved as a playlist.
+     */
+open func renameMix(mixId: String, title: String)throws   {try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_rename_mix(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(mixId),
+        FfiConverterString.lower(title),uniffiCallStatus
+    )
+}
+}
+    
+    /**
+     * The open profile's "Find lyrics online" setting (Settings > Lyrics and Settings >
+     * Privacy): LRCLIB, off by default; `state` says whether it works now (it needs a
+     * companion server) and `privacy` what it sends. Synchronous.
+     */
+open func onlineLyrics()throws  -> OnlineLyrics  {
+    return try  FfiConverterTypeOnlineLyrics_lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_online_lyrics(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Turn "Find lyrics online" on or off for the open profile. On without a companion
+     * server is kept, with `NeedsCompanion`, and works once one is connected. Songs that
+     * had no lyrics are looked up the next time they open. `NotAllowed` in Guest.
+     */
+open func setOnlineLyrics(enabled: Bool)throws  -> OnlineLyrics  {
+    return try  FfiConverterTypeOnlineLyrics_lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_set_online_lyrics(
+            self.uniffiCloneHandle(),
+        FfiConverterBool.lower(enabled),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Stop waiting to delete this profile on its companion server: its data stays there
+     * (say so before calling). Then delete the companion keychain entry.
+     */
+open func cancelProfileDelete(profileId: String)throws   {try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_cancel_profile_delete(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(profileId),uniffiCallStatus
+    )
+}
+}
+    
+    /**
+     * Board 19's "Delete profile and its data" that also works while the companion
+     * server is away: as `delete_profile_everywhere`, but when the companion can't be
+     * reached the profile still goes from this device and the server part waits
+     * (`ProfileDeletion.waiting`, the "Waiting to finish on server" row). Then delete
+     * every keychain entry of the profile except `waiting.credential_key` (the
+     * companion token, needed to finish); with `finished`, delete them all. Async.
+     */
+open func deleteProfileEverywhereOrQueue(profileId: String, typedName: String)async throws  -> ProfileDeletion  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_delete_profile_everywhere_or_queue(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(profileId),FfiConverterString.lower(typedName)
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_rust_buffer,
+            completeFunc: ffi_encore_core_rust_future_complete_rust_buffer,
+            freeFunc: ffi_encore_core_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeProfileDeletion_lift,
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
+}
+    
+    /**
+     * Try to finish a waiting delete with the companion token kept under its
+     * `credential_key`: call it at launch, when the network comes back, and on Try
+     * again. `finished`: done on the server; delete that keychain entry. Otherwise the
+     * row stays (`waiting`, with the reason); when `token` is set, store it under the
+     * key in place of the old one first (the old one no longer works). `NotFound` when
+     * no delete waits for that profile. Async.
+     */
+open func finishProfileDelete(profileId: String, companionToken: String)async throws  -> ProfileDeletion  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_finish_profile_delete(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(profileId),FfiConverterString.lower(companionToken)
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_rust_buffer,
+            completeFunc: ffi_encore_core_rust_future_complete_rust_buffer,
+            freeFunc: ffi_encore_core_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeProfileDeletion_lift,
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
+}
+    
+    /**
+     * The deletes waiting to finish on a companion server, oldest first: show each as
+     * "Waiting to finish on server" (with `reason` and Try again), or with
+     * `SignInNeeded` as "Connect <name> again to finish". Synchronous.
+     */
+open func pendingProfileDeletes()throws  -> [PendingDelete]  {
+    return try  FfiConverterSequenceTypePendingDelete.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_pending_profile_deletes(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
      * The device's biometrics changed: every PIN is needed once before biometric
      * unlock works again (board 14, States).
      */
@@ -4301,8 +5175,10 @@ open func unlockProfile(profileId: String, pinIn: String?)throws   {try rustCall
      * (schema 1, `docs/core/recap-engine.md`). `packs` are the design packs this app
      * draws ("editorial", "tide", "bloom", "glass"); `southern` turns the seasons
      * round; `utc_offset_minutes` (the device's now) dates a Clear listening history.
-     * A year built on or after 8 January is locked: kept and given back unchanged from
-     * then on. Async: a year of plays is read and counted off the caller's thread.
+     * With a companion server that answers, it is the server's document (every device's
+     * plays, late ones included until 8 January); otherwise built here. A year built on
+     * or after 8 January is locked: kept and given back unchanged from then on (a
+     * device's own locked copy gives way to the server's once it answers). Async.
      */
 open func recap(year: Int32, packs: [String], southern: Bool, utcOffsetMinutes: Int32)async throws  -> String  {
     return
@@ -4321,6 +5197,60 @@ open func recap(year: Int32, packs: [String], southern: Bool, utcOffsetMinutes: 
 }
     
     /**
+     * The monthly recap (plan section 10) of `month` (1 to 12) in `year`: the same
+     * engine and document, kind `short` (minutes, top song, top artist, top album) with
+     * `month` set, or `none` under 10 plays. Built here from this device's copy of the
+     * log, never kept. Async.
+     */
+open func recapMonth(year: Int32, month: UInt32, packs: [String], southern: Bool, utcOffsetMinutes: Int32)async throws  -> String  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_recap_month(
+                        self.uniffiCloneHandle(),FfiConverterInt32.lower(year),FfiConverterUInt32.lower(month),FfiConverterSequenceString.lower(packs),FfiConverterBool.lower(southern),FfiConverterInt32.lower(utcOffsetMinutes)
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_rust_buffer,
+            completeFunc: ffi_encore_core_rust_future_complete_rust_buffer,
+            freeFunc: ffi_encore_core_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterString.lift,
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
+}
+    
+    /**
+     * Where the profile stopped in `year`'s story (board 41: "Open it on the Mac and it
+     * resumes where the phone stopped"; resume only within `recap.taps.resumeWithinDays`
+     * of `updated_utc_ms`). Synced across the profile's devices. None: not opened yet.
+     */
+open func recapProgress(year: Int32)throws  -> RecapProgress?  {
+    return try  FfiConverterOptionTypeRecapProgress.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_recap_progress(
+            self.uniffiCloneHandle(),
+        FfiConverterInt32.lower(year),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * What song cards need to play their snippet (plan section 25, "Sound": 12 s from
+     * the line jumped to most, else 30% in): for each song key in the document (`key` of
+     * its song entries), the library's song to stream (None when it left the library or
+     * is hidden as explicit), where to start when the document gives no
+     * `snippetStartMs`, and whether it plays offline now.
+     */
+open func recapSongs(songKeys: [String])throws  -> [RecapSong]  {
+    return try  FfiConverterSequenceTypeRecapSong.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_recap_songs(
+            self.uniffiCloneHandle(),
+        FfiConverterSequenceString.lower(songKeys),uniffiCallStatus
+    )
+})
+}
+    
+    /**
      * The years with a kept (locked) recap on this device, newest first.
      */
 open func recapYears()throws  -> [Int32]  {
@@ -4328,6 +5258,23 @@ open func recapYears()throws  -> [Int32]  {
         uniffiCallStatus in
     uniffi_encore_core_fn_method_encorecore_recap_years(
             self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The card now on screen, and whether the story was finished (it stays finished, so
+     * the "new" dot clears on every device). The latest change wins on every device.
+     * Nothing is kept in Guest.
+     */
+open func setRecapProgress(year: Int32, card: UInt32, finished: Bool)throws  -> RecapProgress  {
+    return try  FfiConverterTypeRecapProgress_lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_set_recap_progress(
+            self.uniffiCloneHandle(),
+        FfiConverterInt32.lower(year),
+        FfiConverterUInt32.lower(card),
+        FfiConverterBool.lower(finished),uniffiCallStatus
     )
 })
 }
@@ -4646,6 +5593,23 @@ open func suggestionStats()throws  -> SuggestionStats  {
 }
     
     /**
+     * Time capsules (plan section 7: "Your 2023", "Summer favorites"): the last of each
+     * season that is over, then each past year, with enough listening behind it.
+     * `southern` turns the seasons round. Empty with learning off, in Guest, or while the
+     * history is short. Open one with `mix(mix_id)`; it can be pinned, saved, renamed and
+     * downloaded like any mix.
+     */
+open func timeCapsules(southern: Bool)throws  -> [MixSummary]  {
+    return try  FfiConverterSequenceTypeMixSummary.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_time_capsules(
+            self.uniffiCloneHandle(),
+        FfiConverterBool.lower(southern),uniffiCallStatus
+    )
+})
+}
+    
+    /**
      * Train this profile's learned ranker if it is due (docs/adr/core-0020): with a companion
      * server, the server trains it from every device's plays and this device keeps a copy;
      * without one, it trains here. Call it from the platform's background job (while charging).
@@ -4677,6 +5641,82 @@ open func whyThisSong(songId: Int64)throws  -> WhyThisSong  {
     uniffi_encore_core_fn_method_encorecore_why_this_song(
             self.uniffiCloneHandle(),
         FfiConverterInt64.lower(songId),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Add another media server to the open profile (board 18, "Add"): Jellyfin, Emby or
+     * an OpenSubsonic server, with a user name and password. The library merges them.
+     * Keep the returned token under its `credential_key`, with the profile's others, and
+     * call `sync_library`. A server the profile already has gets a new sign-in. Ask
+     * `check_address` first, as when signing in. `NotAllowed` in Guest. Async.
+     */
+open func addServer(baseUrl: String, username: String, password: String)async throws  -> SignedIn  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_add_server(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(baseUrl),FfiConverterString.lower(username),FfiConverterString.lower(password)
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_rust_buffer,
+            completeFunc: ffi_encore_core_rust_future_complete_rust_buffer,
+            freeFunc: ffi_encore_core_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeSignedIn_lift,
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
+}
+    
+    /**
+     * `plex_sign_in`, adding the Plex server to the open profile (after `plex_link_start`
+     * and `plex_link_wait`). Async.
+     */
+open func addServerPlex(serverId: String)async throws  -> SignedIn  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_add_server_plex(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(serverId)
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_rust_buffer,
+            completeFunc: ffi_encore_core_rust_future_complete_rust_buffer,
+            freeFunc: ffi_encore_core_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeSignedIn_lift,
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
+}
+    
+    /**
+     * `quick_connect_wait`, adding the Jellyfin server to the open profile instead of
+     * opening its own (start with `quick_connect_start`). Async.
+     */
+open func addServerQuickConnectWait()async throws  -> SignedIn  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_add_server_quick_connect_wait(
+                        self.uniffiCloneHandle()
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_rust_buffer,
+            completeFunc: ffi_encore_core_rust_future_complete_rust_buffer,
+            freeFunc: ffi_encore_core_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeSignedIn_lift,
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
+}
+    
+    /**
+     * What failed in the last sync, by server (empty when all went well): the server
+     * rows' red dots, with the reason in words (board 18, item 3).
+     */
+open func serverProblems()throws  -> [ServerProblem]  {
+    return try  FfiConverterSequenceTypeServerProblem.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_server_problems(
+            self.uniffiCloneHandle(),uniffiCallStatus
     )
 })
 }
@@ -5385,6 +6425,73 @@ public func FfiConverterTypeCompanionDevice_lower(_ value: CompanionDevice) -> R
 
 
 /**
+ * An address the app contacted in the last 7 days (board 19).
+ */
+public struct ContactedAddress: Equatable, Hashable {
+    /**
+     * Scheme, host and port, such as "https://music.example:8443".
+     */
+    public var address: String
+    public var count: Int64
+    public var lastUtcMs: Int64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * Scheme, host and port, such as "https://music.example:8443".
+         */address: String, count: Int64, lastUtcMs: Int64) {
+        self.address = address
+        self.count = count
+        self.lastUtcMs = lastUtcMs
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ContactedAddress: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeContactedAddress: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ContactedAddress {
+        return
+            try ContactedAddress(
+                address: FfiConverterString.read(from: &buf), 
+                count: FfiConverterInt64.read(from: &buf), 
+                lastUtcMs: FfiConverterInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ContactedAddress, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.address, into: &buf)
+        FfiConverterInt64.write(value.count, into: &buf)
+        FfiConverterInt64.write(value.lastUtcMs, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeContactedAddress_lift(_ buf: RustBuffer) throws -> ContactedAddress {
+    return try FfiConverterTypeContactedAddress.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeContactedAddress_lower(_ value: ContactedAddress) -> RustBuffer {
+    return FfiConverterTypeContactedAddress.lower(value)
+}
+
+
+/**
  * What the platform tells the core when it starts.
  */
 public struct CoreConfig: Equatable, Hashable {
@@ -5504,6 +6611,10 @@ public struct CoreEvent: Equatable, Hashable {
      * Phase 10: `SoundAnalysisChanged`'s status.
      */
     public var sound: SoundStatus?
+    /**
+     * API 15: for `ListeningChanged`.
+     */
+    public var listening: ListeningState?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -5516,7 +6627,10 @@ public struct CoreEvent: Equatable, Hashable {
          */sleepTimer: SleepTimer?, 
         /**
          * Phase 10: `SoundAnalysisChanged`'s status.
-         */sound: SoundStatus?) {
+         */sound: SoundStatus?, 
+        /**
+         * API 15: for `ListeningChanged`.
+         */listening: ListeningState?) {
         self.kind = kind
         self.queue = queue
         self.nowPlaying = nowPlaying
@@ -5535,6 +6649,7 @@ public struct CoreEvent: Equatable, Hashable {
         self.widgetProfileId = widgetProfileId
         self.sleepTimer = sleepTimer
         self.sound = sound
+        self.listening = listening
     }
 
     
@@ -5570,7 +6685,8 @@ public struct FfiConverterTypeCoreEvent: FfiConverterRustBuffer {
                 download: FfiConverterOptionTypeDownloadProgress.read(from: &buf), 
                 widgetProfileId: FfiConverterOptionString.read(from: &buf), 
                 sleepTimer: FfiConverterOptionTypeSleepTimer.read(from: &buf), 
-                sound: FfiConverterOptionTypeSoundStatus.read(from: &buf)
+                sound: FfiConverterOptionTypeSoundStatus.read(from: &buf), 
+                listening: FfiConverterOptionTypeListeningState.read(from: &buf)
         )
     }
 
@@ -5593,6 +6709,7 @@ public struct FfiConverterTypeCoreEvent: FfiConverterRustBuffer {
         FfiConverterOptionString.write(value.widgetProfileId, into: &buf)
         FfiConverterOptionTypeSleepTimer.write(value.sleepTimer, into: &buf)
         FfiConverterOptionTypeSoundStatus.write(value.sound, into: &buf)
+        FfiConverterOptionTypeListeningState.write(value.listening, into: &buf)
     }
 }
 
@@ -6550,6 +7667,194 @@ public func FfiConverterTypeEditResult_lower(_ value: EditResult) -> RustBuffer 
 
 
 /**
+ * Settings > "Hide explicit songs", for the open profile on this device.
+ */
+public struct ExplicitFilter: Equatable, Hashable {
+    /**
+     * Songs marked explicit are hidden everywhere: lists, search, the queue, mixes,
+     * Autoplay, radio, widgets, the car, handoff and remote control.
+     */
+    public var hideExplicit: Bool
+    /**
+     * Turning it off asks for the profile's PIN (the profile has one).
+     */
+    public var pinNeededToTurnOff: Bool
+    /**
+     * Songs in this library marked explicit (hidden while it is on).
+     */
+    public var markedSongs: UInt32
+    /**
+     * Each source, and whether it can mark a song explicit at all.
+     */
+    public var sources: [ExplicitSource]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * Songs marked explicit are hidden everywhere: lists, search, the queue, mixes,
+         * Autoplay, radio, widgets, the car, handoff and remote control.
+         */hideExplicit: Bool, 
+        /**
+         * Turning it off asks for the profile's PIN (the profile has one).
+         */pinNeededToTurnOff: Bool, 
+        /**
+         * Songs in this library marked explicit (hidden while it is on).
+         */markedSongs: UInt32, 
+        /**
+         * Each source, and whether it can mark a song explicit at all.
+         */sources: [ExplicitSource]) {
+        self.hideExplicit = hideExplicit
+        self.pinNeededToTurnOff = pinNeededToTurnOff
+        self.markedSongs = markedSongs
+        self.sources = sources
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ExplicitFilter: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeExplicitFilter: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ExplicitFilter {
+        return
+            try ExplicitFilter(
+                hideExplicit: FfiConverterBool.read(from: &buf), 
+                pinNeededToTurnOff: FfiConverterBool.read(from: &buf), 
+                markedSongs: FfiConverterUInt32.read(from: &buf), 
+                sources: FfiConverterSequenceTypeExplicitSource.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ExplicitFilter, into buf: inout [UInt8]) {
+        FfiConverterBool.write(value.hideExplicit, into: &buf)
+        FfiConverterBool.write(value.pinNeededToTurnOff, into: &buf)
+        FfiConverterUInt32.write(value.markedSongs, into: &buf)
+        FfiConverterSequenceTypeExplicitSource.write(value.sources, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeExplicitFilter_lift(_ buf: RustBuffer) throws -> ExplicitFilter {
+    return try FfiConverterTypeExplicitFilter.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeExplicitFilter_lower(_ value: ExplicitFilter) -> RustBuffer {
+    return FfiConverterTypeExplicitFilter.lower(value)
+}
+
+
+/**
+ * One source's part in the explicit filter.
+ */
+public struct ExplicitSource: Equatable, Hashable {
+    public var sourceId: Int64
+    public var name: String
+    /**
+     * As `ServerRow.kind`: "jellyfin", "subsonic", "emby", "plex", "local".
+     */
+    public var kind: String
+    /**
+     * False for Jellyfin, Emby and Plex, which have no explicit mark for songs.
+     */
+    public var canMark: Bool
+    /**
+     * Songs this source itself marks explicit.
+     */
+    public var markedSongs: UInt32
+    /**
+     * A sentence to show under the switch when it can't mark songs; None when it can.
+     */
+    public var note: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(sourceId: Int64, name: String, 
+        /**
+         * As `ServerRow.kind`: "jellyfin", "subsonic", "emby", "plex", "local".
+         */kind: String, 
+        /**
+         * False for Jellyfin, Emby and Plex, which have no explicit mark for songs.
+         */canMark: Bool, 
+        /**
+         * Songs this source itself marks explicit.
+         */markedSongs: UInt32, 
+        /**
+         * A sentence to show under the switch when it can't mark songs; None when it can.
+         */note: String?) {
+        self.sourceId = sourceId
+        self.name = name
+        self.kind = kind
+        self.canMark = canMark
+        self.markedSongs = markedSongs
+        self.note = note
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ExplicitSource: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeExplicitSource: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ExplicitSource {
+        return
+            try ExplicitSource(
+                sourceId: FfiConverterInt64.read(from: &buf), 
+                name: FfiConverterString.read(from: &buf), 
+                kind: FfiConverterString.read(from: &buf), 
+                canMark: FfiConverterBool.read(from: &buf), 
+                markedSongs: FfiConverterUInt32.read(from: &buf), 
+                note: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ExplicitSource, into buf: inout [UInt8]) {
+        FfiConverterInt64.write(value.sourceId, into: &buf)
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterString.write(value.kind, into: &buf)
+        FfiConverterBool.write(value.canMark, into: &buf)
+        FfiConverterUInt32.write(value.markedSongs, into: &buf)
+        FfiConverterOptionString.write(value.note, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeExplicitSource_lift(_ buf: RustBuffer) throws -> ExplicitSource {
+    return try FfiConverterTypeExplicitSource.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeExplicitSource_lower(_ value: ExplicitSource) -> RustBuffer {
+    return FfiConverterTypeExplicitSource.lower(value)
+}
+
+
+/**
  * What went into an export, for the "Export finished" row and the share sheet.
  */
 public struct ExportSummary: Equatable, Hashable {
@@ -6615,6 +7920,73 @@ public func FfiConverterTypeExportSummary_lift(_ buf: RustBuffer) throws -> Expo
 #endif
 public func FfiConverterTypeExportSummary_lower(_ value: ExportSummary) -> RustBuffer {
     return FfiConverterTypeExportSummary.lower(value)
+}
+
+
+/**
+ * A companion server that answered a search of the home network (ADR core-0032).
+ */
+public struct FoundCompanion: Equatable, Hashable {
+    /**
+     * What to give `connect_companion`.
+     */
+    public var url: String
+    public var name: String
+    public var version: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * What to give `connect_companion`.
+         */url: String, name: String, version: String) {
+        self.url = url
+        self.name = name
+        self.version = version
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension FoundCompanion: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFoundCompanion: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FoundCompanion {
+        return
+            try FoundCompanion(
+                url: FfiConverterString.read(from: &buf), 
+                name: FfiConverterString.read(from: &buf), 
+                version: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FoundCompanion, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.url, into: &buf)
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterString.write(value.version, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFoundCompanion_lift(_ buf: RustBuffer) throws -> FoundCompanion {
+    return try FfiConverterTypeFoundCompanion.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFoundCompanion_lower(_ value: FoundCompanion) -> RustBuffer {
+    return FfiConverterTypeFoundCompanion.lower(value)
 }
 
 
@@ -6962,6 +8334,89 @@ public func FfiConverterTypeHome_lower(_ value: Home) -> RustBuffer {
 }
 
 
+/**
+ * Household learning (opt-in): the profile's switch.
+ */
+public struct HouseholdLearning: Equatable, Hashable {
+    /**
+     * This profile has a companion server, which it needs.
+     */
+    public var available: Bool
+    public var enabled: Bool
+    /**
+     * Other profiles of the same media server that turned it on; 0 while this one is off.
+     */
+    public var others: UInt32
+    /**
+     * What to show beside the switch.
+     */
+    public var privacy: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * This profile has a companion server, which it needs.
+         */available: Bool, enabled: Bool, 
+        /**
+         * Other profiles of the same media server that turned it on; 0 while this one is off.
+         */others: UInt32, 
+        /**
+         * What to show beside the switch.
+         */privacy: String) {
+        self.available = available
+        self.enabled = enabled
+        self.others = others
+        self.privacy = privacy
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension HouseholdLearning: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeHouseholdLearning: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> HouseholdLearning {
+        return
+            try HouseholdLearning(
+                available: FfiConverterBool.read(from: &buf), 
+                enabled: FfiConverterBool.read(from: &buf), 
+                others: FfiConverterUInt32.read(from: &buf), 
+                privacy: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: HouseholdLearning, into buf: inout [UInt8]) {
+        FfiConverterBool.write(value.available, into: &buf)
+        FfiConverterBool.write(value.enabled, into: &buf)
+        FfiConverterUInt32.write(value.others, into: &buf)
+        FfiConverterString.write(value.privacy, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHouseholdLearning_lift(_ buf: RustBuffer) throws -> HouseholdLearning {
+    return try FfiConverterTypeHouseholdLearning.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHouseholdLearning_lower(_ value: HouseholdLearning) -> RustBuffer {
+    return FfiConverterTypeHouseholdLearning.lower(value)
+}
+
+
 public struct HttpHeader: Equatable, Hashable {
     public var name: String
     public var value: String
@@ -7013,6 +8468,100 @@ public func FfiConverterTypeHttpHeader_lift(_ buf: RustBuffer) throws -> HttpHea
 #endif
 public func FfiConverterTypeHttpHeader_lower(_ value: HttpHeader) -> RustBuffer {
     return FfiConverterTypeHttpHeader.lower(value)
+}
+
+
+/**
+ * What is recorded now: the profile's own choice (Learn from my listening) and the
+ * sessions on top of it.
+ */
+public struct ListeningState: Equatable, Hashable {
+    /**
+     * The mode in force (Guest, then Private, then the profile's choice).
+     */
+    public var mode: ListeningMode
+    /**
+     * Learn from my listening, as the profile chose it (kept while Private or Guest).
+     */
+    public var learning: Bool
+    /**
+     * Private listening is on (show the badge).
+     */
+    public var privateListening: Bool
+    /**
+     * When Private listening ends unless a song starts first.
+     */
+    public var privateEndsIfIdleUtcMs: Int64?
+    public var guest: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * The mode in force (Guest, then Private, then the profile's choice).
+         */mode: ListeningMode, 
+        /**
+         * Learn from my listening, as the profile chose it (kept while Private or Guest).
+         */learning: Bool, 
+        /**
+         * Private listening is on (show the badge).
+         */privateListening: Bool, 
+        /**
+         * When Private listening ends unless a song starts first.
+         */privateEndsIfIdleUtcMs: Int64?, guest: Bool) {
+        self.mode = mode
+        self.learning = learning
+        self.privateListening = privateListening
+        self.privateEndsIfIdleUtcMs = privateEndsIfIdleUtcMs
+        self.guest = guest
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ListeningState: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeListeningState: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ListeningState {
+        return
+            try ListeningState(
+                mode: FfiConverterTypeListeningMode.read(from: &buf), 
+                learning: FfiConverterBool.read(from: &buf), 
+                privateListening: FfiConverterBool.read(from: &buf), 
+                privateEndsIfIdleUtcMs: FfiConverterOptionInt64.read(from: &buf), 
+                guest: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ListeningState, into buf: inout [UInt8]) {
+        FfiConverterTypeListeningMode.write(value.mode, into: &buf)
+        FfiConverterBool.write(value.learning, into: &buf)
+        FfiConverterBool.write(value.privateListening, into: &buf)
+        FfiConverterOptionInt64.write(value.privateEndsIfIdleUtcMs, into: &buf)
+        FfiConverterBool.write(value.guest, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeListeningState_lift(_ buf: RustBuffer) throws -> ListeningState {
+    return try FfiConverterTypeListeningState.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeListeningState_lower(_ value: ListeningState) -> RustBuffer {
+    return FfiConverterTypeListeningState.lower(value)
 }
 
 
@@ -7659,6 +9208,83 @@ public func FfiConverterTypeLyricWord_lower(_ value: LyricWord) -> RustBuffer {
 }
 
 
+/**
+ * One of a server's music libraries (board 21's "Choose what to include").
+ */
+public struct MediaLibrary: Equatable, Hashable {
+    /**
+     * The server's own ID for it.
+     */
+    public var id: String
+    public var name: String
+    /**
+     * None when the server doesn't say.
+     */
+    public var songCount: UInt32?
+    public var included: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * The server's own ID for it.
+         */id: String, name: String, 
+        /**
+         * None when the server doesn't say.
+         */songCount: UInt32?, included: Bool) {
+        self.id = id
+        self.name = name
+        self.songCount = songCount
+        self.included = included
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension MediaLibrary: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeMediaLibrary: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> MediaLibrary {
+        return
+            try MediaLibrary(
+                id: FfiConverterString.read(from: &buf), 
+                name: FfiConverterString.read(from: &buf), 
+                songCount: FfiConverterOptionUInt32.read(from: &buf), 
+                included: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: MediaLibrary, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.id, into: &buf)
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterOptionUInt32.write(value.songCount, into: &buf)
+        FfiConverterBool.write(value.included, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeMediaLibrary_lift(_ buf: RustBuffer) throws -> MediaLibrary {
+    return try FfiConverterTypeMediaLibrary.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeMediaLibrary_lower(_ value: MediaLibrary) -> RustBuffer {
+    return FfiConverterTypeMediaLibrary.lower(value)
+}
+
+
 public struct MixPage: Equatable, Hashable {
     public var summary: MixSummary
     public var songs: [MixSong]
@@ -8195,6 +9821,84 @@ public func FfiConverterTypeNotInterestedItem_lower(_ value: NotInterestedItem) 
 
 
 /**
+ * Settings > Lyrics > "Find lyrics online" (ADR core-0027): off by default, per
+ * profile. LRCLIB only, asked by the companion server, never by the device.
+ */
+public struct OnlineLyrics: Equatable, Hashable {
+    public var enabled: Bool
+    /**
+     * "LRCLIB".
+     */
+    public var provider: String
+    public var state: OnlineLyricsState
+    /**
+     * What is sent and to whom, for under the switch and Settings > Privacy.
+     */
+    public var privacy: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(enabled: Bool, 
+        /**
+         * "LRCLIB".
+         */provider: String, state: OnlineLyricsState, 
+        /**
+         * What is sent and to whom, for under the switch and Settings > Privacy.
+         */privacy: String) {
+        self.enabled = enabled
+        self.provider = provider
+        self.state = state
+        self.privacy = privacy
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension OnlineLyrics: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeOnlineLyrics: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> OnlineLyrics {
+        return
+            try OnlineLyrics(
+                enabled: FfiConverterBool.read(from: &buf), 
+                provider: FfiConverterString.read(from: &buf), 
+                state: FfiConverterTypeOnlineLyricsState.read(from: &buf), 
+                privacy: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: OnlineLyrics, into buf: inout [UInt8]) {
+        FfiConverterBool.write(value.enabled, into: &buf)
+        FfiConverterString.write(value.provider, into: &buf)
+        FfiConverterTypeOnlineLyricsState.write(value.state, into: &buf)
+        FfiConverterString.write(value.privacy, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeOnlineLyrics_lift(_ buf: RustBuffer) throws -> OnlineLyrics {
+    return try FfiConverterTypeOnlineLyrics.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeOnlineLyrics_lower(_ value: OnlineLyrics) -> RustBuffer {
+    return FfiConverterTypeOnlineLyrics.lower(value)
+}
+
+
+/**
  * One row of the output picker's "Your devices" (board 12, item 5).
  */
 public struct OutputDevice: Equatable, Hashable {
@@ -8437,6 +10141,105 @@ public func FfiConverterTypePaletteSwatch_lift(_ buf: RustBuffer) throws -> Pale
 #endif
 public func FfiConverterTypePaletteSwatch_lower(_ value: PaletteSwatch) -> RustBuffer {
     return FfiConverterTypePaletteSwatch.lower(value)
+}
+
+
+/**
+ * A profile deleted here whose data on the companion server is still to go.
+ */
+public struct PendingDelete: Equatable, Hashable {
+    public var profileId: String
+    /**
+     * The name for the row.
+     */
+    public var displayName: String
+    public var serverUrl: String
+    /**
+     * Where the app keeps the companion token: keep it until the delete finishes.
+     */
+    public var credentialKey: String
+    public var queuedUtcMs: Int64
+    public var lastTryUtcMs: Int64?
+    /**
+     * Why it hasn't finished yet.
+     */
+    public var reason: String?
+    public var state: PendingDeleteState
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(profileId: String, 
+        /**
+         * The name for the row.
+         */displayName: String, serverUrl: String, 
+        /**
+         * Where the app keeps the companion token: keep it until the delete finishes.
+         */credentialKey: String, queuedUtcMs: Int64, lastTryUtcMs: Int64?, 
+        /**
+         * Why it hasn't finished yet.
+         */reason: String?, state: PendingDeleteState) {
+        self.profileId = profileId
+        self.displayName = displayName
+        self.serverUrl = serverUrl
+        self.credentialKey = credentialKey
+        self.queuedUtcMs = queuedUtcMs
+        self.lastTryUtcMs = lastTryUtcMs
+        self.reason = reason
+        self.state = state
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PendingDelete: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePendingDelete: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PendingDelete {
+        return
+            try PendingDelete(
+                profileId: FfiConverterString.read(from: &buf), 
+                displayName: FfiConverterString.read(from: &buf), 
+                serverUrl: FfiConverterString.read(from: &buf), 
+                credentialKey: FfiConverterString.read(from: &buf), 
+                queuedUtcMs: FfiConverterInt64.read(from: &buf), 
+                lastTryUtcMs: FfiConverterOptionInt64.read(from: &buf), 
+                reason: FfiConverterOptionString.read(from: &buf), 
+                state: FfiConverterTypePendingDeleteState.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PendingDelete, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.profileId, into: &buf)
+        FfiConverterString.write(value.displayName, into: &buf)
+        FfiConverterString.write(value.serverUrl, into: &buf)
+        FfiConverterString.write(value.credentialKey, into: &buf)
+        FfiConverterInt64.write(value.queuedUtcMs, into: &buf)
+        FfiConverterOptionInt64.write(value.lastTryUtcMs, into: &buf)
+        FfiConverterOptionString.write(value.reason, into: &buf)
+        FfiConverterTypePendingDeleteState.write(value.state, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePendingDelete_lift(_ buf: RustBuffer) throws -> PendingDelete {
+    return try FfiConverterTypePendingDelete.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePendingDelete_lower(_ value: PendingDelete) -> RustBuffer {
+    return FfiConverterTypePendingDelete.lower(value)
 }
 
 
@@ -8928,6 +10731,87 @@ public func FfiConverterTypePowerState_lower(_ value: PowerState) -> RustBuffer 
 }
 
 
+/**
+ * What a delete everywhere did.
+ */
+public struct ProfileDeletion: Equatable, Hashable {
+    /**
+     * Done on the server and here: delete every keychain entry of the profile.
+     */
+    public var finished: Bool
+    /**
+     * Gone here, waiting for the server: keep `credential_key`, delete the rest.
+     */
+    public var waiting: PendingDelete?
+    /**
+     * `finish_profile_delete` only: the companion token rotated; store it under
+     * `credential_key` in place of the old one.
+     */
+    public var token: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * Done on the server and here: delete every keychain entry of the profile.
+         */finished: Bool, 
+        /**
+         * Gone here, waiting for the server: keep `credential_key`, delete the rest.
+         */waiting: PendingDelete?, 
+        /**
+         * `finish_profile_delete` only: the companion token rotated; store it under
+         * `credential_key` in place of the old one.
+         */token: String?) {
+        self.finished = finished
+        self.waiting = waiting
+        self.token = token
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ProfileDeletion: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProfileDeletion: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProfileDeletion {
+        return
+            try ProfileDeletion(
+                finished: FfiConverterBool.read(from: &buf), 
+                waiting: FfiConverterOptionTypePendingDelete.read(from: &buf), 
+                token: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ProfileDeletion, into buf: inout [UInt8]) {
+        FfiConverterBool.write(value.finished, into: &buf)
+        FfiConverterOptionTypePendingDelete.write(value.waiting, into: &buf)
+        FfiConverterOptionString.write(value.token, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfileDeletion_lift(_ buf: RustBuffer) throws -> ProfileDeletion {
+    return try FfiConverterTypeProfileDeletion.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfileDeletion_lower(_ value: ProfileDeletion) -> RustBuffer {
+    return FfiConverterTypeProfileDeletion.lower(value)
+}
+
+
 public struct ProfileSummary: Equatable, Hashable {
     public var profileId: String
     /**
@@ -9265,6 +11149,194 @@ public func FfiConverterTypeQuickConnectStart_lift(_ buf: RustBuffer) throws -> 
 #endif
 public func FfiConverterTypeQuickConnectStart_lower(_ value: QuickConnectStart) -> RustBuffer {
     return FfiConverterTypeQuickConnectStart.lower(value)
+}
+
+
+/**
+ * Where a profile stopped in a year's recap story (synced; board 41).
+ */
+public struct RecapProgress: Equatable, Hashable {
+    public var year: Int32
+    /**
+     * The card on screen, from 0.
+     */
+    public var card: UInt32
+    /**
+     * The story was seen to the end once: no "new" dot, on any device.
+     */
+    public var finished: Bool
+    /**
+     * When it was last changed, on whichever device: resume within
+     * `recap.taps.resumeWithinDays` of it.
+     */
+    public var updatedUtcMs: Int64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(year: Int32, 
+        /**
+         * The card on screen, from 0.
+         */card: UInt32, 
+        /**
+         * The story was seen to the end once: no "new" dot, on any device.
+         */finished: Bool, 
+        /**
+         * When it was last changed, on whichever device: resume within
+         * `recap.taps.resumeWithinDays` of it.
+         */updatedUtcMs: Int64) {
+        self.year = year
+        self.card = card
+        self.finished = finished
+        self.updatedUtcMs = updatedUtcMs
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension RecapProgress: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeRecapProgress: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> RecapProgress {
+        return
+            try RecapProgress(
+                year: FfiConverterInt32.read(from: &buf), 
+                card: FfiConverterUInt32.read(from: &buf), 
+                finished: FfiConverterBool.read(from: &buf), 
+                updatedUtcMs: FfiConverterInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: RecapProgress, into buf: inout [UInt8]) {
+        FfiConverterInt32.write(value.year, into: &buf)
+        FfiConverterUInt32.write(value.card, into: &buf)
+        FfiConverterBool.write(value.finished, into: &buf)
+        FfiConverterInt64.write(value.updatedUtcMs, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRecapProgress_lift(_ buf: RustBuffer) throws -> RecapProgress {
+    return try FfiConverterTypeRecapProgress.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRecapProgress_lower(_ value: RecapProgress) -> RustBuffer {
+    return FfiConverterTypeRecapProgress.lower(value)
+}
+
+
+/**
+ * What a recap song card needs to play its snippet.
+ */
+public struct RecapSong: Equatable, Hashable {
+    /**
+     * As the document names it (`key`).
+     */
+    public var songKey: String
+    /**
+     * The library's song to stream; None when it left the library or is hidden.
+     */
+    public var song: Song?
+    /**
+     * Where the snippet starts when the document gives no `snippetStartMs` (30% in).
+     */
+    public var fallbackStartMs: Int64
+    /**
+     * How long it plays (12 s).
+     */
+    public var snippetMs: Int64
+    public var crossfadeMs: Int64
+    /**
+     * It can play now (offline: downloaded or cached). Otherwise silent, with the note.
+     */
+    public var playableNow: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * As the document names it (`key`).
+         */songKey: String, 
+        /**
+         * The library's song to stream; None when it left the library or is hidden.
+         */song: Song?, 
+        /**
+         * Where the snippet starts when the document gives no `snippetStartMs` (30% in).
+         */fallbackStartMs: Int64, 
+        /**
+         * How long it plays (12 s).
+         */snippetMs: Int64, crossfadeMs: Int64, 
+        /**
+         * It can play now (offline: downloaded or cached). Otherwise silent, with the note.
+         */playableNow: Bool) {
+        self.songKey = songKey
+        self.song = song
+        self.fallbackStartMs = fallbackStartMs
+        self.snippetMs = snippetMs
+        self.crossfadeMs = crossfadeMs
+        self.playableNow = playableNow
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension RecapSong: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeRecapSong: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> RecapSong {
+        return
+            try RecapSong(
+                songKey: FfiConverterString.read(from: &buf), 
+                song: FfiConverterOptionTypeSong.read(from: &buf), 
+                fallbackStartMs: FfiConverterInt64.read(from: &buf), 
+                snippetMs: FfiConverterInt64.read(from: &buf), 
+                crossfadeMs: FfiConverterInt64.read(from: &buf), 
+                playableNow: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: RecapSong, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.songKey, into: &buf)
+        FfiConverterOptionTypeSong.write(value.song, into: &buf)
+        FfiConverterInt64.write(value.fallbackStartMs, into: &buf)
+        FfiConverterInt64.write(value.snippetMs, into: &buf)
+        FfiConverterInt64.write(value.crossfadeMs, into: &buf)
+        FfiConverterBool.write(value.playableNow, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRecapSong_lift(_ buf: RustBuffer) throws -> RecapSong {
+    return try FfiConverterTypeRecapSong.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRecapSong_lower(_ value: RecapSong) -> RustBuffer {
+    return FfiConverterTypeRecapSong.lower(value)
 }
 
 
@@ -9645,6 +11717,81 @@ public func FfiConverterTypeRemoteSong_lower(_ value: RemoteSong) -> RustBuffer 
 }
 
 
+/**
+ * A song this profile removed from its library.
+ */
+public struct RemovedSong: Equatable, Hashable {
+    /**
+     * What `restore_to_library` takes.
+     */
+    public var songKey: String
+    public var title: String
+    public var artist: String
+    public var album: String?
+    public var removedUtcMs: Int64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * What `restore_to_library` takes.
+         */songKey: String, title: String, artist: String, album: String?, removedUtcMs: Int64) {
+        self.songKey = songKey
+        self.title = title
+        self.artist = artist
+        self.album = album
+        self.removedUtcMs = removedUtcMs
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension RemovedSong: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeRemovedSong: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> RemovedSong {
+        return
+            try RemovedSong(
+                songKey: FfiConverterString.read(from: &buf), 
+                title: FfiConverterString.read(from: &buf), 
+                artist: FfiConverterString.read(from: &buf), 
+                album: FfiConverterOptionString.read(from: &buf), 
+                removedUtcMs: FfiConverterInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: RemovedSong, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.songKey, into: &buf)
+        FfiConverterString.write(value.title, into: &buf)
+        FfiConverterString.write(value.artist, into: &buf)
+        FfiConverterOptionString.write(value.album, into: &buf)
+        FfiConverterInt64.write(value.removedUtcMs, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRemovedSong_lift(_ buf: RustBuffer) throws -> RemovedSong {
+    return try FfiConverterTypeRemovedSong.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRemovedSong_lower(_ value: RemovedSong) -> RustBuffer {
+    return FfiConverterTypeRemovedSong.lower(value)
+}
+
+
 public struct SearchResults: Equatable, Hashable {
     public var top: TopResult?
     public var songs: [Song]
@@ -9883,6 +12030,152 @@ public func FfiConverterTypeServerCheck_lift(_ buf: RustBuffer) throws -> Server
 #endif
 public func FfiConverterTypeServerCheck_lower(_ value: ServerCheck) -> RustBuffer {
     return FfiConverterTypeServerCheck.lower(value)
+}
+
+
+/**
+ * One server asked now (board 18).
+ */
+public struct ServerHealth: Equatable, Hashable {
+    public var sourceId: Int64
+    public var ok: Bool
+    /**
+     * What is wrong, and in words; None when `ok`.
+     */
+    public var kind: ErrorKind?
+    public var reason: String?
+    public var checkedUtcMs: Int64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(sourceId: Int64, ok: Bool, 
+        /**
+         * What is wrong, and in words; None when `ok`.
+         */kind: ErrorKind?, reason: String?, checkedUtcMs: Int64) {
+        self.sourceId = sourceId
+        self.ok = ok
+        self.kind = kind
+        self.reason = reason
+        self.checkedUtcMs = checkedUtcMs
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ServerHealth: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeServerHealth: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ServerHealth {
+        return
+            try ServerHealth(
+                sourceId: FfiConverterInt64.read(from: &buf), 
+                ok: FfiConverterBool.read(from: &buf), 
+                kind: FfiConverterOptionTypeErrorKind.read(from: &buf), 
+                reason: FfiConverterOptionString.read(from: &buf), 
+                checkedUtcMs: FfiConverterInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ServerHealth, into buf: inout [UInt8]) {
+        FfiConverterInt64.write(value.sourceId, into: &buf)
+        FfiConverterBool.write(value.ok, into: &buf)
+        FfiConverterOptionTypeErrorKind.write(value.kind, into: &buf)
+        FfiConverterOptionString.write(value.reason, into: &buf)
+        FfiConverterInt64.write(value.checkedUtcMs, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeServerHealth_lift(_ buf: RustBuffer) throws -> ServerHealth {
+    return try FfiConverterTypeServerHealth.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeServerHealth_lower(_ value: ServerHealth) -> RustBuffer {
+    return FfiConverterTypeServerHealth.lower(value)
+}
+
+
+/**
+ * What failed in a server's last sync (ADR core-0031).
+ */
+public struct ServerProblem: Equatable, Hashable {
+    public var sourceId: Int64
+    public var kind: ErrorKind
+    /**
+     * In words a person can act on.
+     */
+    public var reason: String
+    public var atUtcMs: Int64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(sourceId: Int64, kind: ErrorKind, 
+        /**
+         * In words a person can act on.
+         */reason: String, atUtcMs: Int64) {
+        self.sourceId = sourceId
+        self.kind = kind
+        self.reason = reason
+        self.atUtcMs = atUtcMs
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ServerProblem: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeServerProblem: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ServerProblem {
+        return
+            try ServerProblem(
+                sourceId: FfiConverterInt64.read(from: &buf), 
+                kind: FfiConverterTypeErrorKind.read(from: &buf), 
+                reason: FfiConverterString.read(from: &buf), 
+                atUtcMs: FfiConverterInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ServerProblem, into buf: inout [UInt8]) {
+        FfiConverterInt64.write(value.sourceId, into: &buf)
+        FfiConverterTypeErrorKind.write(value.kind, into: &buf)
+        FfiConverterString.write(value.reason, into: &buf)
+        FfiConverterInt64.write(value.atUtcMs, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeServerProblem_lift(_ buf: RustBuffer) throws -> ServerProblem {
+    return try FfiConverterTypeServerProblem.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeServerProblem_lower(_ value: ServerProblem) -> RustBuffer {
+    return FfiConverterTypeServerProblem.lower(value)
 }
 
 
@@ -10622,6 +12915,11 @@ public struct SongLyrics: Equatable, Hashable {
     public var instrumental: Bool
     public var language: String?
     public var fetchedUtcMs: Int64
+    /**
+     * The online provider the lyrics came from ("LRCLIB") when `origin` is `Provider`:
+     * show it under the lyrics. None for lyrics from the media server or the file.
+     */
+    public var provider: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -10631,7 +12929,11 @@ public struct SongLyrics: Equatable, Hashable {
          */syncLevel: LyricsSync, origin: LyricsOrigin, format: LyricsFormat, lines: [LyricLine], singers: [Singer], gaps: [LyricGap], 
         /**
          * The song is instrumental: the dots and the title only.
-         */instrumental: Bool, language: String?, fetchedUtcMs: Int64) {
+         */instrumental: Bool, language: String?, fetchedUtcMs: Int64, 
+        /**
+         * The online provider the lyrics came from ("LRCLIB") when `origin` is `Provider`:
+         * show it under the lyrics. None for lyrics from the media server or the file.
+         */provider: String?) {
         self.songId = songId
         self.syncLevel = syncLevel
         self.origin = origin
@@ -10642,6 +12944,7 @@ public struct SongLyrics: Equatable, Hashable {
         self.instrumental = instrumental
         self.language = language
         self.fetchedUtcMs = fetchedUtcMs
+        self.provider = provider
     }
 
     
@@ -10669,7 +12972,8 @@ public struct FfiConverterTypeSongLyrics: FfiConverterRustBuffer {
                 gaps: FfiConverterSequenceTypeLyricGap.read(from: &buf), 
                 instrumental: FfiConverterBool.read(from: &buf), 
                 language: FfiConverterOptionString.read(from: &buf), 
-                fetchedUtcMs: FfiConverterInt64.read(from: &buf)
+                fetchedUtcMs: FfiConverterInt64.read(from: &buf), 
+                provider: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -10684,6 +12988,7 @@ public struct FfiConverterTypeSongLyrics: FfiConverterRustBuffer {
         FfiConverterBool.write(value.instrumental, into: &buf)
         FfiConverterOptionString.write(value.language, into: &buf)
         FfiConverterInt64.write(value.fetchedUtcMs, into: &buf)
+        FfiConverterOptionString.write(value.provider, into: &buf)
     }
 }
 
@@ -11764,6 +14069,104 @@ public func FfiConverterTypeWidgetPalette_lower(_ value: WidgetPalette) -> RustB
 
 
 /**
+ * The Recap widget (PLAN-UX section 20): the top artist and minutes of this year so far,
+ * in the year's design pack.
+ */
+public struct WidgetRecap: Equatable, Hashable {
+    public var year: Int32
+    /**
+     * Enough plays for a recap (10): otherwise show "Your recap builds as you listen".
+     */
+    public var ready: Bool
+    /**
+     * The most played artist this year; None before the first play of the year.
+     */
+    public var topArtist: String?
+    public var minutes: Int64
+    public var plays: Int64
+    /**
+     * The design pack and colors ("#rrggbb", the lead first) of this year's recap, as the
+     * app last opened it; None and empty before that.
+     */
+    public var pack: String?
+    public var colors: [String]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(year: Int32, 
+        /**
+         * Enough plays for a recap (10): otherwise show "Your recap builds as you listen".
+         */ready: Bool, 
+        /**
+         * The most played artist this year; None before the first play of the year.
+         */topArtist: String?, minutes: Int64, plays: Int64, 
+        /**
+         * The design pack and colors ("#rrggbb", the lead first) of this year's recap, as the
+         * app last opened it; None and empty before that.
+         */pack: String?, colors: [String]) {
+        self.year = year
+        self.ready = ready
+        self.topArtist = topArtist
+        self.minutes = minutes
+        self.plays = plays
+        self.pack = pack
+        self.colors = colors
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension WidgetRecap: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWidgetRecap: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WidgetRecap {
+        return
+            try WidgetRecap(
+                year: FfiConverterInt32.read(from: &buf), 
+                ready: FfiConverterBool.read(from: &buf), 
+                topArtist: FfiConverterOptionString.read(from: &buf), 
+                minutes: FfiConverterInt64.read(from: &buf), 
+                plays: FfiConverterInt64.read(from: &buf), 
+                pack: FfiConverterOptionString.read(from: &buf), 
+                colors: FfiConverterSequenceString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: WidgetRecap, into buf: inout [UInt8]) {
+        FfiConverterInt32.write(value.year, into: &buf)
+        FfiConverterBool.write(value.ready, into: &buf)
+        FfiConverterOptionString.write(value.topArtist, into: &buf)
+        FfiConverterInt64.write(value.minutes, into: &buf)
+        FfiConverterInt64.write(value.plays, into: &buf)
+        FfiConverterOptionString.write(value.pack, into: &buf)
+        FfiConverterSequenceString.write(value.colors, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWidgetRecap_lift(_ buf: RustBuffer) throws -> WidgetRecap {
+    return try FfiConverterTypeWidgetRecap.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWidgetRecap_lower(_ value: WidgetRecap) -> RustBuffer {
+    return FfiConverterTypeWidgetRecap.lower(value)
+}
+
+
+/**
  * One profile's widget snapshot: what `<data_dir>/widgets/<profile_id>/
  * snapshot.json` holds (schema 1; the file format is in CORE-API.md, Widgets).
  * Under `Locked` and `Guest` everything but the profile ID, `reachable` and the
@@ -11801,6 +14204,10 @@ public struct WidgetSnapshot: Equatable, Hashable {
      */
     public var recentAlbums: [WidgetAlbum]
     /**
+     * This year so far, for the Recap widget; None when locked or in Guest.
+     */
+    public var recap: WidgetRecap?
+    /**
      * The media server could be reached when this was written: false shows
      * "Saved mixes / Server not reachable".
      */
@@ -11831,6 +14238,9 @@ public struct WidgetSnapshot: Equatable, Hashable {
          * Up to 8, newest first, from this profile's play log.
          */recentAlbums: [WidgetAlbum], 
         /**
+         * This year so far, for the Recap widget; None when locked or in Guest.
+         */recap: WidgetRecap?, 
+        /**
          * The media server could be reached when this was written: false shows
          * "Saved mixes / Server not reachable".
          */reachable: Bool, writtenAtUtcMs: Int64) {
@@ -11844,6 +14254,7 @@ public struct WidgetSnapshot: Equatable, Hashable {
         self.pinnedMixes = pinnedMixes
         self.nextUp = nextUp
         self.recentAlbums = recentAlbums
+        self.recap = recap
         self.reachable = reachable
         self.writtenAtUtcMs = writtenAtUtcMs
     }
@@ -11874,6 +14285,7 @@ public struct FfiConverterTypeWidgetSnapshot: FfiConverterRustBuffer {
                 pinnedMixes: FfiConverterSequenceTypeWidgetMix.read(from: &buf), 
                 nextUp: FfiConverterOptionTypeWidgetMix.read(from: &buf), 
                 recentAlbums: FfiConverterSequenceTypeWidgetAlbum.read(from: &buf), 
+                recap: FfiConverterOptionTypeWidgetRecap.read(from: &buf), 
                 reachable: FfiConverterBool.read(from: &buf), 
                 writtenAtUtcMs: FfiConverterInt64.read(from: &buf)
         )
@@ -11890,6 +14302,7 @@ public struct FfiConverterTypeWidgetSnapshot: FfiConverterRustBuffer {
         FfiConverterSequenceTypeWidgetMix.write(value.pinnedMixes, into: &buf)
         FfiConverterOptionTypeWidgetMix.write(value.nextUp, into: &buf)
         FfiConverterSequenceTypeWidgetAlbum.write(value.recentAlbums, into: &buf)
+        FfiConverterOptionTypeWidgetRecap.write(value.recap, into: &buf)
         FfiConverterBool.write(value.reachable, into: &buf)
         FfiConverterInt64.write(value.writtenAtUtcMs, into: &buf)
     }
@@ -12109,6 +14522,14 @@ public enum AlbumSort: Equatable, Hashable {
     case artist
     case year
     case recentlyAdded
+    /**
+     * Most plays in this profile's history first; ties by title.
+     */
+    case mostPlayed
+    /**
+     * Fewest skips in this profile's history first; ties by title.
+     */
+    case fewestSkips
 
 
 
@@ -12138,6 +14559,10 @@ public struct FfiConverterTypeAlbumSort: FfiConverterRustBuffer {
         
         case 4: return .recentlyAdded
         
+        case 5: return .mostPlayed
+        
+        case 6: return .fewestSkips
+        
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -12160,6 +14585,14 @@ public struct FfiConverterTypeAlbumSort: FfiConverterRustBuffer {
         
         case .recentlyAdded:
             writeInt(&buf, Int32(4))
+        
+        
+        case .mostPlayed:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .fewestSkips:
+            writeInt(&buf, Int32(6))
         
         }
     }
@@ -13602,6 +16035,11 @@ public enum EventKind: Equatable, Hashable {
      * `sound` is set: sound analysis made progress, started, stopped, or its settings changed.
      */
     case soundAnalysisChanged
+    /**
+     * `listening` is set: what is recorded changed (Learn from my listening, Private
+     * listening on, off or run out, Guest, a profile opening). API 15.
+     */
+    case listeningChanged
 
 
 
@@ -13660,6 +16098,8 @@ public struct FfiConverterTypeEventKind: FfiConverterRustBuffer {
         case 18: return .sleepTimerChanged
         
         case 19: return .soundAnalysisChanged
+        
+        case 20: return .listeningChanged
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -13743,6 +16183,10 @@ public struct FfiConverterTypeEventKind: FfiConverterRustBuffer {
         
         case .soundAnalysisChanged:
             writeInt(&buf, Int32(19))
+        
+        
+        case .listeningChanged:
+            writeInt(&buf, Int32(20))
         
         }
     }
@@ -14292,6 +16736,10 @@ public enum MixKind: Equatable, Hashable {
      * Browse by mood: a mood from what songs sound like (Phase 10).
      */
     case mood
+    /**
+     * A time capsule: a past year or season (`time_capsules`).
+     */
+    case capsule
 
 
 
@@ -14328,6 +16776,8 @@ public struct FfiConverterTypeMixKind: FfiConverterRustBuffer {
         case 7: return .starter
         
         case 8: return .mood
+        
+        case 9: return .capsule
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -14367,6 +16817,10 @@ public struct FfiConverterTypeMixKind: FfiConverterRustBuffer {
         
         case .mood:
             writeInt(&buf, Int32(8))
+        
+        
+        case .capsule:
+            writeInt(&buf, Int32(9))
         
         }
     }
@@ -14716,6 +17170,92 @@ public func FfiConverterTypeNotInterestedReason_lower(_ value: NotInterestedReas
 
 
 /**
+ * Whether online lyrics can be looked up now.
+ */
+
+public enum OnlineLyricsState: Equatable, Hashable {
+    
+    /**
+     * Turned off (the default).
+     */
+    case off
+    /**
+     * Turned on, but the profile has no companion server, which does the lookups:
+     * "Needs a companion server" with a way to connect one.
+     */
+    case needsCompanion
+    /**
+     * On, through the profile's companion server.
+     */
+    case ready
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension OnlineLyricsState: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeOnlineLyricsState: FfiConverterRustBuffer {
+    typealias SwiftType = OnlineLyricsState
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> OnlineLyricsState {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .off
+        
+        case 2: return .needsCompanion
+        
+        case 3: return .ready
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: OnlineLyricsState, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .off:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .needsCompanion:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .ready:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeOnlineLyricsState_lift(_ buf: RustBuffer) throws -> OnlineLyricsState {
+    return try FfiConverterTypeOnlineLyricsState.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeOnlineLyricsState_lower(_ value: OnlineLyricsState) -> RustBuffer {
+    return FfiConverterTypeOnlineLyricsState.lower(value)
+}
+
+
+
+/**
  * Whether handoff can be offered at all, and why not (board 12, "States").
  */
 
@@ -14889,6 +17429,82 @@ public func FfiConverterTypePaletteScheme_lift(_ buf: RustBuffer) throws -> Pale
 #endif
 public func FfiConverterTypePaletteScheme_lower(_ value: PaletteScheme) -> RustBuffer {
     return FfiConverterTypePaletteScheme.lower(value)
+}
+
+
+
+/**
+ * Where a waiting delete stands (board 19).
+ */
+
+public enum PendingDeleteState: Equatable, Hashable {
+    
+    /**
+     * "Waiting to finish on server": it finishes once the server can be reached.
+     */
+    case waiting
+    /**
+     * The server no longer takes this device's sign-in: connect the account to it again
+     * (which finishes it), or delete the profile from another device.
+     */
+    case signInNeeded
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension PendingDeleteState: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePendingDeleteState: FfiConverterRustBuffer {
+    typealias SwiftType = PendingDeleteState
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PendingDeleteState {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .waiting
+        
+        case 2: return .signInNeeded
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: PendingDeleteState, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .waiting:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .signInNeeded:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePendingDeleteState_lift(_ buf: RustBuffer) throws -> PendingDeleteState {
+    return try FfiConverterTypePendingDeleteState.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePendingDeleteState_lower(_ value: PendingDeleteState) -> RustBuffer {
+    return FfiConverterTypePendingDeleteState.lower(value)
 }
 
 
@@ -15934,6 +18550,14 @@ public enum SongSort: Equatable, Hashable {
     case artist
     case album
     case recentlyAdded
+    /**
+     * Most plays in this profile's history first; ties by title.
+     */
+    case mostPlayed
+    /**
+     * Fewest skips in this profile's history first; ties by title.
+     */
+    case fewestSkips
 
 
 
@@ -15963,6 +18587,10 @@ public struct FfiConverterTypeSongSort: FfiConverterRustBuffer {
         
         case 4: return .recentlyAdded
         
+        case 5: return .mostPlayed
+        
+        case 6: return .fewestSkips
+        
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -15985,6 +18613,14 @@ public struct FfiConverterTypeSongSort: FfiConverterRustBuffer {
         
         case .recentlyAdded:
             writeInt(&buf, Int32(4))
+        
+        
+        case .mostPlayed:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .fewestSkips:
+            writeInt(&buf, Int32(6))
         
         }
     }
@@ -17025,6 +19661,30 @@ fileprivate struct FfiConverterOptionTypeHandoffInfo: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeListeningState: FfiConverterRustBuffer {
+    typealias SwiftType = ListeningState?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeListeningState.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeListeningState.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeOutputDevice: FfiConverterRustBuffer {
     typealias SwiftType = OutputDevice?
 
@@ -17065,6 +19725,30 @@ fileprivate struct FfiConverterOptionTypeOutputDevices: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeOutputDevices.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypePendingDelete: FfiConverterRustBuffer {
+    typealias SwiftType = PendingDelete?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypePendingDelete.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypePendingDelete.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -17161,6 +19845,30 @@ fileprivate struct FfiConverterOptionTypeQueueState: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeQueueState.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeRecapProgress: FfiConverterRustBuffer {
+    typealias SwiftType = RecapProgress?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeRecapProgress.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeRecapProgress.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -17481,6 +20189,30 @@ fileprivate struct FfiConverterOptionTypeWidgetPalette: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeWidgetRecap: FfiConverterRustBuffer {
+    typealias SwiftType = WidgetRecap?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeWidgetRecap.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeWidgetRecap.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeWidgetSong: FfiConverterRustBuffer {
     typealias SwiftType = WidgetSong?
 
@@ -17545,6 +20277,30 @@ fileprivate struct FfiConverterOptionTypeDropRefusal: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeDropRefusal.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeErrorKind: FfiConverterRustBuffer {
+    typealias SwiftType = ErrorKind?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeErrorKind.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeErrorKind.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -17801,6 +20557,31 @@ fileprivate struct FfiConverterSequenceTypeCompanionDevice: FfiConverterRustBuff
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeContactedAddress: FfiConverterRustBuffer {
+    typealias SwiftType = [ContactedAddress]
+
+    public static func write(_ value: [ContactedAddress], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeContactedAddress.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ContactedAddress] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ContactedAddress]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeContactedAddress.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeCredentialKey: FfiConverterRustBuffer {
     typealias SwiftType = [CredentialKey]
 
@@ -17843,6 +20624,56 @@ fileprivate struct FfiConverterSequenceTypeDownloadedItem: FfiConverterRustBuffe
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeDownloadedItem.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeExplicitSource: FfiConverterRustBuffer {
+    typealias SwiftType = [ExplicitSource]
+
+    public static func write(_ value: [ExplicitSource], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeExplicitSource.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ExplicitSource] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ExplicitSource]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeExplicitSource.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeFoundCompanion: FfiConverterRustBuffer {
+    typealias SwiftType = [FoundCompanion]
+
+    public static func write(_ value: [FoundCompanion], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeFoundCompanion.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [FoundCompanion] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [FoundCompanion]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeFoundCompanion.read(from: &buf))
         }
         return seq
     }
@@ -18076,6 +20907,31 @@ fileprivate struct FfiConverterSequenceTypeLyricWord: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeMediaLibrary: FfiConverterRustBuffer {
+    typealias SwiftType = [MediaLibrary]
+
+    public static func write(_ value: [MediaLibrary], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeMediaLibrary.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [MediaLibrary] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [MediaLibrary]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeMediaLibrary.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeMixSong: FfiConverterRustBuffer {
     typealias SwiftType = [MixSong]
 
@@ -18218,6 +21074,31 @@ fileprivate struct FfiConverterSequenceTypePaletteSwatch: FfiConverterRustBuffer
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypePaletteSwatch.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypePendingDelete: FfiConverterRustBuffer {
+    typealias SwiftType = [PendingDelete]
+
+    public static func write(_ value: [PendingDelete], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypePendingDelete.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PendingDelete] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [PendingDelete]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypePendingDelete.read(from: &buf))
         }
         return seq
     }
@@ -18376,6 +21257,31 @@ fileprivate struct FfiConverterSequenceTypeQueueEntry: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeRecapSong: FfiConverterRustBuffer {
+    typealias SwiftType = [RecapSong]
+
+    public static func write(_ value: [RecapSong], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeRecapSong.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [RecapSong] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [RecapSong]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeRecapSong.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeRemoteQueueItem: FfiConverterRustBuffer {
     typealias SwiftType = [RemoteQueueItem]
 
@@ -18393,6 +21299,56 @@ fileprivate struct FfiConverterSequenceTypeRemoteQueueItem: FfiConverterRustBuff
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeRemoteQueueItem.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeRemovedSong: FfiConverterRustBuffer {
+    typealias SwiftType = [RemovedSong]
+
+    public static func write(_ value: [RemovedSong], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeRemovedSong.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [RemovedSong] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [RemovedSong]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeRemovedSong.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeServerProblem: FfiConverterRustBuffer {
+    typealias SwiftType = [ServerProblem]
+
+    public static func write(_ value: [ServerProblem], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeServerProblem.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ServerProblem] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ServerProblem]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeServerProblem.read(from: &buf))
         }
         return seq
     }
@@ -18543,6 +21499,31 @@ fileprivate struct FfiConverterSequenceTypeSourceToken: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeSourceToken.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeStreamInfo: FfiConverterRustBuffer {
+    typealias SwiftType = [StreamInfo]
+
+    public static func write(_ value: [StreamInfo], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeStreamInfo.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [StreamInfo] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [StreamInfo]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeStreamInfo.read(from: &buf))
         }
         return seq
     }
@@ -18808,6 +21789,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_encore_core_checksum_method_encorecore_fetch_lyrics_ahead() != 11521) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_encore_core_checksum_method_encorecore_forget_device() != 62412) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_encore_core_checksum_method_encorecore_genre_songs() != 51346) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -18940,7 +21924,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_encore_core_checksum_method_encorecore_restore_profile() != 53453) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_encore_core_checksum_method_encorecore_revoke_device() != 50148) {
+    if (uniffi_encore_core_checksum_method_encorecore_revoke_device() != 27169) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_search() != 19862) {
@@ -18997,6 +21981,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_encore_core_checksum_method_encorecore_songs_from_server() != 39465) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_encore_core_checksum_method_encorecore_stream_fallbacks() != 8300) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_encore_core_checksum_method_encorecore_stream_for() != 19608) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -19027,6 +22014,30 @@ private let initializationResult: InitializationResult = {
     if (uniffi_encore_core_checksum_method_encorecore_unlike() != 42881) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_encore_core_checksum_method_encorecore_check_server() != 37438) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_connections() != 63125) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_record_connection() != 32786) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_rename_server() != 54387) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_set_profile_avatar() != 10625) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_set_sync_listening() != 62812) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_sign_out_profile() != 49398) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_sync_listening() != 42744) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_encore_core_checksum_method_encorecore_delete_sound_analysis() != 32312) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -19049,6 +22060,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_stop_sound_analysis() != 32107) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_discover_companions() != 38302) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_download() != 30141) {
@@ -19094,6 +22108,51 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_stop_downloads() != 23165) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_explicit_filter() != 15822) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_set_hide_explicit() != 6664) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_household_learning() != 58212) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_set_household_learning() != 14025) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_media_libraries() != 49845) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_set_included_libraries() != 4087) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_artist_top_songs() != 29064) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_remove_from_library() != 65122) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_removed_from_library() != 22930) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_restore_to_library() != 32721) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_similar_artists() != 36310) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_smart_shuffle_up_next() != 21512) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_listening_state() != 35912) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_set_learning() != 4835) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_set_private_listening() != 48216) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_control_only() != 5220) {
@@ -19165,6 +22224,30 @@ private let initializationResult: InitializationResult = {
     if (uniffi_encore_core_checksum_method_encorecore_set_local_folder_available() != 45237) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_encore_core_checksum_method_encorecore_refresh_mix() != 22120) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_rename_mix() != 31479) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_online_lyrics() != 23736) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_set_online_lyrics() != 27574) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_cancel_profile_delete() != 59953) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_delete_profile_everywhere_or_queue() != 17542) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_finish_profile_delete() != 59204) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_pending_profile_deletes() != 2795) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_encore_core_checksum_method_encorecore_biometrics_changed() != 25368) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -19201,10 +22284,22 @@ private let initializationResult: InitializationResult = {
     if (uniffi_encore_core_checksum_method_encorecore_unlock_profile() != 64461) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_encore_core_checksum_method_encorecore_recap() != 27750) {
+    if (uniffi_encore_core_checksum_method_encorecore_recap() != 16657) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_recap_month() != 2504) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_recap_progress() != 9081) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_recap_songs() != 28264) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_recap_years() != 23367) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_set_recap_progress() != 11219) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_adventurousness() != 59213) {
@@ -19276,10 +22371,25 @@ private let initializationResult: InitializationResult = {
     if (uniffi_encore_core_checksum_method_encorecore_suggestion_stats() != 33503) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_encore_core_checksum_method_encorecore_time_capsules() != 31491) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_encore_core_checksum_method_encorecore_train_ranker_if_due() != 30378) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_why_this_song() != 5198) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_add_server() != 47310) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_add_server_plex() != 57588) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_add_server_quick_connect_wait() != 55191) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_server_problems() != 30111) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_cancel_sleep_timer() != 59983) {
