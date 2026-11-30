@@ -92,10 +92,8 @@ fn choices_at(events: &[Event], devices: &HashSet<String>, at_utc_ms: i64) -> Op
 fn choosing_devices(state: &AppState, profile_id: i64) -> Result<HashSet<String>, ApiError> {
     Ok(state
         .db
-        .devices(profile_id)?
+        .signed_in_clients_but(profile_id, TV_PLATFORM)?
         .into_iter()
-        .filter(|d| !d.revoked && d.platform != TV_PLATFORM)
-        .map(|d| d.id)
         .collect())
 }
 
@@ -309,7 +307,7 @@ pub(crate) async fn plays(
         if refusal(current).is_some() || then.is_none_or(|c| refusal(c).is_some()) {
             continue;
         }
-        kept.push(event_of(p, end, &d.device_id, &events));
+        kept.push(event_of(p, end, &d.client_device_id, &events));
     }
     let stored = kept.len();
     if stored > 0 {

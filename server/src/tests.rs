@@ -2261,7 +2261,7 @@ async fn a_tv_records_plays_and_shows_mixes_under_the_profiles_choices() {
 
     // Sign out on the TV: gone, and the same TV may sign in again.
     let own = format!(
-        "/devices/{}?forget=true",
+        "/devices/{}?leave=true",
         signed["device_id"].as_str().unwrap()
     );
     let (s, _) = call(&app, "DELETE", &own, Some(&tv), None).await;

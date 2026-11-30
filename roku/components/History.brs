@@ -304,7 +304,7 @@ sub LeaveEncore()
         link.current = false
         body = ""
         if m.plays.Count() > 0 then body = FormatJson({ "plays": m.plays })
-        Send({ kind: "leave", method: "DELETE", path: "/devices/" + link.device + "?forget=true", body: body }, link)
+        Send({ kind: "leave", method: "DELETE", path: "/devices/" + link.device + "?leave=true", body: body }, link)
     end if
     m.plays = []
     m.mixes = []
