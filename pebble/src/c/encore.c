@@ -131,7 +131,9 @@ static void prv_set_pixel(const GBitmapDataRowInfo *row, bool one_bit, int16_t x
 
 // Slants what was drawn in box (screen coordinates): each row of each line_h-high line moves
 // right by its height above the line's foot over SLANT. The text was drawn narrower than box
-// by the largest shift, so nothing is pushed out.
+// by the largest shift, so nothing is pushed out. Descenders reach below a line's pitch, so
+// each line's rows start and end a quarter of a line lower; otherwise the tail of a "p"
+// moves with the next line's top and reads as a "q".
 static void prv_slant(GContext *ctx, GRect box, int16_t line_h) {
   if (line_h <= SLANT) {
     return;
@@ -152,8 +154,10 @@ static void prv_slant(GContext *ctx, GRect box, int16_t line_h) {
     if (bottom > fb_bounds.origin.y + fb_bounds.size.h) {
       bottom = fb_bounds.origin.y + fb_bounds.size.h;
     }
+    const int16_t drop = (line_h + 3) / 4;
     for (int16_t y = top; y < bottom; y++) {
-      const int16_t in_line = (y - box.origin.y) % line_h;
+      const int16_t below = y - box.origin.y - drop;
+      const int16_t in_line = below < 0 ? 0 : below % line_h;
       const int16_t shift = (line_h - 1 - in_line) / SLANT;
       if (shift <= 0) {
         continue;
