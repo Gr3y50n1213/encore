@@ -39,7 +39,7 @@ fun isHeadphones(type: Int): Boolean = type == AudioDeviceInfo.TYPE_BLUETOOTH_A2
     type == AudioDeviceInfo.TYPE_USB_HEADSET
 
 /**
- * ADR android-0016: the watch's own player for the songs kept on it, for a run without the
+ * ADR android-0017: the watch's own player for the songs kept on it, for a run without the
  * phone. It plays local files only: no network, no sign-in, and nothing is recorded.
  */
 class KeptPlayerService : MediaSessionService() {

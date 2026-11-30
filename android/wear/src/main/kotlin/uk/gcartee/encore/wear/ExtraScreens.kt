@@ -58,7 +58,7 @@ private fun Words(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
 }
 
-/** ADR android-0016: "Play on": the places the phone's own sheet lists; a tap moves the music. */
+/** ADR android-0017: "Play on": the places the phone's own sheet lists; a tap moves the music. */
 @Composable
 fun PlayOnScreen(locked: Boolean, send: (WearCommand) -> Unit) {
     val outputs by WatchStore.outputs.collectAsState()
@@ -95,7 +95,7 @@ fun PlayOnScreen(locked: Boolean, send: (WearCommand) -> Unit) {
 }
 
 /**
- * ADR android-0016: the songs kept on the watch, played by the watch itself to headphones,
+ * ADR android-0017: the songs kept on the watch, played by the watch itself to headphones,
  * with or without the phone.
  */
 @Composable

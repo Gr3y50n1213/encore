@@ -12,7 +12,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import uk.gcartee.encore.wear.KeptStore
 
-/** ADR android-0016: Play on from the watch, and songs kept on it. */
+/** ADR android-0017: Play on from the watch, and songs kept on it. */
 class WearExtrasTest {
     @get:Rule
     val folder = TemporaryFolder()

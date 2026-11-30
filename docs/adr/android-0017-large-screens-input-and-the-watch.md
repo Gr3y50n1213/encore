@@ -1,4 +1,4 @@
-# ADR android-0016: Large screens, input, and more on the watch
+# ADR android-0017: Large screens, input, and more on the watch
 
 - **Status:** accepted
 - **Date:** 30 November 2026

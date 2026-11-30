@@ -36,7 +36,7 @@ wearCompose = "1.7.2"
 wearTiles = "1.6.2"
 wearProtolayout = "1.4.2"
 wearWatchface = "1.3.0"
-# Boards 29 and 36 name Jetpack WindowManager for the fold (ADR android-0016): the version already shipped
+# Boards 29 and 36 name Jetpack WindowManager for the fold (ADR android-0017): the version already shipped
 # (Material 3 brings it), so nothing new enters the APK.
 window = "1.5.0"
 junit = "4.13.2"

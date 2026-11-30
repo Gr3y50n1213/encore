@@ -4,18 +4,21 @@ import androidx.media3.common.PlaybackException
 
 /**
  * Board 20, "Playback errors": a song that fails is tried once more; if it fails again it
- * is skipped with "Couldn't play <song>" and the reason; after three songs in a row,
+ * moves to its copy on another server when there is one, and otherwise is skipped with "Couldn't play <song>" and the reason; after three songs in a row,
  * playback pauses and says why.
  */
 class PlaybackProblems(private val stopAfter: Int = 3) {
-    enum class Action { RETRY, SKIP, STOP }
+    enum class Action { RETRY, MOVE, SKIP, STOP }
 
     private var failedUid: Long? = null
     private var failedAtMs = 0L
     private var songsInARow = 0
 
-    /** [uid] failed at [positionMs]. [canRetry]: this player can try the same song again. */
-    fun failed(uid: Long?, positionMs: Long, canRetry: Boolean): Action {
+    /**
+     * [uid] failed at [positionMs]. [canRetry]: this player can try the same song again.
+     * [otherCopy]: a copy of it not tried yet is on another server.
+     */
+    fun failed(uid: Long?, positionMs: Long, canRetry: Boolean, otherCopy: Boolean = false): Action {
         val again = uid != null && uid == failedUid && positionMs - failedAtMs < HEARD_AGAIN_MS
         if (canRetry && uid != null && !again) {
             failedUid = uid
@@ -23,6 +26,8 @@ class PlaybackProblems(private val stopAfter: Int = 3) {
             return Action.RETRY
         }
         failedUid = null
+        // The other copy is the same song, so it doesn't count towards the run of failures.
+        if (otherCopy && uid != null) return Action.MOVE
         songsInARow++
         return if (songsInARow >= stopAfter) Action.STOP else Action.SKIP
     }

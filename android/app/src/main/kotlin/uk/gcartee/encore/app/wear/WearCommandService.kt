@@ -93,7 +93,7 @@ internal object WearCommands {
         }
     }
 
-    /** ADR android-0016: the playing song (or its album) goes to the watch. */
+    /** ADR android-0017: the playing song (or its album) goes to the watch. */
     private fun keep(context: Context, album: Boolean) {
         scope.launch {
             val host = CoreHost.get(context)

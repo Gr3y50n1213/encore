@@ -64,7 +64,7 @@ object WatchStore {
     private val _mixes = MutableStateFlow(Mixes.EMPTY)
     val mixes: StateFlow<Mixes> = _mixes.asStateFlow()
 
-    /** ADR android-0016: the phone's Play on list and its last sentence, kept in memory only. */
+    /** ADR android-0017: the phone's Play on list and its last sentence, kept in memory only. */
     private val _outputs = MutableStateFlow<Outputs?>(null)
     val outputs: StateFlow<Outputs?> = _outputs.asStateFlow()
     private val _notice = MutableStateFlow<Notice?>(null)

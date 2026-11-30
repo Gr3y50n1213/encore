@@ -17,7 +17,7 @@ import com.google.android.gms.wearable.WearableListenerService
  * this when one changes, on a background thread, and checks that the caller is itself.
  */
 class WatchDataService : WearableListenerService() {
-    /** ADR android-0016: a song from the phone. Play services writes it to the file. */
+    /** ADR android-0017: a song from the phone. Play services writes it to the file. */
     override fun onChannelOpened(channel: ChannelClient.Channel) {
         val key = songKey(channel.path) ?: return
         val file = KeptStore.incoming(this, key)

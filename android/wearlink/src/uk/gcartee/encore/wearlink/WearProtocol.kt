@@ -16,7 +16,7 @@ object Paths {
     const val NOW = "/encore/now"
     const val MIXES = "/encore/mixes"
     const val CMD = "/encore/cmd"
-    /** ADR android-0016: the Play on list, a sentence for the watch, and songs' channels. */
+    /** ADR android-0017: the Play on list, a sentence for the watch, and songs' channels. */
     const val OUTPUTS = "/encore/outputs"
     const val NOTICE = "/encore/notice"
     const val SONG_CHANNEL = "/encore/song/"

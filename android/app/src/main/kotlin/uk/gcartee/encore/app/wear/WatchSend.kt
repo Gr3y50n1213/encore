@@ -31,7 +31,7 @@ import uk.gcartee.encore.wearlink.WearGms
 import uk.gcartee.encore.wearlink.awaitOrNull
 
 /**
- * ADR android-0016: songs kept on the watch. Only audio already on this phone (downloads and
+ * ADR android-0017: songs kept on the watch. Only audio already on this phone (downloads and
  * the phone's own music) is sent, over the Data Layer's channels, so the watch needs no
  * server address, sign-in or network. Guest and a profile with a PIN send nothing.
  */

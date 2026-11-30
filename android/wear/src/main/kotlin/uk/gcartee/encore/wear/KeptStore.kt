@@ -10,7 +10,7 @@ import uk.gcartee.encore.wearlink.KeptSong
 import uk.gcartee.encore.wearlink.KeptSongCodec
 
 /**
- * ADR android-0016: the songs kept on the watch, in the app's private storage (never backed
+ * ADR android-0017: the songs kept on the watch, in the app's private storage (never backed
  * up). For each: `<key>.meta`, the header the phone sent, and `<key>.audio`. A transfer lands
  * in `incoming/` and is kept only when every byte its header promised is there.
  */

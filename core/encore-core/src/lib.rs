@@ -29,6 +29,8 @@ pub mod tokens;
 
 /// The year recap engine, for the companion server (the same code as the devices').
 pub use encore_recap;
+/// The synced profile choices the companion server reads too (ADR core-0034).
+pub use encore_store::{DEFAULT_REFRESH_HOUR, MIXES_CHOICE, RECAP_CHOICE};
 
 #[cfg(feature = "uniffi")]
 uniffi::setup_scaffolding!();

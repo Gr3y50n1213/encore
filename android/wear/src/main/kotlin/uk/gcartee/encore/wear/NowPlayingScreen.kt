@@ -294,7 +294,7 @@ private const val RING_IDLE_MS = 10_000L
 
 /**
  * Swipe up from Now Playing: Like and Up Next (mock-up 50, screen 4), then Play on and the
- * songs kept on the watch (ADR android-0016).
+ * songs kept on the watch (ADR android-0017).
  */
 @Composable
 private fun MorePage(n: NowPlaying, showSong: Boolean, cover: ImageBitmap?, send: (WearCommand) -> Unit, open: (Screen) -> Unit) {

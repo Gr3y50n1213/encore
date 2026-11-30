@@ -7,7 +7,7 @@ import java.io.InputStream
 import java.io.OutputStream
 
 /*
- * ADR android-0016: "Play on" from the watch, and songs kept on the watch. Pure Kotlin, like
+ * ADR android-0017: "Play on" from the watch, and songs kept on the watch. Pure Kotlin, like
  * the rest of the protocol, so the JVM tests cover it.
  */
 

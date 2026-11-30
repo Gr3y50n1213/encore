@@ -31,7 +31,7 @@ import uk.gcartee.encore.wearlink.WearGms
 import uk.gcartee.encore.wearlink.awaitOrNull
 
 /**
- * ADR android-0016: the watch's "Play on". The watch asks; the phone answers with the same
+ * ADR android-0017: the watch's "Play on". The watch asks; the phone answers with the same
  * places its own Play on sheet lists (this phone, the profile's other devices, TVs on the
  * Wi-Fi) and moves the music the way a tap on that sheet does. No activity is opened.
  */

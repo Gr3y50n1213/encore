@@ -1206,6 +1206,15 @@ pub enum MixState {
     Private,
 }
 
+/// Made for you, the profile's own synced choice (Settings > Mixes and suggestions).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct MixSettings {
+    pub enabled: bool,
+    /// The local hour (0 to 23) from which each day's new set is made.
+    pub refresh_hour: u32,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum MixKind {

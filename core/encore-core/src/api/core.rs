@@ -3670,7 +3670,15 @@ impl EncoreCore {
     /// used, however old.
     /// A file that can't be read counts as no lyrics, so the view never fails. Async.
     pub async fn lyrics(&self, song_id: i64) -> Result<Option<SongLyrics>, EncoreError> {
-        self.lyrics_with(song_id, true).await
+        self.lyrics_with(song_id, true, false).await
+    }
+
+    /// Look for a song's lyrics again, now ("Search again" on "No lyrics"): the media
+    /// server is asked even if it said it had none, and, when "Find lyrics online" is
+    /// ready, the provider too, even if the companion server remembers finding nothing.
+    /// Lyrics kept before stay when nothing new is found. Async.
+    pub async fn refresh_lyrics(&self, song_id: i64) -> Result<Option<SongLyrics>, EncoreError> {
+        self.lyrics_with(song_id, true, true).await
     }
 
     /// Fetch lyrics for songs that have them and aren't kept yet, trying up to
@@ -3694,7 +3702,7 @@ impl EncoreCore {
         let mut tried = 0;
         for id in ids {
             tried += 1;
-            match self.lyrics_with(id, false).await {
+            match self.lyrics_with(id, false, false).await {
                 Ok(_) => {}
                 Err(e @ (EncoreError::Unreachable { .. } | EncoreError::SessionExpired { .. })) => {
                     return if tried == 1 { Err(e) } else { Ok(tried - 1) };
@@ -3747,11 +3755,13 @@ impl EncoreCore {
 
 impl EncoreCore {
     /// [`Self::lyrics`]; `online`: an online provider may be asked when the profile
-    /// turned it on (never for `fetch_lyrics_ahead`, which would ask for every song).
+    /// turned it on (never for `fetch_lyrics_ahead`, which would ask for every song);
+    /// `again`: ask now, whatever is kept ([`Self::refresh_lyrics`]).
     async fn lyrics_with(
         &self,
         song_id: i64,
         online: bool,
+        again: bool,
     ) -> Result<Option<SongLyrics>, EncoreError> {
         let inner = self.inner.clone();
         self.spawn(async move {
@@ -3779,16 +3789,18 @@ impl EncoreCore {
                 )))
             };
             if let Some(c) = &cached
+                && !again
                 && now - c.fetched_utc_ms < t.lyrics_refresh_after_ms.min(LYRICS_RECHECK_MS)
             {
                 return from_cache(c);
             }
             let online = online && inner.online_lyrics_ready(&p)?;
-            if !track.has_lyrics && !online {
+            let ask_server = track.has_lyrics || again;
+            if !ask_server && !online {
                 // The server says it has none: no request.
                 return Ok(None);
             }
-            let fetched = if !track.has_lyrics {
+            let fetched = if !ask_server {
                 Ok(None)
             } else {
                 match inner.source(&p, track.source_id) {
@@ -3820,7 +3832,7 @@ impl EncoreCore {
             // next opening asks again.
             let mut origin = "mediaServer";
             if parsed.is_none() && online {
-                match inner.online_lyrics_for(&p, &track, &rules).await {
+                match inner.online_lyrics_for(&p, &track, &rules, again).await {
                     online_lyrics::Found::Lyrics(l) => {
                         parsed = Some(l);
                         origin = "provider";
@@ -3833,6 +3845,13 @@ impl EncoreCore {
                         };
                     }
                 }
+            }
+            // Searching again never throws away what was there.
+            if again
+                && parsed.is_none()
+                && let Some(c) = cached.as_ref().filter(|c| c.model_json.is_some())
+            {
+                return from_cache(c);
             }
             let (format, model_json) = match &parsed {
                 Some(l) => (
@@ -3872,6 +3891,8 @@ impl EncoreCore {
 // Phase 10: sound analysis.
 mod account;
 mod analysis;
+// Synced profile choices: Recap off, deleted recaps, Made for you.
+mod choices;
 mod discover;
 mod downloads;
 // ADR core-0026: hide explicit songs.

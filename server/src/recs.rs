@@ -291,7 +291,14 @@ pub fn history_from(events: &[Event], catalog: &recs::Catalog) -> recs::History 
 }
 
 /// Whether yesterday's set is due for a new one (the same rules as a device's).
-fn due(old: &recs::MixSet, model: &recs::Model, now: i64, offset: i32, body: &HomeBody) -> bool {
+fn due(
+    old: &recs::MixSet,
+    model: &recs::Model,
+    now: i64,
+    offset: i32,
+    refresh_hour: u32,
+    body: &HomeBody,
+) -> bool {
     let playing = body
         .playing_mix_id
         .as_ref()
@@ -304,7 +311,7 @@ fn due(old: &recs::MixSet, model: &recs::Model, now: i64, offset: i32, body: &Ho
     let hour = local.rem_euclid(recs::DAY_MS) / 3_600_000;
     let p = recs::Params::default();
     body.regenerate
-        || (old.day < today && (hour >= 6 || old.day < today - 1))
+        || (old.day < today && (hour >= i64::from(refresh_hour) || old.day < today - 1))
         || model.plays_counted >= old.plays_counted + 25
         || old.learning != (model.plays_counted < p.full_from_plays)
 }
@@ -332,6 +339,10 @@ pub(crate) async fn build_home(
     // Read before the history, so a clear that lands meanwhile is seen at the end.
     let mark = state.db.cleared_mark(profile)?;
     let events = state.db.all_events(profile)?;
+    let (on, refresh_hour) = crate::choices::mixes(&events);
+    if !on {
+        return Err(ApiError::NotFound("Made for you is off.".into()));
+    }
     let old: Option<recs::MixSet> = state
         .db
         .mix_set(profile)?
@@ -377,7 +388,14 @@ pub(crate) async fn build_home(
             let model = recs::Model::build(&history, &catalog, &p, now, body.utc_offset_minutes)
                 .with_ranker(ranker);
             if let Some(old) = &old
-                && !due(old, &model, now, body.utc_offset_minutes, &body)
+                && !due(
+                    old,
+                    &model,
+                    now,
+                    body.utc_offset_minutes,
+                    refresh_hour,
+                    &body,
+                )
             {
                 return Ok((old.clone(), false));
             }

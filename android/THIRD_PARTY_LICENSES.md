@@ -191,7 +191,7 @@ Rule: nothing linked into the app may be copyleft stronger than MPL-2.0.
 
 ## In the watch APK (stage W1, `android/wear`)
 
-The Wear OS app links no Rust core. Its own choices (Media3 plays the songs kept on the watch, ADR android-0016; it brings media3-common, container, database, datasource, decoder, extractor and Guava, all Apache-2.0, as in the phone app's table):
+The Wear OS app links no Rust core. Its own choices (Media3 plays the songs kept on the watch, ADR android-0017; it brings media3-common, container, database, datasource, decoder, extractor and Guava, all Apache-2.0, as in the phone app's table):
 
 | Library | Version | Licence |
 | --- | --- | --- |

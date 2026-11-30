@@ -20,7 +20,7 @@
     <string name="tile_empty">Open %1$s on your phone</string>
     <string name="tile_liked">Liked</string>
     <string name="complication_label">Now playing</string>
-    <!-- ADR android-0016: Play on, and songs kept on the watch. -->
+    <!-- ADR android-0017: Play on, and songs kept on the watch. -->
     <string name="play_on">Play on</string>
     <string name="playing_here">Playing</string>
     <string name="offline">Offline</string>
