@@ -1,3 +1,7 @@
 # Golden files are compared byte for byte on every platform (the recap engine, ADR
 # core-0025): never convert their line endings on checkout.
 core/encore-recap/tests/golden/** -text
+# Run by bash, also from a Windows checkout.
+*.sh text eol=lf
+flutter/linux/packaging/* text eol=lf
+flutter/linux/packaging/icons/** -text

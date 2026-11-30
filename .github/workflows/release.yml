@@ -7,10 +7,12 @@
 #   pebble        the Pebble watchapp (.pbw), built as pebble.yml builds it
 #   web           the web player (zip), the LG webOS .ipk and the Samsung Tizen .wgt (signed
 #                 with a throwaway certificate), as web-build.yml makes them
+#   desktop       the Windows installer and portable zip, and the Linux tar.gz and
+#                 AppImage, packaged and checked as in flutter.yml
 #   publish       a draft release with every file, their SHA-256 sums and the notes in
 #                 docs/releases/<tag>.md; the owner (or the lead) checks it, then publishes
-# The tag must match the version in android/app/build.gradle.kts, android/wear/build.gradle.kts
-# server/Cargo.toml and web/package.json.
+# The tag must match the version in android/app/build.gradle.kts, android/wear/build.gradle.kts,
+# server/Cargo.toml, web/package.json and flutter/pubspec.yaml.
 # core.yml and android.yml test the same commit on main; this file only builds and ships.
 #
 # Actions are pinned to commit SHAs; the comment names the release.
@@ -49,8 +51,9 @@ jobs:
           wear="$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' android/wear/build.gradle.kts)"
           server="$(sed -n '0,/^version = /s/^version = "\(.*\)"/\1/p' server/Cargo.toml)"
           web="$(sed -n 's/^ *"version": "\(.*\)",$/\1/p' web/package.json)"
-          echo "tag $version, app $app, watch $wear, server $server, web $web"
-          test "$version" = "$app" && test "$version" = "$wear" && test "$version" = "$server" && test "$version" = "$web"
+          desktop="$(tools/desktop/version.sh)"
+          echo "tag $version, app $app, watch $wear, server $server, web $web, desktop $desktop"
+          test "$version" = "$app" && test "$version" = "$wear" && test "$version" = "$server" && test "$version" = "$web" && test "$version" = "$desktop"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   apks:
@@ -243,6 +246,35 @@ jobs:
     needs: version
     uses: ./.github/workflows/web-build.yml
 
+  desktop:
+    name: "Desktop app: ${{ matrix.platform }}"
+    needs: version
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { os: windows-latest, platform: windows }
+          - { os: ubuntu-24.04, platform: linux }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/desktop-setup
+        with:
+          cache: "false"
+
+      - name: Build the release app
+        working-directory: flutter
+        run: flutter build ${{ matrix.platform }} --release
+
+      - uses: ./.github/actions/desktop-package
+        with:
+          artifact: release-desktop-${{ matrix.platform }}
+
   server-image:
     name: "Server image: amd64 and arm64, to GHCR"
     needs: version
@@ -281,7 +313,7 @@ jobs:
 
   publish:
     name: "A draft release with every file"
-    needs: [version, apks, server-files, pebble, roku, web, server-image]
+    needs: [version, apks, server-files, pebble, roku, web, desktop, server-image]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

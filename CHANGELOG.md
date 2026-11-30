@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Windows and Linux downloads:** a Windows installer (for one person, no administrator rights) and a portable zip, a Linux `tar.gz` and AppImage, all with the Encore icon. How to install them: `docs/windows-linux/INSTALL.md`.
 - **Tablets, foldables and keyboards:** drag songs and albums onto playlists and the queue; fold layouts; keyboard shortcuts, right-click menus and predictive back; a touch that wakes the screen does nothing.
 - **Watch:** "Play on" from the watch, and songs the phone has downloaded can be kept on the watch and played without it.
 - **Windows and Linux, lyrics and playlists:** synced lyrics (also full screen), Sleep mode, the sleep timer, likes and Liked Songs, playlists you make, reorder, rename and delete, song and album menus with radio and Why this song, drag and drop, and a pane you can resize.

@@ -34,21 +34,14 @@ As everywhere in this run, every build and test happens in CI: on Windows and Li
   - synced lyrics, Sleep mode, playlists, likes;
   - resizable layouts in the four size classes;
   - drag and drop.
-- [x] **D5. Profiles, sync, mixes, handoff, downloads, the recap (Phases 4 to 11):** each on the core calls Android already uses (docs/adr/windows-0004 says what is left out).
-- [ ] **D6. Release:** a Windows installer and a Linux bundle on the GitHub release, built in `release.yml`.
+- [x] **D5. Profiles, sync, mixes, handoff, downloads, the recap (Phases 4 to 11):** each on the core calls Android already uses (docs/adr/windows-0005 says what is left out).
+- [x] **D6. Release:** a Windows installer and a Linux bundle on the GitHub release, built in `release.yml` (docs/adr/windows-0004, docs/windows-linux/INSTALL.md).
 
-D1 to D5 are built and pass CI (docs/adr/windows-0001 to windows-0004).
-
-Notes for D6:
-
-- A `.desktop` file named `encore` (MPRIS `DesktopEntry`), and on Windows an AppUserModelID on the installer's shortcut so the media overlay shows the app's name and icon.
-- The bundle should carry `core/THIRD_PARTY_LICENSES.md` and the licence texts of the Rust crates; the app's licence page shows only `flutter/THIRD_PARTY_LICENSES.md`, Inter's licence and Flutter's own list.
-- Uninstalling must leave the data folder (`%APPDATA%\Encore`, `~/.local/share/encore`) and say so.
-
-Left from D4:
+D1 to D6 are built and pass CI (docs/adr/windows-0001 to windows-0005). Left over:
 
 - A volume normalization change applies from the next song.
 - The window can't raise itself (MPRIS `CanRaise` is false), and a second copy of the app can be started.
+- The app's licence page shows `flutter/THIRD_PARTY_LICENSES.md`, Inter's licence and Flutter's own list; it does not show the Rust crates' licence texts.
 
 ## Only the owner can do
 

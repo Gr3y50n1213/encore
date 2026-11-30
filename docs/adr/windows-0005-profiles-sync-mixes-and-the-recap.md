@@ -1,4 +1,4 @@
-# ADR windows-0004: Profiles, sync, mixes, downloads, Play on and the recap
+# ADR windows-0005: Profiles, sync, mixes, downloads, Play on and the recap
 
 Date: 30 November 2026
 Status: accepted

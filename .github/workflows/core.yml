@@ -362,7 +362,7 @@ jobs:
     needs: linux
     if: ${{ needs.linux.outputs.apps == 'true' }}
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         shell: bash

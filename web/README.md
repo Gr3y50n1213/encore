@@ -60,3 +60,7 @@ Arrows move, OK presses, Back goes back (on Home it leaves the app; a Samsung TV
 ## Build and test
 
 Everything runs in GitHub Actions (`web.yml`): type check, unit tests (`npm test`), the build (`npm run build`, into `dist/`), browser tests against stand-in servers (`npm run e2e`), tests against real Jellyfin, Emby and companion servers (`e2e/real.mjs`), the TV build in Chromium 38, 47 and 53 (`e2e/old.mjs`), and the packages (`web-build.yml`). The pictures each test takes are the run's artifacts.
+
+## About LG's packaging tool
+
+LG's `@webos-tools/cli` ships its own fixed list of dependencies, some with published security advisories (GitHub's Dependabot lists them against `web/packaging/webos/package-lock.json`). They can't be updated from here: the tool locks them, and no newer release exists. The tool runs only in this repository's build, with a read-only token and no secrets, on files made by that same build, and none of it goes into the app.
