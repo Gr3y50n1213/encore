@@ -204,6 +204,8 @@ void main() {
     final calls = _runner(tester, {'frame': true});
     await _open(tester, '/home', size: const Size(1200, 800));
     expect(find.byKey(const Key('title-bar')), findsOneWidget);
+    // Named once: the rail leaves it to the title bar.
+    expect(find.text('Name from the core'), findsOneWidget);
     expect(tester.getSize(find.byKey(const Key('caption-maximize'))), const Size(46, 48));
     await _tap(tester, find.byKey(const Key('caption-minimize')));
     await _tap(tester, find.byKey(const Key('caption-maximize')));

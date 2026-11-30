@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/app_controller.dart';
+import '../desktop/window_control.dart';
 import '../library/actions.dart';
 import '../theme/encore_theme.dart';
 import '../theme/size_class.dart';
@@ -249,9 +250,14 @@ class _ExpandedRail extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
-            child: Text(ref.watch(appProvider.select((s) => s.appName)), style: type.sectionHeader.copyWith(color: scheme.onSurface)),
+          // Where the app draws its title bar, that names it already.
+          ValueListenableBuilder<WindowFeatures>(
+            valueListenable: ref.watch(windowControlProvider).features,
+            builder: (context, features, name) => features.frame ? const SizedBox(height: 8) : name!,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+              child: Text(ref.watch(appProvider.select((s) => s.appName)), style: type.sectionHeader.copyWith(color: scheme.onSurface)),
+            ),
           ),
           Expanded(
             child: DragScroll(

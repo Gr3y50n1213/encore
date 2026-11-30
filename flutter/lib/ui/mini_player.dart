@@ -31,8 +31,9 @@ import 'wavy_progress.dart';
 class MiniPlayer extends ConsumerWidget {
   const MiniPlayer({super.key});
 
-  /// From this width (inside the bar's padding) the bar has its three parts.
-  static const threeParts = 660.0;
+  /// From this width (inside the bar's padding) the bar has its three parts;
+  /// narrower, the names and the line would be cramped between them.
+  static const threeParts = 800.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -324,6 +325,7 @@ class _WideBar extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 2),
+                    // Shuffle and repeat sit at the ends of the line.
                     _line(modes: inner >= 480),
                   ],
                 ),
