@@ -47,7 +47,7 @@ impl Inner {
             .is_some())
     }
 
-    fn in_guest(&self, p: &Profile) -> Result<bool, EncoreError> {
+    pub(super) fn in_guest(&self, p: &Profile) -> Result<bool, EncoreError> {
         Ok(lock(&p.playback)?.log.mode() == LogMode::Guest
             || lock(&self.registry)?
                 .state(super::profiles::GUEST_STARTED)?
@@ -293,6 +293,7 @@ impl EncoreCore {
             return Err(not_allowed("Settings can't be changed in Guest mode"));
         }
         self.learning(&p, on)?;
+        self.sync_soon();
         self.inner.listening_state_of(&p)
     }
 
@@ -306,6 +307,7 @@ impl EncoreCore {
             return Err(not_allowed("Guest is on: nothing is recorded anyway"));
         }
         self.private(&p, on)?;
+        self.sync_soon();
         self.inner.listening_state_of(&p)
     }
 }

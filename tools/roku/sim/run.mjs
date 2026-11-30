@@ -13,7 +13,8 @@
 // channel must not have printed.
 // "{relay}" in a parameter becomes the stand-in relay's address. With "server": true the
 // stand-in music server runs on 127.0.0.1:18096, where the simulator build "finds" it.
-// "expect" lists pieces of requests that must have been made, "said" pieces of the
+// "companion": true runs a stand-in Encore server on 127.0.0.1:18097; "listener" is the
+// user a phone's song details name. "expect" lists pieces of requests that must have been made, "said" pieces of the
 // channel's own messages. "registry": true keeps what the channel saved for a later run.
 import { spawn } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
@@ -21,6 +22,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { cover, songs, wav } from "./fixtures.mjs";
+import { startCompanion } from "./companion.mjs";
 import { startServer } from "./jellyfin.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -68,9 +70,10 @@ function ownInfo(n) {
     const s = songs[(n + i) % songs.length];
     return { id: String(100 + n + i), title: s.title, artist: s.artist, ms: 30_000, item: `s0x${n + i}` };
   });
-  return { ...songs[n % songs.length].info, server: "fakeserver1", mode: "off", index: 0, next: queue[1], queue };
+  return { ...songs[n % songs.length].info, listener: scenario.listener, server: "fakeserver1", mode: "off", index: 0, next: queue[1], queue };
 }
 await new Promise((r) => relay.listen(0, "127.0.0.1", r));
+const companion = scenario.companion ? await startCompanion(18097, requests) : null;
 const base = `http://127.0.0.1:${relay.address().port}/p`;
 const server = scenario.server ? await startServer(18096, requests) : null;
 const fill = (params) =>
@@ -151,6 +154,8 @@ relay.closeAllConnections();
 relay.close();
 server?.closeAllConnections();
 server?.close();
+companion?.closeAllConnections();
+companion?.close();
 log.end();
 
 if (crashed) {

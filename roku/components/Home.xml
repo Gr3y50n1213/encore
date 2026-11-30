@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- Home (mock-up 51): a greeting, Jump back in, then shelves from what the server knows.
+<!-- Home (mock-up 51): a greeting, Jump back in, then shelves from what the server knows, with the
+     profile's mixes (`mixes`) first when an Encore server gives them.
      `action`: "rail" (the remote leaves left); "open" (a tile) or "menu" on `chosen`;
      "resume" (Jump back in). -->
 <component name="Home" extends="Group">
     <interface>
         <field id="active" type="boolean" onChange="onActive" />
         <field id="stale" type="boolean" alwaysNotify="true" onChange="onStale" />
+        <field id="mixes" type="array" onChange="onMixes" />
         <field id="chosen" type="assocarray" />
         <field id="action" type="string" alwaysNotify="true" />
     </interface>

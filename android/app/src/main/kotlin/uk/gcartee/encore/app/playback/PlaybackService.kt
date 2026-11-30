@@ -45,6 +45,7 @@ import uk.gcartee.encore.app.playback.tv.TvState
 import uk.gcartee.encore.app.playback.tv.parseTvAdd
 import uk.gcartee.encore.app.playback.tv.queueMove
 import uk.gcartee.encore.app.playback.tv.tvMode
+import uk.gcartee.encore.core.ListeningMode
 import uk.gcartee.encore.core.RepeatMode
 import uk.gcartee.encore.app.playback.tv.TvTarget
 import uk.gcartee.encore.core.StreamInfo
@@ -204,7 +205,12 @@ class PlaybackService : MediaLibraryService() {
                 val origins = runCatching { host.core.songOrigins(queue.map { it.songId }) }.getOrDefault(emptyList())
                 val server = origins.firstOrNull { it.songId == songId }?.serverId
                 val items = origins.filter { it.serverId == server }.associate { it.songId to it.itemId }
-                tvDetails(queue, tvLines(lyrics), server, items, mode)
+                val listener = runCatching {
+                    if (host.core.listeningState().mode != ListeningMode.NORMAL) return@runCatching null
+                    val source = host.core.song(songId).sourceId
+                    host.core.servers().firstOrNull { it.sourceId == source }?.userName
+                }.getOrNull()
+                tvDetails(queue, tvLines(lyrics), server, items, mode, listener)
             }
 
             override fun command(command: String) {

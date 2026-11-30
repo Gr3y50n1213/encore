@@ -25,6 +25,11 @@ function Entries(songs as Object) as Object
             entry = Copied(song)
             m.named = m.named + 1
             entry.key = "t" + m.named.ToStr()
+            if m.source <> invalid and not entry.DoesExist("from") then
+                entry.from = m.source.from
+                entry.context = m.source.context
+            end if
+            if not entry.DoesExist("quiet") then entry.quiet = false
             ' Its place before any shuffling.
             entry.order = m.named * 1.0
             entry.pick = false
@@ -48,6 +53,7 @@ end function
 
 sub PlayList(songs as Object, from as Integer)
     list = Entries(songs)
+    m.source = invalid
     if list.Count() = 0 then return
     ' A phone that was playing here takes its music back, paused.
     if not m.local then
@@ -101,6 +107,9 @@ end sub
 sub PlayCurrent()
     song = CurrentSong()
     if song = invalid then return
+    ' A play still open was moved on from.
+    EndPlay("skipped")
+    m.theirs = ""
     StopReporting()
     ' Words fetched ahead are shown at once.
     m.lines = invalid
@@ -256,6 +265,7 @@ sub onReported(event as Object)
 end sub
 
 sub onReportTime()
+    HistoryTick()
     if m.local and m.playerNode.state = "playing" then Report("progress")
 end sub
 
@@ -273,10 +283,13 @@ sub Remember()
     first = m.at - 10
     if first < 0 then first = 0
     ids = []
+    quiet = "no"
     for i = first to m.songs.Count() - 1
         if ids.Count() = 60 then exit for
         ids.Push(m.songs[i].id)
+        if m.songs[i].quiet = true then quiet = "yes"
     end for
+    Keep("queuequiet", quiet)
     Keep("queue", ids.Join(","))
     Keep("queueat", (m.at - first).ToStr())
 end sub
@@ -299,6 +312,12 @@ sub onQueueBack(event as Object)
         if byId.DoesExist(id) then ordered.Push(byId[id])
     end for
     if ordered.Count() = 0 then return
+    if Saved("queuequiet") = "yes" then
+        for each song in ordered
+            song.quiet = true
+        end for
+    end if
+    m.source = { from: "queue", context: "" }
     PlayList(ordered, Int(Val(Saved("queueat", "0"))))
     Go("playing")
 end sub
@@ -306,6 +325,7 @@ end sub
 ' Jump back in: that album, from the song last played.
 sub Resume(song as Object)
     if song.albumId = "" then
+        m.source = { from: "history", context: "" }
         PlayList([song], 0)
         Go("playing")
         return
@@ -321,6 +341,7 @@ sub onResumeAlbum(event as Object)
     for i = 0 to songs.Count() - 1
         if songs[i].id = result.tag then from = i
     end for
+    m.source = { from: "album", context: "" }
     PlayList(songs, from)
     Go("playing")
 end sub
@@ -381,6 +402,7 @@ sub FromMenu(what as String, item as Object)
     else if Left(what, 6) = "addto/" then
         AddToPlaylist(item, Mid(what, 7))
     else if what = "mix" then
+        m.source = { from: "radio", context: "" }
         Ask("/Items/" + item.id + "/InstantMix?" + Me() + "&Limit=50", "onSongsFor", "play")
     else if item.kind = "song" then
         AddSongs([item], what)
@@ -459,7 +481,9 @@ sub AddSongs(songs as Object, how as String)
         end if
         return
     end if
+    m.source = { from: "queue", context: "" }
     added = Entries(songs)
+    m.source = invalid
     at = m.songs.Count()
     if how = "playnext" then
         at = m.at + 1
@@ -484,6 +508,7 @@ sub AddSongs(songs as Object, how as String)
 end sub
 
 sub SignOut()
+    LeaveEncore()
     StopReporting()
     Ask("/Sessions/Logout", "onSignedOut", "", "POST")
 end sub
@@ -494,7 +519,7 @@ sub onSignedOut(event as Object)
     m.local = false
     m.songs = []
     EndPhone()
-    Forget(["token", "user", "username", "serverid", "queue", "queueat"])
+    Forget(["token", "user", "username", "serverid", "queue", "queueat", "queuequiet"])
     m.back = []
     Open("setup")
 end sub

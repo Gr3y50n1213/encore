@@ -23,6 +23,17 @@ Encore appears among the Roku's channels.
 
 The TV keeps its own sign-in. On a home network it talks to Jellyfin over plain http, as Jellyfin's own apps do there, and the song addresses carry that sign-in's key. To end it, choose Settings, Sign out on the TV, or remove the device on Jellyfin's Devices page. Choose **Only play what my phone sends** to skip signing in.
 
+## History and mixes (with an Encore companion server)
+
+If you run the Encore companion server, choose Settings, **Listening history and mixes** on the TV. It looks for the server on your network; press OK again to connect to the one it names. From then on, what the TV plays on its own joins your Encore history (so mixes and the year recap see it), and your mixes show on Home under **Made for you**.
+
+- The server and the phone app must be this version or newer. Open the phone app once after updating it: the TV waits to hear your privacy choices, and keeps up to 20 plays meanwhile.
+- With Learn from my listening off, Private listening on or "Sync listening to my server" off on a phone, the TV's plays aren't kept and no mixes show.
+- The server's computer must let the TV in: UDP 8097 (finding it) and its port (8097/TCP unless you changed it).
+- Sign out, or pressing the row twice, removes the TV's sign-in from the server.
+
+Without a companion server nothing changes.
+
 ## Use it
 
 **From the phone.** In the Encore app, open Play on and pick the Roku under TVs. The row says what a tap will do:

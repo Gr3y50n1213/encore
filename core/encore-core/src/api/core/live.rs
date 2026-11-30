@@ -981,7 +981,8 @@ impl Inner {
                 if let Ok(mut live) = lock(&p.live) {
                     live.known = list
                         .into_iter()
-                        .filter(|d| !d.revoked)
+                        // A Roku signs in only to record its plays: nothing is handed to it.
+                        .filter(|d| !d.revoked && d.platform != "roku")
                         .map(|d| {
                             (
                                 d.id,
