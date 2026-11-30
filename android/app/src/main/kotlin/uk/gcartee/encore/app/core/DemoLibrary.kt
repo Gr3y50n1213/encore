@@ -97,8 +97,8 @@ object DemoLibrary {
             drawCover(album, a, cover)
             album.tracks.mapIndexed { i, title ->
                 val index = n++
-                val file = File(dir, "%02d - %s - %s.wav".format(java.util.Locale.ROOT, i + 1, album.artist, title))
-                file.writeBytes(wav(tune(index), title, album, i + 1))
+                val file = File(dir, "%02d - %s - %s.flac".format(java.util.Locale.ROOT, i + 1, album.artist, title))
+                file.writeBytes(flac(tune(index), title, album, i + 1))
                 Track(file, cover, lyrics(index))
             }
         }
@@ -124,32 +124,79 @@ object DemoLibrary {
         return out
     }
 
-    /** 16-bit mono WAV with its title, artist, album, track, genre and year in a LIST INFO chunk. */
-    fun wav(samples: ShortArray, title: String, album: Album, track: Int): ByteArray {
-        val info = ByteArrayOutputStream()
-        info.write("INFO".toByteArray(Charsets.US_ASCII))
-        for ((id, value) in listOf(
-            "INAM" to title, "IART" to album.artist, "IPRD" to album.title,
-            "ITRK" to track.toString(), "IGNR" to album.genre, "ICRD" to album.year.toString(),
-        )) {
-            // Zero-terminated, and padded to an even length as RIFF asks.
-            val text = value.toByteArray(Charsets.UTF_8) + 0
-            info.write(id.toByteArray(Charsets.US_ASCII))
-            info.write(le(text.size))
-            info.write(text)
-            if (text.size % 2 == 1) info.write(0)
+    private const val BLOCK = 4096
+
+    /**
+     * 16-bit mono FLAC with its title, artist, album, track, genre and year as Vorbis comments.
+     * The samples are stored as they are (verbatim blocks): small enough, and no encoder needed.
+     */
+    fun flac(samples: ShortArray, title: String, album: Album, track: Int): ByteArray {
+        val out = ByteArrayOutputStream(samples.size * 2 + samples.size / BLOCK * 16 + 512)
+        out.write("fLaC".toByteArray(Charsets.US_ASCII))
+
+        // STREAMINFO: block sizes, unknown frame sizes, rate, 1 channel, 16 bits, length, no MD5.
+        out.write(byteArrayOf(0, 0, 0, 34))
+        val info = ByteBuffer.allocate(34)
+        info.putShort(BLOCK.toShort()).putShort(BLOCK.toShort()).put(ByteArray(6))
+        info.putLong((RATE.toLong() shl 44) or (15L shl 36) or samples.size.toLong())
+        out.write(info.array())
+
+        // VORBIS_COMMENT, the last metadata block. Its lengths are little-endian.
+        val comments = ByteArrayOutputStream()
+        fun field(text: String) {
+            val bytes = text.toByteArray(Charsets.UTF_8)
+            comments.write(le(bytes.size))
+            comments.write(bytes)
         }
-        val list = info.toByteArray()
-        val data = samples.size * 2
-        val total = 4 + (8 + 16) + (8 + list.size) + (8 + data)
-        val b = ByteBuffer.allocate(8 + total).order(ByteOrder.LITTLE_ENDIAN)
-        b.put("RIFF".toByteArray(Charsets.US_ASCII)).putInt(total).put("WAVE".toByteArray(Charsets.US_ASCII))
-        b.put("fmt ".toByteArray(Charsets.US_ASCII)).putInt(16)
-            .putShort(1).putShort(1).putInt(RATE).putInt(RATE * 2).putShort(2).putShort(16)
-        b.put("LIST".toByteArray(Charsets.US_ASCII)).putInt(list.size).put(list)
-        b.put("data".toByteArray(Charsets.US_ASCII)).putInt(data)
-        for (s in samples) b.putShort(s)
-        return b.array()
+        val tags = listOf(
+            "TITLE=$title", "ARTIST=${album.artist}", "ALBUM=${album.title}",
+            "TRACKNUMBER=$track", "GENRE=${album.genre}", "DATE=${album.year}",
+        )
+        field("Encore")
+        comments.write(le(tags.size))
+        tags.forEach(::field)
+        val c = comments.toByteArray()
+        out.write(byteArrayOf(0x84.toByte(), (c.size shr 16).toByte(), (c.size shr 8).toByte(), c.size.toByte()))
+        out.write(c)
+
+        var frame = 0
+        var at = 0
+        while (at < samples.size) {
+            val n = minOf(BLOCK, samples.size - at)
+            val b = ByteArrayOutputStream(n * 2 + 16)
+            // Sync, fixed block size; size in 16 bits below, rate from STREAMINFO; mono, 16 bits.
+            b.write(0xFF); b.write(0xF8); b.write(0x70); b.write(0x08)
+            // The frame number, coded like UTF-8.
+            if (frame < 0x80) {
+                b.write(frame)
+            } else {
+                b.write(0xC0 or (frame shr 6)); b.write(0x80 or (frame and 0x3F))
+            }
+            b.write((n - 1) shr 8); b.write((n - 1) and 0xFF)
+            b.write(crc(b.toByteArray(), 0x07, 8))
+            b.write(0x02) // A verbatim subframe.
+            for (i in at until at + n) {
+                b.write(samples[i].toInt() shr 8); b.write(samples[i].toInt() and 0xFF)
+            }
+            val sum = crc(b.toByteArray(), 0x8005, 16)
+            b.write(sum shr 8); b.write(sum and 0xFF)
+            b.writeTo(out)
+            at += n
+            frame++
+        }
+        return out.toByteArray()
+    }
+
+    /** FLAC's checks: CRC-8 (0x07) over a frame's header and CRC-16 (0x8005) over the frame. */
+    fun crc(bytes: ByteArray, polynomial: Int, width: Int): Int {
+        val top = 1 shl (width - 1)
+        var crc = 0
+        for (byte in bytes) {
+            crc = crc xor ((byte.toInt() and 0xFF) shl (width - 8))
+            repeat(8) { crc = if (crc and top != 0) (crc shl 1) xor polynomial else crc shl 1 }
+            crc = crc and ((1 shl width) - 1)
+        }
+        return crc
     }
 
     private fun le(n: Int): ByteArray = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(n).array()

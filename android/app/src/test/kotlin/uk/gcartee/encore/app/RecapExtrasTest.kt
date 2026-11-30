@@ -1,7 +1,6 @@
 package uk.gcartee.encore.app
 
 import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -79,11 +78,15 @@ class RecapExtrasTest {
         assertEquals(12, DemoLibrary.albums.sumOf { it.tracks.size })
         assertTrue(DemoLibrary.lyrics(0).startsWith("[00:04.00]"))
         val samples = DemoLibrary.tune(3, seconds = 2)
-        val wav = DemoLibrary.wav(samples, "Low Water", DemoLibrary.albums[0], 1)
-        val b = ByteBuffer.wrap(wav).order(ByteOrder.LITTLE_ENDIAN)
-        assertEquals("RIFF", String(wav, 0, 4, Charsets.US_ASCII))
-        assertEquals(wav.size - 8, b.getInt(4))
-        assertTrue(String(wav, Charsets.ISO_8859_1).contains("INAM"))
+        val flac = DemoLibrary.flac(samples, "Low Water", DemoLibrary.albums[0], 1)
+        assertEquals("fLaC", String(flac, 0, 4, Charsets.US_ASCII))
+        // STREAMINFO's last 36 bits of its second long are the length in samples.
+        assertEquals(samples.size.toLong(), ByteBuffer.wrap(flac).getLong(18) and 0xFFFFFFFFFL)
+        assertTrue(String(flac, Charsets.ISO_8859_1).contains("ALBUM=Paper Harbour"))
+        // The published check values of CRC-8 (SMBus) and CRC-16 (UMTS) for "123456789".
+        val check = "123456789".toByteArray()
+        assertEquals(0xF4, DemoLibrary.crc(check, 0x07, 8))
+        assertEquals(0xFEE8, DemoLibrary.crc(check, 0x8005, 16))
         assertTrue(samples.any { it.toInt() != 0 })
     }
 }
