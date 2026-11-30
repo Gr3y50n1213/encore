@@ -213,7 +213,16 @@ class RecapLook {
                 const Color(0xFF0E3B5C),
         ];
         final turned = [for (var i = 0; i < glows.length; i++) glows[(i + kind.index) % glows.length]];
-        return Ground(kind, _glassBase, _glassBase, RecapColour.white, RecapColour.white, turned[0], turned);
+        // The charts' lines and dots stand well off the near-black, keeping the hue.
+        var chart = RecapColour.white;
+        for (var step = 0; step <= 20; step++) {
+          final mixed = Color.lerp(turned[0], RecapColour.white, step / 20)!;
+          if (RecapColour.contrast(mixed, _glassBase) >= 7) {
+            chart = mixed;
+            break;
+          }
+        }
+        return Ground(kind, _glassBase, _glassBase, RecapColour.white, RecapColour.white, chart, turned);
     }
   }
 

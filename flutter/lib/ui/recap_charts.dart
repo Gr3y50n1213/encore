@@ -213,7 +213,9 @@ class RecapBars extends StatelessWidget {
               tween: Tween(begin: still ? 1 : 0, end: 1),
               duration: still ? Duration.zero : const Duration(milliseconds: 500),
               curve: Curves.easeOutCubic,
-              builder: (context, grown, _) => CustomPaint(painter: ChartPainter(chart, look.pack, ground, grown)),
+              builder: (context, grown, _) => CustomPaint(
+                painter: ChartPainter(chart, look.pack, ground, grown, mirrored: Directionality.of(context) == TextDirection.rtl),
+              ),
             ),
           ),
           if (labels.isNotEmpty) ...[
@@ -238,7 +240,10 @@ class RecapBars extends StatelessWidget {
 }
 
 class ChartPainter extends CustomPainter {
-  ChartPainter(this.chart, this.pack, this.ground, this.grown);
+  ChartPainter(this.chart, this.pack, this.ground, this.grown, {this.mirrored = false});
+
+  /// Right to left: the art runs the way the words under it do.
+  final bool mirrored;
 
   final RecapChart chart;
   final RecapPack pack;
@@ -274,6 +279,11 @@ class ChartPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (mirrored) {
+      canvas
+        ..translate(size.width, 0)
+        ..scale(-1, 1);
+    }
     switch (chart.kind) {
       case ChartKind.bars:
         _bars(canvas, size);
@@ -329,8 +339,8 @@ class ChartPainter extends CustomPainter {
         final r = max(1.5, sqrt(share) * min(width, size.height) * 0.62) * grown;
         final at = Offset(x + width / 2, size.height - r);
         canvas
-          ..drawCircle(at, r, _fill(colour.withValues(alpha: standsOut ? 0.6 : 0.3)))
-          ..drawCircle(at, r, _line(colour.withValues(alpha: 0.7), 1));
+          ..drawCircle(at, r, _fill(colour.withValues(alpha: standsOut ? 0.85 : 0.4)))
+          ..drawCircle(at, r, _line(colour, 1));
         continue;
       }
       final bar = Rect.fromLTWH(x, size.height - max(2, size.height * share * grown), width, max(2, size.height * share * grown));
@@ -382,7 +392,15 @@ class ChartPainter extends CustomPainter {
         final ring = smooth([...points, points.first])..close();
         canvas
           ..drawCircle(centre, outer * 0.92, _line(Colors.white.withValues(alpha: 0.18), 1))
-          ..drawPath(ring, _fill(ground.accent.withValues(alpha: 0.85)))
+          ..drawPath(
+            ring,
+            Paint()
+              ..shader = LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [ground.accent, ground.shapes.first],
+              ).createShader(Offset.zero & size),
+          )
           ..drawCircle(around(peak, reach(peak)), 4, _fill(Colors.white));
       case RecapPack.bloom:
         for (var h = 0; h < 24; h++) {
@@ -510,5 +528,9 @@ class ChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(ChartPainter old) =>
-      old.grown != grown || old.chart != chart || old.pack != pack || old.ground.top != ground.top;
+      old.grown != grown ||
+      old.chart != chart ||
+      old.pack != pack ||
+      old.mirrored != mirrored ||
+      old.ground.top != ground.top;
 }
