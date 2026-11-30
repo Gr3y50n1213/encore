@@ -27,11 +27,11 @@ enum SortChoice {
   year('Year', AlbumSort.year, null),
   album('Album', null, SongSort.album);
 
-  const SortChoice(this.label, this.album, this.song);
+  const SortChoice(this.label, this.albums, this.songs);
 
   final String label;
-  final AlbumSort? album;
-  final SongSort? song;
+  final AlbumSort? albums;
+  final SongSort? songs;
 }
 
 /// The shelf, sort and grid-or-list, kept for the session (and across resizes).
@@ -102,7 +102,7 @@ class LibraryScreen extends ConsumerWidget {
                   onSelected: (c) => set(prefs.shelf == Shelf.songs ? prefs.copyWith(songSort: c) : prefs.copyWith(albumSort: c)),
                   itemBuilder: (context) => [
                     for (final c in SortChoice.values)
-                      if (prefs.shelf == Shelf.songs ? c.song != null : c.album != null)
+                      if (prefs.shelf == Shelf.songs ? c.songs != null : c.albums != null)
                         CheckedPopupMenuItem(value: c, checked: c == sort, child: Text(c.label)),
                   ],
                   child: Padding(
@@ -137,10 +137,10 @@ class LibraryScreen extends ConsumerWidget {
         const SyncRow(),
         Expanded(
           child: switch (prefs.shelf) {
-            Shelf.albums => AlbumsView(key: ValueKey('albums-${prefs.albumSort}-${prefs.grid}-$generation'), sort: prefs.albumSort.album!, grid: prefs.grid),
+            Shelf.albums => AlbumsView(key: ValueKey('albums-${prefs.albumSort}-${prefs.grid}-$generation'), sort: prefs.albumSort.albums!, grid: prefs.grid),
             Shelf.playlists => _PlaylistsView(key: ValueKey('playlists-$generation')),
             Shelf.artists => _ArtistsView(key: ValueKey('artists-$generation')),
-            Shelf.songs => _SongsView(key: ValueKey('songs-${prefs.songSort}-$generation'), sort: prefs.songSort.song!),
+            Shelf.songs => _SongsView(key: ValueKey('songs-${prefs.songSort}-$generation'), sort: prefs.songSort.songs!),
           },
         ),
       ],

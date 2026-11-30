@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Windows and Linux, sign in and play:** Jellyfin (with Quick Connect), Emby, Navidrome and other Subsonic servers, and Plex; sign-ins kept in Windows Credential Manager or the Linux keyring; Home, Mixes, Library, album, artist and playlist pages, Search, the queue, Now Playing; media keys and the system's media controls; keyboard shortcuts; the window's size is remembered.
 - **Recap:** turning it off now holds on every device and on the companion server; past recaps can be deleted (also when clearing listening history); years the server keeps are listed; monthly recaps and the household card show.
 - **Made for you** can be turned off, and its refresh time chosen.
 - **Lyrics:** Search again on "No lyrics", when Find lyrics online is on.

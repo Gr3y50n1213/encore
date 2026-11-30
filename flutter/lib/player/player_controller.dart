@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:encore_core/encore_core.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier, immutable;
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Int64List;
 
 import 'audio_backend.dart';
 import 'loudness.dart';
@@ -606,7 +606,7 @@ class PlayerController {
     _now = _now.copyWith(queue: _core.queue(), positionMs: 0);
     if (following != null && !stop && following.uid != loaded.entry.uid) {
       _load(following, play: true);
-      _now = _now.copyWith(problem: "Skipped $title. $why.");
+      _now = _now.copyWith(problem: 'Skipped $title. $why.');
     } else {
       _now = _now.copyWith(playing: false, loading: false, problem: "Couldn't play $title. $why.");
     }

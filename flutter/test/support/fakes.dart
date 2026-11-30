@@ -2,7 +2,6 @@
 // made-up music. integration_test/ runs the real ones.
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:encore/app.dart';
 import 'package:encore/core/app_controller.dart';
@@ -14,6 +13,7 @@ import 'package:encore/player/audio_backend.dart';
 import 'package:encore/ui/material.dart';
 import 'package:encore_core/encore_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Int64List;
 import 'package:flutter_test/flutter_test.dart';
 
 Song song(int id, {String? title, int album = 1, int? track, double? trackGain, double? albumGain}) => Song(
@@ -277,7 +277,7 @@ class FakeCore implements Encore {
     required StartedFrom startedFrom,
     String? contextId,
   }) {
-    final all = [for (final id in songIds) entry(songsList.firstWhere((s) => s.id == id))];
+    final all = [for (final id in songIds) entry(songsList.firstWhere((s) => s.id == id.toInt()))];
     log.add('play $startIndex');
     return _queue(history: [], current: all[startIndex], upNext: all.sublist(startIndex + 1));
   }
@@ -314,7 +314,7 @@ class FakeCore implements Encore {
   QueueState setAutoplay({required bool enabled}) => _queue(autoplayEnabled: enabled);
   @override
   QueueState playNext({required Int64List songIds}) => _queue(upNext: [
-        for (final id in songIds) entry(songsList.firstWhere((s) => s.id == id)),
+        for (final id in songIds) entry(songsList.firstWhere((s) => s.id == id.toInt())),
         ...state.upNext,
       ]);
   @override

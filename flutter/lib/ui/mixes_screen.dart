@@ -74,7 +74,7 @@ class _Grid extends ConsumerWidget {
                         size: c.maxWidth,
                         // The mix page comes with stage D5.
                         onTap: () => player.playMix(m.mixId),
-                        art: Mosaic(songIds: m.coverSongIds, size: c.maxWidth),
+                        art: Mosaic(songIds: [for (final id in m.coverSongIds) id.toInt()], size: c.maxWidth),
                       ),
                       Positioned(
                         right: 8,

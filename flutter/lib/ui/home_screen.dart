@@ -136,7 +136,7 @@ class MadeForYou extends ConsumerWidget {
             size: tile,
             // The mix page arrives with stage D5; until then a mix plays from here.
             onTap: () => player.playMix(m.mixId),
-            art: Mosaic(songIds: m.coverSongIds, size: tile),
+            art: Mosaic(songIds: [for (final id in m.coverSongIds) id.toInt()], size: tile),
           );
         },
       ),

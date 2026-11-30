@@ -379,7 +379,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                     child: Container(
                       width: 72,
                       height: 72,
-                      decoration: ShapeDecoration(color: scheme.primaryContainer, shape: const StarBorder(points: 9, innerRadiusRatio: 0.84, pointRounding: 0.9, valleyRounding: 0.9)),
+                      decoration: ShapeDecoration(color: scheme.primaryContainer, shape: const StarBorder(points: 9, innerRadiusRatio: 0.84, pointRounding: 0.5, valleyRounding: 0.5)),
                       child: Icon(Icons.dns_rounded, color: scheme.onPrimaryContainer, size: 32),
                     ),
                   ),

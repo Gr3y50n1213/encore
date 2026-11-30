@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:encore_core/encore_core.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
