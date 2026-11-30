@@ -1,0 +1,100 @@
+/* The shared TV look (mock-up 45 and the Roku channel): sizes follow the screen's width,
+   and the focus is a light ring with the item a little larger. */
+body { font-size: 1.45vw; }
+h1 { font-size: 3.2vw; margin-bottom: 1.4vw; }
+h2 { font-size: 1.7vw; margin: 1.6vw 0 0.9vw; }
+.icon { width: 2vw; height: 2vw; }
+.rail { width: 12vw; padding: 2.6vw 0.8vw 2vw 2.2vw; align-items: stretch; background: transparent; }
+.brand { padding: 0 0 1.4vw; justify-content: center; }
+.brand span { display: none; }
+.brand .logo, .logo { width: 4vw; height: 4vw; margin: 0; }
+.tab { border-radius: 1.6vw; margin-bottom: 0.7vw; }
+.tab > .in { flex-direction: column; justify-content: center; padding: 0.8vw 0; font-size: 1.2vw; }
+.tab .icon { width: 2.4vw; height: 2.4vw; margin: 0 0 0.3vw; }
+.page { padding: 2.8vw 4.4vw 3vw 1.8vw; }
+.app.bare .page { padding: 2.8vw 8vw; }
+.note { margin: 0.6vw 0; }
+
+.cover { border-radius: 1.2vw; }
+.cover.small { width: 3.8vw; border-radius: 0.6vw; margin-right: 1.2vw; }
+.tiles { margin-right: -1.4vw; }
+.tiles:not(.line) { padding: 0.8vw; margin-left: -0.8vw; }
+.tiles.line { overflow: hidden; padding: 0.8vw; margin: -0.8vw -0.8vw 0; }
+.tile { width: 11.5vw; margin: 0 1.4vw 1.2vw 0; border-radius: 1.2vw; }
+.tile .title { font-size: 1.35vw; margin-top: 0.6vw; }
+.tile .sub { font-size: 1.15vw; }
+
+.rows { padding: 0.5vw; }
+.row, .song { border-radius: 1.2vw; }
+.song > .in { padding: 0.55vw 1vw; }
+.song .sub { font-size: 1.15vw; }
+.song .icon-favorite_fill { width: 1.5vw; height: 1.5vw; margin-left: 1vw; }
+.song .length { width: 5vw; font-size: 1.15vw; }
+.number { width: 3vw; margin-right: 1vw; }
+
+.pill, .chip { border-radius: 3vw; margin: 0 0.9vw 0.7vw 0; }
+.pill > .in { padding: 0.8vw 1.7vw; }
+.chip > .in { padding: 0.55vw 1.3vw; }
+.pill .icon, .chip .icon { width: 1.7vw; height: 1.7vw; margin-right: 0.6vw; }
+.chips { padding: 0.5vw; margin-bottom: 0.6vw; }
+.round { width: 4.2vw; height: 4.2vw; }
+.round.play { width: 5.6vw; height: 5.6vw; }
+.round.play.on { border-radius: 1.8vw; }
+.round.play .icon { width: 2.8vw; height: 2.8vw; }
+
+.jump-holder { padding: 0.5vw; }
+.jump { max-width: 52vw; border-radius: 2.4vw; }
+.jump > .in { padding: 1.3vw; }
+.jump .cover { width: 9vw; margin-right: 1.8vw; }
+.jump .kicker { font-size: 1.2vw; }
+.jump .title { font-size: 2.4vw; }
+
+.head { margin-bottom: 1.2vw; padding: 0.5vw; }
+.head-art { width: 14vw; margin-right: 2vw; }
+.actions { margin-top: 1vw; }
+
+.searchbar { border-radius: 3vw; padding: 0 1.4vw; max-width: 50vw; }
+.field { max-width: 38vw; border-radius: 1.2vw; padding: 0.9vw 1.2vw; margin-bottom: 1vw; border-width: 0.25vw; }
+.welcome { margin: 0 0 1vw; }
+.welcome .logo { width: 6vw; height: 6vw; margin-bottom: 0.6vw; }
+.code { font-size: 5.4vw; border-radius: 2.4vw; padding: 0.6vw 2vw 0.6vw 3vw; margin: 1vw 0; }
+.settings { max-width: 66vw; padding: 0.5vw; }
+.setting { border-radius: 1.6vw; margin-bottom: 0.8vw; }
+.setting > .in { padding: 1vw 1.6vw; }
+.setting .sub { font-size: 1.15vw; }
+
+.playing { padding-bottom: 2.4vw; overflow: hidden; }
+.np-left { width: 32vw; max-width: none; margin-right: 3vw; }
+.np-left .big { width: 25vw; max-width: none; border-radius: 2.4vw; }
+.np-left .title { font-size: 2.2vw; margin-top: 0.9vw; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-left .sub { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scrub { padding: 0.5vw 0; margin-top: 0.4vw; border-radius: 1vw; }
+.scrub .track { height: 0.5vw; border-radius: 1vw; }
+.times { font-size: 1.05vw; }
+.controls { margin-top: 0.5vw; }
+.controls > button { margin: 0 0.6vw; }
+.extras { margin-top: 1vw; flex-wrap: nowrap; }
+.extras .chip { margin: 0 0.3vw; font-size: 1.15vw; }
+.extras .chip > .in { padding: 0.5vw 0.8vw; }
+.panel { overflow: hidden; padding: 0.8vw; }
+.lyrics .line { font-size: 2.3vw; margin-bottom: 1.5vw; }
+.lyrics.still .line { font-size: 1.8vw; margin-bottom: 0.7vw; }
+
+.menu { max-width: 36vw; border-radius: 2.4vw; padding: 1.4vw 1vw; }
+.menu h2 { margin: 0 1vw 0.8vw; }
+.choice { border-radius: 3vw; }
+.choice > .in { padding: 0.75vw 1.2vw; }
+.choice .icon { margin-right: 1.2vw; }
+.toasts { bottom: 2.4vw; }
+.toast { border-radius: 3vw; padding: 0.8vw 1.6vw; }
+
+.sleep-words p { margin: 1.4vw 0; }
+.sleep-words .far { font-size: 2.4vw; }
+.sleep-words .near { font-size: 2.8vw; }
+.sleep-words .now { font-size: 5vw; }
+.sleep .song-name { bottom: 9vw; font-size: 1.3vw; }
+.sleep-bar { bottom: 3vw; }
+
+.keys :focus { outline-width: 0.3vw; outline-offset: 0.25vw; }
+.keys .tile:focus, .keys .round:focus, .keys .jump:focus { -webkit-transform: scale(1.04); transform: scale(1.04); }
+/* A TV has no pointer to hover with (LG's remote pointer moves the focus ring instead). */

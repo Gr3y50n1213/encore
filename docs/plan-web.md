@@ -1,0 +1,58 @@
+# Plan: Encore in a browser, on LG webOS and on Samsung Tizen
+
+One web code base in `web/`, built three ways. It follows the Roku channel (ADR android-0010 and android-0014): it signs in to the music server itself and plays on its own.
+
+## Built with
+
+- TypeScript, no framework, **no runtime dependencies**. Build tools only: TypeScript, esbuild, Node's own test runner and Playwright, pinned with a lockfile.
+- esbuild bundles; TypeScript then lowers the bundle to **ES5**. The type check allows ES5 library calls plus `Promise`, so a newer one fails the build.
+- Network calls use `XMLHttpRequest`. The styles use flexbox and `vw`; no CSS grid, custom properties or flex `gap`.
+- Colours come from `design/tokens.json` and icons from the Android app's Material Symbols drawables, both at build time.
+
+## Engines
+
+| Target | Oldest engine it is built for | Source |
+| --- | --- | --- |
+| LG webOS TV 3.x (2016) and later | Chromium 38 | LG, "Web API and web engine" |
+| Samsung Tizen 3.0 (2017) and later | Chromium 47 | Samsung, "Web engine specifications" |
+| Browsers | current Chrome, Edge, Firefox and Safari | |
+
+webOS 1.x and 2.x and Tizen 2.x (WebKit, 2014 to 2016) are not supported. CI runs the TV build in old Chromium images (about versions 48 and 53); Chromium 38 and 47 themselves are only built for.
+
+## Music servers
+
+- **Jellyfin**: Quick Connect, or the password once (never stored).
+- **Emby**: the password once (never stored); Emby has no Quick Connect.
+- **Left out: Navidrome and other Subsonic servers.** Their sign-in token is made from the password and works as one, so keeping it would be keeping the password.
+- **Left out: Plex.** Its sign-in goes through plex.tv, a third party the player's rules don't allow.
+
+## Features (all targets)
+
+Home (Jump back in, Made for you, Recently added, Favourite albums, Playlists), Library (Albums, Artists, Playlists, Songs, Favourites), album, artist, playlist and mix pages, Search, Now Playing with synced lyrics, queue (jump, move, remove), song menu (Play next, Add to queue, Add to playlist, favourite, Go to album or artist, Play similar songs), likes, one mode button (in order, shuffle, repeat the song, Autoplay), Sleep mode with a sleep timer, the last queue kept, playback reports, and the companion server for history and mixes.
+
+- **Browser**: responsive (bottom bar on phones, rail on tablets, wide rail with a player bar on computers), light and dark after the system, keyboard and media keys, the system's media controls.
+- **TVs**: the shared TV look (mock-up 45 and the Roku channel), arrows, OK and Back, the remote's media keys; hold OK for a song's menu.
+
+## Left out, and why
+
+- Playing what a phone sends (Play on): needs a phone-side change and a way for a phone to find the player; browsers can't listen for connections.
+- Finding servers on the network: web apps can't send UDP. Addresses are typed.
+- Downloads and offline play, equalizer, crossfade, gapless, album-colour backgrounds, editing a playlist's order or name.
+
+## Companion server
+
+History and mixes use `/auth/exchange`, `POST /tv/plays` and `GET /tv/mixes` (android-0014), with the platforms `web`, `webos` and `tizen` beside `roku`. Two additions, both **off by default**:
+
+- `ENCORE_WEB_DIR`: the companion serves the built web player at `/web/`.
+- `ENCORE_PLAYER_ORIGINS`: lets a player served from somewhere else (a TV app, another web host) call the player's own routes (CORS).
+
+## Keeping it safe
+
+Tokens stay in the app's local storage. A strict Content-Security-Policy allows only the app's own scripts and styles; it must allow any `http`/`https` address for music, covers and requests, because the server's address is the user's. The app only calls the music server and the companion. No `innerHTML`, no `eval`, no third-party requests (CI checks both).
+
+## Packaged and tested
+
+- `.github/workflows/web.yml`: type check, unit tests, build, browser tests against stand-in servers (screenshots uploaded), tests against real Jellyfin, Emby and companion servers started in CI, the TV build in old Chromium, the webOS `.ipk` with LG's `ares-package` and the Tizen `.wgt` with Tizen Studio's CLI.
+- The `.wgt` is signed with a throwaway certificate made in CI. A retail Samsung TV only installs a package signed with the owner's Samsung certificate (see `web/README.md`).
+- `release.yml` adds the web player (zip), the `.ipk` and the `.wgt` to a release.
+- Only a real TV can check: sound formats, the remote's keys, the screen saver, the on-screen keyboard and memory use.
