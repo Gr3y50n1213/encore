@@ -754,12 +754,14 @@ fn the_server_and_a_device_make_the_same_recap_and_the_card_is_shared() {
     let url = format!("http://127.0.0.1:{}", addr.port());
     let (_pd, phone, _pe, _) = device("phone", addr);
     let (_md, mac, mac_events, _) = device("mac", addr);
-    let ids: Vec<i64> = phone
-        .songs(SongSort::Title, 0, 1000)
-        .unwrap()
-        .iter()
-        .map(|s| s.id)
-        .collect();
+    let songs = phone.songs(SongSort::Title, 0, 1000).unwrap();
+    let ids: Vec<i64> = songs.iter().map(|s| s.id).collect();
+    // Both recaps are drawn from the same cover colours: have them all before the first,
+    // or a busy runner can build the phone's with seeded colours.
+    let albums: std::collections::BTreeSet<i64> = songs.iter().filter_map(|s| s.album_id).collect();
+    for album in albums {
+        block(phone.album_palette(album)).unwrap();
+    }
     for k in 0..12 {
         let state = phone
             .play(vec![ids[k % ids.len()]], 0, StartedFrom::Songs, None)

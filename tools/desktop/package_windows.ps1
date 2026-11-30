@@ -36,7 +36,7 @@ $zip = Join-Path $Out "encore-desktop-$version-windows-x64.zip"
 if ($LASTEXITCODE -ne 0) { throw '7z failed' }
 
 $inno = Join-Path $Work 'innosetup.exe'
-& curl.exe -fsSL --retry 3 -o $inno $innoUrl
+& curl.exe -fsSL --retry 5 --retry-all-errors -o $inno $innoUrl
 if ($LASTEXITCODE -ne 0) { throw 'Inno Setup did not download' }
 $sum = (Get-FileHash $inno -Algorithm SHA256).Hash.ToLowerInvariant()
 if ($sum -ne $innoSum) { throw "Inno Setup's SHA-256 is $sum, not the pinned one" }
