@@ -725,6 +725,11 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                 }
                 }
             }
+            uk.gcartee.encore.app.ui.tv.IdleSleepWatcher(
+                playing = player.isPlaying,
+                covered = sleepMode || sleepSheet || output != null || recapYear != 0,
+                onSleep = { sleepMode = true },
+            )
             if (sleepMode) uk.gcartee.encore.app.ui.player.SleepModeScreen(host, onExit = { sleepMode = false }, onSleepTimer = { sleepTint = null; sleepSheet = true })
             if (recapYear != 0) uk.gcartee.encore.app.ui.recap.RecapStory(host, recapYear, onClose = { recapYear = 0 })
             // Toasts above everything, so one from Now Playing is seen there too: over the

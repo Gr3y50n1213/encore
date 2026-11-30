@@ -43,7 +43,7 @@ An audit compared the plans with the code. Each item is checked again before it 
 - [ ] Liked Songs page; playlist reordering; Genres; "How suggestions are doing"; Smart shuffle; full "Why this song" and Not interested; radio from albums, artists and playlists; the mix page's menu; the artist page; Share; library sorts and fast scroll.
 - [ ] Volume normalisation; the missing playback, lyrics and mix settings; sharing a lyric and full-screen lyrics; like on the notification and in the car.
 - [ ] Recap: past years, square sharing, off and delete, monthly; the recap widget. A demo library and "Choose what to include" on Welcome.
-- [ ] Android TV: Sleep mode after a while untouched.
+- [x] Android TV: Sleep mode after a while untouched (off until chosen, on Playback and quality).
 
 **Core and server** (after the current core work)
 - [ ] Recaps in the export; several servers in one profile; time capsules; the server's status page for jobs, devices and storage; mix feedback and mid-mix refresh; mix rename and one-mix refresh; recap "since" day, monthly and household facts; finding the companion on the home network; household learning (opt-in); the tests reviews asked for.

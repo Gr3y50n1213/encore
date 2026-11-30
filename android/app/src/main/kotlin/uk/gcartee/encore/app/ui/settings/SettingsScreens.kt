@@ -505,6 +505,10 @@ private fun PlaybackPage(host: CoreHost, onBack: () -> Unit, contentPadding: Pad
         ))
         item { Label("Between songs") }
         crossfadeRows(crossfade) { uk.gcartee.encore.app.playback.audio.AudioEffects.setCrossfade(context, it) }
+        if (uk.gcartee.encore.app.ui.tv.isTv(context)) {
+            item { Label("Sleep mode by itself") }
+            item { uk.gcartee.encore.app.ui.tv.IdleSleepSetting() }
+        }
         item { Label("Streaming on Wi-Fi") }
         item { RadioRows(qualities, wifi, { q -> runCatching { host.core.setStreamQuality(Network.WIFI, q) }.onSuccess { wifi = q } }) }
         item { Label("Streaming on cellular") }

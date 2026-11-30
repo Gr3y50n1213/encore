@@ -137,6 +137,12 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_PROFILE_ID = "uk.gcartee.encore.app.PROFILE_ID"
     }
 
+    /** Any key or touch: Encore TV's "Sleep mode by itself" starts its wait again. */
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        uk.gcartee.encore.app.ui.tv.IdleSleep.touched()
+    }
+
     override fun onStop() {
         // Music that is playing keeps the service in the foreground on its own.
         PlaybackHub.disconnect()
