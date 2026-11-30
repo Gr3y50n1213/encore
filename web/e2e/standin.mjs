@@ -31,6 +31,7 @@ const words = [
   "carry every word we doubt", "and the river doesn't answer", "but it takes them all the same",
 ];
 export const SECONDS = 30;
+export const LONG_NAME = "The Longest Evening on the Water, When Every Lantern Came Home Again (Extended Reprise)";
 
 function library() {
   const albums = albumNames.map(([name, a], i) => ({
@@ -45,6 +46,8 @@ function library() {
       artist: album.artist, Genres: [["Indie", "Folk", "Dream pop", "Country", "Ambient"][album.artist]], ProviderIds: {},
     })),
   );
+  // One name too long for any player's line.
+  songs[10].Name = LONG_NAME;
   const playlists = ["Sunday Morning", "Long Drive", "Rain on Glass"].map((Name, i) => ({ Id: `pl${i}`, Name, Type: "Playlist", UserData: {} }));
   const people = artists.map(([Name], i) => ({ Id: `ar${i}`, Name, Type: "MusicArtist", UserData: {} }));
   return { albums, songs, playlists, people, everything: [...albums, ...songs, ...playlists, ...people] };
@@ -87,6 +90,8 @@ export function mediaServer(kind, port, log) {
   const audio = wav(SECONDS);
   const token = `${kind}-stand-in-token`;
   let polls = 0;
+  // The first playlist keeps the order it is given.
+  const ordered = songs.filter((_, i) => i % 7 === 0).map((s, i) => ({ ...s, PlaylistItemId: `entry${i}` }));
   const server = createServer(async (req, res) => {
     cors(res);
     if (req.method === "OPTIONS") return res.writeHead(204).end();
@@ -162,6 +167,22 @@ export function mediaServer(kind, port, log) {
     }
     if (path === "/Artists/AlbumArtists") return list(people);
     if (/^\/Playlists\/\w+\/Items$/.test(path) && req.method === "POST") return empty();
+    if (!emby && (match = /^\/Playlists\/(\w+)$/.exec(path)) && req.method === "POST") {
+      playlists.find((p) => p.Id === match[1]).Name = body.Name;
+      return empty();
+    }
+    if (emby && (match = /^\/Users\/u1\/Items\/(pl\d)$/.exec(path))) return json(strip(playlists.find((p) => p.Id === match[1])));
+    if (emby && (match = /^\/Items\/(pl\d)$/.exec(path)) && req.method === "POST") {
+      playlists.find((p) => p.Id === match[1]).Name = body.Name;
+      return empty();
+    }
+    if (!emby && (match = /^\/Playlists\/pl1\/Items\/(\w+)\/Move\/(\d+)$/.exec(path)) && req.method === "POST") {
+      const at = ordered.findIndex((s) => s.PlaylistItemId === match[1]);
+      if (at < 0) return empty(404);
+      ordered.splice(Number(match[2]), 0, ...ordered.splice(at, 1));
+      return empty();
+    }
+    if (path === "/Playlists/pl1/Items" && req.method === "GET") return list(ordered);
     // The third playlist draws on two albums (one cover); the others on many (four).
     if (path === "/Playlists/pl2/Items") return list(songs.slice(0, 14));
     if (/^\/Playlists\/\w+\/Items$/.test(path)) return list(songs.filter((_, i) => i % 7 === 0));

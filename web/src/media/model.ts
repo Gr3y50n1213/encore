@@ -17,6 +17,8 @@ export interface Song {
   favourite: boolean;
   number: number;
   genres: string[];
+  /** Its entry in the playlist it was listed from, for moving it. */
+  entryId?: string;
   /** The MusicBrainz recording ID, when the server has one. */
   mbid: string;
 }
@@ -63,6 +65,7 @@ export function songFrom(raw: unknown, cover: Cover): Song {
   const albumId = validId(str(item.AlbumId)) ? str(item.AlbumId) : "";
   const credited = strings(item.Artists);
   const albumArtist = str(item.AlbumArtist);
+  const entryId = str(item.PlaylistItemId);
   return {
     kind: "song",
     id: id,
@@ -77,6 +80,7 @@ export function songFrom(raw: unknown, cover: Cover): Song {
     favourite: obj(item.UserData).IsFavorite === true,
     number: num(item.IndexNumber),
     genres: strings(item.Genres),
+    entryId: validId(entryId) ? entryId : undefined,
     mbid: str(obj(item.ProviderIds).MusicBrainzRecording),
   };
 }
