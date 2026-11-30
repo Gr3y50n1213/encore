@@ -28,7 +28,7 @@ Columns sort (up, down, own order) and the borders between title, artist and alb
 - One copy runs at a time; a second start brings it forward, or hands it a Jump List command.
 - Taskbar: Previous, Play or Pause and Next under the picture; progress for the library sync, downloads and the sleep timer; a Jump List of pinned mixes, Play or pause, Next and Start a mix. The system's Recent list is never asked for.
 - An icon in the notification area, off unless switched on under Appearance.
-- "Show animations" off in Windows stops the app's motion.
+- "Animation effects" off in Windows keeps the app still (the line flat, names cut off); Appearance, Motion, can turn the app's motion on or off whatever Windows says. Many slow computers have the Windows setting off, so the note under the choice says what it does.
 - Windows Hello can stand in for a profile's PIN, only after the person turns it on for that profile and passes Hello then. It says that anyone who passes Hello on that Windows account (the Windows PIN included) can open the profile, which on a shared account is weaker than the profile's own PIN. Windows tells apps nothing about new enrolments, so `biometrics_changed` is never called.
 
 ### Both systems

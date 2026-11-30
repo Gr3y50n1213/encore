@@ -9,6 +9,7 @@ import 'package:encore/desktop/desktop_links.dart';
 import 'package:encore/desktop/window_control.dart';
 import 'package:encore/ui/material.dart';
 import 'package:encore/ui/new_rows.dart';
+import 'package:encore/ui/settings/settings_pages.dart';
 import 'package:encore/ui/song_list.dart';
 import 'package:encore_core/encore_core.dart';
 import 'package:flutter/gestures.dart';
@@ -289,6 +290,25 @@ void main() {
     await _tap(tester, find.text('Second'));
     expect(find.text('Second is locked'), findsNothing);
     expect(app.core.log, containsAllInOrder(['unlock p2', 'switch p2 keep=false']));
+  });
+
+  testWidgets('animations off in the system keep the app still, unless Appearance says otherwise', (tester) async {
+    _runner(tester, {});
+    final app = await _open(tester, '/settings/appearance');
+    final window = app.container.read(windowControlProvider);
+    bool still() => MediaQuery.disableAnimationsOf(tester.element(find.text('Motion')));
+    expect(still(), isFalse);
+    await window.handle(const MethodCall('animations', false));
+    await Harness.settle(tester);
+    expect(still(), isTrue);
+    expect(find.textContaining('animations turned off'), findsOneWidget);
+    app.container.read(motionProvider.notifier).set('on');
+    await Harness.settle(tester);
+    expect(still(), isFalse);
+    app.container.read(motionProvider.notifier).set('off');
+    await window.handle(const MethodCall('animations', true));
+    await Harness.settle(tester);
+    expect(still(), isTrue);
   });
 
   testWidgets('a running sleep timer shows its minutes on the moon', (tester) async {

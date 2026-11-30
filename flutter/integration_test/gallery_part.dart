@@ -75,6 +75,9 @@ Future<void> _gallery(WidgetTester tester) async {
   await _frames(tester, 1200);
   final player = app.container.read(playerProvider);
   final router = app.container.read(routerProvider);
+  // The pictures show the app moving, whatever the computer that takes them says.
+  final motion = app.container.read(motionProvider.notifier)..set('on');
+  await _frames(tester, 300);
 
   Future<void> play(int start) async {
     player.playSongs(app.core.songsList, start, StartedFrom.album);
@@ -124,11 +127,11 @@ Future<void> _gallery(WidgetTester tester) async {
   await bars.add('1000 px, Arabic name, holding at its start', bar, tester);
   await _frames(tester, 3500);
   await bars.add('1000 px, Arabic name, gliding', bar, tester);
-  tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+  motion.set('off');
   await play(1);
   await at(0.5);
   await bars.add('1000 px, animations off, long name', bar, tester);
-  tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+  motion.set('on');
   await bars.write('51-bar-names');
 
   // A drag along the line shows the time.

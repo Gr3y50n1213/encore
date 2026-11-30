@@ -27,6 +27,19 @@ class ThemeController extends Notifier<ThemeMode> {
 
 final themeModeProvider = NotifierProvider<ThemeController, ThemeMode>(ThemeController.new);
 
+/// Whether the app moves: as the computer says ("system"), always, or never.
+class MotionController extends Notifier<String> {
+  @override
+  String build() => ref.read(preferencesProvider).motion;
+
+  void set(String motion) {
+    ref.read(preferencesProvider).motion = motion;
+    state = motion;
+  }
+}
+
+final motionProvider = NotifierProvider<MotionController, String>(MotionController.new);
+
 /// Settings' pages: the name, what is there, the icon and the way to it.
 const settingsPages = [
   ('Profiles', 'Switch, PINs and Guest', Icons.people_alt_outlined, '/settings/profiles'),
@@ -59,7 +72,7 @@ const _settings = {
     'Hide explicit songs', 'Export my data', 'Back up this profile', 'Restore from a backup',
     'Clear listening history', 'What this app connects to', 'Delete profile everywhere',
   ],
-  '/settings/appearance': ['Theme'],
+  '/settings/appearance': ['Theme', 'Motion'],
   '/settings/about': ['Licences'],
 };
 
@@ -201,6 +214,18 @@ class AppearancePage extends ConsumerWidget {
             ThemeMode.dark: 'Dark',
           },
           onChanged: ref.read(themeModeProvider.notifier).set,
+        ),
+        ValueListenableBuilder<bool>(
+          valueListenable: ref.watch(windowControlProvider).animationsOff,
+          builder: (context, off, _) => SettingsChoice<String>(
+            'Motion',
+            line: off && ref.watch(motionProvider) == 'system'
+                ? 'This computer has animations turned off, so the progress line stays flat and long names are cut off'
+                : 'The wavy progress line, scrolling names and other movement',
+            value: ref.watch(motionProvider),
+            choices: const {'system': 'Same as the system', 'on': 'On', 'off': 'Off'},
+            onChanged: ref.read(motionProvider.notifier).set,
+          ),
         ),
         if (ref.watch(windowControlProvider).features.value.tray)
           StatefulBuilder(

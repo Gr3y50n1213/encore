@@ -37,7 +37,8 @@ import 'ui/toast.dart';
 import 'ui/welcome_screen.dart';
 
 /// "Show animations" off in the system's settings stops the app's motion too, where
-/// Flutter doesn't hear of it by itself (Windows).
+/// Flutter doesn't hear of it by itself (Windows). Appearance can overrule either
+/// way.
 class _SystemMotion extends ConsumerWidget {
   const _SystemMotion({required this.child});
 
@@ -46,14 +47,20 @@ class _SystemMotion extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final window = ref.watch(windowControlProvider);
+    final chosen = ref.watch(motionProvider);
     final media = MediaQuery.of(context);
     return ValueListenableBuilder<bool>(
       valueListenable: window.animationsOff,
       child: child,
-      builder: (context, off, child) => MediaQuery(
-        data: off ? media.copyWith(disableAnimations: true) : media,
-        child: child!,
-      ),
+      builder: (context, off, child) {
+        final still = switch (chosen) {
+          'on' => false,
+          'off' => true,
+          _ => off || media.disableAnimations,
+        };
+        // The same widget either way, so nothing below starts over.
+        return MediaQuery(data: media.copyWith(disableAnimations: still), child: child!);
+      },
     );
   }
 }

@@ -55,6 +55,11 @@ class Preferences {
 
   void setRecentPlaylists(String profile, List<int> ids) => _put('recentPlaylists $profile', ids);
 
+  /// Motion in the app: "system" (as the computer says), "on" or "off".
+  String get motion => switch (_values['motion']) { 'on' => 'on', 'off' => 'off', _ => 'system' };
+
+  set motion(String v) => _put('motion', v);
+
   /// The song table's widths for title, artist and album, as shares of what they
   /// have together.
   List<double> get columnShares {
