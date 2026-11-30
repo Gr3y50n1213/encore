@@ -1,0 +1,11 @@
+{
+  "name": "Encore",
+  "short_name": "Encore",
+  "description": "Your music from your own server",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "{{surface}}",
+  "theme_color": "{{surface}}",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}

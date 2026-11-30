@@ -1,0 +1,486 @@
+// The browser tests: the built players against stand-in servers, in headless Chromium and
+// Firefox. Pictures go to dist/shots.
+//
+//   node e2e/run.mjs
+import assert from "node:assert/strict";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium, firefox } from "playwright";
+import { focused, holdOk, KEYS, press, remote, shots, until, watched } from "./lib.mjs";
+import { companion, files, mediaServer } from "./standin.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const out = join(here, "..", "dist", "shots");
+const APP = "http://127.0.0.1:8100";
+const JELLYFIN = "http://127.0.0.1:8101";
+const EMBY = "http://127.0.0.1:8102";
+const COMPANION = "http://127.0.0.1:8103";
+const allowed = [APP, JELLYFIN, EMBY, COMPANION];
+
+const log = [];
+const servers = await Promise.all([files(8100), mediaServer("jellyfin", 8101, log), mediaServer("emby", 8102, log), companion(8103, log)]);
+const asked = (path, method) => log.filter((r) => r.path && r.path.includes(path) && (!method || r.method === method));
+
+const session = {
+  kind: "jellyfin", address: JELLYFIN, id: "fakeserver1", name: "Home server", token: "jellyfin-stand-in-token", userId: "u1", userName: "Sam",
+};
+const signedIn = (context) =>
+  context.addInitScript((s) => {
+    if (!sessionStorage.getItem("seeded")) {
+      localStorage.setItem("encore.session", JSON.stringify(s));
+      sessionStorage.setItem("seeded", "1");
+    }
+  }, session);
+
+const kept = (page) => page.evaluate(() => JSON.stringify(Object.entries(localStorage)));
+const time = (page) => page.locator(".times .at").textContent();
+const playing = (page) => until(async () => (await time(page)) !== "0:00", "the music playing");
+
+async function computer(browser, shot) {
+  const w = await watched(browser, { name: "computer", allowed, viewport: { width: 1280, height: 800 }, colorScheme: "light" });
+  const { page } = w;
+  await page.goto(`${APP}/web/`);
+  await page.getByPlaceholder("Jellyfin or Emby address").waitFor();
+  await shot(page, "sign-in");
+  await page.keyboard.type("not a server");
+  await page.keyboard.press("Enter");
+  await page.getByText("That isn't a server address.").waitFor();
+  await page.getByPlaceholder("Jellyfin or Emby address").fill("127.0.0.1:8101");
+  await page.keyboard.press("Enter");
+  await page.getByText("482917").waitFor();
+  await shot(page, "quick-connect");
+
+  await page.getByRole("heading", { name: "Recently added" }).waitFor({ timeout: 20000 });
+  await page.getByText("Jump back in").waitFor();
+  await shot(page, "home");
+
+  await page.locator('.tab[data-section="library"]').click();
+  await page.locator(".tile").first().waitFor();
+  assert.equal(await page.locator(".tile").count(), 14);
+  await shot(page, "library");
+  await page.getByRole("tab", { name: "Songs" }).click();
+  await page.locator(".song").first().waitFor();
+  assert.ok((await page.locator(".song").count()) >= 96);
+  // Near the end, the rest comes by itself.
+  await page.locator(".library").evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await until(async () => (await page.locator(".song").count()) === 140, "all the songs");
+  // A server's text stays text.
+  assert.ok((await page.getByText("<img src=x onerror=window.__broken=1>").count()) > 0);
+  assert.equal(await page.evaluate(() => window.__broken), undefined);
+
+  await page.getByRole("tab", { name: "Albums" }).click();
+  await page.getByRole("button", { name: /Low Tide/ }).click();
+  await page.getByRole("heading", { name: "Low Tide" }).waitFor();
+  await page.locator(".song").first().waitFor();
+  await shot(page, "album");
+  // The browser's own Back.
+  await page.goBack();
+  await page.getByRole("heading", { name: "Library" }).waitFor();
+  await page.goForward();
+  await page.getByRole("button", { name: /Low Tide/ }).click();
+
+  await page.locator(".actions").getByRole("button", { name: "Play", exact: true }).click();
+  await playing(page);
+  await page.locator(".lyrics .line.now").waitFor();
+  await shot(page, "now-playing");
+  await until(() => asked("/Sessions/Playing", "POST").length > 0, "the server told what plays");
+  const stream = asked("/Audio/s0x0/universal")[0];
+  assert.equal(stream.query.apikey, session.token);
+  assert.match(stream.query.container, /mp3/);
+
+  // Seek with the bar, pause and play.
+  const bar = page.locator(".scrub");
+  const box = await bar.boundingBox();
+  await bar.click({ position: { x: box.width / 2, y: box.height / 2 } });
+  await until(async () => /^0:1[4-9]/.test(await time(page)), "the middle of the song");
+  await page.locator(".controls .play").click();
+  const stopped = await time(page);
+  await page.waitForTimeout(1300);
+  assert.equal(await time(page), stopped);
+  await page.keyboard.press("Tab");
+  await page.locator(".controls .play").click();
+
+  // The queue: modes, move, remove.
+  await page.locator(".show-queue").click();
+  await page.locator(".panel .row").first().waitFor();
+  assert.equal(await page.locator(".panel .row").count(), 10);
+  const titles = () => page.locator(".panel .row .title").allTextContents();
+  const before = await titles();
+  await page.locator(".controls .mode").click();
+  await page.locator('.mode[data-mode="shuffle"]').waitFor();
+  await page.locator(".controls .mode").click();
+  await page.locator('.mode[data-mode="one"]').waitFor();
+  assert.deepEqual(await titles(), before);
+  await page.locator(".panel .row").nth(2).getByRole("button", { name: "Move up" }).click();
+  assert.equal((await titles())[1], before[2]);
+  await page.locator(".panel .row").nth(1).getByRole("button", { name: "Remove from queue" }).click();
+  assert.equal(await page.locator(".panel .row").count(), 9);
+  await page.locator(".controls .mode").click();
+  await until(async () => (await page.locator(".panel .row", { hasText: "Autoplay" }).count()) > 0, "Autoplay's picks");
+  await shot(page, "queue-autoplay");
+  await page.locator(".controls .mode").click();
+
+  await page.locator(".controls .heart").click();
+  await until(() => asked("/UserFavoriteItems/s0x0", "POST").length === 1, "the favourite");
+  await page.locator(".controls .next").click();
+  await until(async () => (await page.locator(".np-left .title").textContent()) !== before[0], "the next song");
+
+  // Search, a song's menu and a playlist.
+  await page.locator('.tab[data-section="search"]').click();
+  await page.keyboard.type("lantern");
+  await page.getByRole("heading", { name: "Songs" }).waitFor();
+  await shot(page, "search");
+  await page.locator(".row .more").first().click();
+  await shot(page, "song-menu");
+  await page.getByRole("button", { name: "Play next" }).click();
+  await page.getByText("Plays next").waitFor();
+  await page.locator(".row .more").first().click();
+  await page.getByRole("button", { name: "Add to playlist" }).click();
+  await page.getByRole("button", { name: "Long Drive" }).click();
+  await page.getByText("Added to Long Drive").waitFor();
+  assert.ok(asked("/Playlists/pl1/Items", "POST")[0].query.ids);
+  await page.locator(".row .more").first().click();
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator(".menu").count(), 0);
+  await shot(page, "mini-player");
+
+  // The companion.
+  await page.locator('.tab[data-section="settings"]').click();
+  await shot(page, "settings");
+  await page.locator('[data-setting="companion"]').click();
+  // Served under /web/, the page suggests the address it came from.
+  assert.equal(await page.getByLabel("Encore server address").inputValue(), APP);
+  await page.getByLabel("Encore server address").fill("127.0.0.1:8103");
+  await page.getByRole("button", { name: "Find the server" }).click();
+  await page.getByText("Connecting sends it your music server sign-in once").waitFor();
+  assert.equal(asked("/auth/exchange").length, 0, "nothing is sent before the second press");
+  await shot(page, "companion-found");
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await until(() => asked("/auth/exchange").length === 1, "signing in to the companion");
+  const sent = asked("/auth/exchange")[0].body;
+  assert.equal(sent.platform, "web");
+  assert.equal(sent.media_token, session.token);
+  await page.locator('[data-setting="companion"] .value', { hasText: "On" }).waitFor();
+
+  // A whole song reaches the history.
+  await page.locator('.tab[data-section="home"]').click();
+  await page.getByRole("heading", { name: "Made for you" }).waitFor();
+  await shot(page, "home-mixes");
+  await page.getByRole("button", { name: /Daily mix 1/ }).click();
+  await page.locator(".actions").getByRole("button", { name: "Play", exact: true }).click();
+  await playing(page);
+  await page.waitForTimeout(1500);
+  const again = await page.locator(".scrub").boundingBox();
+  await page.locator(".scrub").click({ position: { x: again.width * 0.93, y: again.height / 2 } });
+  await until(() => asked("/tv/plays").some((r) => r.body.plays.some((p) => p.endReason === "finished")), "the finished play", 20000);
+  const play = asked("/tv/plays").flatMap((r) => r.body.plays).find((p) => p.endReason === "finished");
+  assert.equal(play.itemId, "s0x0");
+  assert.equal(play.startedFrom, "mix");
+  assert.equal(play.chosenBy, "app");
+  assert.ok(play.listenedMs >= 1000 && play.listenedMs < 20000, `listened ${play.listenedMs}`);
+
+  // Sleep mode.
+  await page.locator(".sleep-button").click();
+  await page.locator(".sleep-words .now").waitFor();
+  await page.getByRole("button", { name: /Sleep timer: off/ }).click();
+  await page.getByRole("button", { name: /Sleep timer: 1[45]:/ }).waitFor();
+  await shot(page, "sleep");
+  await page.waitForTimeout(6800);
+  await shot(page, "sleep-dim");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator(".sleep").count(), 0);
+
+  // The queue comes back after the page is opened again, paused.
+  const song = await page.locator(".np-left .title").textContent();
+  await page.reload();
+  await page.locator(".mini .title", { hasText: song }).waitFor();
+  assert.equal(await page.locator('.mini [aria-label="Play"]').count(), 1);
+  await shot(page, "reopened");
+
+  assert.ok(!(await kept(page)).includes("stand-in-pass"));
+  await page.locator('.tab[data-section="settings"]').click();
+  await page.locator('[data-setting="signout"]').click();
+  await page.locator('[data-setting="signout"]').click();
+  await page.getByPlaceholder("Jellyfin or Emby address").waitFor();
+  await until(() => asked("/Sessions/Logout").length === 1, "signing out on the server");
+  assert.ok(asked("/devices/dev1", "DELETE").length === 1);
+  const left = await kept(page);
+  assert.ok(!left.includes("stand-in-token") && !left.includes("refresh"), left);
+  await w.done();
+}
+
+async function emby(browser, shot) {
+  const w = await watched(browser, { name: "emby", allowed, viewport: { width: 1100, height: 720 }, colorScheme: "dark" });
+  const { page } = w;
+  await page.goto(`${APP}/web/`);
+  await page.getByPlaceholder("Jellyfin or Emby address").fill("127.0.0.1:8102");
+  await page.keyboard.press("Enter");
+  await page.getByPlaceholder("User name").fill("sam");
+  await page.getByPlaceholder("Password").fill("wrong");
+  await page.keyboard.press("Enter");
+  await page.getByText("didn't accept that name and password").waitFor();
+  assert.equal(await page.getByPlaceholder("Password").inputValue(), "");
+  await shot(page, "emby-password");
+  await page.getByPlaceholder("Password").fill("stand-in-pass");
+  await page.keyboard.press("Enter");
+  await page.getByRole("heading", { name: "Recently added" }).waitFor();
+  assert.ok(!(await kept(page)).includes("stand-in-pass"));
+  await page.locator(".jump").click();
+  await playing(page);
+  await page.locator(".lyrics .line.now").waitFor();
+  await shot(page, "emby-playing-dark");
+  await page.locator(".controls .heart").click();
+  await until(() => asked("/Users/u1/FavoriteItems/s0x1").length === 1, "Emby's favourite");
+  await page.locator('.tab[data-section="home"]').click();
+  await shot(page, "home-dark");
+  await w.done();
+}
+
+async function narrow(browser, shot, name, viewport) {
+  const w = await watched(browser, { name, allowed, viewport, hasTouch: true, isMobile: name === "phone", colorScheme: "dark" });
+  await signedIn(w.page.context());
+  const { page } = w;
+  await page.goto(`${APP}/web/`);
+  await page.getByRole("heading", { name: "Recently added" }).waitFor();
+  await shot(page, `${name}-home`);
+  await page.locator('.tab[data-section="library"]').click();
+  await page.getByRole("button", { name: /Low Tide/ }).click();
+  await page.locator(".song").first().click();
+  await playing(page);
+  await shot(page, `${name}-playing`);
+  await page.locator(".show-queue").click();
+  await page.locator('.tab[data-section="search"]').click();
+  await page.getByLabel("Search your music").fill("harbor");
+  await page.locator(".song").first().waitFor();
+  await shot(page, `${name}-search`);
+  await page.locator(".row .more").first().click();
+  await shot(page, `${name}-menu`);
+  await page.getByRole("button", { name: "Close" }).click();
+  // Nothing is wider than the screen.
+  const wide = await page.evaluate(() => document.querySelector(".page").scrollWidth - document.querySelector(".page").clientWidth);
+  assert.ok(wide <= 1, `${wide} px too wide`);
+  await w.done();
+}
+
+async function television(browser, shot, target, viewport) {
+  const w = await watched(browser, { name: target, allowed, viewport });
+  const { page } = w;
+  // Stand-ins for what each TV gives its apps.
+  await page.context().addInitScript((target) => {
+    window.__tv = { keys: [], left: 0 };
+    if (target === "webos") window.webOSSystem = { platformBack: () => window.__tv.left++ };
+    else {
+      window.tizen = {
+        tvinputdevice: { registerKey: (name) => window.__tv.keys.push(name) },
+        application: { getCurrentApplication: () => ({ exit: () => window.__tv.left++ }) },
+      };
+      window.webapis = { appcommon: { AppCommonScreenSaverState: { SCREEN_SAVER_ON: 1, SCREEN_SAVER_OFF: 0 }, setScreenSaver: (s) => (window.__tv.saver = s) } };
+    }
+  }, target);
+  // Only a Samsung TV has its own library.
+  await page.route("**/$WEBAPIS/**", (route) => route.fulfill({ body: "", contentType: "text/javascript" }));
+  const back = target === "webos" ? KEYS.webosBack : KEYS.tizenBack;
+  const has = (what) => until(async () => what.test(await focused(page)), `${what} focused`);
+
+  await page.goto(`${APP}/${target}/`);
+  await has(/Jellyfin or Emby address/);
+  await shot(page, `${target}-sign-in`);
+  await page.keyboard.type("127.0.0.1:8101");
+  await page.keyboard.press("Enter");
+  await page.getByText("482917").waitFor();
+  await has(/use-password/);
+  await shot(page, `${target}-quick-connect`);
+  await page.getByRole("heading", { name: "Recently added" }).waitFor({ timeout: 20000 });
+  await has(/jump/);
+  await shot(page, `${target}-home`);
+
+  // Down to a shelf, along it, into an album and back to where the focus was.
+  await page.keyboard.press("ArrowDown");
+  await has(/tile-album/);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  const chosen = await focused(page);
+  await shot(page, `${target}-home-shelf`);
+  await holdOk(page);
+  await page.locator(".menu").waitFor();
+  await shot(page, `${target}-album-menu`);
+  await page.keyboard.press("ArrowDown");
+  await has(/Shuffle/);
+  await remote(page, back);
+  assert.equal(await page.locator(".menu").count(), 0);
+  assert.equal(await focused(page), chosen);
+  await page.keyboard.press("Enter");
+  await has(/first.*Play/);
+  await shot(page, `${target}-album`);
+  await remote(page, back);
+  await until(async () => (await focused(page)) === chosen, "the same tile after Back");
+
+  // The menu on the left.
+  await press(page, "ArrowLeft", /tab-/);
+  await press(page, "ArrowUp", /tab-home/);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await page.locator(".library .tile").first().waitFor();
+  await has(/chip on.*Albums/);
+  await page.keyboard.press("ArrowDown");
+  await has(/tile/);
+  for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowDown");
+  assert.match(await focused(page), /tile|Show more/);
+  assert.ok(await page.evaluate(() => {
+    const box = document.activeElement.getBoundingClientRect();
+    return box.top >= 0 && box.bottom <= window.innerHeight;
+  }), "the focused tile is on screen");
+  await shot(page, `${target}-library`);
+  await press(page, "ArrowUp", /chip/);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await has(/first.*Play/);
+  await page.keyboard.press("Enter");
+  await has(/round play/);
+  await playing(page);
+  await page.locator(".lyrics .line.now").waitFor();
+  await shot(page, `${target}-now-playing`);
+
+  // The remote's media keys.
+  await remote(page, KEYS.playPause);
+  await page.locator('.controls [aria-label="Play"]').waitFor();
+  await remote(page, KEYS.play);
+  await page.locator('.controls [aria-label="Pause"]').waitFor();
+  const first = await page.locator(".np-left .title").textContent();
+  await remote(page, KEYS.next);
+  await until(async () => (await page.locator(".np-left .title").textContent()) !== first, "the next song");
+  if (target === "tizen") {
+    assert.ok((await page.evaluate(() => window.__tv.keys)).includes("MediaPlayPause"));
+    await until(() => page.evaluate(() => window.__tv.saver === 0), "the screen saver held back");
+  }
+  // The bar takes Left and Right.
+  await press(page, "ArrowUp", /scrub/);
+  await page.keyboard.press("ArrowRight");
+  await until(async () => (await time(page)) >= "0:10", "ten seconds on");
+  assert.match(await focused(page), /scrub/);
+  await page.keyboard.press("ArrowDown");
+  await press(page, "ArrowRight", /heart/);
+  await press(page, "ArrowDown", /chip/);
+  await press(page, "ArrowLeft", /show-lyrics/);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await page.locator(".panel .row").first().waitFor();
+  await press(page, "ArrowRight", /song/);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await shot(page, `${target}-queue`);
+  await holdOk(page);
+  await page.getByRole("button", { name: "Remove from queue" }).waitFor();
+  await shot(page, `${target}-queue-menu`);
+  await remote(page, back);
+
+  // Sleep mode.
+  await press(page, "ArrowLeft", /chip/);
+  await press(page, "ArrowRight", /more-button/);
+  await page.keyboard.press("ArrowLeft");
+  await has(/sleep-button/);
+  await page.keyboard.press("Enter");
+  await page.locator(".sleep-words .now").waitFor();
+  await page.keyboard.press("ArrowRight");
+  await shot(page, `${target}-sleep`);
+  await remote(page, back);
+  assert.equal(await page.locator(".sleep").count(), 0);
+
+  // Search with the TV's keyboard, and Settings.
+  await press(page, "ArrowLeft", /tab-/);
+  await press(page, "ArrowUp", /tab-home/);
+  await press(page, "ArrowDown", /tab-search/);
+  await page.keyboard.press("Enter");
+  await has(/Search your music/);
+  await page.keyboard.type("harbor");
+  await page.locator(".search .song").first().waitFor();
+  await press(page, "ArrowDown", /tile|song/);
+  await shot(page, `${target}-search`);
+  await press(page, "ArrowLeft", /tab-/);
+  await press(page, "ArrowDown", /tab-settings/);
+  await page.keyboard.press("Enter");
+  await has(/When Encore opens/);
+  await press(page, "ArrowDown", /Listening history/);
+  await shot(page, `${target}-settings`);
+  await page.keyboard.press("Enter");
+  await has(/Encore server address/);
+  await page.keyboard.press("Control+A");
+  await page.keyboard.type("127.0.0.1:8103");
+  await page.keyboard.press("Enter");
+  await has(/connect-yes/);
+  await shot(page, `${target}-companion`);
+  const exchanges = asked("/auth/exchange").length;
+  await page.keyboard.press("Enter");
+  await until(() => asked("/auth/exchange").length === exchanges + 1, "the sign-in sent");
+  assert.equal(asked("/auth/exchange").at(-1).body.platform, target);
+  await has(/Listening history/);
+
+  // Back goes Home, and from Home leaves the app.
+  await remote(page, back);
+  await page.getByRole("heading", { name: "Made for you" }).waitFor();
+  await shot(page, `${target}-home-mixes`);
+  assert.equal(await page.evaluate(() => window.__tv.left), 0);
+  await remote(page, back);
+  if (target === "tizen") {
+    await page.getByText("Press Back again").waitFor();
+    assert.equal(await page.evaluate(() => window.__tv.left), 0);
+    await remote(page, back);
+  }
+  assert.equal(await page.evaluate(() => window.__tv.left), 1);
+  // Out of sight, a TV app pauses; back again, it goes on.
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await press(page, "ArrowLeft", /tab-/);
+  await press(page, "ArrowDown", /tab-playing/);
+  await page.keyboard.press("Enter");
+  await page.locator('.controls [aria-label="Play"]').waitFor();
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.locator('.controls [aria-label="Pause"]').waitFor();
+  await w.done();
+}
+
+const failed = [];
+const chrome = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
+const fox = await firefox.launch({ firefoxUserPrefs: { "media.autoplay.default": 0 } });
+const scenarios = [
+  ["computer", (s) => computer(chrome, s)],
+  ["emby", (s) => emby(chrome, s)],
+  ["phone", (s) => narrow(chrome, s, "phone", { width: 390, height: 844 })],
+  ["tablet", (s) => narrow(chrome, s, "tablet", { width: 768, height: 1024 })],
+  ["firefox", (s) => narrow(fox, s, "firefox", { width: 1000, height: 700 })],
+  ["webos", (s) => television(chrome, s, "webos", { width: 1920, height: 1080 })],
+  ["tizen", (s) => television(chrome, s, "tizen", { width: 1280, height: 720 })],
+];
+for (const [name, run] of scenarios) {
+  log.length = 0;
+  const shot = shots(join(out, name));
+  console.log(`--- ${name}`);
+  try {
+    await run(shot);
+    const problems = log.filter((r) => r.problem);
+    assert.deepEqual(problems, [], "the stand-in was asked something odd");
+    console.log(`ok ${name}`);
+  } catch (error) {
+    failed.push(name);
+    console.log(`FAILED ${name}: ${String(error.stack ?? error).split("\n").slice(0, 14).join("\n")}`);
+    for (const context of [...chrome.contexts(), ...fox.contexts()]) {
+      for (const page of context.pages()) {
+        await shot(page, "failure").catch(() => {});
+        console.log(`focused: ${(await focused(page).catch(() => "")).slice(0, 200)}`);
+      }
+      await context.close();
+    }
+  }
+}
+await chrome.close();
+await fox.close();
+servers.forEach((s) => (s.closeAllConnections(), s.close()));
+if (failed.length > 0) {
+  console.log(`failed: ${failed.join(", ")}`);
+  process.exit(1);
+}
