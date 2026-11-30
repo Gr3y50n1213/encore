@@ -24,6 +24,8 @@ import androidx.compose.ui.test.printToString
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -44,6 +46,29 @@ class LibraryFeaturesTest {
 
     private val replayUrl: String? = InstrumentationRegistry.getArguments().getString("replayUrl")
     private val automation: UiAutomation get() = InstrumentationRegistry.getInstrumentation().uiAutomation
+
+    /** CORE-API 16 against the replay's library: new orders, the artist page, Remove from Library. */
+    @Test
+    fun sortsArtistListsAndRemoveFromLibrary() {
+        assumeTrue("needs the Jellyfin replay (replayUrl)", replayUrl != null)
+        val host = CoreHost.get(rule.activity)
+        rule.waitUntil(TIMEOUT) { host.profileOpen.value }
+        val all = host.core.albums(AlbumSort.TITLE, 0u, 200u)
+        assertEquals(all.size, host.core.albums(AlbumSort.MOST_PLAYED, 0u, 200u).size)
+        assertEquals(all.size, host.core.albums(AlbumSort.FEWEST_SKIPS, 0u, 200u).size)
+        val artist = host.core.artists(0u, 1u).first()
+        assertTrue(host.core.artistTopSongs(artist.id, 5u).isNotEmpty())
+        host.core.similarArtists(artist.id, 5u)
+
+        val song = host.core.album(all.first { it.songCount >= 2u }.id).songs.last()
+        assertEquals(1u, host.core.removeFromLibrary(listOf(song.id)))
+        try {
+            assertTrue(host.core.removedFromLibrary().any { it.title == song.title })
+        } finally {
+            host.core.restoreToLibrary(host.core.removedFromLibrary().map { it.songKey })
+        }
+        assertTrue(host.core.removedFromLibrary().isEmpty())
+    }
 
     @Test
     fun likedSongsGenresSmartShuffleAndReorder() {

@@ -260,7 +260,8 @@ impl Store {
                 "SELECT (SELECT count(*) FROM play_events WHERE device_id = ?1
                      AND synced < CASE WHEN end_reason = '{}' THEN 1 ELSE 2 END{})
                   + (SELECT count(*) FROM lyric_jumps WHERE synced = 0 AND device_id = ?1{})
-                  + (SELECT count(*) FROM events WHERE synced = 0 AND device_id = ?1{})",
+                  + (SELECT count(*) FROM events WHERE synced = 0 AND device_id = ?1
+                     AND kind <> 'listeningChoices'{})",
                 crate::playlog::IN_PROGRESS,
                 outside(&spans, "started_utc_ms"),
                 outside(&spans, "at_utc_ms"),

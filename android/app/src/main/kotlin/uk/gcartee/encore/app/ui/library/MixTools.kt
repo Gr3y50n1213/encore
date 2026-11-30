@@ -22,6 +22,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import uk.gcartee.encore.app.ui.components.AppActions
+import uk.gcartee.encore.app.ui.settings.NameDialog
+import uk.gcartee.encore.core.MixKind
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -91,6 +96,7 @@ fun MixMenu(data: HomeData, mix: MixSummary, onDismiss: () -> Unit) {
     }
     var sheet by remember { mutableStateOf(true) }
     var why by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
     val tv = uk.gcartee.encore.app.ui.tv.isTv(context)
     val loaded = page ?: return
     if (sheet) {
@@ -104,6 +110,8 @@ fun MixMenu(data: HomeData, mix: MixSummary, onDismiss: () -> Unit) {
         val share = Icons.share()
         val refresh = Icons.refresh()
         val hide = Icons.block()
+        val edit = Icons.edit()
+        val again = Icons.sync()
         ActionSheet(
             onDismiss = { sheet = false },
             header = { SheetHeader(mix.title, mix.subtitle) { Box(Modifier.size(56.dp).clip(shapeFor(mix.mixId))) { MosaicFill(mix.coverSongIds, Modifier.fillMaxSize()) } } },
@@ -121,10 +129,13 @@ fun MixMenu(data: HomeData, mix: MixSummary, onDismiss: () -> Unit) {
                     SheetAction("Why these songs", info) { why = true },
                     SheetAction("Smart shuffle", spark) { actions.smartShuffle(ids, StartedFrom.MIX, mix.mixId, mix.title) },
                     if (tv) null else SheetAction("Share", share) { shareText(context, shareListText(mix.title, songs.map { it.title to it.artist })) },
+                    SheetAction("Rename", edit) { renaming = true },
+                    if (mix.kind == MixKind.CAPSULE) null else SheetAction("Regenerate this mix", again) { refreshOneMix(actions, mix.mixId) { data.load() } },
                     SheetAction("Make new mixes", refresh) { actions.background { data.load(regenerate = true) } },
                 ),
-                listOf(
-                    SheetAction("Hide this mix", hide, destructive = true) {
+                listOfNotNull(
+                    // A time capsule is a record of its season, not one of today's mixes.
+                    if (mix.kind == MixKind.CAPSULE) null else SheetAction("Hide this mix", hide, destructive = true) {
                         runCatching { host.core.hideMix(mix.mixId) }
                             .onSuccess {
                                 actions.toaster.show("Hidden from today's mixes")
@@ -136,8 +147,35 @@ fun MixMenu(data: HomeData, mix: MixSummary, onDismiss: () -> Unit) {
             ),
         )
     }
-    LaunchedEffect(sheet, why) { if (!sheet && !why) onDismiss() }
+    LaunchedEffect(sheet, why, renaming) { if (!sheet && !why && !renaming) onDismiss() }
     if (why) WhyTheseSongsSheet(loaded) { why = false }
+    if (renaming) RenameMixDialog(actions, mix.mixId, loaded.summary.title, onRenamed = { actions.background { data.load() } }) { renaming = false }
+}
+
+/** The listener's own name for a mix (`rename_mix`); an empty one brings the old name back. */
+@Composable
+internal fun RenameMixDialog(actions: AppActions, mixId: String, title: String, onRenamed: () -> Unit, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    NameDialog(title = "Rename mix", initial = title, max = MIX_NAME_MAX, reset = "Use its own name", onDismiss = onDismiss) { name ->
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { actions.host.core.renameMix(mixId, name.orEmpty()) } }
+                .onSuccess { onRenamed() }
+                .onFailure { actions.toaster.show(it.userMessage()) }
+            onDismiss()
+        }
+    }
+}
+
+/** Regenerate on one mix (`refresh_mix`): other songs, the same name; the rest of the set stays. */
+internal fun refreshOneMix(actions: AppActions, mixId: String, then: suspend () -> Unit) {
+    actions.background {
+        withContext(Dispatchers.IO) { runCatching { actions.host.core.refreshMix(mixId) } }
+            .onSuccess {
+                then()
+                actions.toaster.show("Other songs in this mix")
+            }
+            .onFailure { actions.toaster.show(it.userMessage()) }
+    }
 }
 
 /** Board 15, item 6: the signals in words and the songs that anchor the mix. */
@@ -180,3 +218,4 @@ fun WhyTheseSongsSheet(page: MixPage, onDone: () -> Unit) {
 }
 
 private const val ANCHORS = 3
+private const val MIX_NAME_MAX = 60

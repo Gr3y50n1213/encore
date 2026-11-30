@@ -16,24 +16,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.ui.platform.testTag
-import uk.gcartee.encore.app.ui.components.topBarsPadding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.width
-import uk.gcartee.encore.app.MainActivity
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -58,27 +53,26 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import uk.gcartee.encore.app.ui.player.ART_PAUSED_SCALE
-import uk.gcartee.encore.app.ui.player.MINI_ART_RADIUS_DP
-import kotlinx.coroutines.launch
-import androidx.compose.ui.input.pointer.pointerInput
-import uk.gcartee.encore.app.ui.player.COLLAPSE_MIN_WAY_DP
-import uk.gcartee.encore.app.ui.player.collapseCloses
-import uk.gcartee.encore.app.ui.player.detectCollapseDrag
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import uk.gcartee.encore.app.MainActivity
 import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.app.playback.PlaybackHub
 import uk.gcartee.encore.app.playback.PlayerState
@@ -89,6 +83,7 @@ import uk.gcartee.encore.app.ui.components.LocalAppActions
 import uk.gcartee.encore.app.ui.components.LocalToaster
 import uk.gcartee.encore.app.ui.components.Toaster
 import uk.gcartee.encore.app.ui.components.rememberHaptics
+import uk.gcartee.encore.app.ui.components.topBarsPadding
 import uk.gcartee.encore.app.ui.home.HomeData
 import uk.gcartee.encore.app.ui.home.HomeScreen
 import uk.gcartee.encore.app.ui.home.MixesScreen
@@ -100,13 +95,19 @@ import uk.gcartee.encore.app.ui.library.PlaylistScreen
 import uk.gcartee.encore.app.ui.nav.Route
 import uk.gcartee.encore.app.ui.nav.Tab
 import uk.gcartee.encore.app.ui.nav.rememberNavigator
+import uk.gcartee.encore.app.ui.onboarding.ChooseLibraries
 import uk.gcartee.encore.app.ui.onboarding.ConnectScreen
 import uk.gcartee.encore.app.ui.onboarding.WelcomeScreen
 import uk.gcartee.encore.app.ui.onboarding.reduceMotion
+import uk.gcartee.encore.app.ui.player.ART_PAUSED_SCALE
+import uk.gcartee.encore.app.ui.player.COLLAPSE_MIN_WAY_DP
 import uk.gcartee.encore.app.ui.player.ContinueBanner
+import uk.gcartee.encore.app.ui.player.MINI_ART_RADIUS_DP
 import uk.gcartee.encore.app.ui.player.MiniPlayer
 import uk.gcartee.encore.app.ui.player.NowPlayingScreen
 import uk.gcartee.encore.app.ui.player.OutputSheet
+import uk.gcartee.encore.app.ui.player.collapseCloses
+import uk.gcartee.encore.app.ui.player.detectCollapseDrag
 import uk.gcartee.encore.app.ui.profile.ProfilePicker
 import uk.gcartee.encore.app.ui.profile.ProfileSheet
 import uk.gcartee.encore.app.ui.profile.ProfileShortcuts
@@ -118,10 +119,10 @@ import uk.gcartee.encore.app.ui.theme.LocalEncoreType
 import uk.gcartee.encore.core.EventKind
 import uk.gcartee.encore.core.OutputDevice
 import uk.gcartee.encore.tokens.EncoreTokens.Breakpoints
-import uk.gcartee.encore.tokens.EncoreTokens.Grid
-import uk.gcartee.encore.tokens.EncoreTokens.Radius
 import uk.gcartee.encore.tokens.EncoreTokens.Color.Accents.Amber
+import uk.gcartee.encore.tokens.EncoreTokens.Grid
 import uk.gcartee.encore.tokens.EncoreTokens.Motion.Timing
+import uk.gcartee.encore.tokens.EncoreTokens.Radius
 
 /** First launch: Welcome, then Connect; later launches go straight to the library. */
 @Composable
@@ -148,15 +149,22 @@ fun EncoreRoot(host: CoreHost) {
             }
         }
     }
+    val choosing by host.chooseLibraries.collectAsState()
     CompositionLocalProvider(LocalToaster provides toaster) {
+        val source = choosing
         when {
+            open && source != null -> {
+                val finish = {
+                    host.chooseLibraries.value = null
+                    host.sync.syncAfterChange()
+                }
+                BackHandler { finish() }
+                ChooseLibraries(host, source, onDone = { finish() })
+            }
             open -> Shell(host, toaster)
             known && adding -> {
                 BackHandler { adding = false }
-                ConnectScreen(host, step = 1, steps = 1, onBack = { adding = false }, onSignedIn = { signed ->
-                    host.signedIn(signed)
-                    host.sync.syncNow()
-                })
+                ConnectScreen(host, step = 1, steps = 1, onBack = { adding = false }, onSignedIn = { host.signedInFromSetup(it) })
             }
             known -> ProfilePicker(host, onAddAccount = { adding = true })
             else -> Onboarding(host)
@@ -184,10 +192,7 @@ private fun Onboarding(host: CoreHost) {
     ) { s ->
         when (s) {
             1 -> WelcomeScreen(onGetStarted = { step = 2 }, onExistingProfile = { step = 2 })
-            else -> ConnectScreen(host, step = 2, steps = 2, onBack = { step = 1 }, onSignedIn = { signed ->
-                host.signedIn(signed)
-                host.sync.syncNow()
-            }, offerDeviceMusic = true)
+            else -> ConnectScreen(host, step = 2, steps = 2, onBack = { step = 1 }, onSignedIn = { host.signedInFromSetup(it) }, offerDeviceMusic = true)
         }
     }
 }
@@ -238,6 +243,7 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
     // Encore TV: a projector's picture can be cut at its edges, so pages keep clear of them.
     val tv = uk.gcartee.encore.app.ui.tv.LocalTv.current
     var addingAccount by rememberSaveable { mutableStateOf(false) }
+    var addingServer by rememberSaveable { mutableStateOf(false) }
     // Board 14: the profile asked for by the held avatar or an app-icon shortcut.
     var switchTo by remember { mutableStateOf<uk.gcartee.encore.core.ProfileSummary?>(null) }
     var continueFrom by remember { mutableStateOf<OutputDevice?>(null) }
@@ -258,10 +264,12 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
     // Phase 8: the settled network (board 20: in after 2 s, out 2 s after it returns)
     // and what is downloaded, for every screen.
     val offline by host.connectivity.offline.collectAsState()
-    // The offline pill floats over the page; pages move their content down by its height.
+    // Board 21, item 7: the demo library says what it is on every page.
+    val demo = remember(switches) { uk.gcartee.encore.app.core.DemoLibrary.isDemo(host) }
+    // The offline pill (or the demo's) floats over the page; pages move their content down by its height.
     var bannerPx by remember { mutableIntStateOf(0) }
     val bannerTop by androidx.compose.animation.core.animateDpAsState(
-        if (offline) with(LocalDensity.current) { bannerPx.toDp() } else 0.dp,
+        if (offline || demo) with(LocalDensity.current) { bannerPx.toDp() } else 0.dp,
         tween(BANNER_MS),
         label = "banner",
     )
@@ -312,6 +320,18 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
             nav.push(Route.Album(album.albumId))
         } else {
             toaster.show("That album isn't in this library")
+        }
+    }
+    // The Recap widget opens its year's story, but only for the profile that is open.
+    LaunchedEffect(openRequest) {
+        val recap = uk.gcartee.encore.app.widgets.RecapOpenRequest.parse(openRequest) ?: return@LaunchedEffect
+        host.openRequest.value = null
+        nowPlaying = false
+        if (runCatching { host.core.currentProfile() }.getOrNull() != recap.profileId) {
+            profiles = true
+        } else {
+            profiles = false
+            recapYear = recap.year
         }
     }
     // Phase 9 (WP8): touch and hold on the Start a mix tile opens the mix the tile starts (the
@@ -407,13 +427,21 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
             recapYear = year
         },
     ) {
+        if (addingServer) {
+            // Board 18, item 1: the same flow, joining the open profile.
+            BackHandler { addingServer = false }
+            ConnectScreen(host, step = 1, steps = 1, onBack = { addingServer = false }, addToProfile = true, onSignedIn = { signed ->
+                host.serverAdded(signed)
+                addingServer = false
+            })
+            return@CompositionLocalProvider
+        }
         if (addingAccount) {
             // Board 14, item 4: the onboarding flow; the new profile opens when sign-in succeeds.
             BackHandler { addingAccount = false }
             ConnectScreen(host, step = 1, steps = 1, onBack = { addingAccount = false }, onSignedIn = { signed ->
-                host.signedIn(signed)
+                host.signedInFromSetup(signed)
                 runCatching { host.core.queue() }.onSuccess(host::profileSwitched)
-                host.sync.syncNow()
                 addingAccount = false
                 nav.reset()
                 switches++
@@ -471,7 +499,7 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                                     androidx.compose.foundation.layout.Spacer(Modifier.width(PANE_GAP_DP.dp))
                                     Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(PANE_RADIUS_DP.dp), modifier = Modifier.weight(1f).fillMaxSize()) {
                                         CompositionLocalProvider(uk.gcartee.encore.app.ui.components.LocalInPane provides true) {
-                                            Page(route, host, playingSongId, nav::back, inner, onProfiles = { profiles = true }, onAddServer = { addingAccount = true })
+                                            Page(route, host, playingSongId, nav::back, inner, onProfiles = { profiles = true }, onAddServer = { if (demo) addingAccount = true else addingServer = true })
                                         }
                                     }
                                 }
@@ -484,7 +512,7 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                                 is Route.Mix -> MixScreen(host, route.id, playingSongId, onBack = { nav.back() }, contentPadding = inner)
                                 Route.Liked -> uk.gcartee.encore.app.ui.library.LikedScreen(host, playingSongId, onBack = { nav.back() }, contentPadding = inner)
                                 is Route.Genre -> uk.gcartee.encore.app.ui.library.GenreScreen(host, route.name, playingSongId, onBack = { nav.back() }, contentPadding = inner)
-                                is Route.Settings -> SettingsScreen(host, route.page, onBack = { nav.back() }, onProfiles = { profiles = true }, onAddServer = { addingAccount = true }, contentPadding = inner)
+                                is Route.Settings -> SettingsScreen(host, route.page, onBack = { nav.back() }, onProfiles = { profiles = true }, onAddServer = { if (demo) addingAccount = true else addingServer = true }, contentPadding = inner)
                                 null -> when (tab) {
                                     Tab.Home -> HomeScreen(host, homeData, onProfile = { profiles = true }, reselect = nav.reselect, contentPadding = inner)
                                     Tab.Mixes -> MixesScreen(host, homeData, onProfile = { profiles = true }, contentPadding = inner)
@@ -538,7 +566,9 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                         // amber pill that floats under the status bar. The page keeps drawing
                         // behind it (an album's colour, the status bar's icons) and moves its
                         // content down by the pill's height (LocalTopBanner), so it covers nothing.
-                        OfflineBanner(offline, Modifier.align(Alignment.TopCenter), onHeight = { bannerPx = it })
+                        // The demo needs no network, so its pill takes the offline one's place.
+                        OfflineBanner(offline && !demo, Modifier.align(Alignment.TopCenter), onHeight = { bannerPx = it })
+                        if (demo) DemoBanner(Modifier.align(Alignment.TopCenter), onHeight = { bannerPx = it }, onConnect = { addingAccount = true })
                         uk.gcartee.encore.app.ui.components.SelectionTopBar(selection, Modifier.align(Alignment.TopCenter))
                         uk.gcartee.encore.app.ui.components.SelectionBar(
                             selection,
@@ -893,6 +923,28 @@ private fun OfflineBanner(visible: Boolean, modifier: Modifier = Modifier, onHei
             }
         }
     }
+    }
+}
+
+/** Board 21, item 7: "Demo library" with "Connect a server", which adds a profile of its own. */
+@Composable
+private fun DemoBanner(modifier: Modifier = Modifier, onHeight: (Int) -> Unit, onConnect: () -> Unit) {
+    Box(modifier.fillMaxWidth().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.padding(horizontal = (Grid.base * 2).dp, vertical = 6.dp).onSizeChanged { onHeight(it.height) }) {
+            Surface(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(BANNER_RADIUS_DP.dp),
+                color = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                shadowElevation = BANNER_LIFT_DP.dp,
+                modifier = Modifier.testTag("demo-banner"),
+            ) {
+                Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Demo library", style = LocalEncoreType.current.body.copy(fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), maxLines = 1)
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                    androidx.compose.material3.TextButton(onClick = onConnect) { Text("Connect a server", maxLines = 1) }
+                }
+            }
+        }
     }
 }
 

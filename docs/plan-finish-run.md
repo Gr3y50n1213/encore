@@ -20,12 +20,12 @@ Builds and tests run in CI. Work lands on the branch `finish` and is merged into
 - [x] Explicit-song filter: core (ADR core-0026; only OpenSubsonic and tagged device files can mark songs) and the Android setting.
 - [x] Equalizer (Android): passes CI (7fc2405, ADR android-0011); still to be heard on a device.
 - [x] Crossfade (Android): passes CI (7fc2405, ADR android-0011); still to be heard on a device.
-- [ ] Recap leftovers: core and server done (ADR core-0028); the Android card position and snippets are next.
+- [x] Recap leftovers: core, server (ADR core-0028) and the Android card position and snippets.
 - [x] Profile delete queued while the companion is away: core and the Android screens; not yet tried against a real companion.
 - [ ] Gaps found by the audit (below).
 - [ ] The companion on the owner's PC brought up to date.
 - [x] Dependabot alerts in the TV simulator's tools (b09f01b).
-- [x] The real Encore logo on the Roku tile, splash screen and waiting screen (3fdba58); on the TV only with the owner's OK.
+- [x] The real Encore logo on the Roku tile, splash screen and waiting screen (3fdba58); on the owner's TV since 29 November.
 
 ## Gaps the audit found (29 November)
 
@@ -38,21 +38,24 @@ An audit compared the plans with the code. Each item is checked again before it 
 **Android accounts** (`finish-account`)
 - [x] Silent playback errors; set or remove a profile PIN; server page, sign out and remove; profile management and quick switch; the Privacy page's missing items (passes CI, bd63de8).
 - [x] The core calls those screens needed (CORE-API 16).
-- [ ] The Android screens for them.
+- [x] The Android screens for them (ADR android-0013, passes CI, c3bf3db).
 
 **Android library and discovery** (next)
 - [x] Liked Songs page; playlist reordering; Genres; "How suggestions are doing"; Smart shuffle; full "Why this song" and Not interested; radio from albums, artists and playlists; the mix page's menu; the artist page; Share; library sorts and fast scroll. (passes CI, 17ee802; the parts below wait for core calls)
 - [x] The core calls the library screens needed: rename and refresh one mix, sorts by plays and skips, artist top songs and similar artists, Remove from Library, smart shuffle of Up Next (CORE-API 16).
-- [ ] The Android screens for them, time capsules, several servers in a profile, finding the companion by itself, household learning, the recap's household card.
-- [ ] Volume normalisation; the missing playback, lyrics and mix settings; sharing a lyric and full-screen lyrics; like on the notification and in the car.
-- [ ] Recap: past years, square sharing, off and delete, monthly; the recap widget. A demo library and "Choose what to include" on Welcome.
+- [x] The Android screens for them, time capsules, several servers in a profile, finding the companion by itself and household learning (ADR android-0013).
+- [ ] The recap's household card and monthly recap; a song moving over to its copy on another server when one fails; swipe to remove a server.
+- [x] Volume normalisation; the playback and lyrics settings; sharing a lyric and full-screen lyrics; like on the notification and in the car (ADR android-0012, passes CI, 60e317d). The crossfade test that failed now and then is fixed.
+- [ ] Needs core work first: turn Made for you mixes off, set when mixes refresh, loudness for music on the device, search for lyrics again.
+- [x] Recap: past years, card position, song snippets, square sharing, turning it off on one device; the recap widget. A demo library and "Choose what to include" (ADR android-0015, passes CI, 992a8d5).
+- [ ] Needs core work first: delete past recaps, a synced "recap off" the server keeps to, the years the server keeps; tags in WAV files (found by the demo library's test).
 - [x] Android TV: Sleep mode after a while untouched (off until chosen, on Playback and quality).
 
 **Core and server** (after the current core work)
 - [x] Recaps in the export; several servers in one profile; time capsules; the server's status page for jobs, devices and storage; mix feedback and mid-mix refresh; mix rename and one-mix refresh; recap "since" day, monthly and household facts; finding the companion on the home network; household learning (opt-in); the tests reviews asked for (CORE-API 16, ADRs core-0029 to 0033 and server-0001; passes CI, b66fe8f). Not tried against real servers or devices.
 
 **Roku**
-- [ ] Plays made on the TV reach Encore's history; Encore's mixes on the TV.
+- [x] Plays made on the TV reach Encore's history; Encore's mixes on the TV (ADR android-0014, passes CI, e345b1a). Needs the new companion server and phone app; not yet tried end to end.
 
 **Tablets, foldables, watch** (after the above)
 - [ ] Drag and drop; fold postures; keyboard, mouse and large-window layout; predictive back; touches just after waking.

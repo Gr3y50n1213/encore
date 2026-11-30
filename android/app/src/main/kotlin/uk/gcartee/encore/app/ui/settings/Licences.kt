@@ -237,6 +237,8 @@ internal fun LicencesPage(onBack: () -> Unit, contentPadding: PaddingValues) {
                 Card(i == 0, i == results.lastIndex) { ComponentLine(c, showLicence = true) }
             }
         } else {
+            item { SectionLabel("Demo library") }
+            item { Body("The demo library's tracks, words and covers are made by Encore on your device, with invented names. They are in the public domain (CC0 1.0).") }
             item { SectionLabel("Fonts and icons") }
             item {
                 Card(top = true, bottom = false) {

@@ -96,6 +96,7 @@ internal object WearCommands {
             val core = CoreHost.get(context).core
             runCatching { if (like) core.like(listOf(songId)) else core.unlike(listOf(songId)) }
                 .onFailure { Log.w(TAG, "Like from the watch failed: ${it.javaClass.simpleName}") }
+            CoreHost.get(context).likesTouched()
             WearLink.likedChanged()
         }
     }

@@ -27,6 +27,8 @@ import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.app.core.userMessage
 import uk.gcartee.encore.app.playback.audio.AudioEffects
 import uk.gcartee.encore.app.playback.audio.EncoreAudioProcessor
+import uk.gcartee.encore.app.playback.audio.Loudness
+import uk.gcartee.encore.app.playback.audio.SongGains
 import uk.gcartee.encore.app.playback.tv.TvTarget
 import uk.gcartee.encore.core.ArtworkOf
 import uk.gcartee.encore.core.CoreEvent
@@ -905,6 +907,21 @@ class CorePlayback(
         }
     }
 
+    /**
+     * A call, or another app's short sound, took the audio for a moment. By default ExoPlayer
+     * carries on when it ends; with "Resume after interruptions" off it is a pause that stays.
+     */
+    override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
+        if (playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS) return
+        crossfader?.cancel("interrupted")
+        if (PlaybackPrefs.choice.value.resumeAfterInterruption) return
+        main.post {
+            if (!exo.playWhenReady) return@post
+            if (startedUid != null) runCatching { core.playbackInterrupted(InterruptionKind.CALL) }
+            exo.pause()
+        }
+    }
+
     override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
         if (reason != Player.DISCONTINUITY_REASON_SEEK || old.mediaItemIndex != new.mediaItemIndex) return
         crossfader?.cancel("a seek")
@@ -1236,6 +1253,8 @@ class CorePlayback(
             info.url
         }
         val song = entry.song
+        // ADR android-0012: loudness normalisation, ready before the song's first sample.
+        SongGains.put("$UID_PREFIX${entry.uid}", Loudness.gainDb(song.trackGainDb, song.albumGainDb, inAlbumRun(entry)))
         // The cover goes out as this app's own address (ArtworkProvider), never the
         // server's: the session's metadata is read by other apps, and the car can't send
         // the server's sign-in header (its Now Playing card stayed grey without a cover).
@@ -1259,6 +1278,19 @@ class CorePlayback(
             .build()
         // A TV gets the relay's addresses for the song and its cover, never the server's.
         return if (tv == null) item else tv.item(entry, info, item)
+    }
+
+    /** The song before or after [entry] in the queue runs into it: its album is played in order. */
+    private fun inAlbumRun(entry: QueueEntry): Boolean {
+        if (entry.song.albumGainDb == null) return false
+        val q = runCatching { core.queue() }.getOrNull() ?: return false
+        val order = q.history.takeLast(1) + listOfNotNull(q.current) + q.upNext + q.autoplay
+        val at = order.indexOfFirst { it.uid == entry.uid }
+        if (at < 0) return false
+        val here = entry.song.crossfadeFacts()
+        val before = order.getOrNull(at - 1)?.song?.crossfadeFacts()
+        val after = order.getOrNull(at + 1)?.song?.crossfadeFacts()
+        return (before != null && CrossfadeRules.gapless(before, here)) || (after != null && CrossfadeRules.gapless(here, after))
     }
 
     private fun currentUid(): Long? = exo.currentMediaItem?.mediaId?.toUidOrNull()

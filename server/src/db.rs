@@ -972,6 +972,31 @@ impl Db {
         .collect()
     }
 
+    /// The app's own IDs (what events are written under) of the devices still signed in,
+    /// leaving out those of `platform`.
+    pub(crate) fn signed_in_clients_but(
+        &self,
+        profile_id: i64,
+        platform: &str,
+    ) -> Result<Vec<String>> {
+        let c = self.conn();
+        let mut st = c.prepare(
+            "SELECT client_device_id FROM devices
+             WHERE profile_id = ?1 AND platform <> ?2 AND revoked_utc_ms IS NULL",
+        )?;
+        st.query_map(params![profile_id, platform], |r| r.get(0))?
+            .collect()
+    }
+
+    /// The media server this profile belongs to.
+    pub(crate) fn media_server_id(&self, profile_id: i64) -> Result<String> {
+        self.conn().query_row(
+            "SELECT media_server_id FROM profiles WHERE id = ?1",
+            [profile_id],
+            |r| r.get(0),
+        )
+    }
+
     pub(crate) fn mix_set(&self, profile_id: i64) -> Result<Option<String>> {
         self.conn()
             .query_row(

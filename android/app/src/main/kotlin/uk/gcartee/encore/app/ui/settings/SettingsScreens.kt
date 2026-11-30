@@ -77,6 +77,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uk.gcartee.encore.app.core.CoreHost
+import uk.gcartee.encore.app.playback.PlaybackPrefs
 import uk.gcartee.encore.app.core.userMessage
 import uk.gcartee.encore.app.ui.components.Haptic
 import uk.gcartee.encore.app.ui.components.Icons
@@ -324,6 +325,7 @@ fun SettingsScreen(host: CoreHost, page: String, onBack: () -> Unit, onProfiles:
     when (page) {
         "playback" -> PlaybackPage(host, onBack, contentPadding)
         "equalizer" -> EqualizerPage(onBack, contentPadding) // ADR android-0011
+        "lyrics" -> LyricsPage(host, onBack, contentPadding)
         "suggestions" -> SuggestionsPage(host, onBack, contentPadding)
         "suggestion-stats" -> SuggestionStatsPage(host, onBack, contentPadding)
         "sound" -> uk.gcartee.encore.app.ui.sound.SoundAnalysisPage(host, onBack, contentPadding) // Phase 10
@@ -331,6 +333,7 @@ fun SettingsScreen(host: CoreHost, page: String, onBack: () -> Unit, onProfiles:
         "servers" -> ServersPage(host, onBack, onAddServer, contentPadding)
         "device-music" -> DeviceMusicPage(host, onBack, contentPadding)
         "privacy" -> PrivacyPage(host, onBack, contentPadding)
+        "removed" -> RemovedPage(host, onBack, contentPadding)
         "profiles" -> ProfilesPage(host, onBack, contentPadding)
         "devices" -> DevicesPage(host, onBack, contentPadding)
         "licences" -> LicencesPage(onBack, contentPadding)
@@ -360,6 +363,7 @@ private fun SettingsHome(host: CoreHost, onBack: () -> Unit, onProfiles: () -> U
     val groups = listOf(
         listOf(
             Row0("Playback and quality") { actions.open(Route.Settings("playback")) },
+            Row0("Lyrics") { actions.open(Route.Settings("lyrics")) },
             // Board 17: "Downloads 12.4 GB".
             Row0("Downloads", right = if (used > 0) formatBytes(used) else null) { actions.open(Route.Settings("downloads")) },
             Row0("Mixes and suggestions") { actions.open(Route.Settings("suggestions")) },
@@ -495,6 +499,8 @@ private fun PlaybackPage(host: CoreHost, onBack: () -> Unit, contentPadding: Pad
     val eq by uk.gcartee.encore.app.playback.audio.AudioEffects.eq.collectAsState()
     val crossfade by uk.gcartee.encore.app.playback.audio.AudioEffects.crossfade.collectAsState()
     val actions = LocalAppActions.current
+    PlaybackPrefs.load(context) // once per process
+    val playing by PlaybackPrefs.choice.collectAsState()
     Page("Playback and quality", onBack, contentPadding) {
         // Phase 9: the sleep timer's sheet (board 31) opens from here too.
         group(null, listOf(
@@ -504,6 +510,7 @@ private fun PlaybackPage(host: CoreHost, onBack: () -> Unit, contentPadding: Pad
             // ADR android-0011: the 10-band equalizer, on its own page.
             Row0("Equalizer", right = eqSummary(eq), icon = { Icons.mixes() }) { actions.open(Route.Settings("equalizer")) },
         ))
+        playingRows(playing) { PlaybackPrefs.set(context, it) }
         item { Label("Between songs") }
         crossfadeRows(crossfade) { uk.gcartee.encore.app.playback.audio.AudioEffects.setCrossfade(context, it) }
         if (uk.gcartee.encore.app.ui.tv.isTv(context)) {
@@ -528,7 +535,6 @@ private fun PlaybackPage(host: CoreHost, onBack: () -> Unit, contentPadding: Pad
             )
         }
         item { ExplicitSongs(host) }
-        item { OnlineLyricsSetting(host) }
     }
 }
 
@@ -679,10 +685,29 @@ private fun ServersPage(host: CoreHost, onBack: () -> Unit, onAddServer: () -> U
     var signingTv by remember { mutableStateOf(false) }
     var held by remember { mutableStateOf<uk.gcartee.encore.core.ServerRow?>(null) }
     var removing by remember { mutableStateOf<uk.gcartee.encore.core.ServerRow?>(null) }
+    var renaming by remember { mutableStateOf<uk.gcartee.encore.core.ServerRow?>(null) }
+    // Board 18, item 3: which servers the last sync couldn't use, and why.
+    val problems = remember(version, sync.generation) {
+        runCatching { host.core.serverProblems() }.getOrDefault(emptyList()).associateBy { it.sourceId }
+    }
     val fmt = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
     val error = MaterialTheme.colorScheme.error
     val folders = remember(version) { host.localMusic.folders() }
     val device = deviceNoun()
+
+    fun connect(url: String) {
+        scope.launch {
+            runCatching { host.core.connectCompanion(url) }
+                .onSuccess {
+                    status = it
+                    version++
+                    uk.gcartee.encore.app.sync.CompanionSync.resume(context)
+                    actions.toaster.show("Connected. Sync runs by itself.")
+                }
+                .onFailure { actions.toaster.show(it.userMessage()) }
+        }
+    }
+
     Page("Servers", onBack, contentPadding, action = "Add server" to onAddServer) {
         // Mock-up 49, screen 1: the phone's music is one row among the sources.
         val deviceRow = { s: uk.gcartee.encore.core.ServerRow ->
@@ -699,9 +724,12 @@ private fun ServersPage(host: CoreHost, onBack: () -> Unit, onAddServer: () -> U
         val hasDevice = servers.any { it.kind == "local" }
         group("Your sources", servers.map { s ->
             if (s.kind == "local") return@map deviceRow(s)
+            val problem = problems[s.sourceId]
             Row0(
                 s.name,
-                if (s.signedIn) {
+                if (s.signedIn && problem != null) {
+                    uk.gcartee.encore.app.core.serverTrouble(problem.kind, problem.reason)
+                } else if (s.signedIn) {
                     listOfNotNull(
                         serverKindName(s.kind),
                         "${s.songCount} songs",
@@ -710,8 +738,8 @@ private fun ServersPage(host: CoreHost, onBack: () -> Unit, onAddServer: () -> U
                 } else {
                     "Session ended. Sign in again"
                 },
-                dot = if (s.signedIn) HEALTHY else error,
-                valueColor = if (s.signedIn) null else error,
+                dot = if (s.signedIn && problem == null) HEALTHY else error,
+                valueColor = if (s.signedIn && problem == null) null else error,
                 onHold = { held = s },
             ) { actions.open(Route.Settings(serverPage(s.sourceId))) }
         } + listOfNotNull(
@@ -735,6 +763,10 @@ private fun ServersPage(host: CoreHost, onBack: () -> Unit, onAddServer: () -> U
             item {
                 Column {
                     Body("Optional. It syncs history, likes and playlists between your devices and makes handoff possible. Without it everything works on this $device alone.")
+                    FindCompanion(host) { url ->
+                        companion = url
+                        connect(url)
+                    }
                     OutlinedTextField(
                         companion,
                         { companion = it },
@@ -745,18 +777,7 @@ private fun ServersPage(host: CoreHost, onBack: () -> Unit, onAddServer: () -> U
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = (Grid.base * 2).dp),
                     )
-                    androidx.compose.material3.FilledTonalButton(modifier = Modifier.align(Alignment.End).padding(horizontal = (Grid.base * 2).dp, vertical = Grid.base.dp), enabled = companion.isNotBlank(), onClick = {
-                        scope.launch {
-                            runCatching { host.core.connectCompanion(companion.trim()) }
-                                .onSuccess {
-                                    status = it
-                                    version++
-                                    uk.gcartee.encore.app.sync.CompanionSync.resume(context)
-                                    actions.toaster.show("Connected. Sync runs by itself.")
-                                }
-                                .onFailure { actions.toaster.show(it.userMessage()) }
-                        }
-                    }) { Text("Connect") }
+                    androidx.compose.material3.FilledTonalButton(modifier = Modifier.align(Alignment.End).padding(horizontal = (Grid.base * 2).dp, vertical = Grid.base.dp), enabled = companion.isNotBlank(), onClick = { connect(companion.trim()) }) { Text("Connect") }
                 }
             }
         } else {
@@ -765,18 +786,7 @@ private fun ServersPage(host: CoreHost, onBack: () -> Unit, onAddServer: () -> U
             group("Companion server", listOfNotNull(
                 Row0(url ?: "Companion", companionLine(st.state, st.pending.toLong(), st.lastSyncedUtcMs?.let { fmt.format(Date(it)) }), { Icons.devices() }),
                 if (signedOut && url != null) {
-                    Row0("Connect again", st.reason, { Icons.sync() }) {
-                        scope.launch {
-                            runCatching { host.core.connectCompanion(url) }
-                                .onSuccess {
-                                    status = it
-                                    version++
-                                    uk.gcartee.encore.app.sync.CompanionSync.resume(context)
-                                    actions.toaster.show("Connected. Sync runs by itself.")
-                                }
-                                .onFailure { actions.toaster.show(it.userMessage()) }
-                        }
-                    }
+                    Row0("Connect again", st.reason, { Icons.sync() }) { connect(url) }
                 } else {
                     Row0("Sync now", st.reason, { Icons.sync() }) {
                         scope.launch {
@@ -817,12 +827,14 @@ private fun ServersPage(host: CoreHost, onBack: () -> Unit, onAddServer: () -> U
                 listOf(
                     uk.gcartee.encore.app.ui.components.SheetAction("Sync now", Icons.sync(), reason = if (row.signedIn) null else "Sign in again first") { host.sync.syncNow() },
                     uk.gcartee.encore.app.ui.components.SheetAction("Server page", Icons.servers()) { actions.open(Route.Settings(serverPage(row.sourceId))) },
+                    uk.gcartee.encore.app.ui.components.SheetAction("Rename", Icons.edit()) { renaming = row },
                 ),
                 listOf(uk.gcartee.encore.app.ui.components.SheetAction("Remove", Icons.delete(), destructive = true) { removing = row }),
             ),
         )
     }
     removing?.let { row -> RemoveServerDialog(host, row, onDismiss = { removing = null }, onRemoved = { version++ }) }
+    renaming?.let { row -> RenameServerDialog(host, row, onDismiss = { renaming = null }, onRenamed = { version++ }) }
 }
 
 /**
@@ -893,6 +905,8 @@ private fun PrivacyPage(host: CoreHost, onBack: () -> Unit, contentPadding: Padd
         return
     }
     val companion = remember { runCatching { host.core.syncStatus() }.getOrNull()?.takeIf { it.state != SyncState.NOT_CONNECTED }?.serverUrl }
+    val removed = remember { runCatching { host.core.removedFromLibrary().size }.getOrDefault(0) }
+    // Read as the page opens; counting them is the core's.
     val connections = remember {
         uk.gcartee.encore.app.core.connectionsList(
             runCatching { host.core.servers().map { Triple(it.kind, it.name, it.baseUrl) } }.getOrDefault(emptyList()),
@@ -900,6 +914,8 @@ private fun PrivacyPage(host: CoreHost, onBack: () -> Unit, contentPadding: Padd
             uk.gcartee.encore.app.core.TvLog.read(context),
             System.currentTimeMillis(),
             onlineLyrics = runCatching { host.core.onlineLyrics().enabled }.getOrDefault(false),
+            contacts = runCatching { host.core.connections() }.getOrDefault(emptyList())
+                .map { uk.gcartee.encore.app.core.Contact(it.address, it.count) },
         )
     }
     Page("Privacy and data", onBack, contentPadding, action = policy, subtitle = profile?.displayName?.let { "For $it" }) {
@@ -913,21 +929,17 @@ private fun PrivacyPage(host: CoreHost, onBack: () -> Unit, contentPadding: Padd
                 if (!host.setLearningOff(!on)) actions.toaster.show("That can't be changed right now")
             })
         })))
-        // Item 2: syncing is on while a companion server is connected. The core has no
-        // switch for listening alone, so this says how it is and where to stop it.
-        group("Sync", listOf(
-            Row0(
-                "Sync listening to my server",
-                companion?.let { "On, through $it. To stop, disconnect on the Servers page." }
-                    ?: "Off: no companion server. Your history stays on this $device, apart from the play counts your media server keeps.",
-                { Icons.sync() },
-            ) { actions.open(Route.Settings("servers")) },
-        ))
+        item { HouseholdLearningSetting(host) }
+        item { SyncListeningSetting(host, companion) }
+        item { RecapSetting(host) }
         item { OnlineLyricsSetting(host) }
         // Item 3: what this app connects to.
         group("What this app connects to", connections.map { Row0(it.title, it.detail) })
         item { PendingDeleteRows(host) }
         group("Your data", listOf(
+            Row0("Removed from library", "Songs hidden from this profile, to put back", { Icons.refresh() }, right = if (removed > 0) "$removed" else null) {
+                actions.open(Route.Settings("removed"))
+            },
             Row0(if (exporting) "Exporting…" else "Export my data", "One file: plays, likes, playlists and settings", { Icons.share() }) {
                 if (exporting || profile == null) return@Row0
                 exporting = true
@@ -962,7 +974,11 @@ private fun PrivacyPage(host: CoreHost, onBack: () -> Unit, contentPadding: Padd
                     confirmClear = false
                     scope.launch {
                         runCatching { withContext(Dispatchers.IO) { host.core.clearListeningHistory() } }
-                            .onSuccess { n -> haptics.perform(Haptic.Confirm); actions.toaster.show("Cleared $n plays") }
+                            .onSuccess { n ->
+                                uk.gcartee.encore.app.recap.RecapStore.forget()
+                                haptics.perform(Haptic.Confirm)
+                                actions.toaster.show("Cleared $n plays")
+                            }
                             .onFailure { actions.toaster.show(it.userMessage()) }
                     }
                 }) { Text("Clear history", color = MaterialTheme.colorScheme.error) }

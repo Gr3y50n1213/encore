@@ -2171,3 +2171,102 @@ async fn a_plex_sign_in_is_checked_on_its_trusted_server_and_never_on_an_open_on
         Err(CheckError::Unverifiable)
     );
 }
+
+/// A TV on its own (ADR android-0014): nothing is recorded until a phone has told the
+/// profile's choices, a play is stored once as a phone would write it, the choices are
+/// followed, mixes come as the media server's items, and the TV can remove itself.
+#[tokio::test]
+async fn a_tv_records_plays_and_shows_mixes_under_the_profiles_choices() {
+    let (app, _) = server();
+    let phone = sign_in(&app, "good-sam", "phone").await["access_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let tv_sign_in = json!({ "server_id": "srv", "media_token": "good-sam", "device_id": "tv",
+        "device_name": "TV", "platform": "roku" });
+    let (s, signed) = call(&app, "POST", "/auth/exchange", None, Some(tv_sign_in)).await;
+    assert_eq!(s, StatusCode::OK, "{signed}");
+    let tv = signed["access_token"].as_str().unwrap().to_owned();
+    let now = now_ms();
+    let play = |id: &str, at: i64| {
+        json!({ "plays": [{ "id": id, "itemId": "item1", "title": "Song 0", "artist": "Artist 0",
+            "durationMs": 200000, "startedS": at / 1000, "listenedMs": 200000,
+            "endReason": "finished", "startedFrom": "album", "chosenBy": "user" }] })
+    };
+    // No device has told the choices: the play is kept on the TV.
+    let early = Some(play("a", now - 60_000));
+    let (s, v) = call(&app, "POST", "/tv/plays", Some(&tv), early).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        v,
+        json!({ "accepted": [], "stored": 0, "state": "waiting" })
+    );
+    let (_, v) = call(&app, "GET", "/tv/mixes", Some(&tv), None).await;
+    assert_eq!(v["state"], "waiting");
+
+    let choices = |id: &str, learning: bool, at: i64| {
+        json!({ "events": [{ "id": id, "kind": "listeningChoices",
+            "hlc": format!("{at:013}-00000"), "version": 0, "created_utc_ms": at,
+            "payload": { "learning": learning, "private": false, "sync": true,
+                "hideExplicit": false } }] })
+    };
+    let on = Some(choices("c1", true, now - 3_600_000));
+    call(&app, "POST", "/sync/push", Some(&phone), on).await;
+    for _ in 0..2 {
+        let again = Some(play("a", now - 60_000));
+        let (_, v) = call(&app, "POST", "/tv/plays", Some(&tv), again).await;
+        assert_eq!(v["accepted"], json!(["a"]), "{v}");
+    }
+    let (_, pulled) = call(&app, "GET", "/sync/pull?cursor=0", Some(&phone), None).await;
+    let plays: Vec<&Value> = pulled["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["kind"] == "play")
+        .collect();
+    assert_eq!(plays.len(), 1, "{pulled}");
+    let p = &plays[0]["payload"];
+    assert_eq!(p["signal"], "finished");
+    assert_eq!(p["sourceItemId"], "item1");
+    let key = encore_sources::song_key::song_key(None, "Artist 0", "Song 0", 200_000);
+    assert_eq!(p["songKey"], key.as_str());
+
+    // The song list with the server's items: the mixes come as those.
+    let mut list = catalog_json(12);
+    for (i, song) in list["songs"].as_array_mut().unwrap().iter_mut().enumerate() {
+        song["items"] = json!({ "srv": format!("item{i}") });
+    }
+    let (s, v) = call(&app, "PUT", "/catalog", Some(&phone), Some(list)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = call(&app, "GET", "/tv/mixes?utcOffsetMinutes=0", Some(&tv), None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["state"], "ok", "{v}");
+    for mix in v["mixes"].as_array().unwrap() {
+        for item in mix["items"].as_array().unwrap() {
+            assert!(item.as_str().unwrap().starts_with("item"));
+        }
+    }
+
+    // Learn from my listening off: nothing more is recorded or shown.
+    let off = Some(choices("c2", false, now - 30_000));
+    call(&app, "POST", "/sync/push", Some(&phone), off).await;
+    let after = Some(play("b", now - 10_000));
+    let (_, v) = call(&app, "POST", "/tv/plays", Some(&tv), after).await;
+    assert_eq!(
+        v,
+        json!({ "accepted": ["b"], "stored": 0, "state": "learningOff" })
+    );
+    let (_, v) = call(&app, "GET", "/tv/mixes", Some(&tv), None).await;
+    assert_eq!(v, json!({ "state": "learningOff", "mixes": [] }));
+
+    // Sign out on the TV: gone, and the same TV may sign in again.
+    let own = format!(
+        "/devices/{}?leave=true",
+        signed["device_id"].as_str().unwrap()
+    );
+    let (s, _) = call(&app, "DELETE", &own, Some(&tv), None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (s, _) = call(&app, "GET", "/tv/mixes", Some(&tv), None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    sign_in(&app, "good-sam", "tv").await;
+}

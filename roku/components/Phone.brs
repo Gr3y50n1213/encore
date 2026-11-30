@@ -38,6 +38,7 @@ sub FromPhone(c as Object)
     ReleaseOther(ctl)
     ForgetLost()
     m.pending = ""
+    EndPlay("endedBySystem")
     StopReporting()
     m.waitNode.control = "stop"
     m.local = false
@@ -69,6 +70,8 @@ end function
 
 ' The TV's own queue goes into a phone's session, playing on.
 sub ToPhone(ctl as String)
+    ' The phone writes the rest of this song down.
+    EndPlay("handedOff")
     StopReporting()
     m.shadow = m.songs
     m.own = CurrentSong().id
@@ -233,6 +236,8 @@ function TakeOver(lost = true as Boolean) as Boolean
     m.songs = m.shadow
     m.shadow = []
     m.at = at
+    ' The phone wrote this song down; the TV starts with the next one.
+    m.theirs = m.songs[at].key
     for i = 0 to m.songs.Count() - 1
         m.songs[i].order = i * 1.0
     end for
@@ -325,7 +330,7 @@ end sub
 ' The song playing, when the phone's queue never arrived.
 function PlayingAlone() as Object
     c = m.phoneSong
-    return { kind: "song", id: m.own, key: "t0", order: 0.0, pick: false, title: Words(c, "title"), artist: Words(c, "artist"), subtitle: Words(c, "artist"), album: Words(c, "album"), albumId: "", artistId: "", ms: Int(Val(Words(c, "ms"))), art: CoverUrl(m.own, 600), favourite: false }
+    return { kind: "song", quiet: not Listens(m.info), id: m.own, key: "t0", order: 0.0, pick: false, title: Words(c, "title"), artist: Words(c, "artist"), subtitle: Words(c, "artist"), album: Words(c, "album"), albumId: "", artistId: "", ms: Int(Val(Words(c, "ms"))), art: CoverUrl(m.own, 600), favourite: false }
 end function
 
 ' The phone's queue (from its details) as songs of this TV's server; the server then
@@ -337,6 +342,7 @@ sub Shadow()
     if not info.DoesExist("queue") or GetInterface(info.queue, "ifArray") = invalid then return
     songs = []
     ids = []
+    quiet = not Listens(info)
     for each entry in info.queue
         item = Words(entry, "item")
         if ValidId(item) then
@@ -345,7 +351,7 @@ sub Shadow()
             if entry.DoesExist("ms") then ms = entry.ms
             pick = false
             if entry.DoesExist("auto") then pick = entry.auto = true
-            songs.Push({ kind: "song", id: item, order: 0.0, pick: pick, key: Words(entry, "id"), title: Words(entry, "title"), artist: artist, subtitle: artist, album: "", albumId: "", artistId: "", ms: ms, art: CoverUrl(item, 600), favourite: false })
+            songs.Push({ kind: "song", id: item, order: 0.0, pick: pick, key: Words(entry, "id"), title: Words(entry, "title"), artist: artist, subtitle: artist, album: "", albumId: "", artistId: "", ms: ms, art: CoverUrl(item, 600), favourite: false, quiet: quiet })
             ids.Push(item)
         end if
     end for
@@ -370,10 +376,18 @@ sub onShadow(event as Object)
             song.key = entry.key
             song.order = entry.order
             song.pick = entry.pick
+            song.quiet = entry.quiet
             m.shadow[i] = song
         end if
     end for
 end sub
+
+' Whether the phone's queue may be written down here: it says who is listening only while
+' it records, and that has to be this TV's own user.
+function Listens(info as Dynamic) as Boolean
+    who = Words(info, "listener")
+    return who <> "" and LCase(who) = LCase(Saved("username"))
+end function
 
 ' A phone asks to control what this TV is playing. The answer is the queue, as the
 ' server's item numbers, and where in it the TV is; "none" when it has nothing it can

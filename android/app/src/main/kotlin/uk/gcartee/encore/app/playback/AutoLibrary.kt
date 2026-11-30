@@ -11,7 +11,9 @@ import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -73,10 +75,44 @@ class AutoLibrary(
      */
     override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
         if (controller.isTrusted || controller.packageName == context.packageName || controller.packageName in TRUSTED_CONTROLLERS) {
-            MediaSession.ConnectionResult.AcceptedResultBuilder(session).build()
+            MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(
+                    MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+                        .add(LikeButton.LIKE)
+                        .add(LikeButton.UNLIKE)
+                        .build(),
+                )
+                .build()
         } else {
             MediaSession.ConnectionResult.reject()
         }
+
+    /** The Like button (ADR android-0012): the playing song, liked or not as the button said. */
+    override fun onCustomCommand(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        customCommand: SessionCommand,
+        args: Bundle,
+    ): ListenableFuture<SessionResult> {
+        val like = when (customCommand.customAction) {
+            LikeButton.LIKE.customAction -> true
+            LikeButton.UNLIKE.customAction -> false
+            else -> return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+        }
+        // Only for the song playing here.
+        val songId = playback()?.state?.value?.entry?.song?.id
+            ?: return Futures.immediateFuture(SessionResult(SessionError.ERROR_INVALID_STATE))
+        val result = SettableFuture.create<SessionResult>()
+        scope.launch {
+            val done = runCatching { if (like) core.like(listOf(songId)) else core.unlike(listOf(songId)) }.isSuccess
+            if (done) {
+                host.likesTouched()
+                uk.gcartee.encore.app.wear.WearLink.likedChanged()
+            }
+            result.set(SessionResult(if (done) SessionResult.RESULT_SUCCESS else SessionError.ERROR_UNKNOWN))
+        }
+        return result
+    }
 
     /** A controller that connects mid-song may read the playing cover (ArtworkProvider). */
     override fun onPostConnect(session: MediaSession, controller: MediaSession.ControllerInfo) {

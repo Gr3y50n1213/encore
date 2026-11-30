@@ -30,6 +30,7 @@ Plain http is used only for addresses on your home network. Everywhere else it i
 - **From your phone** (Chromecast and Google TV, Roku, DLNA): the TV never gets your server sign-in. The phone passes the music on with a pass that works only for the songs in that queue and ends with the session. It travels over your home network.
 - **Google Cast** uses Google's Cast library in Google Play services, which has its own privacy terms. Encore removes the part of that library that would report usage to Google, and starts it only when "Play on" is opened.
 - **Encore on a TV that is signed in itself** (Android TV, Google TV, Roku): it connects to your media server like any other device. On Roku it keeps its own sign-in on the TV, and on a home network it talks to Jellyfin over plain http, with the sign-in's key in the song addresses. Sign out on the TV, or remove the device on your server, to end it.
+- **A Roku on its own and your companion server:** only if you connect it in the TV's Settings. The TV sends your Jellyfin sign-in token once, so the server can check who you are, then what it played (title, artist, album, length, when, for how long). Your devices tell the server your listening choices (Learn from my listening, Private listening, Sync listening, Hide explicit songs), and the TV's plays are kept only when they allow it. Sign out on the TV removes its sign-in.
 
 ## Watches
 

@@ -1,6 +1,10 @@
 package uk.gcartee.encore.app.ui.player
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -132,7 +136,17 @@ fun NowPlayingScreen(
     val content = colours.text
     // Encore TV: the lyrics are always beside the cover, so they are the panel it opens on.
     val tv = uk.gcartee.encore.app.ui.tv.LocalTv.current
-    var panel by rememberSaveable { mutableStateOf(if (tv) PlayerPanel.Lyrics else PlayerPanel.Artwork) }
+    // Board 17, "Show lyrics by default".
+    var panel by rememberSaveable {
+        LyricsPrefs.load(context)
+        mutableStateOf(if (tv || LyricsPrefs.choice.value.showByDefault) PlayerPanel.Lyrics else PlayerPanel.Artwork)
+    }
+    // Board 10, item 8: over the lyrics the controls fade after 4 s with no touch, and the
+    // lyrics fill the screen; a tap on empty space brings them back.
+    var controlsShown by remember { mutableStateOf(true) }
+    var touches by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var touching by remember { mutableStateOf(false) }
+    val explored = rememberTouchExploration()
     var liked by remember(song.id) { mutableStateOf(actions.isLiked(song)) }
     var scrubbing by remember { mutableStateOf<Long?>(null) }
     // The position on frame time, read where it is drawn (the bar, the lyrics).
@@ -149,7 +163,9 @@ fun NowPlayingScreen(
     val tvActive by uk.gcartee.encore.app.playback.tv.TvOutput.active.collectAsState()
     val privateOn by host.privateListening.collectAsState()
     val remoteChanges by host.remoteChanges.collectAsState()
-    LaunchedEffect(remoteChanges, song.id) { liked = actions.isLiked(song) }
+    // Liked from the notification, the car or a watch too (ADR android-0012).
+    val likes by host.likesChanged.collectAsState()
+    LaunchedEffect(remoteChanges, likes, song.id) { liked = actions.isLiked(song) }
     LaunchedEffect(heart) {
         if (heart) {
             kotlinx.coroutines.delay(HEART_MS)
@@ -178,6 +194,11 @@ fun NowPlayingScreen(
                 place = MenuPlace(
                     chosenBy = entry.chosenBy,
                     extra = listOf(
+                        uk.gcartee.encore.app.ui.components.MenuExtra(
+                            "Smart shuffle Up Next",
+                            destructive = false,
+                            icon = { Icons.spark() },
+                        ) { actions.smartShuffleUpNext() },
                         uk.gcartee.encore.app.ui.components.MenuExtra(
                             "Sleep mode",
                             destructive = false,
@@ -467,6 +488,14 @@ fun NowPlayingScreen(
                     }
                 }
             } else if (panel != PlayerPanel.Artwork) {
+                LaunchedEffect(panel) { controlsShown = true }
+                val idle = panel == PlayerPanel.Lyrics && !touching && scrubbing == null && !moreMenu && !explored && state.isPlaying
+                LaunchedEffect(idle, touches, controlsShown) {
+                    if (idle && controlsShown) {
+                        kotlinx.coroutines.delay(CONTROLS_IDLE_MS)
+                        controlsShown = false
+                    }
+                }
                 // Board 10, item 1: art and title stay pinned so the song is always known; a
                 // tap returns to the artwork. Item 8: the controls, compact.
                 Row(Modifier.fillMaxWidth().padding(vertical = Grid.base.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -487,13 +516,32 @@ fun NowPlayingScreen(
                     }
                 }
                 // Lyrics and the Queue sit straight on the field, fading at their edges.
-                Box(Modifier.weight(1f).fillMaxWidth().fadingEdges()) {
+                // Any finger on the lyrics or the controls starts the 4 s again.
+                val watchTouches = Modifier.pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val down = event.changes.any { it.pressed }
+                            if (down != touching) {
+                                touching = down
+                                touches++
+                            }
+                        }
+                    }
+                }
+                Box(Modifier.weight(1f).fillMaxWidth().then(watchTouches).fadingEdges()) {
                     when (panel) {
-                        PlayerPanel.Lyrics -> LyricsPanel(host, song, state.positionMs, state.isPlaying, state.durationMs, { scrubbing }, content, onSeek = { PlaybackHub.seekAndPlay(context, it) }, modifier = Modifier.fillMaxSize())
+                        PlayerPanel.Lyrics -> LyricsPanel(host, song, state.positionMs, state.isPlaying, state.durationMs, { scrubbing }, content, onSeek = { PlaybackHub.seekAndPlay(context, it) }, modifier = Modifier.fillMaxSize(), onEmptyTap = { controlsShown = true })
                         else -> remoteDevice?.let { d -> RemoteQueuePanel(host, d, content, Modifier.fillMaxSize()) } ?: QueuePanel(host, content, onPlayer = { panel = PlayerPanel.Artwork }, modifier = Modifier.fillMaxSize(), onColour = colours.base)
                     }
                 }
-                controls(true, TransportSize.Medium)
+                AnimatedVisibility(
+                    controlsShown || panel != PlayerPanel.Lyrics,
+                    enter = if (still) fadeIn(tween(Timing.reduceMotionCrossfadeMs)) else expandVertically(tween(CONTROLS_MOVE_MS)) + fadeIn(tween(CONTROLS_MOVE_MS)),
+                    exit = if (still) fadeOut(tween(Timing.reduceMotionCrossfadeMs)) else shrinkVertically(tween(CONTROLS_MOVE_MS)) + fadeOut(tween(CONTROLS_MOVE_MS)),
+                ) {
+                    Box(watchTouches) { controls(true, TransportSize.Medium) }
+                }
             } else {
                 artArea(Modifier.weight(1f).fillMaxWidth())
                 controls(false, TransportSize.Large)
@@ -618,3 +666,20 @@ private const val ART_RADIUS_DP = 28
 private const val COLLAPSE_PRESSED_DP = 12
 private const val MARQUEE_DELAY_MS = 1_500
 private const val HEART_MS = 700L
+
+/** A screen reader is exploring by touch: controls never fade away from under it. */
+@Composable
+private fun rememberTouchExploration(): Boolean {
+    val context = LocalContext.current
+    val manager = remember { context.getSystemService(android.view.accessibility.AccessibilityManager::class.java) }
+    var on by remember { mutableStateOf(manager?.isTouchExplorationEnabled == true) }
+    androidx.compose.runtime.DisposableEffect(manager) {
+        val listener = android.view.accessibility.AccessibilityManager.TouchExplorationStateChangeListener { on = it }
+        manager?.addTouchExplorationStateChangeListener(listener)
+        onDispose { manager?.removeTouchExplorationStateChangeListener(listener) }
+    }
+    return on
+}
+
+private const val CONTROLS_IDLE_MS = 4_000L
+private const val CONTROLS_MOVE_MS = 300

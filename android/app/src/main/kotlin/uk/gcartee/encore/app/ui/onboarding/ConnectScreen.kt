@@ -1,8 +1,11 @@
 package uk.gcartee.encore.app.ui.onboarding
 
+import android.util.Log
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -49,19 +53,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.foundation.background
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentType
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -69,12 +71,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.activity.compose.BackHandler
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import uk.gcartee.encore.app.core.CoreHost
+import uk.gcartee.encore.app.core.DemoLibrary
 import uk.gcartee.encore.app.core.TrustedCertificates
 import uk.gcartee.encore.app.core.userMessage
 import uk.gcartee.encore.app.ui.components.Haptic
@@ -108,7 +110,17 @@ private data class QuickConnect(val code: String, val expiresAtMs: Long)
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ConnectScreen(host: CoreHost, step: Int, steps: Int, onBack: () -> Unit, onSignedIn: (SignedIn) -> Unit, offerDeviceMusic: Boolean = false) {
+fun ConnectScreen(
+    host: CoreHost,
+    step: Int,
+    steps: Int,
+    onBack: () -> Unit,
+    onSignedIn: (SignedIn) -> Unit,
+    offerDeviceMusic: Boolean = false,
+    // Board 18, Add server: the server joins the open profile (`add_server`, ADR core-0031)
+    // instead of making or opening a profile of its own.
+    addToProfile: Boolean = false,
+) {
     val device = uk.gcartee.encore.app.ui.settings.deviceNoun()
     // Mock-up 49, screen 5: someone with no server plays the music on this phone. The
     // profile is made only once a folder is chosen.
@@ -125,6 +137,8 @@ fun ConnectScreen(host: CoreHost, step: Int, steps: Int, onBack: () -> Unit, onS
     val type = LocalEncoreType.current
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
+    var makingDemo by remember { mutableStateOf(false) }
+    var demoFailed by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val dark = isSystemInDarkTheme()
 
@@ -192,7 +206,13 @@ fun ConnectScreen(host: CoreHost, step: Int, steps: Int, onBack: () -> Unit, onS
         signInError = null
         focus.clearFocus()
         scope.launch {
-            runCatching { host.core.signIn(server.baseUrl, username.trim(), password) }
+            runCatching {
+                if (addToProfile) {
+                    host.core.addServer(server.baseUrl, username.trim(), password)
+                } else {
+                    host.core.signIn(server.baseUrl, username.trim(), password)
+                }
+            }
                 .onSuccess {
                     password = ""
                     haptics.perform(Haptic.Confirm)
@@ -216,7 +236,7 @@ fun ConnectScreen(host: CoreHost, step: Int, steps: Int, onBack: () -> Unit, onS
             runCatching { host.core.quickConnectStart(server.baseUrl) }
                 .onSuccess { start ->
                     quick = QuickConnect(start.code, System.currentTimeMillis() + start.expiresInSeconds.toLong() * 1000)
-                    runCatching { host.core.quickConnectWait() }
+                    runCatching { if (addToProfile) host.core.addServerQuickConnectWait() else host.core.quickConnectWait() }
                         .onSuccess {
                             quick = null
                             haptics.perform(Haptic.Confirm)
@@ -239,7 +259,7 @@ fun ConnectScreen(host: CoreHost, step: Int, steps: Int, onBack: () -> Unit, onS
         plex = (choose ?: PlexStep.Choose(emptyList(), serverId)).copy(selected = serverId, signingIn = true)
         signInError = null
         plexJob = scope.launch {
-            runCatching { host.core.plexSignIn(serverId) }
+            runCatching { if (addToProfile) host.core.addServerPlex(serverId) else host.core.plexSignIn(serverId) }
                 .onSuccess {
                     plex = null
                     haptics.perform(Haptic.Confirm)
@@ -331,7 +351,8 @@ fun ConnectScreen(host: CoreHost, step: Int, steps: Int, onBack: () -> Unit, onS
                     ) { Icon(Icons.back(), contentDescription = "Back") }
                     Spacer(Modifier.weight(1f))
                     // Item 1: where you are in setup, as a tonal pill.
-                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
+                    // Adding a server is not a step of setting up.
+                    if (!addToProfile) Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
                         Text("Step $step of $steps", style = type.buttonLabelSelected, color = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
                     }
                 }
@@ -347,7 +368,7 @@ fun ConnectScreen(host: CoreHost, step: Int, steps: Int, onBack: () -> Unit, onS
                     when (step) {
                         is PlexStep.Code, PlexStep.Expired -> "Enter this code at plex.tv/link"
                         is PlexStep.Choose -> "Choose your server"
-                        else -> "Connect your server"
+                        else -> if (addToProfile) "Add a server" else "Connect your server"
                     },
                     style = type.onboardingTitle,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -357,7 +378,7 @@ fun ConnectScreen(host: CoreHost, step: Int, steps: Int, onBack: () -> Unit, onS
                     when (step) {
                         is PlexStep.Code, PlexStep.Expired -> "Use this device or any other where you can sign in to Plex."
                         is PlexStep.Choose -> "Your Plex account can reach these servers."
-                        else -> "Your music stays on your server. This app only plays it."
+                        else -> if (addToProfile) "Its music joins this profile's library. A server you already have gets a new sign-in." else "Your music stays on your server. This app only plays it."
                     },
                     style = type.body.copy(fontSize = 15.sp, lineHeight = 21.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -592,8 +613,26 @@ fun ConnectScreen(host: CoreHost, step: Int, steps: Int, onBack: () -> Unit, onS
                 }
                 } // not Plex
                 } // no Plex step
-                // Item 7, the demo library, waits for openly licensed tracks to bundle
-                // (docs/android/REVIEW-PHASE2.md); no button that does nothing is shown.
+                // Item 7: the demo library, made on the phone; no server, sign-in or network.
+                if (offerDeviceMusic) {
+                    TextButton(
+                        enabled = !makingDemo,
+                        onClick = {
+                            makingDemo = true
+                            scope.launch {
+                                DemoLibrary.create(host)
+                                    .onSuccess { onSignedIn(it) }
+                                    .onFailure {
+                                        Log.w("EncoreDemo", "couldn't make the demo library", it)
+                                        demoFailed = true
+                                    }
+                                makingDemo = false
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(top = Grid.base.dp).height(48.dp),
+                    ) { Text(if (makingDemo) "Making the demo library\u2026" else "Try a demo library", style = type.sectionHeader.copy(fontSize = 16.sp)) }
+                    if (demoFailed) Text("The demo library couldn't be made. Check that there is free space.", style = type.caption, color = MaterialTheme.colorScheme.error)
+                }
             }
         }
     }

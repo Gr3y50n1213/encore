@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -107,6 +108,14 @@ class SignInAndBrowseTest {
         shot("04-now-playing")
         rule.onNodeWithText("Lyrics").performClick()
         shot("05-lyrics")
+        // Board 10, item 8: on an upright screen the controls fade after 4 s with no touch,
+        // and a tap on empty space brings them back (here the right edge, beside the words).
+        val upright = rule.activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+        if (upright && runCatching { rule.waitUntilDoesNotExist(hasText("Queue"), TIMEOUT) }.isSuccess) {
+            shot("05b-lyrics-full-screen")
+            rule.onNodeWithTag("lyrics-panel").performTouchInput { click(androidx.compose.ui.geometry.Offset(width - 3f, height * 0.5f)) }
+            rule.waitUntilAtLeastOneExists(hasText("Queue"), TIMEOUT)
+        }
         rule.onNodeWithText("Queue").performClick()
         rule.waitUntilAtLeastOneExists(hasText("Autoplay"), TIMEOUT)
         shot("06-queue")

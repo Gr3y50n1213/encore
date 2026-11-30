@@ -98,8 +98,9 @@ collections=uk.gcartee.encore.app.CollectionWidgetsTest # Phase 9 (WP7)
 gallery=uk.gcartee.encore.app.WidgetGalleryTest # widgets redesign, 11 November 2026
 audio_page=uk.gcartee.encore.app.AudioSettingsPageTest # ADR android-0011
 library_pages=uk.gcartee.encore.app.LibraryFeaturesTest
+demo=uk.gcartee.encore.app.DemoAndRecapTest # the demo library; it makes a profile of its own
 # First on a fresh install (no profile yet), everything but the replay tests.
-adb shell am instrument -w -r -e notClass "$signin,$offline,$playback,$sleep_sheet,$widget,$lock_page,$collections,$gallery,$audio_page,$library_pages" "$runner" | tee "$out/instrument.txt"
+adb shell am instrument -w -r -e notClass "$signin,$offline,$playback,$sleep_sheet,$widget,$lock_page,$collections,$gallery,$audio_page,$library_pages,$demo" "$runner" | tee "$out/instrument.txt"
 grep -q '^OK (' "$out/instrument.txt" || { echo "instrumented tests failed" >&2; exit 1; }
 # Phase 9 (WP6, WP7): each in a process of its own, so "a widget update never starts the
 # core" is checked.
@@ -151,6 +152,8 @@ echo "== 1g2. ADR android-0011: Settings > Playback and quality, crossfade and t
 adb shell am instrument -w -r -e class "$audio_page" -e replayUrl "$replay" "$runner" | tee "$out/instrument-audio-page.txt"
 echo "== 1g3. Liked Songs, Genres, Smart shuffle and reordering a playlist"
 adb shell am instrument -w -r -e class "$library_pages" -e replayUrl "$replay" "$runner" | tee "$out/instrument-library-pages.txt"
+echo "== 1g4. The demo library, recap snippets, card position, Recap off and its widget"
+adb shell am instrument -w -r -e class "$demo" "$runner" | tee "$out/instrument-demo.txt"
 echo "== 1h. Phase 9 (WP8): the Start a mix tile, added and clicked from the shell"
 # Best effort, never fails the job: not every emulator image has the statusbar service's
 # add-tile and click-tile commands. A tap should start playback headlessly (the service
@@ -192,6 +195,7 @@ grep -q '^OK (' "$out/instrument-collections-play.txt" || { echo "the Mixes widg
 grep -q '^OK (' "$out/instrument-lock-page.txt" || { echo "the Lock screen and widgets page test failed" >&2; exit 1; }
 grep -q '^OK (' "$out/instrument-audio-page.txt" || { echo "the crossfade and equalizer settings test failed" >&2; exit 1; }
 grep -q '^OK (' "$out/instrument-library-pages.txt" || { echo "the library pages test failed" >&2; exit 1; }
+grep -q '^OK (' "$out/instrument-demo.txt" || { echo "the demo library and recap test failed" >&2; exit 1; }
 [ "$gallery_ok" = 1 ] || { echo "the widget gallery found problems (instrument-gallery.txt)" >&2; exit 1; }
 # The release build below must start fresh again, on Welcome.
 adb uninstall uk.gcartee.encore.debug > /dev/null || true

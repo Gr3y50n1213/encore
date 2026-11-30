@@ -5,6 +5,7 @@ sub init()
         { key: "sleepafter", name: "Sleep mode by itself", about: "While music plays and the remote is untouched", values: ["0", "2", "5", "15"], words: ["Off", "After 2 minutes", "After 5 minutes", "After 15 minutes"] },
         { key: "moving", name: "Moving background", about: "Turn off if the TV feels slow", values: ["on", "off"], words: ["On", "Off"] },
         { key: "quality", name: "Sound quality", about: "Smaller uses less of a slow network", values: ["original", "smaller"], words: ["Original", "Smaller"] },
+        { key: "encore", name: "Listening history and mixes", about: "", values: [], words: [] },
         { key: "signout", name: "Sign out", about: "", values: [], words: [] }
     ]
     m.pool = []
@@ -20,6 +21,12 @@ sub init()
         value.translation = [760, 44]
         value.width = 400
         value.horizAlign = "right"
+        if m.settings[i].key = "encore" then
+            ' Room for what the server says, on two lines.
+            about.translation = [40, 58]
+            about.wrap = true
+            about.maxLines = 2
+        end if
         m.pool.Push({ ground: ground, name: name, about: about, value: value })
     end for
     m.cursor = 0
@@ -45,6 +52,10 @@ sub onActive()
     end if
 end sub
 
+sub onEncore()
+    if m.pool <> invalid then Draw()
+end sub
+
 function Chosen(setting as Object) as Integer
     now = Saved(setting.key, setting.values[0])
     for i = 0 to setting.values.Count() - 1
@@ -63,6 +74,14 @@ sub Draw()
         if setting.key = "signout" then
             row.about.text = "Signed in to " + Saved("servername", "your server") + " as " + Saved("username")
             row.value.text = ""
+        else if setting.key = "encore" then
+            says = m.top.encore
+            if says <> invalid then
+                if says.DoesExist("value") then
+                    row.about.text = says.about
+                    row.value.text = says.value
+                end if
+            end if
         else
             row.value.text = setting.words[Chosen(setting)]
         end if
@@ -83,6 +102,9 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         setting = m.settings[m.cursor]
         if setting.key = "signout" then
             m.top.action = "signout"
+            return true
+        else if setting.key = "encore" then
+            m.top.action = "encore"
             return true
         end if
         at = (Chosen(setting) + 1) mod setting.values.Count()

@@ -90,6 +90,8 @@ class LocalMusic(private val context: Context, private val host: CoreHost) {
     }
 
     private suspend fun walk(folder: LocalFolderInfo) {
+        // The demo library's files are the app's own (DemoLibrary): nothing to look through.
+        if (folder.uri == DemoLibrary.FOLDER_URI) return
         val tree = Uri.parse(folder.uri)
         val files = runCatching { musicIn(tree) }.getOrElse {
             // The folder can't be reached (an SD card taken out, access taken back).

@@ -67,6 +67,18 @@ object WidgetIntents {
             .putExtra(MainActivity.EXTRA_ALBUM_ID, albumId)
             .putExtra(MainActivity.EXTRA_PROFILE_ID, profileId)
 
+    /**
+     * The Recap widget: opens [year]'s story. As with [openAlbum], the app opens it only when
+     * [profileId] is the profile open.
+     */
+    fun openRecap(context: Context, year: Int, profileId: String): Intent =
+        Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .setData(Uri.Builder().scheme(SCHEME).authority("recap").appendPath(year.toString()).appendPath(profileId).build())
+            .putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_RECAP)
+            .putExtra(MainActivity.EXTRA_YEAR, year)
+            .putExtra(MainActivity.EXTRA_PROFILE_ID, profileId)
+
     /** Opens the app on Now Playing, the profile switcher, or where it was. */
     fun open(context: Context, target: WidgetTarget): Intent =
         Intent(context, MainActivity::class.java)

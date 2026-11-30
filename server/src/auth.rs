@@ -633,7 +633,8 @@ pub(crate) async fn rename(
 
 /// `DELETE /devices/{id}`: sign that device out everywhere (plan section 12, "Lost
 /// phone"): its tokens stop working at once and its live link closes. It can't sign
-/// itself in again. `DELETE /devices/{id}?forget=true` removes a signed-out device's
+/// itself in again, unless it leaves of its own accord: `DELETE /devices/{its
+/// own}?leave=true` signs it out and keeps no record (a TV's Sign out). `DELETE /devices/{id}?forget=true` removes a signed-out device's
 /// record, so that install may sign in again (it was found, say).
 pub(crate) async fn revoke(
     State(state): State<Arc<AppState>>,
@@ -641,6 +642,17 @@ pub(crate) async fn revoke(
     Path(id): Path<String>,
     axum::extract::RawQuery(query): axum::extract::RawQuery,
 ) -> Result<StatusCode, ApiError> {
+    let leave = url::form_urlencoded::parse(query.as_deref().unwrap_or_default().as_bytes())
+        .any(|(k, v)| k == "leave" && (v == "true" || v == "1"));
+    // A device signing itself out for good (a TV's Sign out): nothing of its sign-in is
+    // kept, so the same install may sign in again later.
+    if leave && id == d.device_id {
+        state.db.revoke_device(d.profile_id, &id, now_ms())?;
+        state.db.forget_device(Some(d.profile_id), &id)?;
+        state.live.kick(d.profile_id, Some(&id));
+        state.live.devices_changed(d.profile_id);
+        return Ok(StatusCode::NO_CONTENT);
+    }
     let forget = url::form_urlencoded::parse(query.unwrap_or_default().as_bytes())
         .any(|(k, v)| k == "forget" && (v == "true" || v == "1"));
     if forget {

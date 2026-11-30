@@ -99,6 +99,9 @@ private enum class SortChoice(val label: String, val album: AlbumSort?, val song
     Artist("Artist", AlbumSort.ARTIST, SongSort.ARTIST),
     Year("Year", AlbumSort.YEAR, null),
     Album("Album", null, SongSort.ALBUM),
+    // From this profile's own plays (CORE-API `AlbumSort`, `SongSort`).
+    MostPlayed("Most played", AlbumSort.MOST_PLAYED, SongSort.MOST_PLAYED),
+    FewestSkips("Fewest skips", AlbumSort.FEWEST_SKIPS, SongSort.FEWEST_SKIPS),
 }
 
 /** Board 06: the last chip, sort and grid-or-list per chip, remembered per profile. */
@@ -249,7 +252,7 @@ fun LibraryScreen(host: CoreHost, onOpen: (Route) -> Unit, playingSongId: Long?,
 @Composable
 fun SyncRow(sync: SyncUi) {
     val type = LocalEncoreType.current
-    if (!sync.running && sync.problem == null) return
+    if (!sync.running && sync.problem == null && sync.partial == null) return
     val nf = remember { NumberFormat.getIntegerInstance() }
     Column(Modifier.fillMaxWidth().padding(horizontal = (Grid.base * 2).dp, vertical = 4.dp)) {
         if (sync.running) {
@@ -265,7 +268,7 @@ fun SyncRow(sync: SyncUi) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         } else {
-            Text(sync.problem.orEmpty(), style = type.caption, color = MaterialTheme.colorScheme.error)
+            Text(sync.problem ?: sync.partial.orEmpty(), style = type.caption, color = MaterialTheme.colorScheme.error)
         }
     }
 }
@@ -565,7 +568,11 @@ internal fun AlbumSheet(host: CoreHost, album: uk.gcartee.encore.core.AlbumSumma
     // The sheet closes before its action runs; what an action opens keeps this alive.
     var sheet by remember { mutableStateOf(true) }
     var addAll by remember { mutableStateOf<List<uk.gcartee.encore.core.Song>?>(null) }
-    LaunchedEffect(sheet, addAll) { if (!sheet && addAll == null) onDismiss() }
+    var removing by remember { mutableStateOf<List<uk.gcartee.encore.core.Song>?>(null) }
+    LaunchedEffect(sheet, addAll, removing) { if (!sheet && addAll == null && removing == null) onDismiss() }
+    removing?.let { list ->
+        uk.gcartee.encore.app.ui.components.RemoveFromLibrarySheet(album.title, onRemove = { actions.removeFromLibrary(list, album.title) }) { removing = null }
+    }
     addAll?.let { uk.gcartee.encore.app.ui.components.AddToPlaylistSheet(it) { addAll = null } }
     if (!sheet) return
     val playIcon = Icons.play()
@@ -578,6 +585,7 @@ internal fun AlbumSheet(host: CoreHost, album: uk.gcartee.encore.core.AlbumSumma
     val spark = Icons.spark()
     val radio = Icons.radio()
     val share = Icons.share()
+    val removeIcon = Icons.delete()
     val tv = uk.gcartee.encore.app.ui.tv.isTv(context)
     val downloads = uk.gcartee.encore.app.ui.components.LocalDownloads.current
     val kept = downloads.album(album.id)
@@ -627,6 +635,9 @@ internal fun AlbumSheet(host: CoreHost, album: uk.gcartee.encore.core.AlbumSumma
                 if (tv) null else uk.gcartee.encore.app.ui.components.SheetAction("Share", share) {
                     uk.gcartee.encore.app.ui.components.shareText(context, uk.gcartee.encore.app.ui.components.shareAlbumText(album.title, album.artist, album.year))
                 },
+            ),
+            listOf(
+                uk.gcartee.encore.app.ui.components.SheetAction("Remove from Library", removeIcon, destructive = true) { removing = songs() },
             ),
         ),
     )

@@ -13,8 +13,14 @@ import uk.gcartee.encore.tokens.EncoreTokens.Recap.Counting
  * (NFKC, lower case, whitespace collapsed).
  */
 object SongKey {
+    /**
+     * Unicode White_Space, as the core splits. Written out because Android's regex engine
+     * refuses the (?U) flag the JVM needs for it (seen on an emulator, 30 November 2026).
+     */
+    private val SPACES = Regex("[\\u0009-\\u000D\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]+")
+
     fun normalize(s: String): String =
-        Normalizer.normalize(s, Normalizer.Form.NFKC).lowercase(Locale.ROOT).trim().split(Regex("(?U)\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+        Normalizer.normalize(s, Normalizer.Form.NFKC).lowercase(Locale.ROOT).trim().split(SPACES).filter { it.isNotEmpty() }.joinToString(" ")
 
     fun t1(artist: String, title: String, durationMs: Long): String {
         val md = MessageDigest.getInstance("SHA-256")

@@ -37,6 +37,45 @@ object CrossfadeRules {
     /** A sleep timer ending within this of the song's end (plus the fade) turns crossfade off. */
     const val SLEEP_MARGIN_MS = 15_000L
 
+    /** What lining the two players up does next ([align]). */
+    enum class Align { RESEEK, COMMIT, GIVE_UP }
+
+    /** A join this far off still counts as meeting in time, when nothing better can be had. */
+    const val MAX_DELTA_MS = 250L
+
+    /** The most re-seeks of the helper player. */
+    const val MAX_TRIES = 3
+
+    /** How close the players must be to commit after 0, 1 and 2 re-seeks. */
+    private val GOOD_ENOUGH_MS = longArrayOf(25, 50, 100)
+
+    /**
+     * The helper player is [deltaMs] off after [tries] re-seeks. A re-seek costs a different time
+     * every attempt on a busy device, so the next one can well land further off than this one:
+     * the closeness asked for widens with each attempt, and a good alignment is not thrown away
+     * for a gamble (ADR android-0012). [timeForAnother]: a re-seek could still settle in time.
+     */
+    fun align(deltaMs: Long, tries: Int, timeForAnother: Boolean): Align {
+        val off = kotlin.math.abs(deltaMs)
+        val good = GOOD_ENOUGH_MS.getOrElse(tries) { MAX_DELTA_MS }
+        return when {
+            off <= good -> Align.COMMIT
+            tries < MAX_TRIES && timeForAnother -> Align.RESEEK
+            off <= MAX_DELTA_MS -> Align.COMMIT
+            else -> Align.GIVE_UP
+        }
+    }
+
+    /**
+     * How far ahead to seek the helper: the median of what its start and seeks have cost so far,
+     * so one slow or quick seek doesn't send the next one wide.
+     */
+    fun leadMs(costsMs: List<Long>): Long {
+        if (costsMs.isEmpty()) return 0
+        val sorted = costsMs.sorted()
+        return (sorted[(sorted.size - 1) / 2] + sorted[sorted.size / 2]) / 2
+    }
+
     /** The fade in ms; 0 means this song plays to its end and the next follows gaplessly, as with crossfade off. */
     fun fadeMs(f: Facts): Long {
         if (!f.choice.on || !f.onThisDevice || f.repeatOne) return 0

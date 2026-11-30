@@ -1,6 +1,11 @@
 package uk.gcartee.encore.app.ui.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import uk.gcartee.encore.core.ArtistSummary
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -99,10 +104,12 @@ fun ArtistScreen(host: CoreHost, artistId: Long, playingSongId: Long?, onBack: (
                 .mapNotNull { id -> runCatching { host.core.album(id).album }.getOrNull() }
         }
     }
-    // The core has no per-artist top songs: theirs among the songs you play most.
-    val top by produceState(emptyList<Song>(), artistId) {
-        val own = songs.mapTo(HashSet()) { it.id }
-        value = runCatching { host.core.home().mostPlayed.filter { it.id in own }.take(TOP_SONGS) }.getOrDefault(emptyList())
+    // Most played here, then in other apps, then newest (CORE-API `artist_top_songs`).
+    val top by produceState(emptyList<Song>(), artistId, songs) {
+        value = withContext(Dispatchers.IO) { runCatching { host.core.artistTopSongs(artistId, TOP_SONGS.toUInt()) }.getOrDefault(emptyList()) }
+    }
+    val similar by produceState(emptyList<ArtistSummary>(), artistId) {
+        value = withContext(Dispatchers.IO) { runCatching { host.core.similarArtists(artistId, SIMILAR_ARTISTS.toUInt()) }.getOrDefault(emptyList()) }
     }
     var menu by remember { mutableStateOf(false) }
     if (menu) ArtistMenu(host, artistId, name, onPage = true) { menu = false }
@@ -139,7 +146,7 @@ fun ArtistScreen(host: CoreHost, artistId: Long, playingSongId: Long?, onBack: (
             }
         }
         if (top.isNotEmpty()) {
-            item { SectionTitle("Most played", content) }
+            item { SectionTitle("Top songs", content) }
             items(top, key = { "top-${it.id}" }) { song ->
                 SongItem(
                     song,
@@ -168,6 +175,28 @@ fun ArtistScreen(host: CoreHost, artistId: Long, playingSongId: Long?, onBack: (
                     subtitle = song.albumTitle,
                     place = MenuPlace(onArtist = true),
                 )
+            }
+        }
+        if (similar.isNotEmpty()) {
+            item { SectionTitle("Similar artists", content) }
+            item { ArtistShelf(similar) }
+        }
+    }
+}
+
+/** A row of round portraits, each opening its artist. */
+@Composable
+private fun ArtistShelf(artists: List<ArtistSummary>) {
+    val actions = LocalAppActions.current
+    val type = LocalEncoreType.current
+    LazyRow(contentPadding = PaddingValues(horizontal = (Grid.base * 2).dp), horizontalArrangement = Arrangement.spacedBy((Grid.base * 2).dp)) {
+        items(artists, key = { it.id }) { a ->
+            Column(
+                Modifier.width(SIMILAR_ART_DP.dp).clip(RoundedCornerShape(16.dp)).clickable { actions.open(Route.Artist(a.id)) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Artwork(ArtworkOf.ARTIST, a.id, SIMILAR_ART_DP.dp, Modifier.size(SIMILAR_ART_DP.dp).clip(CircleShape), cornerRadius = (SIMILAR_ART_DP / 2).dp)
+                Text(a.name, style = type.caption, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = Grid.base.dp))
             }
         }
     }
@@ -263,6 +292,8 @@ fun ArtistMenu(host: CoreHost, artistId: Long, name: String, onPage: Boolean = f
 private const val ARTIST_SONGS = 200
 private const val APPEARS_MAX = 24
 private const val TOP_SONGS = 5
+private const val SIMILAR_ARTISTS = 12
+private const val SIMILAR_ART_DP = 104
 private const val BUTTON_DP = 56
 private const val HERO_SHARE = 0.45f
 private const val HERO_MAX_DP = 420

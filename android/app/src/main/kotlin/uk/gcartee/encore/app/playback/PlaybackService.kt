@@ -14,6 +14,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.DataSourceBitmapLoader
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -44,6 +45,7 @@ import uk.gcartee.encore.app.playback.tv.TvState
 import uk.gcartee.encore.app.playback.tv.parseTvAdd
 import uk.gcartee.encore.app.playback.tv.queueMove
 import uk.gcartee.encore.app.playback.tv.tvMode
+import uk.gcartee.encore.core.ListeningMode
 import uk.gcartee.encore.core.RepeatMode
 import uk.gcartee.encore.app.playback.tv.TvTarget
 import uk.gcartee.encore.core.StreamInfo
@@ -92,6 +94,7 @@ class PlaybackService : MediaLibraryService() {
         val dataSource = dataSourceFactory()
         // ADR android-0011: the equalizer and crossfade settings, before the first player.
         AudioEffects.load(this)
+        PlaybackPrefs.load(this)
         val effects = EncoreAudioProcessor()
         val exo = ExoPlayer.Builder(this, renderers(effects))
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource, extractors()).setLoadErrorHandlingPolicy(PatientRetries()))
@@ -103,10 +106,12 @@ class PlaybackService : MediaLibraryService() {
                     .build(),
                 /* handleAudioFocus = */ true,
             )
-            .setHandleAudioBecomingNoisy(true)
+            .setHandleAudioBecomingNoisy(PlaybackPrefs.choice.value.pauseOnUnplug)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         this.exo = exo
+        // Board 17: "Pause when headphones unplug", changed at once.
+        scope.launch { PlaybackPrefs.choice.collect { exo.setHandleAudioBecomingNoisy(it.pauseOnUnplug) } }
         // Debug builds (and CI's emulators) log every player event: no addresses, no titles.
         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             exo.addAnalyticsListener(EventLogger("EncorePlayer"))
@@ -133,6 +138,9 @@ class PlaybackService : MediaLibraryService() {
             // measured on the Desktop Head Unit, 26 November 2026.)
             .setPeriodicPositionUpdateEnabled(false)
             .build()
+
+        // The Like button on the notification, the lock screen and in the car (ADR android-0012).
+        session?.let { followLike(host, scope, core.state, it) }
 
         // The playing song's cover is this app's own address (ArtworkProvider): the car,
         // Bluetooth and the system's media controls read it themselves, so each is allowed
@@ -197,7 +205,12 @@ class PlaybackService : MediaLibraryService() {
                 val origins = runCatching { host.core.songOrigins(queue.map { it.songId }) }.getOrDefault(emptyList())
                 val server = origins.firstOrNull { it.songId == songId }?.serverId
                 val items = origins.filter { it.serverId == server }.associate { it.songId to it.itemId }
-                tvDetails(queue, tvLines(lyrics), server, items, mode)
+                val listener = runCatching {
+                    if (host.core.listeningState().mode != ListeningMode.NORMAL) return@runCatching null
+                    val source = host.core.song(songId).sourceId
+                    host.core.servers().firstOrNull { it.sourceId == source }?.userName
+                }.getOrNull()
+                tvDetails(queue, tvLines(lyrics), server, items, mode, listener)
             }
 
             override fun command(command: String) {
@@ -421,6 +434,8 @@ class PlaybackService : MediaLibraryService() {
             .setAllowCrossProtocolRedirects(false)
             .setConnectTimeoutMs(CONNECT_TIMEOUT_MS)
             .setReadTimeoutMs(READ_TIMEOUT_MS)
+            // Board 19: each request to a server is counted; what the cache holds isn't one.
+            .setTransferListener(ContactListener)
         val limit = runCatching { CoreHost.get(this).core.downloadSettings().cacheLimitBytes.toLong() }
             .getOrDefault(DEFAULT_CACHE_BYTES)
         val network: DataSource.Factory = if (cached && limit > 0) {
@@ -443,6 +458,18 @@ class PlaybackService : MediaLibraryService() {
             }
             headers[spec.uri.toString()]?.let(spec::withAdditionalHeaders) ?: spec
         }
+    }
+
+    private object ContactListener : TransferListener {
+        override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {
+            if (isNetwork) uk.gcartee.encore.app.core.Contacted.note(dataSpec.uri.toString())
+        }
+
+        override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+
+        override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) = Unit
+
+        override fun onTransferEnd(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
     }
 
     /**

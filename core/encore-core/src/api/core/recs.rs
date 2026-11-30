@@ -1483,7 +1483,19 @@ fn catalog_payload(store: &Store) -> Result<(serde_json::Value, String), EncoreE
     // of a profile that hides them (`hideExplicit` in `/recs/home`) and out of a kid's
     // recap (ADR core-0026).
     let (catalog, _, _) = inputs_with(store, true, false)?;
-    let songs = serde_json::to_value(catalog.songs()).map_err(EncoreError::internal)?;
+    let mut songs = serde_json::to_value(catalog.songs()).map_err(EncoreError::internal)?;
+    // Each song's items on the Jellyfin servers, so a TV signed in to one can play a mix
+    // (ADR android-0014).
+    let mut items: HashMap<String, std::collections::BTreeMap<String, String>> = HashMap::new();
+    for (key, server, item) in store.jellyfin_items()? {
+        items.entry(key).or_default().entry(server).or_insert(item);
+    }
+    for song in songs.as_array_mut().into_iter().flatten() {
+        let found = song["key"].as_str().and_then(|k| items.get(k));
+        if let Some(found) = found {
+            song["items"] = serde_json::json!(found);
+        }
+    }
     let hash: String = Sha256::digest(songs.to_string().as_bytes())
         .iter()
         .map(|b| format!("{b:02x}"))
