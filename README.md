@@ -40,13 +40,14 @@ Everything is on the **[Releases page](https://github.com/Gr3y50n1213/encore/rel
 | Web browser | `encore-web-1.1.0.zip` (needs a web server or the companion server) | [Web](web/README.md#in-a-browser) |
 | LG TV (webOS) | `encore-webos-1.1.0.ipk` | [LG](web/README.md#on-an-lg-tv) |
 | Samsung TV (Tizen) | `encore-tizen-1.1.0-ci-signed.wgt` (a real TV needs your own signature) | [Samsung](web/README.md#on-a-samsung-tv) |
-| Windows 10 or later, 64-bit | `encore-desktop-1.1.0-windows-x64-setup.exe` (installer) or `encore-desktop-1.1.0-windows-x64.zip` (portable) | [Windows](docs/windows-linux/INSTALL.md#windows) |
+| Windows 10 or later, Intel or AMD, 64-bit | `encore-desktop-1.1.0-windows-x64-setup.exe` (installer) or `encore-desktop-1.1.0-windows-x64.zip` (portable) | [Windows](docs/windows-linux/INSTALL.md#windows) |
+| Windows on ARM (for example Snapdragon) | `encore-desktop-1.1.0-windows-arm64-setup.exe` (installer) or `encore-desktop-1.1.0-windows-arm64.zip` (portable) | [Windows](docs/windows-linux/INSTALL.md#windows) |
 | Linux, 64-bit Intel or AMD | `encore-desktop-1.1.0-linux-x64.tar.gz` or `encore-desktop-1.1.0-linux-x86_64.AppImage` | [Linux](docs/windows-linux/INSTALL.md#linux) |
 | Companion server (optional) | `encore-server-1.1.0-windows-x64.zip`, `encore-server-1.1.0-linux-x64.tar.gz`, `encore-server-1.1.0-linux-arm64.tar.gz`, `encore-server-1.1.0-macos-arm64.tar.gz`, or the Docker image `ghcr.io/gr3y50n1213/encore-server:1.1.0` | [Companion server](docs/server/INSTALL.md) |
 
 There are **no iPhone, iPad, Mac or Apple TV apps** yet ([roadmap](docs/ROADMAP.md)). Encore is not in any app store; you install it from these files.
 
-**Not tried on real hardware yet** includes the LG and Samsung TV apps (no such TV was available), the Pebble watchapp, Google Cast, the Wear OS app and the Linux app. The full list is in [the release notes](docs/releases/v1.1.0.md#not-yet-tried).
+**Not tried on real hardware yet** includes the LG and Samsung TV apps (no such TV was available), the Pebble watchapp, Google Cast, the Wear OS app, the Linux app and the Windows on ARM app. The full list is in [the release notes](docs/releases/v1.1.0.md#not-yet-tried).
 
 **Checking a download (optional):** `SHA256SUMS`, on the same page, lists a fingerprint for every file. On Windows run `Get-FileHash <file>` in PowerShell; on Linux `sha256sum <file>`; on macOS `shasum -a 256 <file>`. The result should match the file's line (capital letters don't matter).
 

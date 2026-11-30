@@ -6,12 +6,16 @@ Each release from 1.1.0 holds these files on the [Releases page](https://github.
 | --- | --- |
 | `encore-desktop-<version>-windows-x64-setup.exe` | Windows installer |
 | `encore-desktop-<version>-windows-x64.zip` | Windows, portable: unpack and run |
+| `encore-desktop-<version>-windows-arm64-setup.exe` | Windows installer, for Windows on ARM |
+| `encore-desktop-<version>-windows-arm64.zip` | Windows on ARM, portable |
 | `encore-desktop-<version>-linux-x64.tar.gz` | Linux, with an install script |
 | `encore-desktop-<version>-linux-x86_64.AppImage` | Linux, one file |
 
 ## Windows
 
 Windows 10 or later, 64-bit.
+
+**Which file:** **Settings**, **System**, **About**, **System type** says what the computer has. "x64-based processor" (Intel or AMD): the `windows-x64` files. "ARM-based processor" (for example Snapdragon): the `windows-arm64` files, which run natively. The `x64` files also work on Windows 11 on ARM, where Windows emulates them, which is slower and uses more battery. The `arm64` installer does not run on Intel or AMD computers. To change from one to the other, close Encore and run the other installer: it replaces the app and keeps your data. The ARM build is built and tested on build servers only, not yet on a real computer.
 
 ### With the installer
 

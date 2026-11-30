@@ -1,13 +1,14 @@
 # CI only: the packages work. Runs the portable zip's app; installs silently, checks the
 # Start menu shortcut and its AppUserModelID, starts the installed app, installs again
 # over it, uninstalls, and checks that the app is gone and the data is still there.
-#   check_windows.ps1 -Out <folder with the two files> -Work <scratch folder>
-param([Parameter(Mandatory)] [string] $Out, [Parameter(Mandatory)] [string] $Work)
+#   check_windows.ps1 -Out <folder with the two files> -Work <scratch folder> [-Arch x64|arm64]
+param([Parameter(Mandatory)] [string] $Out, [Parameter(Mandatory)] [string] $Work,
+  [ValidateSet('x64', 'arm64')] [string] $Arch = 'x64')
 $ErrorActionPreference = 'Stop'
 
 $version = (& bash (Join-Path $PSScriptRoot 'version.sh').Replace('\', '/')).Trim()
-$setup = (Resolve-Path (Join-Path $Out "encore-desktop-$version-windows-x64-setup.exe")).Path
-$zip = (Resolve-Path (Join-Path $Out "encore-desktop-$version-windows-x64.zip")).Path
+$setup = (Resolve-Path (Join-Path $Out "encore-desktop-$version-windows-$Arch-setup.exe")).Path
+$zip = (Resolve-Path (Join-Path $Out "encore-desktop-$version-windows-$Arch.zip")).Path
 New-Item -ItemType Directory -Force $Work | Out-Null
 $Work = (Resolve-Path $Work).Path
 $dir = Join-Path $env:LOCALAPPDATA 'Programs\Encore'
