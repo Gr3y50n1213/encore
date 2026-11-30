@@ -11,8 +11,7 @@ name: flutter
 
 on:
   push:
-    # finish-desktop is here while that branch is being built: take it out before merging.
-    branches: [main, finish-desktop]
+    branches: [main]
     paths:
       - "flutter/**"
       - "!flutter/**/*.md"
