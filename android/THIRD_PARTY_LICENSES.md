@@ -70,7 +70,7 @@ Rule: nothing linked into the app may be copyleft stronger than MPL-2.0.
 | androidx.compose.ui:ui-util | 1.12.1 | Apache-2.0 |
 | androidx.compose.ui:ui-util-android | 1.12.1 | Apache-2.0 |
 | androidx.concurrent:concurrent-futures | 1.2.0 | Apache-2.0 |
-| androidx.concurrent:concurrent-futures-ktx | 1.1.0 | Apache-2.0 |
+| androidx.concurrent:concurrent-futures-ktx | 1.2.0 | Apache-2.0 |
 | androidx.core:core | 1.19.1 | Apache-2.0 |
 | androidx.core:core-ktx | 1.19.1 | Apache-2.0 |
 | androidx.core:core-remoteviews | 1.1.0 | Apache-2.0 |
@@ -87,7 +87,7 @@ Rule: nothing linked into the app may be copyleft stronger than MPL-2.0.
 | androidx.emoji2:emoji2 | 1.4.0 | Apache-2.0 |
 | androidx.emoji2:emoji2-views-helper | 1.4.0 | Apache-2.0 |
 | androidx.exifinterface:exifinterface | 1.3.6 | Apache-2.0 |
-| androidx.fragment:fragment | 1.1.0 | Apache-2.0 |
+| androidx.fragment:fragment | 1.3.6 | Apache-2.0 |
 | androidx.glance:glance | 1.2.0 | Apache-2.0 |
 | androidx.glance:glance-appwidget | 1.2.0 | Apache-2.0 |
 | androidx.glance:glance-appwidget-external-protobuf | 1.2.0 | BSD-3-Clause (Protocol Buffers, repackaged) |
@@ -162,12 +162,12 @@ Rule: nothing linked into the app may be copyleft stronger than MPL-2.0.
 | com.google.android.datatransport:transport-api | 3.0.0 | Apache-2.0 |
 | com.google.android.datatransport:transport-backend-cct | 3.1.3 | Apache-2.0 |
 | com.google.android.datatransport:transport-runtime | 3.1.3 | Apache-2.0 |
-| com.google.android.gms:play-services-base | 18.5.0 | Android Software Development Kit License (Play services, stage W1) |
-| com.google.android.gms:play-services-basement | 18.9.0 | Android Software Development Kit License (Play services, stage W1) |
+| com.google.android.gms:play-services-base | 18.11.0 | Android Software Development Kit License (Play services, stage W1) |
+| com.google.android.gms:play-services-basement | 18.12.0 | Android Software Development Kit License (Play services, stage W1) |
 | com.google.android.gms:play-services-cast | 23.0.0 | Android Software Development Kit License (closed) |
 | com.google.android.gms:play-services-cast-framework | 23.0.0 | Android Software Development Kit License (closed) |
 | com.google.android.gms:play-services-flags | 18.1.0 | Android Software Development Kit License (closed) |
-| com.google.android.gms:play-services-tasks | 18.2.0 | Android Software Development Kit License (Play services, stage W1) |
+| com.google.android.gms:play-services-tasks | 18.4.1 | Android Software Development Kit License (Play services, stage W1) |
 | com.google.android.gms:play-services-wearable | 20.0.1 | Android Software Development Kit License (Play services, stage W1) |
 | com.google.firebase:firebase-encoders | 17.0.0 | Apache-2.0 |
 | com.google.firebase:firebase-encoders-json | 18.0.0 | Apache-2.0 |
@@ -178,8 +178,6 @@ Rule: nothing linked into the app may be copyleft stronger than MPL-2.0.
 | javax.inject:javax.inject | 1 | Apache-2.0 |
 | net.java.dev.jna:jna | 5.17.0 | LGPL-2.1-or-later OR Apache-2.0 (Apache-2.0 used) |
 | org.jetbrains.kotlin:kotlin-stdlib | 2.4.21 | Apache-2.0 |
-| org.jetbrains.kotlin:kotlin-stdlib-jdk7 | 2.4.21 | Apache-2.0 |
-| org.jetbrains.kotlin:kotlin-stdlib-jdk8 | 2.4.21 | Apache-2.0 |
 | org.jetbrains.kotlinx:kotlinx-coroutines-android | 1.11.0 | Apache-2.0 |
 | org.jetbrains.kotlinx:kotlinx-coroutines-core | 1.11.0 | Apache-2.0 |
 | org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm | 1.11.0 | Apache-2.0 |
@@ -204,3 +202,5 @@ The Wear OS app links no Rust core and none of the phone app's media libraries. 
 | com.google.android.gms:play-services-wearable | 20.0.1 | Android Software Development Kit License |
 
 What they bring, read from their POMs: the Wear libraries' own parts (`compose-material-core`, `wear-core`, `tiles-proto`, `protolayout-expression`, `protolayout-expression-pipeline`, `protolayout-material-core`, `protolayout-proto`, `watchface-complications`, `watchface-complications-data`, `watchface-complications-data-source`), Compose, AndroidX and Kotlin libraries as in the phone app's table, `graphics-shapes`, `concurrent-futures` and Guava's `listenablefuture` 1.0, all Apache-2.0; `androidx.wear.protolayout:protolayout-external-protobuf` 1.4.2, BSD-3-Clause (Protocol Buffers, repackaged); and Play services base 18.5.0, basement 18.9.0 and tasks 18.2.0, Android Software Development Kit License. The same shared Activity Compose, Core KTX and coroutines versions as the phone app are used. The icons are copies of the phone app's Material Symbols drawables (Apache-2.0) and its launcher icon.
+
+Also in the watch APK, brought in by the libraries above: `asynclayoutinflater`, `animation-graphics`, `material-icons-core`, `coordinatorlayout`, `legacy-support-core-ui`, `preference`, `slidingpanelayout`, `swiperefreshlayout` and `kotlin-stdlib-common` (Apache-2.0), and `protolayout-external-protobuf` (Protocol Buffers, repackaged, BSD-3-Clause). `make check` compares both APKs with this file.
