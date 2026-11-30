@@ -7,7 +7,13 @@ end sub
 sub work()
     job = m.top.request
     result = { ok: false, code: 0, data: invalid, access: job.access, refresh: "", url: job.url, device: "", signedOut: false }
-    if job.kind = "connect" then
+    if job.kind = "check" then
+        ' What is at a typed address: no key goes with the question.
+        reply = Exchange(job.url, "GET", job.path, "", "")
+        result.code = reply.code
+        result.ok = reply.ok
+        result.data = reply.data
+    else if job.kind = "connect" then
         ' An announced https address first, then the one that answered.
         for each url in job.urls
             reply = Exchange(url, "POST", job.path, job.body, "")

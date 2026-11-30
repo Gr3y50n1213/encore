@@ -14,6 +14,7 @@ Encore had no player for a browser or for LG and Samsung TVs. The Rust core runs
 - No Navidrome or Subsonic (the stored token would stand for the password) and no Plex (its sign-in needs plex.tv).
 - History and mixes go through the companion server as the Roku's do (android-0014), with the platforms `web`, `webos` and `tizen`. Like the Roku they make no privacy choices, count for none, and are not handed music.
 - The companion can serve the player (`ENCORE_WEB_DIR`) and open the player's own routes to other web origins (`ENCORE_PLAYER_ORIGINS`). Both are off unless set.
+- Now Playing's colours come from drawing the cover a few pixels wide on a canvas; it is never read back, so covers need no cross-origin permission. Playlists can be renamed on both servers and reordered on Jellyfin only. Gapless play is left out (`docs/plan-web.md`).
 - The Content-Security-Policy allows the player's own scripts, styles and fonts only. Requests, covers and sound may go to any `http` or `https` address, since the servers are the user's; the code calls only the media server and the companion.
 
 ## Alternatives considered

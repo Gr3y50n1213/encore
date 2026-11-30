@@ -2,8 +2,19 @@
 ' see the XML. All numbers are screen pixels.
 
 sub init()
-    for each id in ["clip", "wave", "flat", "startCap", "endCap", "trackCap", "track", "stop", "handle", "ticker", "run"]
+    for each id in ["clip", "flat", "startCap", "endCap", "trackCap", "track", "stop", "handle", "ticker", "run"]
         m[id + "Node"] = m.top.FindNode(id)
+    end for
+    ' One picture for each of the wave's eight heights, all loaded from the start: a
+    ' Roku loads a Poster's new picture a moment late, which would blink.
+    m.waves = []
+    for i = 1 to 8
+        wave = m.clipNode.CreateChild("Poster")
+        wave.width = 1120 : wave.height = 24
+        wave.blendColor = "0xC3B2FFFF"
+        wave.visible = false
+        wave.uri = "pkg:/images/ui/wave_" + i.ToStr() + ".png"
+        m.waves.Push(wave)
     end for
     m.tickerNode.AddField("phase", "float", false)
     m.top.FindNode("turn").fieldToInterp = "ticker.phase"
@@ -16,7 +27,7 @@ sub init()
     m.changing = false
     m.change = CreateObject("roTimespan")
     m.since = CreateObject("roTimespan")
-    m.level = -1
+    m.level = 0
     onPlaying()
 end sub
 
@@ -78,6 +89,13 @@ function Eased(t as Float, x1 as Float, y1 as Float, x2 as Float, y2 as Float) a
     return 3 * (1 - s) * (1 - s) * s * y1 + 3 * (1 - s) * s * s * y2 + s * s * s
 end function
 
+' From 0 at t <= 0 to 1 at t >= 1, gently at both ends.
+function Smooth(t as Float) as Float
+    if t <= 0 then return 0
+    if t >= 1 then return 1
+    return t * t * (3 - 2 * t)
+end function
+
 ' How far the line's middle is below the bar's middle at x along the wave.
 function WaveAt(x as Float, peak as Float) as Float
     half = Int(x / 40)
@@ -105,12 +123,18 @@ sub Draw()
     m.handleNode.translation = [head - 4, 0]
 
     ' The played part runs from one round end (centre at 4) to the other, 4 px short of
-    ' the handle.
+    ' the handle. Under 12 px of it there is none: a dot or a stub reads as a fault.
     last = head - 12
-    played = last >= 4
-    level = Int(m.height * 8 + 0.5)
+    played = last >= 8
+    ' The wave lies flat in a song's first moments, rises as the played part grows (from
+    ' half a wavelength to two) and settles again before the end.
+    risen = m.height * Smooth((last - 44) / 120) * Smooth((full - 8 - head) / 120)
+    level = Int(risen * 8 + 0.5)
     waving = played and level > 0
-    m.waveNode.visible = waving
+    if m.level > 0 and (not waving or m.level <> level) then
+        m.waves[m.level - 1].visible = false
+        m.level = 0
+    end if
     m.flatNode.visible = played and level = 0
     m.startCapNode.visible = played
     m.endCapNode.visible = played
@@ -118,12 +142,10 @@ sub Draw()
     shift = 0.0
     if level > 0 then shift = m.shift
     if waving then
-        if level <> m.level then
-            m.level = level
-            m.waveNode.uri = "pkg:/images/ui/wave_" + level.ToStr() + ".png"
-        end if
+        m.level = level
         m.clipNode.clippingRect = [4, 0, last - 4, 48]
-        m.waveNode.translation = [-shift, 12]
+        m.waves[level - 1].translation = [-shift, 12]
+        m.waves[level - 1].visible = true
     end if
     if played then
         m.flatNode.translation = [4, 20]

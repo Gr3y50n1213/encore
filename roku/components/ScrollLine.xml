@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- A name on one line, `boxWidth` wide. One that doesn't fit holds for two seconds,
+     glides to its end, holds, glides back, and so on, while `active`. (Roku's
+     ScrollingLabel sets its own pace and pauses.) The line takes the same room whatever
+     the name, so nothing around it moves. -->
+<component name="ScrollLine" extends="Group">
+    <interface>
+        <field id="text" type="string" onChange="onChanged" />
+        <field id="boxWidth" type="float" value="0" onChange="onChanged" />
+        <!-- Where a name that fits stands: "left" or "center". -->
+        <field id="horizAlign" type="string" value="left" onChange="onChanged" />
+        <field id="color" type="color" alias="label.color" />
+        <field id="fontUri" type="string" onChange="onFont" />
+        <field id="fontSize" type="integer" value="30" onChange="onFont" />
+        <field id="active" type="boolean" value="true" onChange="onActive" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/ScrollLine.brs" />
+    <children>
+        <Group id="clip">
+            <Label id="label" maxLines="1" />
+        </Group>
+        <Animation id="glide" repeat="true" easeFunction="linear">
+            <Vector2DFieldInterpolator id="step" key="[0.0,1.0]" keyValue="[[0.0,0.0],[0.0,0.0]]" fieldToInterp="label.translation" />
+        </Animation>
+    </children>
+</component>
