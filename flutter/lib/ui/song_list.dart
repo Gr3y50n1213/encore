@@ -257,7 +257,7 @@ class _SongBehaviourState extends ConsumerState<_SongBehaviour> {
   Widget build(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<_Scope>()?.state;
     Widget row(bool selected) {
-      MenuBuilder menu = (context) => _menu(context, scope);
+      List<MenuAction> menu(BuildContext context) => _menu(context, scope);
       return DragSource(
         load: () => _load(scope),
         child: ContextMenuRegion(

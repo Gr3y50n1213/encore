@@ -7,10 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/app_controller.dart';
+import '../library/actions.dart';
 import '../player/player_controller.dart';
 import '../theme/encore_theme.dart';
 import '../theme/size_class.dart';
-import '../library/actions.dart';
 import 'components.dart';
 import 'drag.dart';
 import 'material.dart';

@@ -189,7 +189,7 @@ class LibraryActions {
   }
 
   Future<bool> _add(
-    BuildContext context,
+    BuildContext? context,
     DropPlace place,
     List<Song> songs,
     DropPreview preview, {
@@ -224,7 +224,7 @@ class LibraryActions {
     final again = r.alreadyThere > 0 && place.kind == DropTargetKind.playlist && !allowDuplicates
         ? [
             ToastAction('Add anyway', () {
-              _add(context, place, songs, preview, position: position, allowDuplicates: true);
+              _add(null, place, songs, preview, position: position, allowDuplicates: true);
             }),
           ]
         : const <ToastAction>[];
@@ -245,7 +245,7 @@ class LibraryActions {
     final made = r.playlistId;
     if (place.kind == DropTargetKind.newPlaylist && made != null) {
       _used(made);
-      if (context.mounted) {
+      if (context != null && context.mounted) {
         final name = await askName(context, title: 'Name the playlist', start: preview.suggestedName ?? '', yes: 'Save');
         if (name != null) rename(made, name, quiet: true);
       }
