@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/app_controller.dart';
 import '../core/handoff.dart';
+import '../desktop/window_control.dart';
 import '../library/actions.dart';
 import '../player/player_controller.dart';
 import '../theme/encore_theme.dart';
@@ -82,6 +83,7 @@ class _CompactBar extends StatelessWidget {
             Row(
               children: [
                 Expanded(child: _NowSong(song: song, state: state, cover: 44)),
+                const SizedBox(width: 8),
                 const PlayOnButton(),
                 PlayButton(playing: state.playing, loading: state.loading, size: 44, onPressed: player.togglePlayPause),
                 IconButton(tooltip: 'Next song', onPressed: () => player.next(), icon: const Icon(Icons.skip_next_rounded)),
@@ -156,16 +158,18 @@ class _WideBar extends ConsumerWidget {
   static const _button = 48.0;
   static const _slider = 64.0;
 
-  Widget _shuffle() => ModeToggle(
+  Widget _shuffle([double size = 44]) => ModeToggle(
+        size: size,
         tooltip: 'Shuffle',
         on: state.queue?.shuffle ?? false,
         icon: Icons.shuffle_rounded,
         onPressed: () => player.setShuffle(!(state.queue?.shuffle ?? false)),
       );
 
-  Widget _repeat() {
+  Widget _repeat([double size = 44]) {
     final repeat = state.queue?.repeat ?? RepeatMode.off;
     return ModeToggle(
+      size: size,
       tooltip: switch (repeat) {
         RepeatMode.off => 'Repeat',
         RepeatMode.all => 'Repeat all',
@@ -202,13 +206,16 @@ class _WideBar extends ConsumerWidget {
     );
   }
 
-  Widget _line() => Row(
+  /// The times round the line, and with `modes` shuffle and repeat at its ends.
+  Widget _line({bool modes = false}) => Row(
         children: [
+          if (modes) ...[_shuffle(32), const SizedBox(width: 6)],
           PlayerTime(player: player, align: TextAlign.end),
           const SizedBox(width: 6),
           Expanded(child: WavyProgress(player: player, height: 20)),
           const SizedBox(width: 6),
           PlayerTime(player: player, length: true),
+          if (modes) ...[const SizedBox(width: 6), _repeat(32)],
         ],
       );
 
@@ -229,7 +236,9 @@ class _WideBar extends ConsumerWidget {
         final side = (inner * 0.27).clamp(180.0, 300.0).toDouble();
 
         // The buttons on the right, the ones that matter most first, as many as fit.
-        var room = wide ? side : (inner >= 560 ? 3 * _button : 2 * _button);
+        // With two rows, what the names (190 at least) and the transport leave.
+        final shaped = wide || inner >= 560;
+        var room = wide ? side : max(2 * _button, inner - 190 - 8 - (shaped ? 204 : 148) - 4);
         bool fits(bool wanted) {
           if (!wanted || room < _button) return false;
           room -= _button;
@@ -237,11 +246,12 @@ class _WideBar extends ConsumerWidget {
         }
 
         final sleep = fits(timer != null);
-        final volume = fits(wide);
-        final queue = fits(size != SizeClass.large);
         final devices = fits(playOn);
-        final lyrics = fits(wide);
-        final like = fits(wide);
+        final queue = fits(size != SizeClass.large);
+        final volume = fits(true);
+        final like = fits(true);
+        final lyrics = fits(true);
+        final small = fits(ref.watch(windowControlProvider).features.value.mini);
         final slider = volume && room >= _slider ? min(room, 120.0) : 0.0;
 
         final buttons = Row(
@@ -268,6 +278,12 @@ class _WideBar extends ConsumerWidget {
             if (sleep && timer != null) SleepChip(timer: timer, onPressed: () => unawaited(showSleepTimer(context))),
             if (devices) const PlayOnButton(),
             if (volume) VolumeControl(player: player, state: state, width: slider),
+            if (small)
+              IconButton(
+                tooltip: 'Mini player (Ctrl+Shift+M)',
+                onPressed: () => unawaited(context.push('/mini')),
+                icon: const Icon(Icons.picture_in_picture_alt_rounded),
+              ),
           ],
         );
 
@@ -302,12 +318,13 @@ class _WideBar extends ConsumerWidget {
                       children: [
                         Expanded(child: _NowSong(song: song, state: state, cover: 48)),
                         const SizedBox(width: 8),
-                        _transport(modes: false, shaped: inner >= 560),
-                        if (queue || sleep || devices) const SizedBox(width: 4),
+                        _transport(modes: false, shaped: shaped),
+                        const SizedBox(width: 4),
                         buttons,
                       ],
                     ),
-                    _line(),
+                    const SizedBox(height: 2),
+                    _line(modes: inner >= 480),
                   ],
                 ),
         );
@@ -491,7 +508,16 @@ class TransportArrowState extends State<TransportArrow> {
 /// Shuffle and repeat follow the play button's rule: round when off, a rounded
 /// square when on.
 class ModeToggle extends StatelessWidget {
-  const ModeToggle({required this.tooltip, required this.on, required this.icon, required this.onPressed, super.key});
+  const ModeToggle({
+    required this.tooltip,
+    required this.on,
+    required this.icon,
+    required this.onPressed,
+    this.size = 44,
+    super.key,
+  });
+
+  final double size;
 
   final String tooltip;
   final bool on;
@@ -501,7 +527,6 @@ class ModeToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    const size = 44.0;
     final radius = BorderRadius.circular(on ? size * 0.33 : size / 2);
     return Tooltip(
       message: tooltip,
@@ -522,7 +547,7 @@ class ModeToggle extends StatelessWidget {
               child: InkWell(
                 customBorder: RoundedRectangleBorder(borderRadius: radius),
                 onTap: onPressed,
-                child: Icon(icon, size: 22, color: on ? scheme.onSecondaryContainer : scheme.onSurfaceVariant),
+                child: Icon(icon, size: size / 2, color: on ? scheme.onSecondaryContainer : scheme.onSurfaceVariant),
               ),
             ),
           ),

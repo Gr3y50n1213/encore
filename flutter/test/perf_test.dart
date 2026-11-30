@@ -22,13 +22,18 @@ Future<int> _builds(WidgetTester tester, Harness app, int ticket, {int reports =
   return built;
 }
 
-/// Frames asked for over one second of a 60 Hz screen.
+/// Frames drawn over one second of a 60 Hz screen.
 Future<int> _frames(WidgetTester tester) async {
   var frames = 0;
+  var counting = true;
+  // A frame callback can't be taken off again, so this one stops counting.
+  tester.binding.addPersistentFrameCallback((_) {
+    if (counting) frames++;
+  });
   for (var i = 0; i < 60; i++) {
     await tester.pump(const Duration(microseconds: 16667));
-    if (tester.binding.hasScheduledFrame) frames++;
   }
+  counting = false;
   return frames;
 }
 
@@ -62,6 +67,11 @@ void main() {
       await Harness.settle(tester);
       final paused = await _frames(tester);
       _say('$name: $built widgets built over 10 position reports; frames in 1 s: $playing playing, $paused paused');
+      // Before the polish: 2,150 to 6,240 widgets, and a frame at every vsync.
+      expect(built, lessThan(600));
+      expect(playing, inInclusiveRange(1, 40));
+      // Paused, only what is on its way out (a fade) draws.
+      expect(paused, lessThanOrEqualTo(route == '/lyrics' ? 40 : 2));
     });
   }
 }

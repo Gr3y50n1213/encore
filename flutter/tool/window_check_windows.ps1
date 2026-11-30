@@ -13,6 +13,12 @@ public static class Win {
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int command);
+  [StructLayout(LayoutKind.Sequential)] public struct Point { public int X, Y; }
+  [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr window, ref Point point);
+  [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr window, out Rect rect);
+  [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr window);
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 }
 '@
 
@@ -59,6 +65,18 @@ function Stop-App($process) {
   if (-not $process.WaitForExit(20000)) { $process.Kill(); throw 'The app did not close' }
 }
 
+$null = [Win]::SetProcessDPIAware()
+
+# What Windows is told is under a point of the app's window (WM_NCHITTEST).
+function Get-Hit($window, [double] $x, [double] $y) {
+  $point = New-Object Win+Point
+  $point.X = [int] $x
+  $point.Y = [int] $y
+  $null = [Win]::ClientToScreen($window, [ref] $point)
+  $where = [IntPtr] (($point.Y -shl 16) -bor ($point.X -band 0xffff))
+  return [int] [Win]::SendMessage($window, 0x84, [IntPtr]::Zero, $where)
+}
+
 $first = Start-App
 $null = [Win]::SetWindowPos($first.MainWindowHandle, [IntPtr]::Zero, 40, 30, 900, 640, 0x4)
 Start-Sleep -Seconds 1
@@ -82,6 +100,33 @@ Stop-App $first
 $second = Start-App
 $rect = New-Object Win+Rect
 $null = [Win]::GetWindowRect($second.MainWindowHandle, [ref] $rect)
+$handle = $second.MainWindowHandle
+
+# The app's own title bar: no strip of the system's above the page, the maximise
+# button known to Windows (for Snap Layouts), and the top edge still resizes.
+$origin = New-Object Win+Point
+$null = [Win]::ClientToScreen($handle, [ref] $origin)
+if ($origin.Y -ne $rect.Top) { throw "The page starts $($origin.Y - $rect.Top) px under the window's top" }
+$client = New-Object Win+Rect
+$null = [Win]::GetClientRect($handle, [ref] $client)
+$scale = [Win]::GetDpiForWindow($handle) / 96.0
+$hits = @(
+  @{ What = 'the maximise button'; Want = 9; Got = Get-Hit $handle ($client.Right - 69 * $scale) (24 * $scale) },
+  @{ What = 'the close button'; Want = 1; Got = Get-Hit $handle ($client.Right - 23 * $scale) (24 * $scale) },
+  @{ What = 'the title bar'; Want = 1; Got = Get-Hit $handle (200 * $scale) (24 * $scale) },
+  @{ What = 'the top edge'; Want = 12; Got = Get-Hit $handle (200 * $scale) 1 }
+)
+foreach ($hit in $hits) {
+  "Hit test at $($hit.What): $($hit.Got)"
+  if ($hit.Got -ne $hit.Want) { throw "At $($hit.What) Windows is told $($hit.Got), not $($hit.Want)" }
+}
+
+# A second start hands over to the first and ends.
+$again = Start-Process -FilePath $App -PassThru
+if (-not $again.WaitForExit(15000)) { $again.Kill(); $second.Kill(); throw 'A second copy of the app stayed open' }
+$second.Refresh()
+if ($second.HasExited) { throw 'The first copy ended when a second one started' }
+"Second copy ended with code $($again.ExitCode); the first runs on"
 Stop-App $second
 $width = $rect.Right - $rect.Left
 $height = $rect.Bottom - $rect.Top

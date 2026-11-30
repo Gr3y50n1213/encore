@@ -12,8 +12,10 @@ import 'components.dart';
 import 'devices.dart';
 import 'downloads_page.dart' show OfflineBanner;
 import 'drag.dart';
+import 'home_screen.dart' show Mosaic, homeProvider;
 import 'material.dart';
 import 'menus.dart';
+import 'mix_page.dart' show mixActions, mixPath;
 import 'mini_player.dart';
 import 'player_pane.dart';
 import 'toast.dart';
@@ -258,6 +260,7 @@ class _ExpandedRail extends ConsumerWidget {
                 children: [
                   for (final t in NavTab.values)
                     item(t.label, icon: t == tab ? t.selectedIcon : t.icon, selected: t == tab, onTap: () => onTab(t)),
+                  const _PinnedMixes(),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
                     child: Text('Playlists', style: type.groupLabel.copyWith(color: scheme.onSurfaceVariant)),
@@ -291,6 +294,63 @@ class _ExpandedRail extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Board 30, item 2: the pinned mixes in the wide rail. A click opens one, a right
+/// click gives its menu.
+class _PinnedMixes extends ConsumerWidget {
+  const _PinnedMixes();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final type = EncoreType.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final mixes = ref.watch(homeProvider).value?.madeForYou.mixes.where((m) => m.pinned).toList() ?? const <MixSummary>[];
+    if (mixes.isEmpty) return const SizedBox.shrink();
+    return Column(
+      key: const Key('rail-pinned'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+          child: Text('Pinned', style: type.groupLabel.copyWith(color: scheme.onSurfaceVariant)),
+        ),
+        for (final m in mixes)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: ContextMenuRegion(
+              actions: (context) => mixActions(context, ref, m),
+              child: Material(
+                color: Colors.transparent,
+                shape: const StadiumBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => unawaited(context.push(mixPath(m.mixId))),
+                  child: SizedBox(
+                    height: 44,
+                    child: Row(
+                      children: [
+                        const SizedBox(width: 12),
+                        Mosaic(songIds: [for (final id in m.coverSongIds) id.toInt()], size: 28),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            m.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: type.railLabel.copyWith(color: scheme.onSurface),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

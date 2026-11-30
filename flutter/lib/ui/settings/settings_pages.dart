@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/app_controller.dart';
+import '../../desktop/window_control.dart';
 import '../components.dart';
 import '../material.dart';
 import '../sleep_timer.dart';
@@ -201,6 +202,19 @@ class AppearancePage extends ConsumerWidget {
           },
           onChanged: ref.read(themeModeProvider.notifier).set,
         ),
+        if (ref.watch(windowControlProvider).features.value.tray)
+          StatefulBuilder(
+            builder: (context, redraw) => SettingsSwitch(
+              'Notification area icon',
+              line: 'A menu beside the clock with Play, Next, Previous and Quit',
+              value: ref.read(preferencesProvider).trayIcon,
+              onChanged: (on) {
+                ref.read(preferencesProvider).trayIcon = on;
+                unawaited(ref.read(windowControlProvider).setTray(on));
+                redraw(() {});
+              },
+            ),
+          ),
       ],
     );
   }

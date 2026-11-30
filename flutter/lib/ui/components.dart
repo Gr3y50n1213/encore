@@ -723,9 +723,70 @@ class AlbumTile extends ConsumerWidget {
             subtitle: album.artist,
             onTap: onTap,
             size: size,
-            art: Artwork(of: ArtworkOf.album, id: album.id, size: size, radius: 16, hasArtwork: album.hasArtwork),
+            art: HoverPlay(
+              label: 'Play ${album.title}',
+              onPlay: () {
+                final songs = albumSongs(ref.read(coreProvider), album.id);
+                if (songs.isEmpty) return;
+                ref.read(playerProvider).playSongs(songs, 0, StartedFrom.album, contextId: '${album.id}');
+              },
+              child: Artwork(of: ArtworkOf.album, id: album.id, size: size, radius: 16, hasArtwork: album.hasArtwork),
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A cover that shows a play button while the pointer is on it (board 30, item 6).
+class HoverPlay extends StatefulWidget {
+  const HoverPlay({required this.label, required this.onPlay, required this.child, super.key});
+
+  final String label;
+  final VoidCallback onPlay;
+  final Widget child;
+
+  @override
+  State<HoverPlay> createState() => _HoverPlayState();
+}
+
+class _HoverPlayState extends State<HoverPlay> {
+  bool _over = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _over = true),
+      onExit: (_) => setState(() => _over = false),
+      child: Stack(
+        children: [
+          widget.child,
+          if (_over)
+            Positioned(
+              right: 8,
+              bottom: 8,
+              child: Semantics(
+                button: true,
+                label: widget.label,
+                child: Material(
+                  key: const Key('hover-play'),
+                  color: scheme.primary,
+                  shape: const CircleBorder(),
+                  elevation: 3,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: widget.onPlay,
+                    child: SizedBox.square(
+                      dimension: 44,
+                      child: Icon(Icons.play_arrow_rounded, color: scheme.onPrimary),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

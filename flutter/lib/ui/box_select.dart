@@ -84,8 +84,11 @@ class BoxSelectState extends State<BoxSelect> {
     for (final row in _rows) {
       final place = _placeOf(row);
       if (place == null) continue;
-      // On a row: that is a click or a drag of songs.
-      if (place.contains(at)) return;
+      // On a row itself: that is a click or a drag of songs.
+      if (Rect.fromLTRB(place.left + row.widget.gutter, place.top, place.right - row.widget.gutter, place.bottom)
+          .contains(at)) {
+        return;
+      }
       if (place.top < top) {
         top = place.top;
         any = row;
@@ -224,8 +227,17 @@ class _BoxPainter extends CustomPainter {
 
 /// A row a selection box can cross.
 class BoxRow extends StatefulWidget {
-  const BoxRow({required this.rowKey, required this.selection, required this.focus, required this.child, super.key});
+  const BoxRow({
+    required this.rowKey,
+    required this.selection,
+    required this.focus,
+    required this.gutter,
+    required this.child,
+    super.key,
+  });
 
+  /// The empty space at each side of the row.
+  final double gutter;
   final int rowKey;
   final SongSelection selection;
 

@@ -295,6 +295,7 @@ class _SongBehaviourState extends ConsumerState<_SongBehaviour> {
       rowKey: widget.row.key,
       selection: scope.selection,
       focus: scope.focus,
+      gutter: widget.clickSelects ? _gutter : 8,
       child: ListenableBuilder(
         listenable: scope.selection,
         builder: (context, _) => row(scope.selection.has(widget.row.key)),

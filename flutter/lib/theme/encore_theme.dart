@@ -232,7 +232,13 @@ ThemeData encoreTheme(Brightness brightness) {
       waitDuration: const Duration(milliseconds: 600),
       textStyle: type.caption.copyWith(color: scheme.onInverseSurface),
     ),
-    scrollbarTheme: const ScrollbarThemeData(thickness: WidgetStatePropertyAll(6), radius: Radius.circular(3)),
+    // Board 30, item 3: thin scroll bars that widen when the pointer is near.
+    scrollbarTheme: ScrollbarThemeData(
+      thickness: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.hovered) || s.contains(WidgetState.dragged) ? 12 : 6,
+      ),
+      radius: const Radius.circular(6),
+    ),
     dialogTheme: DialogThemeData(
       backgroundColor: scheme.surfaceContainerHigh,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EncoreSpace.card)),

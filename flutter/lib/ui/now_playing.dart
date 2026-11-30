@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/app_controller.dart';
+import '../desktop/window_control.dart';
 import '../player/player_controller.dart';
 import '../theme/encore_theme.dart';
 import 'collection_pages.dart';
@@ -129,6 +130,13 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
       child: Row(
         children: [
           IconButton(tooltip: 'Close', onPressed: _close, icon: const Icon(Icons.expand_more_rounded)),
+          // Board 30, item 7: beside Close, the way to the mini player.
+          if (ref.watch(windowControlProvider).features.value.mini)
+            IconButton(
+              tooltip: 'Mini player (Ctrl+Shift+M)',
+              onPressed: () => unawaited(context.push('/mini')),
+              icon: const Icon(Icons.picture_in_picture_alt_rounded),
+            ),
           const Spacer(),
           const PlayOnButton(),
           IconButton(

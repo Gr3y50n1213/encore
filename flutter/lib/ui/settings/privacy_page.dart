@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/app_controller.dart';
+import '../../desktop/window_control.dart';
 import '../../core/folders.dart';
 import '../dialogs.dart';
 import '../material.dart';
@@ -89,13 +90,23 @@ class _PrivacyPageState extends ConsumerState<PrivacyPage> {
   static String _two(int n) => n.toString().padLeft(2, '0');
 
   Future<void> _restore(ProfileSummary p) async {
-    final path = await askText(
-      context,
-      title: 'Restore from a backup',
-      label: 'Path of the backup file',
-      line: "It replaces this profile's library, history and settings on this computer. The one it replaces is kept beside it.",
-      yes: 'Restore',
-    );
+    const replaces = "It replaces this profile's library, history and settings on this computer. The one it replaces is kept beside it.";
+    final window = ref.read(windowControlProvider);
+    final String? path;
+    if (window.features.value.chooser) {
+      // Asked first: choosing the file is not yet a yes.
+      final yes = await confirm(context, title: 'Restore from a backup', line: replaces, yes: 'Choose the file');
+      if (!yes || !mounted) return;
+      path = await window.chooseFile('Restore from a backup', kind: 'Encore backups', extensions: const ['*']);
+    } else {
+      path = await askText(
+        context,
+        title: 'Restore from a backup',
+        label: 'Path of the backup file',
+        line: replaces,
+        yes: 'Restore',
+      );
+    }
     if (path == null || !mounted) return;
     final problem = await ref.read(appProvider.notifier).restore(p, path);
     ref.read(toastProvider).show(problem ?? 'Restored');
