@@ -3,7 +3,9 @@ package uk.gcartee.encore.app.ui.profile
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,20 +15,15 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,81 +32,49 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.height
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.app.core.userMessage
-import uk.gcartee.encore.app.playback.PlaybackHub
 import uk.gcartee.encore.app.ui.components.Haptic
 import uk.gcartee.encore.app.ui.components.Icons
 import uk.gcartee.encore.app.ui.components.LocalAppActions
 import uk.gcartee.encore.app.ui.components.rememberHaptics
-import uk.gcartee.encore.app.ui.theme.Appearance
 import uk.gcartee.encore.app.ui.theme.LocalEncoreType
 import uk.gcartee.encore.core.ProfileSummary
-import uk.gcartee.encore.core.SourceToken
 import uk.gcartee.encore.tokens.EncoreTokens.Grid
 
 /** Board 14. [onSwitched] resets the app to Home; [onAddAccount] opens the sign-in flow. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ProfileSheet(host: CoreHost, playing: Boolean, onDismiss: () -> Unit, onSwitched: () -> Unit, onAddAccount: () -> Unit, showSettings: Boolean = true) {
     val device = uk.gcartee.encore.app.ui.settings.deviceNoun()
     val type = LocalEncoreType.current
     val haptics = rememberHaptics()
     val actions = LocalAppActions.current
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var version by remember { mutableStateOf(0) }
     val profiles = remember(version) { runCatching { host.core.profiles() }.getOrDefault(emptyList()) }
     val guest = remember(version) { runCatching { host.core.guestSession() }.getOrNull() }
-    var choosing by remember { mutableStateOf<ProfileSummary?>(null) }
-    var pinFor by remember { mutableStateOf<ProfileSummary?>(null) }
-    var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
-
-    fun tokensOf(p: ProfileSummary) = p.credentials.mapNotNull { c -> host.tokens.read(c.key)?.let { SourceToken(c.sourceId, it) } }
-
-    fun switchTo(p: ProfileSummary, keepPlaying: Boolean) {
-        scope.launch {
-            runCatching { host.core.switchProfile(p.profileId, tokensOf(p), keepPlaying) }
-                .onSuccess { q ->
-                    host.profileSwitched(q)
-                    Appearance.load(context, p.profileId)
-                    if (keepPlaying) PlaybackHub.playCurrent(context) else PlaybackHub.withPlayback(context) { it.pause() }
-                    haptics.perform(Haptic.Confirm)
-                    onSwitched()
-                    onDismiss()
-                }
-                .onFailure {
-                    haptics.perform(Haptic.Reject)
-                    actions.toaster.show(it.userMessage())
-                }
-        }
-    }
+    var switching by remember { mutableStateOf<ProfileSummary?>(null) }
+    var pinTask by remember { mutableStateOf<Pair<ProfileSummary, PinTask>?>(null) }
+    var removing by remember { mutableStateOf<ProfileSummary?>(null) }
+    var signingOut by remember { mutableStateOf<ProfileSummary?>(null) }
 
     fun pick(p: ProfileSummary) {
-        if (p.active) return
-        when {
-            p.locked -> pinFor = p
-            playing -> choosing = p
-            else -> switchTo(p, keepPlaying = false)
-        }
+        if (!p.active) switching = p
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.navigationBarsPadding().padding(bottom = (Grid.base * 2).dp)) {
+        Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = (Grid.base * 2).dp)) {
             Text("Who's listening?", style = type.sheetTitle, modifier = Modifier.padding(horizontal = (Grid.base * 3).dp, vertical = Grid.base.dp))
             if (guest != null) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = (Grid.base * 3).dp, vertical = Grid.base.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -162,17 +127,12 @@ fun ProfileSheet(host: CoreHost, playing: Boolean, onDismiss: () -> Unit, onSwit
                     if (menu) uk.gcartee.encore.app.ui.components.ActionSheet(
                         onDismiss = { menu = false },
                         header = { Text(p.displayName, style = type.sectionHeader) },
-                        groups = listOf(listOf(uk.gcartee.encore.app.ui.components.SheetAction("Remove from this device", Icons.remove(), destructive = true) {
-                            confirm = "Remove ${p.displayName} from this $device? Their history stays on the companion server." to {
-                                runCatching { host.core.removeProfileFromDevice(p.profileId) }
-                                    .onSuccess {
-                                        p.credentials.forEach { c -> host.tokens.delete(c.key) }
-                                        version++
-                                        if (p.active) host.profileClosed()
-                                    }
-                                    .onFailure { actions.toaster.show(it.userMessage()) }
-                            }
-                        })),
+                        groups = rowActions(
+                            p,
+                            onPin = { task -> pinTask = p to task },
+                            onSignOut = { signingOut = p },
+                            onRemove = { removing = p },
+                        ),
                     )
                 }
             }
@@ -212,70 +172,104 @@ fun ProfileSheet(host: CoreHost, playing: Boolean, onDismiss: () -> Unit, onSwit
             // Where board 14 has "Manage profiles": a tonal pill to Settings (board 17), the
             // phone's way in to every setting and the profile page.
             // Not when the sheet was opened from Settings itself.
-            if (showSettings) FilledTonalButton(
-                onClick = { onDismiss(); actions.open(uk.gcartee.encore.app.ui.nav.Route.Settings()) },
-                modifier = Modifier.padding(start = (Grid.base * 3).dp, top = (Grid.base * 2).dp).height(48.dp),
+            // Board 14, item 6, and the phone's way in to every setting. They wrap at large
+            // text. Not offered when the sheet was opened from Settings itself.
+            FlowRow(
+                modifier = Modifier.padding(start = (Grid.base * 3).dp, end = (Grid.base * 3).dp, top = (Grid.base * 2).dp),
+                horizontalArrangement = Arrangement.spacedBy(Grid.base.dp),
+                verticalArrangement = Arrangement.spacedBy(Grid.base.dp),
             ) {
-                Icon(Icons.settings(), contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(Grid.base.dp))
-                Text("Settings", style = type.sectionHeader.copy(fontSize = 16.sp))
+                if (guest == null) FilledTonalButton(
+                    onClick = { onDismiss(); actions.open(uk.gcartee.encore.app.ui.nav.Route.Settings("profiles")) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Manage profiles", style = type.sectionHeader.copy(fontSize = 16.sp)) }
+                if (showSettings) FilledTonalButton(
+                    onClick = { onDismiss(); actions.open(uk.gcartee.encore.app.ui.nav.Route.Settings()) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Icon(Icons.settings(), contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(Grid.base.dp))
+                    Text("Settings", style = type.sectionHeader.copy(fontSize = 16.sp))
+                }
             }
         }
     }
 
-    choosing?.let { p ->
-        // Item 2: music is playing, so ask first.
-        AlertDialog(
-            onDismissRequest = { choosing = null },
-            title = { Text("Switch to ${p.displayName}?") },
-            text = { Text("Keep the music going for ${p.displayName}, or stop and open their own queue.") },
-            confirmButton = { TextButton(onClick = { choosing = null; switchTo(p, keepPlaying = true) }) { Text("Keep playing") } },
-            dismissButton = { TextButton(onClick = { choosing = null; switchTo(p, keepPlaying = false) }) { Text("Stop and switch") } },
-        )
+    switching?.let { p ->
+        ProfileSwitcher(host, p, playing) { switched ->
+            switching = null
+            if (switched) {
+                onSwitched()
+                onDismiss()
+            }
+        }
     }
-    pinFor?.let { p ->
-        var pin by remember { mutableStateOf("") }
-        var error by remember { mutableStateOf<String?>(null) }
-        AlertDialog(
-            onDismissRequest = { pinFor = null },
-            title = { Text("Enter ${p.displayName}'s PIN") },
-            text = {
-                Column {
-                    OutlinedTextField(
-                        pin,
-                        { if (it.length <= 6 && it.all(Char::isDigit)) pin = it },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    )
-                    error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = type.caption) }
+    pinTask?.let { (p, task) ->
+        ManagePinDialog(host, p, task) { changed ->
+            pinTask = null
+            if (changed) version++
+        }
+    }
+    signingOut?.let { p ->
+        ConfirmDialog(
+            "Sign out ${p.displayName}?",
+            "Its servers and the companion server are signed out on this $device. Downloads and history stay here.",
+            "Sign out",
+            onConfirm = {
+                signingOut = null
+                scope.launch {
+                    val told = signOutProfile(host, p)
+                    actions.toaster.show(if (told) "Signed out" else "Signed out here. A server couldn't be told.")
+                    version++
                 }
             },
-            confirmButton = {
-                TextButton(enabled = pin.length >= 4, onClick = {
-                    runCatching { host.core.unlockProfile(p.profileId, pin) }
-                        .onSuccess {
-                            pinFor = null
-                            if (playing) choosing = p else switchTo(p, keepPlaying = false)
-                        }
-                        .onFailure {
-                            haptics.perform(Haptic.Reject)
-                            error = it.userMessage()
-                            pin = ""
-                        }
-                }) { Text("Unlock") }
+            onDismiss = { signingOut = null },
+        )
+    }
+    removing?.let { p ->
+        ConfirmDialog(
+            "Remove ${p.displayName} from this $device?",
+            "This $device's copy is deleted, downloads included. What is on your companion server and media server stays.",
+            "Remove",
+            onConfirm = {
+                removing = null
+                scope.launch {
+                    runCatching { removeProfile(host, p) }
+                        .onSuccess { version++ }
+                        .onFailure { actions.toaster.show(it.userMessage()) }
+                }
             },
-            dismissButton = { TextButton(onClick = { pinFor = null }) { Text("Cancel") } },
+            onDismiss = { removing = null },
         )
     }
-    confirm?.let { (text, act) ->
-        AlertDialog(
-            onDismissRequest = { confirm = null },
-            text = { Text(text) },
-            confirmButton = { TextButton(onClick = { confirm = null; haptics.perform(Haptic.Confirm); act() }) { Text("Remove", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },
+}
+
+/**
+ * Board 14, item 3: a row's actions. The PIN and signing out act on the open profile only
+ * (the core's rule); on another they say to switch to it first. Removing is not deleting
+ * (that lives in Privacy and data).
+ */
+@Composable
+internal fun rowActions(
+    p: ProfileSummary,
+    onPin: (PinTask) -> Unit,
+    onSignOut: () -> Unit,
+    onRemove: () -> Unit,
+): List<List<uk.gcartee.encore.app.ui.components.SheetAction>> {
+    val first = if (p.active) null else "Switch to ${p.displayName} first"
+    val lock = Icons.lock()
+    val pins = if (p.locked) {
+        listOf(
+            uk.gcartee.encore.app.ui.components.SheetAction("Change PIN", lock, reason = first) { onPin(PinTask.CHANGE) },
+            uk.gcartee.encore.app.ui.components.SheetAction("Remove PIN", lock, reason = first) { onPin(PinTask.REMOVE) },
         )
+    } else {
+        listOf(uk.gcartee.encore.app.ui.components.SheetAction("Lock with PIN", lock, reason = first) { onPin(PinTask.SET) })
     }
+    return listOf(
+        pins + uk.gcartee.encore.app.ui.components.SheetAction("Sign out", Icons.logout(), reason = first) { onSignOut() },
+        listOf(uk.gcartee.encore.app.ui.components.SheetAction("Remove from this device", Icons.remove(), destructive = true) { onRemove() }),
+    )
 }
 
 

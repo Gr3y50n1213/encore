@@ -16,12 +16,12 @@ Builds and tests run in CI. Work lands on the branch `finish` and is merged into
 
 ## F1. Phone, TV, watch and server
 
-- [ ] Online lyrics through the companion: core and server done (CORE-API 15, ADR core-0027); the Android setting is next.
-- [ ] Explicit-song filter: core done (ADR core-0026; only OpenSubsonic and tagged device files can mark songs); the Android setting is next.
+- [x] Online lyrics through the companion: core, server (CORE-API 15, ADR core-0027) and the Android setting; real LRCLIB answers still to be seen.
+- [x] Explicit-song filter: core (ADR core-0026; only OpenSubsonic and tagged device files can mark songs) and the Android setting.
 - [x] Equalizer (Android): passes CI (7fc2405, ADR android-0011); still to be heard on a device.
 - [x] Crossfade (Android): passes CI (7fc2405, ADR android-0011); still to be heard on a device.
 - [ ] Recap leftovers: core and server done (ADR core-0028); the Android card position and snippets are next.
-- [ ] Profile delete queued while the companion is away: core done; the Android screen is next.
+- [x] Profile delete queued while the companion is away: core and the Android screens; not yet tried against a real companion.
 - [ ] Gaps found by the audit (below).
 - [ ] The companion on the owner's PC brought up to date.
 - [x] Dependabot alerts in the TV simulator's tools (b09f01b).
@@ -32,11 +32,12 @@ Builds and tests run in CI. Work lands on the branch `finish` and is merged into
 An audit compared the plans with the code. Each item is checked again before it is fixed.
 
 **Privacy and security first** (helpers `finish-account` and `finish-core`)
-- [ ] Learning off is lost after a profile switch; leaving Private listening turns recording on; Private listening can record in Guest; the Private badge goes stale.
-- [ ] No way to remove a lost phone (no Devices list or device sign-out in the app; nothing on the server).
+- [x] Learning off is lost after a profile switch; leaving Private listening turns recording on; Private listening can record in Guest; the Private badge goes stale.
+- [x] No way to remove a lost phone (no Devices list or device sign-out in the app; nothing on the server).
 
 **Android accounts** (`finish-account`)
-- [ ] Silent playback errors; set or remove a profile PIN; server page, sign out and remove; profile management and quick switch; the Privacy page's missing items.
+- [x] Silent playback errors; set or remove a profile PIN; server page, sign out and remove; profile management and quick switch; the Privacy page's missing items (passes CI, bd63de8).
+- [ ] What those screens still need from the core: rename a server, choose its library folders, a switch for syncing listening, counts under "What this app connects to", a profile picture, signing out a profile that isn't open, why a server can't be reached.
 
 **Android library and discovery** (next)
 - [ ] Liked Songs page; playlist reordering; Genres; "How suggestions are doing"; Smart shuffle; full "Why this song" and Not interested; radio from albums, artists and playlists; the mix page's menu; the artist page; Share; library sorts and fast scroll.
