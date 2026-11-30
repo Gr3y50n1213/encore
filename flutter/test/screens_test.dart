@@ -1,6 +1,5 @@
 // The screens over a stand-in core: connecting to each kind of server, the four
 // window widths, and the keyboard.
-import 'dart:async';
 
 import 'package:encore/core/app_controller.dart';
 import 'package:encore/ui/connect_screen.dart';

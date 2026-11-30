@@ -476,6 +476,52 @@ cpal was approved with the Windows and Linux plan on 27 November 2026 (docs/adr/
 
 The lock file also names what cpal would use on systems Encore does not build it for (Apple, Android and the web); the CI licence check covers those too.
 
+## Added with sign in and play (stage D3, encore-desktop)
+
+For the desktop app only (docs/adr/windows-0002): sign-in tokens in the system's secret store and the media controls. `zbus` and `secret-service` and what they bring are Linux only. The `windows` and `windows-sys` crates it uses on Windows were already in the lock file. Licences as each crate declares them on crates.io (read 30 November 2026); the licence texts were not read.
+
+| Crate | Version | Licence (as declared by the crate) |
+| --- | --- | --- |
+| aes | 0.9.4 | MIT OR Apache-2.0 |
+| async-broadcast | 0.7.2 | MIT OR Apache-2.0 |
+| async-recursion | 1.2.0 | MIT OR Apache-2.0 |
+| async-trait | 0.1.92 | MIT OR Apache-2.0 |
+| block-padding | 0.4.2 | MIT OR Apache-2.0 |
+| cbc | 0.2.1 | MIT OR Apache-2.0 |
+| cipher | 0.5.2 | MIT OR Apache-2.0 |
+| cmov | 0.5.4 | Apache-2.0 OR MIT |
+| cpubits | 0.1.1 | MIT OR Apache-2.0 |
+| ctutils | 0.4.8 | Apache-2.0 OR MIT |
+| endi | 1.1.1 | MIT |
+| enumflags2 | 0.7.12 | MIT OR Apache-2.0 |
+| enumflags2_derive | 0.7.12 | MIT OR Apache-2.0 |
+| event-listener | 5.4.2 | Apache-2.0 OR MIT |
+| event-listener-strategy | 0.5.4 | Apache-2.0 OR MIT |
+| futures-lite | 2.6.1 | Apache-2.0 OR MIT |
+| hkdf | 0.13.0 | MIT OR Apache-2.0 |
+| hmac | 0.13.0 | MIT OR Apache-2.0 |
+| inout | 0.2.6 | MIT OR Apache-2.0 |
+| memoffset | 0.9.1 | MIT |
+| num | 0.4.3 | MIT OR Apache-2.0 |
+| num-bigint | 0.4.8 | MIT OR Apache-2.0 |
+| num-iter | 0.1.46 | MIT OR Apache-2.0 |
+| num-rational | 0.4.2 | MIT OR Apache-2.0 |
+| ordered-stream | 0.2.0 | MIT OR Apache-2.0 |
+| parking | 2.2.1 | Apache-2.0 OR MIT |
+| secret-service | 5.2.0 | MIT OR Apache-2.0 |
+| serde_repr | 0.1.21 | MIT OR Apache-2.0 |
+| signal-hook-registry | 1.4.8 | MIT OR Apache-2.0 |
+| tracing-attributes | 0.1.31 | MIT |
+| uds_windows | 1.2.1 | MIT |
+| uuid | 1.29.3 | Apache-2.0 OR MIT |
+| zbus | 5.19.0 | MIT |
+| zbus_macros | 5.19.0 | MIT |
+| zbus_names | 4.3.5 | MIT |
+| zcheapstr | 1.4.0 | MIT |
+| zvariant | 5.15.1 | MIT |
+| zvariant_derive | 5.15.1 | MIT |
+| zvariant_utils | 4.2.0 | MIT |
+
 ## Build and test tools (not shipped in any app or server image)
 
 | Tool | Version | Licence | Where it runs |
