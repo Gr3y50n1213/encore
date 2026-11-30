@@ -3,7 +3,9 @@
 
 import 'package:encore/app.dart';
 import 'package:encore/core/app_controller.dart';
+import 'package:encore/core/downloads.dart';
 import 'package:encore/core/handoff.dart';
+import 'package:encore/ui/downloads_page.dart';
 import 'package:encore/ui/material.dart';
 import 'package:encore/ui/recap_pages.dart';
 import 'package:encore_core/encore_core.dart';
@@ -166,6 +168,9 @@ void main() {
     await _go(tester, app, '/mix/m1');
     await _tap(tester, find.byTooltip('More for Song 1'));
     await _tap(tester, find.text('Download'));
+    expect(app.core.log, contains('download song 1'));
+    expect(app.container.read(downloadsProvider).saved(1), isTrue);
+    expect(find.byType(DownloadBadge, skipOffstage: false), findsWidgets);
     expect(find.byIcon(Icons.download_done_rounded), findsOneWidget);
     await _go(tester, app, '/downloads');
     expect(find.text('1 song saved'), findsOneWidget);
