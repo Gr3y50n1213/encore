@@ -778,6 +778,102 @@ async fn the_status_page_answers_only_on_the_home_network() {
     }
 }
 
+/// The status page (ADR server-0001): the page itself on the home network only; its data
+/// and its actions only with the admin key as well; a sign-out takes at once.
+#[tokio::test]
+async fn the_status_page_signs_devices_out_only_with_the_owners_key() {
+    let (app, state) = server();
+    let t = sign_in(&app, "good-sam", "phone").await["access_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let ask = |method: &'static str, path: String, key: Option<String>, client: &'static str| {
+        let app = router_from(&state, client);
+        async move {
+            let mut req = Request::builder().method(method).uri(path);
+            if let Some(k) = key {
+                req = req.header("X-Encore-Admin-Key", k);
+            }
+            let resp = app.oneshot(req.body(Body::empty()).unwrap()).await.unwrap();
+            let status = resp.status();
+            let headers = resp.headers().clone();
+            let bytes = resp.into_body().collect().await.unwrap().to_bytes();
+            (
+                status,
+                headers,
+                String::from_utf8_lossy(&bytes).into_owned(),
+            )
+        }
+    };
+    const HOME: &str = "192.168.1.20:5000";
+    let (s, headers, page) = ask("GET", "/admin".into(), None, HOME).await;
+    assert_eq!(s, StatusCode::OK);
+    assert!(page.contains("Encore server") && !page.contains("Sam"));
+    assert!(
+        headers["content-security-policy"]
+            .to_str()
+            .unwrap()
+            .contains("default-src 'none'")
+    );
+    for path in ["/admin/app.js", "/admin/style.css"] {
+        assert_eq!(ask("GET", path.into(), None, HOME).await.0, StatusCode::OK);
+    }
+    let key = state.admin_key.clone();
+    let away = ask("GET", "/admin".into(), None, "8.8.8.8:1").await;
+    assert_eq!(away.0, StatusCode::FORBIDDEN);
+    let away = ask(
+        "GET",
+        "/admin/overview".into(),
+        Some(key.clone()),
+        "8.8.8.8:1",
+    )
+    .await;
+    assert_eq!(away.0, StatusCode::FORBIDDEN);
+    for wrong in [None, Some("not-the-key".to_owned())] {
+        let (s, _, body) = ask("GET", "/admin/overview".into(), wrong, HOME).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED);
+        assert!(!body.contains("Sam"));
+    }
+    let (s, _, body) = ask("GET", "/admin/overview".into(), Some(key.clone()), HOME).await;
+    assert_eq!(s, StatusCode::OK, "{body}");
+    let v: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(v["devices"][0]["user_name"], "Sam");
+    assert_eq!(v["devices"][0]["signed_out"], false);
+    assert_eq!(v["storage"]["profiles"][0]["events"], 0);
+    let id = v["devices"][0]["device_id"].as_str().unwrap().to_owned();
+
+    let out = format!("/admin/devices/{id}/sign-out");
+    assert_eq!(
+        ask("POST", out.clone(), None, HOME).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        call(&app, "GET", "/devices", Some(&t), None).await.0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        ask("POST", out, Some(key.clone()), HOME).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        call(&app, "GET", "/devices", Some(&t), None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let forget = format!("/admin/devices/{id}/forget");
+    assert_eq!(
+        ask("POST", forget, Some(key.clone()), HOME).await.0,
+        StatusCode::NO_CONTENT
+    );
+    // Guessing is slowed.
+    let mut last = StatusCode::OK;
+    for _ in 0..12 {
+        last = ask("GET", "/admin/overview".into(), Some("guess".into()), HOME)
+            .await
+            .0;
+    }
+    assert_eq!(last, StatusCode::TOO_MANY_REQUESTS);
+}
+
 /// The real check against Jellyfin's replies (stand-ins until the recording).
 #[tokio::test]
 async fn the_jellyfin_check_asks_the_trusted_server_who_a_token_belongs_to() {

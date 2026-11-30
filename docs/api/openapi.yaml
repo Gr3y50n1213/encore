@@ -440,6 +440,93 @@ paths:
       responses:
         "101": { description: Switching protocols. }
         "401": { $ref: "#/components/responses/Error" }
+  /admin:
+    get:
+      summary: The owner's status page (HTML), only from loopback or private addresses, never through a proxy. Its script and style are /admin/app.js and /admin/style.css.
+      responses:
+        "200": { description: The page. }
+        "403": { $ref: "#/components/responses/Error" }
+  /admin/overview:
+    get:
+      summary: Jobs, every profile's devices and storage, for the status page (ADR server-0001).
+      description: Needs the home network and the admin key (`encore-server admin-key`). Wrong keys are rate-limited.
+      parameters:
+        - { name: X-Encore-Admin-Key, in: header, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  server_version: { type: string }
+                  core_version: { type: string }
+                  uptime_s: { type: integer }
+                  recap_checked_utc_ms: { type: [integer, "null"] }
+                  jobs:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        kind: { type: string }
+                        user_name: { type: string }
+                        started_utc_ms: { type: integer }
+                        finished_utc_ms: { type: [integer, "null"] }
+                  devices:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        device_id: { type: string }
+                        profile_id: { type: integer }
+                        user_name: { type: string }
+                        name: { type: string }
+                        platform: { type: string }
+                        added_utc_ms: { type: integer }
+                        last_seen_utc_ms: { type: integer }
+                        signed_out: { type: boolean }
+                  storage:
+                    type: object
+                    properties:
+                      database_bytes: { type: integer }
+                      sounds: { type: integer }
+                      cached_lyrics: { type: integer }
+                      profiles:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            user_name: { type: string }
+                            events: { type: integer }
+                            event_bytes: { type: integer }
+                            song_list_bytes: { type: integer }
+                            recaps: { type: integer }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /admin/devices/{id}/sign-out:
+    post:
+      summary: Sign a device out (home network and admin key). Its requests and live link stop at once.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: X-Encore-Admin-Key, in: header, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Signed out. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /admin/devices/{id}/forget:
+    post:
+      summary: Let a signed-out device sign in again (home network and admin key).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: X-Encore-Admin-Key, in: header, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Forgotten. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /admin/status:
     get:
       summary: Counts only, and only from loopback or private addresses.

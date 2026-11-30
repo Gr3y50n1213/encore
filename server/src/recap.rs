@@ -260,6 +260,9 @@ pub(crate) fn due_year(
 
 /// Build every recap that is due (the hourly job). Returns how many were built.
 pub async fn run_due(state: &Arc<AppState>, now: i64) -> usize {
+    state
+        .recap_checked
+        .store(now, std::sync::atomic::Ordering::Relaxed);
     let Ok(profiles) = state.db.profiles_with(CONTEXT_KEY) else {
         return 0;
     };

@@ -1169,6 +1169,57 @@ impl Db {
         )
     }
 
+    /// Every profile's ID and user name, for the status page.
+    pub(crate) fn profile_names(&self) -> Result<Vec<(i64, String)>> {
+        let c = self.conn();
+        let mut st = c.prepare("SELECT id, user_name FROM profiles ORDER BY id")?;
+        st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect()
+    }
+
+    /// The profile a device belongs to.
+    pub(crate) fn profile_of_device(&self, device_id: &str) -> Result<Option<i64>> {
+        self.conn()
+            .query_row(
+                "SELECT profile_id FROM devices WHERE id = ?1",
+                [device_id],
+                |r| r.get(0),
+            )
+            .optional()
+    }
+
+    /// What the server keeps: shared sound analyses, cached lyrics, and per profile its
+    /// events, song list and recaps.
+    pub(crate) fn storage(&self) -> Result<(i64, i64, Vec<crate::admin::ProfileStorage>)> {
+        let c = self.conn();
+        let (sounds, lyrics) = c.query_row(
+            "SELECT (SELECT count(*) FROM sounds), (SELECT count(*) FROM lyrics_cache)",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        let mut st = c.prepare(
+            "SELECT p.user_name,
+                    (SELECT count(*) FROM events e WHERE e.profile_id = p.id),
+                    (SELECT coalesce(sum(length(CAST(e.payload AS BLOB))), 0) FROM events e
+                     WHERE e.profile_id = p.id),
+                    (SELECT coalesce(sum(length(CAST(k.songs AS BLOB))), 0) FROM catalogs k
+                     WHERE k.profile_id = p.id),
+                    (SELECT count(*) FROM recap_archive r WHERE r.profile_id = p.id)
+             FROM profiles p ORDER BY p.id",
+        )?;
+        let profiles = st
+            .query_map([], |r| {
+                Ok(crate::admin::ProfileStorage {
+                    user_name: r.get(0)?,
+                    events: r.get(1)?,
+                    event_bytes: r.get(2)?,
+                    song_list_bytes: r.get(3)?,
+                    recaps: r.get(4)?,
+                })
+            })?
+            .collect::<Result<_>>()?;
+        Ok((sounds, lyrics, profiles))
+    }
+
     pub(crate) fn status(&self) -> Result<Status> {
         self.conn().query_row(
             "SELECT (SELECT count(*) FROM profiles), (SELECT count(*) FROM devices

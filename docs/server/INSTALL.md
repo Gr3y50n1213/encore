@@ -87,6 +87,17 @@ From any other signed-in device: Settings > Devices > Sign out. On this machine,
 
 Also sign it out of your media server, which the companion can't do for you.
 
-## 8. The year recap
+## 8. The status page
+
+Open `http://<this machine>:8097/admin` (or `http://127.0.0.1:8097/admin` on the machine itself) for the background jobs, every profile's devices with Sign out and Forget, and what the server stores. It answers only on this machine and the home network, never through a proxy or tunnel, and it asks for the admin key:
+
+```
+encore-server admin-key
+docker compose -f server/compose.yaml exec encore-server encore-server admin-key
+```
+
+(the first on a normal install, with the same `ENCORE_DATA_DIR` as the service; the second in Docker). The key is kept in `admin.key` in the data folder; delete that file and restart for a new one. It crosses the home network unencrypted unless the connection itself is, so don't open the page on a network you don't trust.
+
+## 9. The year recap
 
 From 1 December the server builds each profile's recap "so far" once a day, runs the final build from 1 January (again whenever a device syncs plays it missed), and locks it on 8 January. Every year is kept in the database (and so in its backups).
