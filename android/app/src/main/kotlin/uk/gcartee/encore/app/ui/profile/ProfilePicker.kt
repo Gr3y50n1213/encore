@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import uk.gcartee.encore.app.MainActivity
 import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.app.core.userMessage
 import uk.gcartee.encore.app.ui.components.ProfileAvatar
@@ -62,6 +63,8 @@ fun ProfilePicker(host: CoreHost, onAddAccount: () -> Unit) {
 
     // An app-icon shortcut's profile, else the last one, asks for its PIN straight away.
     LaunchedEffect(request) {
+        // A locked profile's widget asks for the switcher: this screen is it.
+        if (request == MainActivity.OPEN_PROFILES) host.openRequest.value = null
         val asked = SwitchRequest.parse(request)
         val wanted = asked ?: runCatching { host.core.lastActiveProfile() }.getOrNull()
         if (asked != null) host.openRequest.value = null

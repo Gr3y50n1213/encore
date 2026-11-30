@@ -229,6 +229,7 @@ class CoreHost private constructor(val context: Context) {
 
     /** Signed out of every source, or the profile removed: back to Welcome. */
     fun profileClosed() {
+        uk.gcartee.encore.app.playback.PlaybackHub.isConnected.value?.forget()
         _queue.value = null
         _profileOpen.value = false
         listening.closed()

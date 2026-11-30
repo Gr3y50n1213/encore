@@ -346,7 +346,7 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
     // Board 20: why a song couldn't play, said once the app is on screen.
     LaunchedEffect(Unit) {
         val lifecycle = (context as? androidx.activity.ComponentActivity)?.lifecycle
-        suspend fun say() = host.playbackProblem.collect { words ->
+        suspend fun say(): Nothing = host.playbackProblem.collect { words ->
             if (words != null) {
                 toaster.show(words)
                 host.playbackProblem.compareAndSet(words, null)

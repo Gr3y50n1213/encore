@@ -93,6 +93,8 @@ class CorePlayback(
     private var startedUid: Long? = null
     private var ownSeek = false
     private val problems = PlaybackProblems(MAX_ERRORS_IN_A_ROW)
+    /** Paused after songs failed in a row: nothing loads by itself until Play. */
+    private var halted = false
     private var pendingSettle: Job? = null
     private var pendingPlay = false
     private var scanJob: Job? = null
@@ -143,6 +145,18 @@ class CorePlayback(
         sleepTimer = runCatching { core.sleepTimer() }.getOrNull()
         // open_profile loads the last queue, paused.
         runCatching { core.queue() }.getOrNull()?.current?.let { load(it, play = false) }
+    }
+
+    /** The open profile has gone (removed or deleted): drop its music without a word to the core. */
+    fun forget() {
+        pendingSettle?.cancel()
+        pendingSettle = null
+        pendingPlay = false
+        startedUid = null
+        exo.pause()
+        exo.stop()
+        exo.clearMediaItems()
+        _state.value = PlayerState()
     }
 
     /** The profile is closing or the service stops: close the open play honestly. */
@@ -532,6 +546,11 @@ class CorePlayback(
 
     /** Makes `entry` the playing item, reusing the preloaded one when it matches. */
     private fun show(entry: QueueEntry?, play: Boolean) {
+        // After songs failed in a row, a late NowPlaying only shows the song.
+        if (halted && !play) {
+            publish(entry)
+            return
+        }
         if (entry == null) {
             exo.stop()
             exo.clearMediaItems()
@@ -567,6 +586,7 @@ class CorePlayback(
             return
         }
         Log.i(TAG, "load uid ${entry.uid} (play=$play)")
+        halted = false
         exo.setMediaItem(item)
         exo.prepare()
         exo.playWhenReady = play
@@ -695,8 +715,10 @@ class CorePlayback(
         if (isPlaying && uid != null && startedUid != uid) {
             started(uid)
         } else if (startedUid == uid && uid != null) {
-            if (isPlaying) core.playbackResumed(exo.currentPosition)
-            else if (!exo.playWhenReady) core.playbackPaused(exo.currentPosition)
+            runCatching {
+                if (isPlaying) core.playbackResumed(exo.currentPosition)
+                else if (!exo.playWhenReady) core.playbackPaused(exo.currentPosition)
+            }
         }
         publish()
     }
@@ -806,6 +828,11 @@ class CorePlayback(
 
     override fun onPlayerError(error: PlaybackException) {
         // Never logged with its URL: stream URLs carry the token.
+        // Paused, nobody is waiting for the song: Play tries it again, and the queue stays.
+        if (!exo.playWhenReady) {
+            publish()
+            return
+        }
         val uid = currentUid()
         val action = problems.failed(uid, exo.currentPosition.coerceAtLeast(0), canRetry = output == null)
         if (action == PlaybackProblems.Action.RETRY) {
@@ -815,17 +842,20 @@ class CorePlayback(
             return
         }
         val title = runCatching { core.queue().current?.song?.title }.getOrNull()
+        val stopped = action == PlaybackProblems.Action.STOP
+        // Paused first, so the core's NowPlaying for the next song doesn't play it.
+        if (stopped) exo.pause()
         val next = if (startedUid != null || uid != null) {
             runCatching { core.playbackEnded(EndReason.ERROR, clock.listenedMs) }.getOrNull()
         } else {
             null
         }
         startedUid = null
-        val stopped = action == PlaybackProblems.Action.STOP
         if (next != null && !stopped) {
             load(next, play = true)
         } else {
             // Paused, with the failed song out of the player: Play loads the queue's song.
+            halted = true
             exo.pause()
             exo.stop()
             exo.clearMediaItems()
@@ -870,6 +900,9 @@ class CorePlayback(
         host.listening.beforePlay()
         try {
             core.playbackStarted(uid, offsetMinutes)
+        } catch (e: uk.gcartee.encore.core.EncoreException.NoProfile) {
+            // The profile was removed while this song was loading.
+            return
         } catch (e: uk.gcartee.encore.core.EncoreException.NotFound) {
             // The player still holds a song the core's queue has moved on from (a queue change
             // that hasn't reached the player yet, found on a slow tablet in CI): that isn't a
@@ -897,7 +930,8 @@ class CorePlayback(
 
     private fun tick() {
         if (exo.isPlaying && startedUid != null) {
-            core.playbackProgress(exo.currentPosition, clock.listenedMs)
+            // The profile may be closing under the player.
+            runCatching { core.playbackProgress(exo.currentPosition, clock.listenedMs) }
         }
         // Music isn't silence: Private listening carries on while it plays.
         if (exo.isPlaying) host.listening.playing()
