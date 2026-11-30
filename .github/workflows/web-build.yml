@@ -146,7 +146,7 @@ jobs:
         shell: bash
     env:
       INSTALLER: web-cli_Tizen_Studio_6.1_ubuntu-64.bin
-      INSTALLER_SHA256: ""
+      INSTALLER_SHA256: 7f33fe09eda4eb5d50463cf997e8f676d455060720470070ae1932994413aaf4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -162,10 +162,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/tizen-installer"
           cd "$RUNNER_TEMP/tizen-installer"
           curl -fsSL --retry 3 -o "$INSTALLER" "https://download.tizen.org/sdk/Installer/tizen-studio_6.1/$INSTALLER"
-          sha256sum "$INSTALLER"
-          if [ -n "$INSTALLER_SHA256" ]; then
-            echo "$INSTALLER_SHA256  $INSTALLER" | sha256sum -c -
-          fi
+          echo "$INSTALLER_SHA256  $INSTALLER" | sha256sum -c -
           chmod +x "$INSTALLER"
           "./$INSTALLER" --accept-license "$HOME/tizen-studio" > install.log 2>&1 || { tail -n 40 install.log; exit 1; }
           tail -n 5 install.log

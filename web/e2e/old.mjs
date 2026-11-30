@@ -25,10 +25,15 @@ async function call(method, path, body) {
   return data;
 }
 
-await until(async () => (await fetch(`${driver}/status`).catch(() => null))?.ok, "the old browser", 90000);
-const made = await call("POST", "/session", {
-  desiredCapabilities: { browserName: "chrome", chromeOptions: { args: ["--window-size=1280,720", "--disable-gpu"] }, loggingPrefs: { browser: "ALL" } },
-});
+// A container may still be installing what the browser needs.
+await until(async () => (await fetch(`${driver}/status`).catch(() => null))?.ok, "the old browser", 300000);
+const options = { args: ["--window-size=1280,720", "--disable-gpu"] };
+if (process.env.CHROME_BINARY) {
+  options.binary = process.env.CHROME_BINARY;
+  // Inside a throwaway container, as its only user.
+  options.args.push("--no-sandbox");
+}
+const made = await call("POST", "/session", { desiredCapabilities: { browserName: "chrome", chromeOptions: options, loggingPrefs: { browser: "ALL" } } });
 const session = `/session/${made.sessionId}`;
 const run = async (script) => (await call("POST", `${session}/execute`, { script, args: [] })).value;
 const keys = (...value) => call("POST", `${session}/keys`, { value });
