@@ -181,6 +181,8 @@ fn a_second_server_joins_the_profile_and_leaves_it() {
     assert_eq!(both.len(), 150 + theirs.len());
     let rows = core.servers().unwrap();
     assert!(rows.len() == 2 && rows.iter().all(|r| r.signed_in));
+    // Everything answers: nothing is out of reach.
+    assert!(core.songs_out_of_reach().unwrap().is_empty());
     // Each song streams from its own server.
     let stream = core.stream_for(theirs[0].id, Network::Wifi).unwrap();
     assert!(stream.url.starts_with(OTHER), "{}", stream.url);
@@ -202,6 +204,16 @@ fn a_second_server_joins_the_profile_and_leaves_it() {
     .unwrap();
     let rows = core.servers().unwrap();
     assert_eq!(rows.iter().filter(|r| r.signed_in).count(), 1);
+    // The signed-out server's songs are out of reach; the others, and a song both
+    // servers have, are not.
+    let away = core.songs_out_of_reach().unwrap();
+    assert!(!away.is_empty());
+    let listed = all(&core);
+    assert!(away.iter().all(|id| {
+        listed
+            .iter()
+            .any(|s| s.id == *id && s.source_id == added.source_id)
+    }));
 
     core.remove_server(added.source_id).unwrap();
     assert_eq!(all(&core).len(), 150);

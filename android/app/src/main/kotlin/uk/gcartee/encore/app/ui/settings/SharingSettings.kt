@@ -1,7 +1,7 @@
 package uk.gcartee.encore.app.ui.settings
 
+import uk.gcartee.encore.app.ui.components.EncoreDialog
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -134,7 +134,7 @@ internal fun HouseholdLearningSetting(host: CoreHost) {
     }
     val privacy = state?.privacy
     if (asking && privacy != null) {
-        AlertDialog(
+        EncoreDialog(
             onDismissRequest = { asking = false },
             title = { Text("Turn on household learning?") },
             text = { Text("$HOUSEHOLD_OF_TWO\n\n$privacy") },

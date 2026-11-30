@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.player
 
+import uk.gcartee.encore.app.ui.components.EncoreSheet
 import android.text.format.DateFormat
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
@@ -24,7 +25,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -156,7 +156,7 @@ fun SleepTimerSheet(host: CoreHost, onDismiss: () -> Unit) {
             .onFailure { notice = it.userMessage() }
     }
 
-    ModalBottomSheet(
+    EncoreSheet(
         onDismissRequest = onDismiss,
         sheetState = sheet,
         containerColor = scheme.surfaceContainerLow,

@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.settings
 
+import uk.gcartee.encore.app.ui.components.EncoreDialog
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -127,7 +127,7 @@ internal fun DeviceMusicPage(host: CoreHost, onBack: () -> Unit, contentPadding:
     }
 
     removing?.let { f ->
-        AlertDialog(
+        EncoreDialog(
             onDismissRequest = { removing = null },
             title = { Text("Stop using ${f.name}?") },
             text = { Text("Its songs leave Encore. The files stay on your $device.") },

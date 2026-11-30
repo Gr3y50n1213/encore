@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.player
 
+import uk.gcartee.encore.app.ui.components.SongName
 import androidx.compose.foundation.layout.heightIn
 import android.app.Activity
 import android.content.Context
@@ -64,7 +65,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -247,8 +247,8 @@ fun SleepModeScreen(host: CoreHost, onExit: () -> Unit, onSleepTimer: () -> Unit
                     verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(song?.title.orEmpty(), style = type.body.copy(fontSize = now * 0.9f, lineHeight = now * 1.1f, fontWeight = FontWeight.Bold), color = SLEEP_NOW, textAlign = TextAlign.Center)
-                    Text(song?.artist.orEmpty(), style = type.body.copy(fontSize = near), color = SLEEP_NEAR, textAlign = TextAlign.Center)
+                    SongName(song?.title.orEmpty(), style = type.body.copy(fontSize = now * 0.9f, lineHeight = now * 1.1f, fontWeight = FontWeight.Bold), color = SLEEP_NOW)
+                    SongName(song?.artist.orEmpty(), style = type.body.copy(fontSize = near, lineHeight = near * 1.25f), color = SLEEP_NEAR)
                 }
                 SleepView.LYRICS -> SleepLyrics(
                     lines = lineTexts,
@@ -267,12 +267,10 @@ fun SleepModeScreen(host: CoreHost, onExit: () -> Unit, onSleepTimer: () -> Unit
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp, start = 32.dp, end = 32.dp),
         ) {
             androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
+                SongName(
                     song?.let { "${it.title} · ${it.artist}" }.orEmpty(),
                     style = type.caption,
                     color = SLEEP_FAR,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 l?.provider?.takeIf { synced }?.let { Text("Lyrics from $it", style = type.caption, color = SLEEP_FAR) }
             }

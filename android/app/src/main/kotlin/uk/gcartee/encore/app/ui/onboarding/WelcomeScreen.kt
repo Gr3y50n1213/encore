@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.onboarding
 
+import uk.gcartee.encore.app.ui.components.EncoreDialog
 import androidx.compose.foundation.layout.heightIn
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
@@ -180,7 +181,7 @@ fun WelcomeScreen(onGetStarted: () -> Unit, onExistingProfile: (() -> Unit)?) {
         }
     }
     when (info) {
-        Info.Privacy -> androidx.compose.material3.AlertDialog(
+        Info.Privacy -> EncoreDialog(
             onDismissRequest = { info = null },
             title = { Text("Privacy") },
             text = {
@@ -195,6 +196,7 @@ fun WelcomeScreen(onGetStarted: () -> Unit, onExistingProfile: (() -> Unit)?) {
             onDismissRequest = { info = null },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         ) {
+            uk.gcartee.encore.app.ui.components.GuardWindow()
             androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                 uk.gcartee.encore.app.ui.settings.LicencesScreen(onBack = { info = null })
             }

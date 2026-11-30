@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.player
 
+import uk.gcartee.encore.app.ui.components.EncoreDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +26,6 @@ import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -98,7 +98,7 @@ import uk.gcartee.encore.tokens.EncoreTokens.Grid
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun QueuePanel(host: CoreHost, colour: Color, onPlayer: () -> Unit, modifier: Modifier = Modifier, onColour: Color = Color.Black) {
+fun QueuePanel(host: CoreHost, colour: Color, onPlayer: () -> Unit, modifier: Modifier = Modifier, onColour: Color = Color.Black, layer: Int = NOW_PLAYING_LAYER) {
     val highlight = colour.copy(alpha = HIGHLIGHT_ALPHA)
     val queue by host.queue.collectAsState()
     val q = queue ?: return
@@ -179,7 +179,7 @@ fun QueuePanel(host: CoreHost, colour: Color, onPlayer: () -> Unit, modifier: Mo
         // And the other way the owner asked for: one finger holds the row, another scrolls.
         // Board 43, item 6: a drop on the queue inserts at the line; above Up Next it plays next.
         modifier.secondFingerScroll(drag, listState, onStep)
-            .dropZone("queue", layer = NOW_PLAYING_LAYER, list = listState) { at, _ ->
+            .dropZone("queue-$layer", layer = layer, list = listState) { at, _ ->
                 val up = q.upNext
                 val gap = listState.insertionAt(at) { key ->
                     (key as? String)?.takeIf { it.startsWith("q") }?.drop(1)?.toLongOrNull()
@@ -300,7 +300,7 @@ fun QueuePanel(host: CoreHost, colour: Color, onPlayer: () -> Unit, modifier: Mo
 
     if (adventurous) {
         var level by remember { mutableStateOf(runCatching { host.core.adventurousness() }.getOrDefault(uk.gcartee.encore.core.Adventurousness.BALANCED)) }
-        AlertDialog(
+        EncoreDialog(
             onDismissRequest = { adventurous = false },
             title = { Text("How adventurous") },
             text = { uk.gcartee.encore.app.ui.settings.AdventurousChoice(level) { l -> runCatching { host.core.setAdventurousness(l) }.onSuccess { level = l } } },
@@ -309,7 +309,7 @@ fun QueuePanel(host: CoreHost, colour: Color, onPlayer: () -> Unit, modifier: Mo
     }
     if (confirmClear) {
         // Item 6: the destructive button sits apart from Cancel.
-        AlertDialog(
+        EncoreDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text("Clear Up Next?") },
             text = { Text("Autoplay is not cleared; it carries on from the current song.") },
