@@ -99,7 +99,10 @@ class LargeTextRtlTest {
                     screen("lyrics")
                     back()
                 }
-                if (tap((hasText("Queue") or hasContentDescription("Queue")) and hasClickAction())) {
+                val queue = (hasText("Queue") or hasContentDescription("Queue")) and hasClickAction()
+                // From the lyrics, Back may have left the player: open it again.
+                if (rule.onAllNodes(queue).fetchSemanticsNodes().isEmpty() && await("the mini player", open)) tap(open)
+                if (tap(queue)) {
                     screen("queue")
                     back()
                 }
@@ -152,7 +155,12 @@ class LargeTextRtlTest {
                 val results = mutableListOf<TextLayoutResult>()
                 node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
                 val layout = results.firstOrNull() ?: continue
-                if (layout.didOverflowHeight) problems += "$name: text cut off: \"${layout.layoutInput.text.text.take(60)}\""
+                if (layout.lineCount == 0 || node.size.height == 0) continue
+                // Judged by the room the text really got: the last line it shows must end inside it.
+                val needed = layout.getLineBottom(layout.lineCount - 1)
+                if (needed > node.size.height + SLACK_PX) {
+                    problems += "$name: text cut off: \"${layout.layoutInput.text.text.take(60)}\" needs ${needed.toInt()} px, has ${node.size.height}"
+                }
             }
         }
         for (node in rule.onAllNodes(hasClickAction()).fetchSemanticsNodes()) {
@@ -170,7 +178,9 @@ class LargeTextRtlTest {
     }
 
     /** A screenshot for the review; android/ci/device-check.sh pulls them. */
-    private fun shot(name: String) {
+    private fun shot(what: String) {
+        // Quotes and bars would break the shell, and CI's upload refuses them in file names.
+        val name = what.replace(Regex("[^A-Za-z0-9-]+"), "-").take(60)
         Thread.sleep(SHOT_MS)
         val pfd = instrumentation.uiAutomation.executeShellCommand("screencap -p /data/local/tmp/encore-shot-$name.png")
         ParcelFileDescriptor.AutoCloseInputStream(pfd).use { it.readBytes() }
@@ -180,5 +190,6 @@ class LargeTextRtlTest {
         const val TIMEOUT = 20_000L
         const val SHOT_MS = 400L
         const val SETTLE_MS = 800L
+        const val SLACK_PX = 2f
     }
 }
