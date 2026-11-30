@@ -302,6 +302,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected List<RemoteQueueItem> dco_decode_list_remote_queue_item(dynamic raw);
 
+@protected List<ServerProblem> dco_decode_list_server_problem(dynamic raw);
+
 @protected List<ServerRow> dco_decode_list_server_row(dynamic raw);
 
 @protected List<ShelfStat> dco_decode_list_shelf_stat(dynamic raw);
@@ -313,6 +315,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected List<SongOrigin> dco_decode_list_song_origin(dynamic raw);
 
 @protected List<SourceToken> dco_decode_list_source_token(dynamic raw);
+
+@protected List<StreamInfo> dco_decode_list_stream_info(dynamic raw);
 
 @protected List<SyncResult> dco_decode_list_sync_result(dynamic raw);
 
@@ -521,6 +525,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected ServerCheck dco_decode_server_check(dynamic raw);
 
 @protected ServerKind dco_decode_server_kind(dynamic raw);
+
+@protected ServerProblem dco_decode_server_problem(dynamic raw);
 
 @protected ServerRow dco_decode_server_row(dynamic raw);
 
@@ -888,6 +894,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected List<RemoteQueueItem> sse_decode_list_remote_queue_item(SseDeserializer deserializer);
 
+@protected List<ServerProblem> sse_decode_list_server_problem(SseDeserializer deserializer);
+
 @protected List<ServerRow> sse_decode_list_server_row(SseDeserializer deserializer);
 
 @protected List<ShelfStat> sse_decode_list_shelf_stat(SseDeserializer deserializer);
@@ -899,6 +907,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected List<SongOrigin> sse_decode_list_song_origin(SseDeserializer deserializer);
 
 @protected List<SourceToken> sse_decode_list_source_token(SseDeserializer deserializer);
+
+@protected List<StreamInfo> sse_decode_list_stream_info(SseDeserializer deserializer);
 
 @protected List<SyncResult> sse_decode_list_sync_result(SseDeserializer deserializer);
 
@@ -1107,6 +1117,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected ServerCheck sse_decode_server_check(SseDeserializer deserializer);
 
 @protected ServerKind sse_decode_server_kind(SseDeserializer deserializer);
+
+@protected ServerProblem sse_decode_server_problem(SseDeserializer deserializer);
 
 @protected ServerRow sse_decode_server_row(SseDeserializer deserializer);
 
@@ -1474,6 +1486,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected void sse_encode_list_remote_queue_item(List<RemoteQueueItem> self, SseSerializer serializer);
 
+@protected void sse_encode_list_server_problem(List<ServerProblem> self, SseSerializer serializer);
+
 @protected void sse_encode_list_server_row(List<ServerRow> self, SseSerializer serializer);
 
 @protected void sse_encode_list_shelf_stat(List<ShelfStat> self, SseSerializer serializer);
@@ -1485,6 +1499,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected void sse_encode_list_song_origin(List<SongOrigin> self, SseSerializer serializer);
 
 @protected void sse_encode_list_source_token(List<SourceToken> self, SseSerializer serializer);
+
+@protected void sse_encode_list_stream_info(List<StreamInfo> self, SseSerializer serializer);
 
 @protected void sse_encode_list_sync_result(List<SyncResult> self, SseSerializer serializer);
 
@@ -1693,6 +1709,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected void sse_encode_server_check(ServerCheck self, SseSerializer serializer);
 
 @protected void sse_encode_server_kind(ServerKind self, SseSerializer serializer);
+
+@protected void sse_encode_server_problem(ServerProblem self, SseSerializer serializer);
 
 @protected void sse_encode_server_row(ServerRow self, SseSerializer serializer);
 

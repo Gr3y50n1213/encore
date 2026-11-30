@@ -19,6 +19,15 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
                      void  addRecentSearch({required String query });
 
 
+ Future<SignedIn>  addServer({required String baseUrl , required String username , required String password });
+
+
+ Future<SignedIn>  addServerPlex({required String serverId });
+
+
+ Future<SignedIn>  addServerQuickConnectWait();
+
+
  EditResult  addTo({required DropTarget target , required Int64List songIds , int? position , required bool allowDuplicates });
 
 
@@ -452,6 +461,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  Future<SentEdits>  sendEdits();
 
 
+ List<ServerProblem>  serverProblems();
+
+
  List<ServerRow>  servers();
 
 
@@ -582,6 +594,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  void  stopSoundAnalysis();
+
+
+ List<StreamInfo>  streamFallbacks({required PlatformInt64 songId , required Network network });
 
 
  StreamInfo  streamFor({required PlatformInt64 songId , required Network network });
@@ -2863,6 +2878,32 @@ plex,
                     ;
                     
                 }
+
+class ServerProblem  {
+                final PlatformInt64 sourceId;
+final ErrorKind kind;
+final String reason;
+final PlatformInt64 atUtcMs;
+
+                const ServerProblem({required this.sourceId ,required this.kind ,required this.reason ,required this.atUtcMs ,});
+
+
+
+
+
+        @override
+        int get hashCode => sourceId.hashCode^kind.hashCode^reason.hashCode^atUtcMs.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is ServerProblem &&
+                runtimeType == other.runtimeType
+                && sourceId == other.sourceId&& kind == other.kind&& reason == other.reason&& atUtcMs == other.atUtcMs;
+
+            }
 
 class ServerRow  {
                 final PlatformInt64 sourceId;

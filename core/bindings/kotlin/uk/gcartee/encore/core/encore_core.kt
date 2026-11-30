@@ -890,6 +890,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_songs_from_server(
     ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_stream_fallbacks(
+    ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_stream_for(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_stream_quality(
@@ -1124,6 +1126,14 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_why_this_song(
     ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_add_server(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_add_server_plex(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_add_server_quick_connect_wait(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_server_problems(
+    ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_cancel_sleep_timer(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_extend_sleep_timer(
@@ -1354,6 +1364,8 @@ internal object UniffiLib {
     external fun uniffi_encore_core_fn_method_encorecore_songs(`ptr`: Long,`sort`: RustBuffer.ByValue,`offset`: Int,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_songs_from_server(`ptr`: Long,`serverId`: RustBuffer.ByValue,`itemIds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_stream_fallbacks(`ptr`: Long,`songId`: Long,`network`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_stream_for(`ptr`: Long,`songId`: Long,`network`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1588,6 +1600,14 @@ internal object UniffiLib {
     external fun uniffi_encore_core_fn_method_encorecore_train_ranker_if_due(`ptr`: Long,
     ): Long
     external fun uniffi_encore_core_fn_method_encorecore_why_this_song(`ptr`: Long,`songId`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_add_server(`ptr`: Long,`baseUrl`: RustBuffer.ByValue,`username`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,
+    ): Long
+    external fun uniffi_encore_core_fn_method_encorecore_add_server_plex(`ptr`: Long,`serverId`: RustBuffer.ByValue,
+    ): Long
+    external fun uniffi_encore_core_fn_method_encorecore_add_server_quick_connect_wait(`ptr`: Long,
+    ): Long
+    external fun uniffi_encore_core_fn_method_encorecore_server_problems(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_cancel_sleep_timer(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -2021,6 +2041,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_encore_core_checksum_method_encorecore_songs_from_server() and 0xFFFF) != 39465) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_stream_fallbacks() and 0xFFFF) != 8300) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_stream_for() and 0xFFFF) != 19608) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2370,6 +2393,18 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_why_this_song() and 0xFFFF) != 5198) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_add_server() and 0xFFFF) != 47310) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_add_server_plex() and 0xFFFF) != 57588) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_add_server_quick_connect_wait() and 0xFFFF) != 55191) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_server_problems() and 0xFFFF) != 30111) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_cancel_sleep_timer() and 0xFFFF) != 59983) {
@@ -3747,6 +3782,12 @@ public interface EncoreCoreInterface {
     fun `songsFromServer`(`serverId`: kotlin.String, `itemIds`: List<kotlin.String>): List<Song>
     
     /**
+     * The song's copies on the profile's other servers, best first, for a player whose
+     * stream from `stream_for` fails (ADR core-0031). Empty when there is no other copy.
+     */
+    fun `streamFallbacks`(`songId`: kotlin.Long, `network`: Network): List<StreamInfo>
+    
+    /**
      * Where to load a song from, for this network's quality setting.
      */
     fun `streamFor`(`songId`: kotlin.Long, `network`: Network): StreamInfo
@@ -4463,6 +4504,33 @@ public interface EncoreCoreInterface {
      * Why this song (board 38): one or two reasons and up to two "sounds like".
      */
     fun `whyThisSong`(`songId`: kotlin.Long): WhyThisSong
+    
+    /**
+     * Add another media server to the open profile (board 18, "Add"): Jellyfin, Emby or
+     * an OpenSubsonic server, with a user name and password. The library merges them.
+     * Keep the returned token under its `credential_key`, with the profile's others, and
+     * call `sync_library`. A server the profile already has gets a new sign-in. Ask
+     * `check_address` first, as when signing in. `NotAllowed` in Guest. Async.
+     */
+    suspend fun `addServer`(`baseUrl`: kotlin.String, `username`: kotlin.String, `password`: kotlin.String): SignedIn
+    
+    /**
+     * `plex_sign_in`, adding the Plex server to the open profile (after `plex_link_start`
+     * and `plex_link_wait`). Async.
+     */
+    suspend fun `addServerPlex`(`serverId`: kotlin.String): SignedIn
+    
+    /**
+     * `quick_connect_wait`, adding the Jellyfin server to the open profile instead of
+     * opening its own (start with `quick_connect_start`). Async.
+     */
+    suspend fun `addServerQuickConnectWait`(): SignedIn
+    
+    /**
+     * What failed in the last sync, by server (empty when all went well): the server
+     * rows' red dots, with the reason in words (board 18, item 3).
+     */
+    fun `serverProblems`(): List<ServerProblem>
     
     /**
      * Cancel timer (no confirmation): returns the timer it cancelled, for the
@@ -6450,6 +6518,26 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
         
         FfiConverterString.lower(`serverId`),
         FfiConverterSequenceString.lower(`itemIds`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The song's copies on the profile's other servers, best first, for a player whose
+     * stream from `stream_for` fails (ADR core-0031). Empty when there is no other copy.
+     */
+    @Throws(EncoreException::class)override fun `streamFallbacks`(`songId`: kotlin.Long, `network`: Network): List<StreamInfo> {
+            return FfiConverterSequenceTypeStreamInfo.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_stream_fallbacks(
+        it,
+        
+        FfiConverterLong.lower(`songId`),
+        FfiConverterTypeNetwork.lower(`network`),_status)
 }
     }
     )
@@ -8815,6 +8903,106 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
         it,
         
         FfiConverterLong.lower(`songId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Add another media server to the open profile (board 18, "Add"): Jellyfin, Emby or
+     * an OpenSubsonic server, with a user name and password. The library merges them.
+     * Keep the returned token under its `credential_key`, with the profile's others, and
+     * call `sync_library`. A server the profile already has gets a new sign-in. Ask
+     * `check_address` first, as when signing in. `NotAllowed` in Guest. Async.
+     */
+    @Throws(EncoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `addServer`(`baseUrl`: kotlin.String, `username`: kotlin.String, `password`: kotlin.String) : SignedIn {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_encore_core_fn_method_encorecore_add_server(
+                uniffiHandle,
+                
+        FfiConverterString.lower(`baseUrl`),
+        FfiConverterString.lower(`username`),
+        FfiConverterString.lower(`password`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_encore_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_encore_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_encore_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeSignedIn.lift(it) },
+        // Error FFI converter
+        EncoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * `plex_sign_in`, adding the Plex server to the open profile (after `plex_link_start`
+     * and `plex_link_wait`). Async.
+     */
+    @Throws(EncoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `addServerPlex`(`serverId`: kotlin.String) : SignedIn {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_encore_core_fn_method_encorecore_add_server_plex(
+                uniffiHandle,
+                
+        FfiConverterString.lower(`serverId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_encore_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_encore_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_encore_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeSignedIn.lift(it) },
+        // Error FFI converter
+        EncoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * `quick_connect_wait`, adding the Jellyfin server to the open profile instead of
+     * opening its own (start with `quick_connect_start`). Async.
+     */
+    @Throws(EncoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `addServerQuickConnectWait`() : SignedIn {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_encore_core_fn_method_encorecore_add_server_quick_connect_wait(
+                uniffiHandle,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_encore_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_encore_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_encore_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeSignedIn.lift(it) },
+        // Error FFI converter
+        EncoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * What failed in the last sync, by server (empty when all went well): the server
+     * rows' red dots, with the reason in words (board 18, item 3).
+     */
+    @Throws(EncoreException::class)override fun `serverProblems`(): List<ServerProblem> {
+            return FfiConverterSequenceTypeServerProblem.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_server_problems(
+        it,
+        _status)
 }
     }
     )
@@ -13561,6 +13749,60 @@ public object FfiConverterTypeServerCheck: FfiConverterRustBuffer<ServerCheck> {
             FfiConverterString.write(value.`version`, buf)
             FfiConverterString.write(value.`serverId`, buf)
             FfiConverterBoolean.write(value.`plainHttpOnLocalNetwork`, buf)
+    }
+}
+
+
+
+/**
+ * What failed in a server's last sync (ADR core-0031).
+ */
+data class ServerProblem (
+    var `sourceId`: kotlin.Long
+    , 
+    var `kind`: ErrorKind
+    , 
+    /**
+     * In words a person can act on.
+     */
+    var `reason`: kotlin.String
+    , 
+    var `atUtcMs`: kotlin.Long
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeServerProblem: FfiConverterRustBuffer<ServerProblem> {
+    override fun read(buf: ByteBuffer): ServerProblem {
+        return ServerProblem(
+            FfiConverterLong.read(buf),
+            FfiConverterTypeErrorKind.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ServerProblem) = (
+            FfiConverterLong.allocationSize(value.`sourceId`) +
+            FfiConverterTypeErrorKind.allocationSize(value.`kind`) +
+            FfiConverterString.allocationSize(value.`reason`) +
+            FfiConverterLong.allocationSize(value.`atUtcMs`)
+    )
+
+    override fun write(value: ServerProblem, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`sourceId`, buf)
+            FfiConverterTypeErrorKind.write(value.`kind`, buf)
+            FfiConverterString.write(value.`reason`, buf)
+            FfiConverterLong.write(value.`atUtcMs`, buf)
     }
 }
 
@@ -20298,6 +20540,34 @@ public object FfiConverterSequenceTypeRemoteQueueItem: FfiConverterRustBuffer<Li
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeServerProblem: FfiConverterRustBuffer<List<ServerProblem>> {
+    override fun read(buf: ByteBuffer): List<ServerProblem> {
+        val len = buf.getInt()
+        return List<ServerProblem>(len) {
+            FfiConverterTypeServerProblem.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ServerProblem>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeServerProblem.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ServerProblem>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeServerProblem.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeServerRow: FfiConverterRustBuffer<List<ServerRow>> {
     override fun read(buf: ByteBuffer): List<ServerRow> {
         val len = buf.getInt()
@@ -20456,6 +20726,34 @@ public object FfiConverterSequenceTypeSourceToken: FfiConverterRustBuffer<List<S
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeSourceToken.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeStreamInfo: FfiConverterRustBuffer<List<StreamInfo>> {
+    override fun read(buf: ByteBuffer): List<StreamInfo> {
+        val len = buf.getInt()
+        return List<StreamInfo>(len) {
+            FfiConverterTypeStreamInfo.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<StreamInfo>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeStreamInfo.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<StreamInfo>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeStreamInfo.write(it, buf)
         }
     }
 }

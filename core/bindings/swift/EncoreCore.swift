@@ -1317,6 +1317,12 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
     func songsFromServer(serverId: String, itemIds: [String]) throws  -> [Song]
     
     /**
+     * The song's copies on the profile's other servers, best first, for a player whose
+     * stream from `stream_for` fails (ADR core-0031). Empty when there is no other copy.
+     */
+    func streamFallbacks(songId: Int64, network: Network) throws  -> [StreamInfo]
+    
+    /**
      * Where to load a song from, for this network's quality setting.
      */
     func streamFor(songId: Int64, network: Network) throws  -> StreamInfo
@@ -2033,6 +2039,33 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
      * Why this song (board 38): one or two reasons and up to two "sounds like".
      */
     func whyThisSong(songId: Int64) throws  -> WhyThisSong
+    
+    /**
+     * Add another media server to the open profile (board 18, "Add"): Jellyfin, Emby or
+     * an OpenSubsonic server, with a user name and password. The library merges them.
+     * Keep the returned token under its `credential_key`, with the profile's others, and
+     * call `sync_library`. A server the profile already has gets a new sign-in. Ask
+     * `check_address` first, as when signing in. `NotAllowed` in Guest. Async.
+     */
+    func addServer(baseUrl: String, username: String, password: String) async throws  -> SignedIn
+    
+    /**
+     * `plex_sign_in`, adding the Plex server to the open profile (after `plex_link_start`
+     * and `plex_link_wait`). Async.
+     */
+    func addServerPlex(serverId: String) async throws  -> SignedIn
+    
+    /**
+     * `quick_connect_wait`, adding the Jellyfin server to the open profile instead of
+     * opening its own (start with `quick_connect_start`). Async.
+     */
+    func addServerQuickConnectWait() async throws  -> SignedIn
+    
+    /**
+     * What failed in the last sync, by server (empty when all went well): the server
+     * rows' red dots, with the reason in words (board 18, item 3).
+     */
+    func serverProblems() throws  -> [ServerProblem]
     
     /**
      * Cancel timer (no confirmation): returns the timer it cancelled, for the
@@ -3503,6 +3536,21 @@ open func songsFromServer(serverId: String, itemIds: [String])throws  -> [Song] 
             self.uniffiCloneHandle(),
         FfiConverterString.lower(serverId),
         FfiConverterSequenceString.lower(itemIds),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The song's copies on the profile's other servers, best first, for a player whose
+     * stream from `stream_for` fails (ADR core-0031). Empty when there is no other copy.
+     */
+open func streamFallbacks(songId: Int64, network: Network)throws  -> [StreamInfo]  {
+    return try  FfiConverterSequenceTypeStreamInfo.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_stream_fallbacks(
+            self.uniffiCloneHandle(),
+        FfiConverterInt64.lower(songId),
+        FfiConverterTypeNetwork_lower(network),uniffiCallStatus
     )
 })
 }
@@ -5249,6 +5297,82 @@ open func whyThisSong(songId: Int64)throws  -> WhyThisSong  {
     uniffi_encore_core_fn_method_encorecore_why_this_song(
             self.uniffiCloneHandle(),
         FfiConverterInt64.lower(songId),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Add another media server to the open profile (board 18, "Add"): Jellyfin, Emby or
+     * an OpenSubsonic server, with a user name and password. The library merges them.
+     * Keep the returned token under its `credential_key`, with the profile's others, and
+     * call `sync_library`. A server the profile already has gets a new sign-in. Ask
+     * `check_address` first, as when signing in. `NotAllowed` in Guest. Async.
+     */
+open func addServer(baseUrl: String, username: String, password: String)async throws  -> SignedIn  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_add_server(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(baseUrl),FfiConverterString.lower(username),FfiConverterString.lower(password)
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_rust_buffer,
+            completeFunc: ffi_encore_core_rust_future_complete_rust_buffer,
+            freeFunc: ffi_encore_core_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeSignedIn_lift,
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
+}
+    
+    /**
+     * `plex_sign_in`, adding the Plex server to the open profile (after `plex_link_start`
+     * and `plex_link_wait`). Async.
+     */
+open func addServerPlex(serverId: String)async throws  -> SignedIn  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_add_server_plex(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(serverId)
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_rust_buffer,
+            completeFunc: ffi_encore_core_rust_future_complete_rust_buffer,
+            freeFunc: ffi_encore_core_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeSignedIn_lift,
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
+}
+    
+    /**
+     * `quick_connect_wait`, adding the Jellyfin server to the open profile instead of
+     * opening its own (start with `quick_connect_start`). Async.
+     */
+open func addServerQuickConnectWait()async throws  -> SignedIn  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_add_server_quick_connect_wait(
+                        self.uniffiCloneHandle()
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_rust_buffer,
+            completeFunc: ffi_encore_core_rust_future_complete_rust_buffer,
+            freeFunc: ffi_encore_core_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeSignedIn_lift,
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
+}
+    
+    /**
+     * What failed in the last sync, by server (empty when all went well): the server
+     * rows' red dots, with the reason in words (board 18, item 3).
+     */
+open func serverProblems()throws  -> [ServerProblem]  {
+    return try  FfiConverterSequenceTypeServerProblem.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_server_problems(
+            self.uniffiCloneHandle(),uniffiCallStatus
     )
 })
 }
@@ -11353,6 +11477,77 @@ public func FfiConverterTypeServerCheck_lift(_ buf: RustBuffer) throws -> Server
 #endif
 public func FfiConverterTypeServerCheck_lower(_ value: ServerCheck) -> RustBuffer {
     return FfiConverterTypeServerCheck.lower(value)
+}
+
+
+/**
+ * What failed in a server's last sync (ADR core-0031).
+ */
+public struct ServerProblem: Equatable, Hashable {
+    public var sourceId: Int64
+    public var kind: ErrorKind
+    /**
+     * In words a person can act on.
+     */
+    public var reason: String
+    public var atUtcMs: Int64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(sourceId: Int64, kind: ErrorKind, 
+        /**
+         * In words a person can act on.
+         */reason: String, atUtcMs: Int64) {
+        self.sourceId = sourceId
+        self.kind = kind
+        self.reason = reason
+        self.atUtcMs = atUtcMs
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ServerProblem: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeServerProblem: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ServerProblem {
+        return
+            try ServerProblem(
+                sourceId: FfiConverterInt64.read(from: &buf), 
+                kind: FfiConverterTypeErrorKind.read(from: &buf), 
+                reason: FfiConverterString.read(from: &buf), 
+                atUtcMs: FfiConverterInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ServerProblem, into buf: inout [UInt8]) {
+        FfiConverterInt64.write(value.sourceId, into: &buf)
+        FfiConverterTypeErrorKind.write(value.kind, into: &buf)
+        FfiConverterString.write(value.reason, into: &buf)
+        FfiConverterInt64.write(value.atUtcMs, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeServerProblem_lift(_ buf: RustBuffer) throws -> ServerProblem {
+    return try FfiConverterTypeServerProblem.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeServerProblem_lower(_ value: ServerProblem) -> RustBuffer {
+    return FfiConverterTypeServerProblem.lower(value)
 }
 
 
@@ -20410,6 +20605,31 @@ fileprivate struct FfiConverterSequenceTypeRemoteQueueItem: FfiConverterRustBuff
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeServerProblem: FfiConverterRustBuffer {
+    typealias SwiftType = [ServerProblem]
+
+    public static func write(_ value: [ServerProblem], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeServerProblem.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ServerProblem] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ServerProblem]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeServerProblem.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeServerRow: FfiConverterRustBuffer {
     typealias SwiftType = [ServerRow]
 
@@ -20552,6 +20772,31 @@ fileprivate struct FfiConverterSequenceTypeSourceToken: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeSourceToken.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeStreamInfo: FfiConverterRustBuffer {
+    typealias SwiftType = [StreamInfo]
+
+    public static func write(_ value: [StreamInfo], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeStreamInfo.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [StreamInfo] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [StreamInfo]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeStreamInfo.read(from: &buf))
         }
         return seq
     }
@@ -21009,6 +21254,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_encore_core_checksum_method_encorecore_songs_from_server() != 39465) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_encore_core_checksum_method_encorecore_stream_fallbacks() != 8300) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_encore_core_checksum_method_encorecore_stream_for() != 19608) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -21358,6 +21606,18 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_why_this_song() != 5198) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_add_server() != 47310) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_add_server_plex() != 57588) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_add_server_quick_connect_wait() != 55191) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_server_problems() != 30111) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_cancel_sleep_timer() != 59983) {
