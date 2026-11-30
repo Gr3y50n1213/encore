@@ -1,0 +1,204 @@
+# Builds the web, webOS and Tizen players (web/, docs/plan-web.md) and their packages.
+# web.yml runs it on every change; release.yml for a release. The files to ship are the
+# artifacts named release-*.
+#
+# Actions are pinned to commit SHAs; the comment names the release.
+name: web-build
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: "Type check, unit tests, build"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Install
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Type check
+        run: npm run check
+
+      - name: Unit tests
+        run: npm test
+
+      # A server's text must only ever reach the screen as text.
+      - name: No markup from strings, no eval
+        run: |
+          found=$(grep -rnE 'innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function\(|setAttribute\("(style|on)' src || true)
+          test -z "$found" || { echo "$found"; exit 1; }
+
+      - name: Make the font weights
+        working-directory: .
+        run: |
+          python3 -m venv out/venv
+          echo "fonttools==4.68.0 --hash=sha256:d76f8fdcb6936f5e1045a0c9dd721a4bf11112e60d1e243bfa1d39f06a8b3104" > out/fonttools.txt
+          out/venv/bin/pip install --quiet --require-hashes --only-binary=:all: --no-deps -r out/fonttools.txt
+          out/venv/bin/python -I -B tools/roku/fonts.py
+
+      - name: Build
+        run: |
+          python3 -I -B ../tools/web/icons.py
+          npm run build
+          ls -l dist/web dist/webos dist/tizen
+
+      # The only addresses written into the player are the namespace of its drawings and
+      # the project's own, in a comment.
+      - name: No third-party addresses
+        run: |
+          found=$(grep -rhoE "https?://[a-zA-Z0-9.-]+" dist/web/app.js dist/web/app.css dist/web/index.html | sort -u | grep -vxE 'http://www\.w3\.org|https://github\.com|http://computer' || true)
+          test -z "$found" || { echo "$found"; exit 1; }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: encore-web-built
+          path: |
+            web/dist/web
+            web/dist/webos
+            web/dist/tizen
+          if-no-files-found: error
+
+      - name: The web player as a zip
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          mkdir -p dist/release
+          (cd dist/web && zip -q -r -X "../release/encore-web-$version.zip" .)
+          unzip -l "dist/release/encore-web-$version.zip"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-web
+          path: web/dist/release/*.zip
+          if-no-files-found: error
+
+  webos:
+    # LG's own packager (@webos-tools/cli, pinned with its lockfile): no account or key.
+    name: "LG webOS package (.ipk)"
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: encore-web-built
+          path: web/dist
+
+      - name: LG's command line tools
+        working-directory: web/packaging/webos
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Package and look inside
+        working-directory: web/packaging/webos
+        run: |
+          mkdir -p ../../dist/release
+          # The player is lowered to ES5 already; LG's minifier is left out.
+          npx --no-install ares-package --no-minify ../../dist/webos -o ../../dist/release
+          version="$(node -p "require('../../package.json').version")"
+          cd ../../dist/release
+          mv ./*.ipk "encore-webos-$version.ipk"
+          mkdir -p ../ipk && cd ../ipk
+          ar x "../release/encore-webos-$version.ipk"
+          tar -tzf data.tar.gz > listing.txt
+          cat listing.txt
+          for file in appinfo.json index.html app.js app.css icon.png largeIcon.png splash.png; do
+            grep -q "applications/uk.gcartee.encore/$file$" listing.txt || { echo "no $file in the package" >&2; exit 1; }
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-webos
+          path: web/dist/release/*.ipk
+          if-no-files-found: error
+
+  tizen:
+    # Samsung's TV apps are packaged with Tizen Studio's command line tools. The package
+    # is signed with a certificate made here and thrown away: a Samsung TV only installs
+    # one signed with the owner's Samsung certificate (web/README.md).
+    name: "Samsung Tizen package (.wgt)"
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      INSTALLER: web-cli_Tizen_Studio_6.1_ubuntu-64.bin
+      INSTALLER_SHA256: ""
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: encore-web-built
+          path: web/dist
+
+      - name: Tizen Studio's command line tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libsecret-tools gnome-keyring dbus-x11 > /dev/null
+          mkdir -p "$RUNNER_TEMP/tizen-installer"
+          cd "$RUNNER_TEMP/tizen-installer"
+          curl -fsSL --retry 3 -o "$INSTALLER" "https://download.tizen.org/sdk/Installer/tizen-studio_6.1/$INSTALLER"
+          sha256sum "$INSTALLER"
+          if [ -n "$INSTALLER_SHA256" ]; then
+            echo "$INSTALLER_SHA256  $INSTALLER" | sha256sum -c -
+          fi
+          chmod +x "$INSTALLER"
+          "./$INSTALLER" --accept-license "$HOME/tizen-studio" > install.log 2>&1 || { tail -n 40 install.log; exit 1; }
+          tail -n 5 install.log
+          "$HOME/tizen-studio/tools/ide/bin/tizen" version
+
+      - name: Sign with a throwaway certificate and package
+        working-directory: web
+        run: |
+          export PATH="$HOME/tizen-studio/tools/ide/bin:$PATH"
+          export CERT_PASSWORD="$(openssl rand -hex 12)"
+          echo "::add-mask::$CERT_PASSWORD"
+          tizen certificate -a EncoreCI -p "$CERT_PASSWORD" -f encore-ci
+          mkdir -p dist/release
+          # The tools keep the certificate's password in the system's keyring.
+          dbus-run-session -- bash -euo pipefail -c '
+            echo ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null
+            tizen security-profiles add -n encore-ci -a "$HOME/tizen-studio-data/keystore/author/encore-ci.p12" -p "$CERT_PASSWORD"
+            tizen package -t wgt -s encore-ci -o "$PWD/dist/release" -- "$PWD/dist/tizen"
+          '
+          version="$(node -p "require('./package.json').version")"
+          cd dist/release
+          mv ./*.wgt "encore-tizen-$version-ci-signed.wgt"
+          unzip -l "encore-tizen-$version-ci-signed.wgt" | tee ../wgt.txt
+          for file in config.xml index.html app.js app.css icon.png author-signature.xml signature1.xml; do
+            grep -q " $file\$" ../wgt.txt || { echo "no $file in the package" >&2; exit 1; }
+          done
+
+      - name: What the tools logged
+        if: failure()
+        run: tail -n 60 "$HOME/tizen-studio-data/cli/logs/cli.log" 2>/dev/null || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-tizen
+          path: web/dist/release/*.wgt
+          if-no-files-found: error

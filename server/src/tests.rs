@@ -2192,7 +2192,14 @@ async fn web_and_tv_players_make_no_choices() {
         let (s, v) = call(&app, "POST", "/auth/exchange", None, Some(body)).await;
         assert_eq!(s, StatusCode::OK, "{v}");
         let token = v["access_token"].as_str().unwrap().to_owned();
-        call(&app, "POST", "/sync/push", Some(&token), Some(choices(platform))).await;
+        call(
+            &app,
+            "POST",
+            "/sync/push",
+            Some(&token),
+            Some(choices(platform)),
+        )
+        .await;
         tokens.push(token);
     }
     for token in &tokens {
@@ -2208,7 +2215,10 @@ async fn web_and_tv_players_make_no_choices() {
         "artist": "Artist 0", "durationMs": 200000, "startedS": (now - 60_000) / 1000,
         "listenedMs": 200000, "endReason": "finished" }] });
     let (_, v) = call(&app, "POST", "/tv/plays", Some(&tokens[0]), Some(play)).await;
-    assert_eq!(v, json!({ "accepted": ["w-1"], "stored": 1, "state": "ok" }));
+    assert_eq!(
+        v,
+        json!({ "accepted": ["w-1"], "stored": 1, "state": "ok" })
+    );
 }
 
 /// A TV on its own (ADR android-0014): nothing is recorded until a phone has told the

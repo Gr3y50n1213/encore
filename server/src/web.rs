@@ -256,19 +256,34 @@ mod tests {
         let first = ask(&app, "OPTIONS", "/tv/plays", from).await;
         assert_eq!(first.status(), StatusCode::NO_CONTENT);
         let headers = first.headers();
-        assert_eq!(headers["access-control-allow-origin"], "https://player.example");
-        assert_eq!(headers["access-control-allow-headers"], "authorization, content-type");
+        assert_eq!(
+            headers["access-control-allow-origin"],
+            "https://player.example"
+        );
+        assert_eq!(
+            headers["access-control-allow-headers"],
+            "authorization, content-type"
+        );
         let sent = ask(&app, "POST", "/tv/plays", Some("null")).await;
         assert_eq!(sent.headers()["access-control-allow-origin"], "null");
-        for (path, origin) in [("/tv/plays", "https://other.example"), ("/sync/push", "https://player.example")] {
+        for (path, origin) in [
+            ("/tv/plays", "https://other.example"),
+            ("/sync/push", "https://player.example"),
+        ] {
             let r = ask(&app, "POST", path, Some(origin)).await;
-            assert!(!r.headers().contains_key("access-control-allow-origin"), "{path}");
+            assert!(
+                !r.headers().contains_key("access-control-allow-origin"),
+                "{path}"
+            );
         }
         // Off by default.
         let closed = with_web_player(base(), None, Vec::new());
         let r = ask(&closed, "OPTIONS", "/tv/plays", from).await;
         assert!(!r.headers().contains_key("access-control-allow-origin"));
-        assert_eq!(ask(&closed, "GET", "/web/", None).await.status(), StatusCode::NOT_FOUND);
+        assert_eq!(
+            ask(&closed, "GET", "/web/", None).await.status(),
+            StatusCode::NOT_FOUND
+        );
     }
 
     #[test]

@@ -5,10 +5,12 @@
 #   server-files  the companion server for Windows, Linux (x64 and arm64) and macOS
 #   server-image  the companion server's image for amd64 and arm64, pushed to GHCR
 #   pebble        the Pebble watchapp (.pbw), built as pebble.yml builds it
+#   web           the web player (zip), the LG webOS .ipk and the Samsung Tizen .wgt (signed
+#                 with a throwaway certificate), as web-build.yml makes them
 #   publish       a draft release with every file, their SHA-256 sums and the notes in
 #                 docs/releases/<tag>.md; the owner (or the lead) checks it, then publishes
 # The tag must match the version in android/app/build.gradle.kts, android/wear/build.gradle.kts
-# and server/Cargo.toml.
+# server/Cargo.toml and web/package.json.
 # core.yml and android.yml test the same commit on main; this file only builds and ships.
 #
 # Actions are pinned to commit SHAs; the comment names the release.
@@ -46,8 +48,9 @@ jobs:
           app="$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' android/app/build.gradle.kts)"
           wear="$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' android/wear/build.gradle.kts)"
           server="$(sed -n '0,/^version = /s/^version = "\(.*\)"/\1/p' server/Cargo.toml)"
-          echo "tag $version, app $app, watch $wear, server $server"
-          test "$version" = "$app" && test "$version" = "$wear" && test "$version" = "$server"
+          web="$(sed -n 's/^ *"version": "\(.*\)",$/\1/p' web/package.json)"
+          echo "tag $version, app $app, watch $wear, server $server, web $web"
+          test "$version" = "$app" && test "$version" = "$wear" && test "$version" = "$server" && test "$version" = "$web"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   apks:
@@ -235,6 +238,11 @@ jobs:
           path: out/*.zip
           if-no-files-found: error
 
+  web:
+    name: "Web, webOS and Tizen players"
+    needs: version
+    uses: ./.github/workflows/web-build.yml
+
   server-image:
     name: "Server image: amd64 and arm64, to GHCR"
     needs: version
@@ -273,7 +281,7 @@ jobs:
 
   publish:
     name: "A draft release with every file"
-    needs: [version, apks, server-files, pebble, roku, server-image]
+    needs: [version, apks, server-files, pebble, roku, web, server-image]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

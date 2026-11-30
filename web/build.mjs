@@ -59,7 +59,7 @@ async function bundle(target) {
     logLevel: "warning",
   });
   const lowered = ts.transpileModule(result.outputFiles[0].text, {
-    compilerOptions: { target: ts.ScriptTarget.ES5, module: ts.ModuleKind.None, removeComments: true },
+    compilerOptions: { target: ts.ScriptTarget.ES5, module: ts.ModuleKind.ESNext, removeComments: true },
     reportDiagnostics: true,
   });
   if (lowered.diagnostics.length > 0) {
