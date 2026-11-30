@@ -15,7 +15,7 @@
 //! most played; 1 to 49 plays gives up to three mixes by mood family; 50 or more
 //! the full set.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -23,7 +23,7 @@ use crate::det::Rng;
 use crate::model::Model;
 use crate::rank::{Pick, Reason, reasons};
 use crate::titles;
-use crate::{Catalog, DAY_MS, Params, bucket_of, weekend};
+use crate::{Catalog, DAY_MS, Outcome, Params, bucket_of, weekend};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -103,6 +103,171 @@ pub struct Previous<'a> {
 
 const DIMS: usize = 8 + 7 + 10;
 const FAMILIES: [&str; 7] = ["calm", "warm", "bright", "loud", "groove", "dark", "any"];
+
+/// How long what happened in a mix counts for or against its mood.
+pub(crate) const FEEDBACK_DAYS: i64 = 14;
+/// Plays from one mix before they say anything about its mood.
+const FEEDBACK_MIN_PLAYS: usize = 5;
+/// Squared distance within which two mood centres are the same mood.
+const SAME_MOOD: f64 = 0.3;
+/// A skip this soon is an early one.
+const EARLY_SKIP_MS: u64 = 30_000;
+
+/// What one past mix's plays said about its mood.
+struct Verdict {
+    centre: [f64; DIMS],
+    family: &'static str,
+    /// Played through more than 70%: more likely. False: skipped through: retired.
+    good: bool,
+    at_utc_ms: i64,
+}
+
+fn skipped(o: Outcome) -> bool {
+    matches!(
+        o,
+        Outcome::SkippedEarly | Outcome::SkippedMid | Outcome::SkippedUserPick
+    )
+}
+
+/// The songs skipped within 30 seconds inside a mix lately: no mix takes them.
+fn skipped_in_mixes(model: &Model, cat: &Catalog) -> HashSet<usize> {
+    model
+        .mix_plays
+        .iter()
+        .filter(|m| m.listened_ms < EARLY_SKIP_MS && m.outcome.is_some_and(skipped))
+        .filter_map(|m| cat.find(&m.song_key))
+        .collect()
+}
+
+fn centre_of(model: &Model, cat: &Catalog, songs: &[usize]) -> [f64; DIMS] {
+    let mut centre = [0.0; DIMS];
+    for &i in songs {
+        for (c, v) in centre.iter_mut().zip(vector(model, cat, i)) {
+            *c += v;
+        }
+    }
+    for c in &mut centre {
+        *c /= songs.len().max(1) as f64;
+    }
+    centre
+}
+
+/// Past mixes that were played through (more than 70% of at least five plays) or skipped
+/// through (at least 60% skipped), oldest first, so a later verdict wins.
+fn verdicts(model: &Model, cat: &Catalog) -> Vec<Verdict> {
+    let mut by_mix: BTreeMap<&str, Vec<(usize, Outcome, i64)>> = BTreeMap::new();
+    for m in &model.mix_plays {
+        if let (Some(i), Some(o)) = (cat.find(&m.song_key), m.outcome) {
+            by_mix
+                .entry(m.mix_id.as_str())
+                .or_default()
+                .push((i, o, m.started_utc_ms));
+        }
+    }
+    let mut out: Vec<Verdict> = Vec::new();
+    for plays in by_mix.values() {
+        let n = plays.len();
+        if n < FEEDBACK_MIN_PLAYS {
+            continue;
+        }
+        let through = plays.iter().filter(|p| p.1.enjoyed()).count();
+        let skips = plays.iter().filter(|p| skipped(p.1)).count();
+        let good = if through * 10 > n * 7 {
+            true
+        } else if skips * 10 >= n * 6 {
+            false
+        } else {
+            continue;
+        };
+        let songs: Vec<usize> = plays.iter().map(|p| p.0).collect();
+        let genres: Vec<&str> = songs
+            .iter()
+            .flat_map(|&i| cat.get(i).genres.iter().map(String::as_str))
+            .collect();
+        out.push(Verdict {
+            centre: centre_of(model, cat, &songs),
+            family: titles::dominant_family(&genres),
+            good,
+            at_utc_ms: plays.iter().map(|p| p.2).max().unwrap_or(0),
+        });
+    }
+    out.sort_by_key(|v| v.at_utc_ms);
+    out
+}
+
+/// Other songs for a mix, in its mood (PLAN-PRODUCT 7.1): Regenerate on one mix, and the
+/// quiet swap after three early skips. None of `avoid` or `skipped` is picked; the
+/// order leans away from what the skipped songs share. At most `count`, under the daily
+/// mixes' own caps.
+pub fn remix(
+    model: &Model,
+    cat: &Catalog,
+    p: &Params,
+    mix: &Mix,
+    avoid: &[String],
+    skipped: &[String],
+    count: usize,
+) -> Vec<Pick> {
+    let find =
+        |keys: &[String]| -> HashSet<usize> { keys.iter().filter_map(|k| cat.find(k)).collect() };
+    let (avoid, skipped) = (find(avoid), find(skipped));
+    let of_mix: Vec<usize> = mix
+        .songs
+        .iter()
+        .filter_map(|s| cat.find(&s.song_key))
+        .collect();
+    let mut kept: Vec<usize> = of_mix
+        .iter()
+        .copied()
+        .filter(|i| !skipped.contains(i))
+        .collect();
+    if kept.is_empty() {
+        kept = of_mix;
+    }
+    if kept.is_empty() || count == 0 {
+        return Vec::new();
+    }
+    let centre = centre_of(model, cat, &kept);
+    let away_from: Vec<usize> = {
+        let mut v: Vec<usize> = skipped.iter().copied().collect();
+        v.sort_unstable();
+        v
+    };
+    let away = (!away_from.is_empty()).then(|| centre_of(model, cat, &away_from));
+    let mut ranked: Vec<(f64, f64, usize)> = (0..cat.len())
+        .filter(|i| !avoid.contains(i) && !skipped.contains(i))
+        .map(|i| {
+            let v = vector(model, cat, i);
+            let near = dist(&centre, &v);
+            // Closer to what was skipped than to the mood: further down.
+            let push = away.map_or(0.0, |a| (near - dist(&a, &v)).max(0.0) * 0.5);
+            (near + push, model.liking(cat, i), i)
+        })
+        .collect();
+    ranked.sort_by(|a, b| {
+        a.0.total_cmp(&b.0)
+            .then(b.1.total_cmp(&a.1))
+            .then(a.2.cmp(&b.2))
+    });
+    let ranked: Vec<usize> = ranked.into_iter().map(|r| r.2).collect();
+    let songs = fill(model, cat, p, &ranked, &[], &[], &HashSet::new(), count);
+    let new: HashSet<usize> = songs
+        .iter()
+        .copied()
+        .filter(|&i| model.facts[i].plays == 0)
+        .collect();
+    picks(model, cat, &songs, &new)
+}
+
+/// "Mostly A, B and 12 more", for a mix whose songs changed.
+pub fn subtitle_of(cat: &Catalog, songs: &[Pick]) -> String {
+    let artists: Vec<&str> = songs
+        .iter()
+        .filter_map(|s| cat.find(&s.song_key))
+        .filter_map(|i| cat.get(i).artists.first().map(String::as_str))
+        .collect();
+    titles::subtitle(&artists)
+}
 
 fn local_day(now: i64, offset: i32) -> i64 {
     (now + i64::from(offset) * 60_000).div_euclid(DAY_MS)
@@ -254,11 +419,16 @@ fn fill(
     let mut per_album: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
     let max_most = target * p.most_played_max_percent as usize / 100;
     let mut most = 0;
+    let early_skipped = skipped_in_mixes(model, cat);
     for &i in keep.iter().chain(ranked) {
         if out.len() >= target {
             break;
         }
-        if out.contains(&i) || model.excluded(cat, i, bucket) || model.skip_rate(cat, i) > 0.4 {
+        if out.contains(&i)
+            || early_skipped.contains(&i)
+            || model.excluded(cat, i, bucket)
+            || model.skip_rate(cat, i) > 0.4
+        {
             continue;
         }
         // Overlap: a song already in another mix only while under the limit.
@@ -586,10 +756,24 @@ pub fn build_mixes(model: &Model, cat: &Catalog, p: &Params, prev: &Previous<'_>
                 None => families.push((f, vec![i])),
             }
         }
+        // What happened in past mixes: a mood skipped through rests, one played
+        // through counts for more.
+        let judged = verdicts(model, cat);
+        let said = |f: &str| judged.iter().rev().find(|v| v.family == f).map(|v| v.good);
+        if families
+            .iter()
+            .any(|(f, _)| *f != "any" && said(f) != Some(false))
+        {
+            families.retain(|(f, _)| said(f) != Some(false));
+        }
         families.sort_by(|a, b| {
-            let wa: f64 = a.1.iter().take(40).map(|i| liking[*i]).sum();
-            let wb: f64 = b.1.iter().take(40).map(|i| liking[*i]).sum();
-            wb.total_cmp(&wa).then(a.0.cmp(b.0))
+            let weight = |f: &str, list: &[usize]| {
+                let w: f64 = list.iter().take(40).map(|i| liking[*i]).sum();
+                if said(f) == Some(true) { w * 1.5 } else { w }
+            };
+            weight(b.0, &b.1)
+                .total_cmp(&weight(a.0, &a.1))
+                .then(a.0.cmp(b.0))
         });
         for (x, (fam, list)) in families
             .into_iter()
@@ -642,7 +826,40 @@ pub fn build_mixes(model: &Model, cat: &Catalog, p: &Params, prev: &Previous<'_>
         .map(|&i| (i, vector(model, cat, i), liking[i]))
         .collect();
     let k = (enjoyed.len() / 15).clamp(2, 8);
-    let clusters = cluster(&points, k);
+    let mut clusters = cluster(&points, k);
+    // What happened in past mixes (PLAN-PRODUCT 7.1): each verdict speaks for the
+    // nearest mood. A mood skipped through is left out while another remains; one
+    // played through counts for half as much again.
+    let mut said: Vec<Option<bool>> = vec![None; clusters.len()];
+    for v in verdicts(model, cat) {
+        let near = (0..clusters.len())
+            .map(|c| (c, dist(&clusters[c].centre, &v.centre)))
+            .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
+        if let Some((c, d)) = near
+            && d < SAME_MOOD
+        {
+            said[c] = Some(v.good);
+        }
+    }
+    let any_left = said.iter().any(|s| *s != Some(false));
+    let mut judged: Vec<(Cluster, Option<bool>)> = clusters
+        .drain(..)
+        .zip(said)
+        .filter(|(_, s)| !any_left || *s != Some(false))
+        .collect();
+    judged.sort_by(|a, b| {
+        let weight = |x: &(Cluster, Option<bool>)| {
+            if x.1 == Some(true) {
+                x.0.weight * 1.5
+            } else {
+                x.0.weight
+            }
+        };
+        weight(b)
+            .total_cmp(&weight(a))
+            .then(a.0.members[0].cmp(&b.0.members[0]))
+    });
+    clusters = judged.into_iter().map(|x| x.0).collect();
     let mut plays_sorted: Vec<(u32, usize)> =
         enjoyed.iter().map(|&i| (model.facts[i].plays, i)).collect();
     plays_sorted.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));

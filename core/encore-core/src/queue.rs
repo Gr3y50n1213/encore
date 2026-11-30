@@ -457,6 +457,42 @@ impl Queue {
         self.state.autoplay = made;
     }
 
+    /// A quiet swap (a mix skipped through, PLAN-PRODUCT 7.1): Up Next's songs of
+    /// `context_id` give their places, first to last, to `replacements`; places left over
+    /// keep their song. Nothing else moves, and Undo is untouched. Returns how many
+    /// changed.
+    pub fn swap_context(
+        &mut self,
+        context_id: &str,
+        started_from: StartedFrom,
+        replacements: Vec<NewItem>,
+    ) -> usize {
+        let mut next = self
+            .shown(replacements)
+            .into_iter()
+            .filter(|n| self.can_play(n.track_id))
+            .collect::<Vec<_>>()
+            .into_iter();
+        let mut changed = 0;
+        for at in 0..self.state.up_next.len() {
+            let old = &self.state.up_next[at];
+            if old.started_from != started_from || old.context_id.as_deref() != Some(context_id) {
+                continue;
+            }
+            let (uid, order) = (old.uid, old.order);
+            let Some(new) = next.next() else { break };
+            let mut made = self.make(new);
+            // The same place when shuffle is turned off again.
+            made.order = order;
+            if let Some(s) = self.state.session.iter_mut().find(|i| i.uid == uid) {
+                *s = made.clone();
+            }
+            self.state.up_next[at] = made;
+            changed += 1;
+        }
+        changed
+    }
+
     pub fn set_autoplay_enabled(&mut self, on: bool) {
         self.state.autoplay_enabled = on;
     }

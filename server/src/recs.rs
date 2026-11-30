@@ -144,6 +144,17 @@ pub fn history_from(events: &[Event], catalog: &recs::Catalog) -> recs::History 
                 else {
                     continue;
                 };
+                if v["startedFrom"].as_str() == Some("mix")
+                    && let Some(mix_id) = v["contextId"].as_str()
+                {
+                    h.mix_plays.push(recs::MixPlay {
+                        mix_id: mix_id.to_owned(),
+                        song_key: key.to_owned(),
+                        started_utc_ms: v["startedUtcMs"].as_i64().unwrap_or(e.created_utc_ms),
+                        listened_ms: v["listenedMs"].as_u64().unwrap_or(0),
+                        outcome: v["signal"].as_str().and_then(recs::Outcome::from_signal),
+                    });
+                }
                 h.plays.push(recs::Play {
                     song_key: key.to_owned(),
                     started_utc_ms: v["startedUtcMs"].as_i64().unwrap_or(e.created_utc_ms),

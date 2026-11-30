@@ -83,6 +83,8 @@ pub struct Model {
     ranker: Option<std::sync::Arc<crate::learn::Ranker>>,
     /// See `taste_pool`.
     taste_pool: Vec<usize>,
+    /// Mix plays of the last two weeks, for the mixes' own feedback.
+    pub(crate) mix_plays: Vec<crate::MixPlay>,
 }
 
 fn add_pair(pairs: &mut HashMap<(usize, usize), f64>, a: usize, b: usize, w: f64) {
@@ -420,6 +422,15 @@ impl Model {
             taste_pool,
             sound_taste,
             ranker: None,
+            mix_plays: history
+                .mix_plays
+                .iter()
+                .filter(|m| {
+                    learn(m.started_utc_ms)
+                        && now_utc_ms - m.started_utc_ms <= crate::mixes::FEEDBACK_DAYS * DAY_MS
+                })
+                .cloned()
+                .collect(),
         }
     }
 

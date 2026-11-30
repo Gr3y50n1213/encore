@@ -13,6 +13,7 @@ mod analysis;
 mod downloads;
 // ADR core-0026.
 mod explicit;
+mod mixes;
 // What is recorded (API 15).
 mod listening;
 // Phase 9, WP1.

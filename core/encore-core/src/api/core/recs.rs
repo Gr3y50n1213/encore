@@ -21,13 +21,13 @@ use crate::queue::{ChosenBy as QueueChosen, NewItem, StartedFrom as QueueFrom};
 
 const MODEL_MAX_AGE_MS: i64 = 10 * 60_000;
 const SESSION_GAP_MS: i64 = 30 * 60_000;
-const MIX_SET_KEY: &str = "mixSet";
-const PINNED_KEY: &str = "pinnedMixes";
+pub(super) const MIX_SET_KEY: &str = "mixSet";
+pub(super) const PINNED_KEY: &str = "pinnedMixes";
 const HIDDEN_KEY: &str = "hiddenMixes";
 const TITLES_KEY: &str = "recentTitles";
 const ADVENTURE_KEY: &str = "recs.adventurousness";
 /// The mood mixes opened (Browse by mood), kept so pins, downloads and widgets find them.
-const MOOD_MIXES_KEY: &str = "moodMixes";
+pub(super) const MOOD_MIXES_KEY: &str = "moodMixes";
 /// The learned ranker and what it was trained from (`recs::learn::Trained`; docs/adr/core-0020).
 const RANKER_KEY: &str = "trainedRanker";
 
@@ -204,8 +204,21 @@ fn inputs_with(
     if !learn {
         return Ok((catalog, recs::History::default(), ids));
     }
-    let plays = store
-        .recs_plays()?
+    let rows = store.recs_plays()?;
+    let mix_plays = rows
+        .iter()
+        .filter(|p| p.started_from == "mix")
+        .filter_map(|p| {
+            Some(recs::MixPlay {
+                mix_id: p.context_id.clone()?,
+                song_key: p.song_key.clone(),
+                started_utc_ms: p.started_utc_ms,
+                listened_ms: p.listened_ms,
+                outcome: p.signal.as_deref().and_then(recs::Outcome::from_signal),
+            })
+        })
+        .collect();
+    let plays = rows
         .into_iter()
         .map(|p| recs::Play {
             outcome: p.signal.as_deref().and_then(recs::Outcome::from_signal),
@@ -219,6 +232,7 @@ fn inputs_with(
         .collect();
     let history = recs::History {
         plays,
+        mix_plays,
         likes: store.likes_with_times()?,
         // Songs added to a playlist, and songs downloaded by hand (section 21, +1.5).
         added: {
@@ -328,7 +342,7 @@ impl Inner {
         Ok(pct)
     }
 
-    fn key_of(store: &Store, track_id: i64) -> Option<String> {
+    pub(super) fn key_of(store: &Store, track_id: i64) -> Option<String> {
         store.track(track_id).ok().map(|t| t.song_key)
     }
 
@@ -548,11 +562,11 @@ impl Inner {
 
     // ------------------------------------------------------------- mixes
 
-    fn local_day(&self, p: &Profile, t: i64) -> i64 {
+    pub(super) fn local_day(&self, p: &Profile, t: i64) -> i64 {
         (t + i64::from(self.utc_offset(p)) * 60_000).div_euclid(recs::DAY_MS)
     }
 
-    fn stored<T: serde::de::DeserializeOwned>(store: &Store, key: &str) -> Option<T> {
+    pub(super) fn stored<T: serde::de::DeserializeOwned>(store: &Store, key: &str) -> Option<T> {
         store
             .recs_state(key)
             .ok()
@@ -560,7 +574,11 @@ impl Inner {
             .and_then(|v| serde_json::from_str(&v).ok())
     }
 
-    fn store_json<T: serde::Serialize>(store: &Store, key: &str, v: &T) -> Result<(), EncoreError> {
+    pub(super) fn store_json<T: serde::Serialize>(
+        store: &Store,
+        key: &str,
+        v: &T,
+    ) -> Result<(), EncoreError> {
         let json = serde_json::to_string(v).map_err(EncoreError::internal)?;
         Ok(store.set_recs_state(key, Some(&json))?)
     }
@@ -600,7 +618,7 @@ impl Inner {
             .filter(|(d, _)| today - d <= 14)
             .map(|(_, t)| t.clone())
             .collect();
-        let set = recs::build_mixes(
+        let mut set = recs::build_mixes(
             &model,
             &catalog,
             &params(),
@@ -611,6 +629,8 @@ impl Inner {
                 regenerate,
             },
         );
+        // The listener's own names stay with the mixes (mix_edits.rs).
+        super::mix_edits::apply_edits(&store, set.made_utc_ms, &mut set.mixes);
         Self::store_json(&store, MIX_SET_KEY, &set)?;
         let mut titles: Vec<(i64, String)> = recent
             .into_iter()
@@ -1012,6 +1032,10 @@ impl EncoreCore {
     pub async fn regenerate_mixes(&self) -> Result<Home, EncoreError> {
         let inner = self.inner.clone();
         self.spawn(async move {
+            // A new set starts over: no kept names or refreshed songs.
+            if let Ok(p) = inner.profile() {
+                super::mix_edits::forget_edits(&*lock(&p.store)?)?;
+            }
             let from_server = server_set(&inner, true).await;
             let home = tokio::task::block_in_place(|| home_of(&inner, true, from_server));
             // A new set: Next up follows it (Phase 9).
@@ -1050,7 +1074,8 @@ impl EncoreCore {
     /// A mix's page (board 15), each song with one reason.
     pub fn mix(&self, mix_id: String) -> Result<MixPage, EncoreError> {
         let p = self.inner.profile()?;
-        let (model, catalog, ids) = self.inner.recs_model(&p)?;
+        let day = self.inner.local_day(&p, now_ms());
+        let (model, catalog, _) = self.inner.recs_model(&p)?;
         if let Some(mood) = mix_id.strip_prefix("mood-") {
             // A mood's mix is made fresh each time it opens (Phase 10), then kept so a pin, a
             // download or a widget finds it.
@@ -1065,37 +1090,11 @@ impl EncoreCore {
                 Inner::stored(&store, MOOD_MIXES_KEY).unwrap_or_default();
             kept.retain(|m| m.id != made.id);
             kept.push(made);
+            // Its name, and today's refreshed songs, if the listener asked for them.
+            super::mix_edits::apply_edits(&store, day, &mut kept);
             Inner::store_json(&store, MOOD_MIXES_KEY, &kept)?;
         }
-        let store = lock(&p.store)?;
-        let (m, pinned, made) =
-            self.inner
-                .find_mix(&store, &mix_id)
-                .ok_or_else(|| EncoreError::NotFound {
-                    reason: "That mix is no longer here".into(),
-                })?;
-        Ok(MixPage {
-            summary: self.inner.summary(&ids, &store, &m, pinned, made),
-            songs: m
-                .songs
-                .iter()
-                .filter_map(|s| {
-                    let t = store.track(*ids.get(&s.song_key)?).ok()?;
-                    // A server's mix may hold a song hidden here (ADR core-0026).
-                    if t.explicit && store.hides_explicit() {
-                        return None;
-                    }
-                    Some(MixSong {
-                        song: Song::from(t),
-                        reason: s
-                            .reasons
-                            .first()
-                            .map(|r| self.inner.pick_reason(&store, &ids, r)),
-                        new_to_you: s.exploration,
-                    })
-                })
-                .collect(),
-        })
+        self.mix_page(&mix_id)
     }
 
     /// Pin (kept past tomorrow; up to 10) or unpin a mix.
@@ -1229,6 +1228,41 @@ impl EncoreCore {
 }
 
 impl EncoreCore {
+    /// A mix as it is kept now, as its page shows it.
+    pub(super) fn mix_page(&self, mix_id: &str) -> Result<MixPage, EncoreError> {
+        let p = self.inner.profile()?;
+        let (_, _, ids) = self.inner.recs_model(&p)?;
+        let store = lock(&p.store)?;
+        let (m, pinned, made) =
+            self.inner
+                .find_mix(&store, mix_id)
+                .ok_or_else(|| EncoreError::NotFound {
+                    reason: "That mix is no longer here".into(),
+                })?;
+        Ok(MixPage {
+            summary: self.inner.summary(&ids, &store, &m, pinned, made),
+            songs: m
+                .songs
+                .iter()
+                .filter_map(|s| {
+                    let t = store.track(*ids.get(&s.song_key)?).ok()?;
+                    // A server's mix may hold a song hidden here (ADR core-0026).
+                    if t.explicit && store.hides_explicit() {
+                        return None;
+                    }
+                    Some(MixSong {
+                        song: Song::from(t),
+                        reason: s
+                            .reasons
+                            .first()
+                            .map(|r| self.inner.pick_reason(&store, &ids, r)),
+                        new_to_you: s.exploration,
+                    })
+                })
+                .collect(),
+        })
+    }
+
     fn feedback(&self, song_id: i64, more: bool) -> Result<(), EncoreError> {
         let p = self.inner.profile()?;
         if !self.inner.learns(&p)? {
@@ -1487,8 +1521,9 @@ async fn server_set(inner: &Arc<Inner>, regenerate: bool) -> Option<recs::MixSet
         }
         other => other.ok()?,
     };
-    let set: recs::MixSet = serde_json::from_value(reply).ok()?;
+    let mut set: recs::MixSet = serde_json::from_value(reply).ok()?;
     if let Ok(store) = lock(&p.store) {
+        super::mix_edits::apply_edits(&store, set.made_utc_ms, &mut set.mixes);
         let _ = Inner::store_json(&store, MIX_SET_KEY, &set);
     }
     Some(set)

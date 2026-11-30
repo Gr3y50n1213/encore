@@ -1577,6 +1577,14 @@ impl Encore {
         Ok(self.core.save_mix_as_playlist(mix_id)?)
     }
     #[frb(sync)]
+    pub fn rename_mix(&self, mix_id: String, title: String) -> Result<(), ApiError> {
+        Ok(self.core.rename_mix(mix_id, title)?)
+    }
+    #[frb(sync)]
+    pub fn refresh_mix(&self, mix_id: String) -> Result<MixPage, ApiError> {
+        Ok(self.core.refresh_mix(mix_id)?)
+    }
+    #[frb(sync)]
     pub fn suggestion_stats(&self) -> Result<SuggestionStats, ApiError> {
         Ok(self.core.suggestion_stats()?)
     }

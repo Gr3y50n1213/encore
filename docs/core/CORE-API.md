@@ -35,6 +35,7 @@ This file is the only thing the platform tracks may rely on. Every public call, 
 | 15 | 4 | A lost phone stays out: `forget_device(device_id)` (async). A device signed out with `revoke_device` can no longer sign itself back in with its media-server token; it can once another device forgets it (or the server's owner runs `encore-server forget-device`). Server: `DELETE /devices/{id}?forget=true`; `encore-server devices`, `revoke-device <id>`, `forget-device <id>`. |
 
 | 16 | 3 | Added, nothing removed (request android-0001). `AlbumSort` and `SongSort` gain `MostPlayed` and `FewestSkips`, from this profile's play log (a play: 30 seconds heard or to the end; a skip: one that reads as "less like this"; ties by title). `media_libraries(source_id)` (async) and `set_included_libraries(source_id, ids)` (`MediaLibrary`): which of a server's music libraries the next sync mirrors, all by default. A platform that switches over every `AlbumSort` or `SongSort` adds the two. |
+| 16 | 5 | Added, nothing removed (ADR core-0029). `rename_mix(mix_id, title)` (empty brings the old name back) and `refresh_mix(mix_id)` (other songs for one mix). Mixes answer to what is skipped: three early skips in a row inside a mix quietly swap what is left of it in Up Next (a `QueueChanged`), a song skipped within 30 s inside a mix stays out of mixes for two weeks, a mood played through (over 70%) counts for more, and one skipped through (60% or more) rests for two weeks. |
 
 ## How every platform gets the core
 
@@ -355,6 +356,8 @@ One engine chooses every song the app chooses, so a skip teaches every surface. 
 | `pin_mix(mix_id, pinned)` / `hide_mix(mix_id)` | – | Up to 10 pinned (`NotAllowed` past that). Hide takes it out of today's set. |
 | `not_in_this_mix(mix_id, song_id)` | – | Board 15, item 5: removes it, and the mix's mood learns it doesn't fit. |
 | `save_mix_as_playlist(mix_id)` | `EditResult` | A normal playlist named after the mix, written to the media server. |
+| `rename_mix(mix_id, title)` | – | API 16. The listener's own name (spaces tidied, 60 characters at most: `NotAllowed` past that); empty brings back the name it had. Kept while pinned and when saved as a playlist; Regenerate (the whole set) forgets it on unpinned mixes. This device's, like pins. `NotFound` for a mix that is gone. |
+| `refresh_mix(mix_id)` | `MixPage` | API 16, Regenerate on one mix: other songs in the same mood, same ID and name; the rest of the set stays. A small library tops it up with songs it had; `NotAllowed` when there are no others at all. This device's, like pins. |
 | `suggestion_stats()` | `SuggestionStats` | How suggestions are doing (board 38, note 7), the last 4 weeks per shelf. Numbers are per 1,000 (show 123 as 12.3%). Local only. |
 
 **Mix states** (`MixState`): Fresh; OutOfDate (48 h without a good build: show the age and Refresh, never an empty tile); NotEnoughPlays ("Encore is still learning", with 12 of 50); LearningOff (Recently added and Most played instead); Private (Private listening or Guest). Under 50 plays the shelf may hold a Starter mix or up to three family mixes. Every state has a text label.

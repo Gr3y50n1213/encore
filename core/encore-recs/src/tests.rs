@@ -370,6 +370,51 @@ fn tomorrows_mixes_change_by_at_most_a_third_unless_regenerated() {
     );
 }
 
+/// PLAN-PRODUCT 7.1, "Using skips": a song skipped early inside a mix leaves the next
+/// mixes, and a remix picks other songs.
+#[test]
+fn skips_inside_a_mix_count_and_a_remix_picks_others() {
+    let cat = library();
+    let p = Params::default();
+    let base = history(60, 20);
+    let m = Model::build(&base, &cat, &p, NOW, 0);
+    let today = build_mixes(&m, &cat, &p, &Previous::default());
+    let mix = today.mixes[0].clone();
+    let skipped: Vec<String> = mix
+        .songs
+        .iter()
+        .take(6)
+        .map(|s| s.song_key.clone())
+        .collect();
+    let mut h = base.clone();
+    h.mix_plays = skipped
+        .iter()
+        .enumerate()
+        .map(|(n, key)| MixPlay {
+            mix_id: mix.id.clone(),
+            song_key: key.clone(),
+            started_utc_ms: NOW - 1_000 * n as i64,
+            listened_ms: 5_000,
+            outcome: Some(Outcome::SkippedUserPick),
+        })
+        .collect();
+    let judged = Model::build(&h, &cat, &p, NOW, 0);
+    let next = build_mixes(&judged, &cat, &p, &Previous::default());
+    assert!(!next.mixes.is_empty());
+    assert!(
+        next.mixes
+            .iter()
+            .flat_map(|x| &x.songs)
+            .all(|s| !skipped.contains(&s.song_key))
+    );
+
+    let current: Vec<String> = mix.songs.iter().map(|s| s.song_key.clone()).collect();
+    let others = remix(&m, &cat, &p, &mix, &current, &skipped, 10);
+    assert!(!others.is_empty() && others.len() <= 10);
+    assert!(others.iter().all(|s| !current.contains(&s.song_key)));
+    assert_eq!(others, remix(&m, &cat, &p, &mix, &current, &skipped, 10));
+}
+
 #[test]
 fn shelves_and_stats() {
     let cat = library();

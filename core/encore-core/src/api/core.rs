@@ -142,6 +142,9 @@ struct Playback {
     private_last_activity_utc_ms: Option<i64>,
     /// A handed-off song's uid and the listening time it brings (Phase 7).
     handoff_carry: Option<(u64, u64)>,
+    /// The mix whose rest was last swapped, and the start of the play that did it: only
+    /// skips after that count toward the next swap.
+    mix_swapped: Option<(String, i64)>,
 }
 
 impl Playback {
@@ -802,6 +805,7 @@ impl Inner {
                 utc_offset_minutes: 0,
                 private_last_activity_utc_ms: None,
                 handoff_carry: None,
+                mix_swapped: None,
             }),
         };
         *lock(&self.profile)? = Some(Arc::new(profile));
@@ -2952,7 +2956,11 @@ impl EncoreCore {
         if let Some(rt) = &self.rt {
             let inner = self.inner.clone();
             rt.spawn(async move {
-                let _ = tokio::task::block_in_place(|| inner.refill_autoplay(false));
+                let _ = tokio::task::block_in_place(|| {
+                    // A mix skipped through changes what is left of it first.
+                    let _ = inner.swap_skipped_mix();
+                    inner.refill_autoplay(false)
+                });
             });
         }
         Ok(())
@@ -3690,6 +3698,7 @@ mod listening;
 // Board 19: a delete that waits for the companion server.
 mod live;
 mod local;
+mod mix_edits;
 mod pending_delete;
 // ADR core-0027: lyrics from LRCLIB through the companion server.
 mod online_lyrics;
