@@ -561,7 +561,7 @@ private fun ColumnScope.YourSoundBody(env: CardEnv, d: BeatData.YourSound, enter
 private fun ColumnScope.ClockBody(env: CardEnv, d: BeatData.ListeningClock, enter: Float) {
     val g = env.ground
     // The mark keeps "10 pm" in that order in a right-to-left layout.
-    val hour = "‎" + RecapFormat.hour(d.peakHour)
+    val hour = "\u200E" + RecapFormat.hour(d.peakHour)
     if (env.theme.pack == PackId.EDITORIAL) {
         Display(env, hour, 66.sp, color = g.accentText, maxLines = 1)
         Display(env, env.say(env.beat.text), 19.sp, Modifier.padding(top = 4.dp), italic = true, maxLines = 4, lineHeight = 1.1f)
