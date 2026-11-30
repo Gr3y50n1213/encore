@@ -573,6 +573,27 @@ impl Client {
         .map(drop)
     }
 
+    /// `POST /lyrics/lookup`: a song's lyrics from LRCLIB through the server (ADR
+    /// core-0027). Only the song's title, artist, album and length are sent.
+    pub(crate) async fn lyrics_lookup(
+        &self,
+        access: &str,
+        title: &str,
+        artist: &str,
+        album: Option<&str>,
+        duration_ms: u64,
+    ) -> Result<Value, CompanionError> {
+        self.send(
+            Method::Post,
+            "/lyrics/lookup",
+            Some(access),
+            Some(json!({ "title": title, "artist": artist, "album": album,
+                         "durationMs": duration_ms })),
+            Duration::from_secs(40),
+        )
+        .await
+    }
+
     /// `DELETE /devices/{id}?forget=true`: a signed-out device may sign in again.
     pub(crate) async fn forget(&self, access: &str, id: &str) -> Result<(), CompanionError> {
         let id: String = url::form_urlencoded::byte_serialize(id.as_bytes()).collect();

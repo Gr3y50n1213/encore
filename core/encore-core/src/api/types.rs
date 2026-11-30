@@ -867,6 +867,35 @@ pub struct SongLyrics {
     pub instrumental: bool,
     pub language: Option<String>,
     pub fetched_utc_ms: i64,
+    /// The online provider the lyrics came from ("LRCLIB") when `origin` is `Provider`:
+    /// show it under the lyrics. None for lyrics from the media server or the file.
+    pub provider: Option<String>,
+}
+
+/// Settings > Lyrics > "Find lyrics online" (ADR core-0027): off by default, per
+/// profile. LRCLIB only, asked by the companion server, never by the device.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct OnlineLyrics {
+    pub enabled: bool,
+    /// "LRCLIB".
+    pub provider: String,
+    pub state: OnlineLyricsState,
+    /// What is sent and to whom, for under the switch and Settings > Privacy.
+    pub privacy: String,
+}
+
+/// Whether online lyrics can be looked up now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+pub enum OnlineLyricsState {
+    /// Turned off (the default).
+    Off,
+    /// Turned on, but the profile has no companion server, which does the lookups:
+    /// "Needs a companion server" with a way to connect one.
+    NeedsCompanion,
+    /// On, through the profile's companion server.
+    Ready,
 }
 
 // ---------------------------------------------------------------- palettes
@@ -2388,6 +2417,8 @@ impl SongLyrics {
                     end_ms: g.end_ms,
                 })
                 .collect(),
+            provider: (l.origin == m::Origin::Provider)
+                .then(|| crate::api::core::LYRICS_PROVIDER.to_owned()),
             instrumental: l.instrumental,
             language: l.language,
             fetched_utc_ms,

@@ -9,6 +9,7 @@ mod db;
 mod error;
 mod limit;
 mod live;
+mod lyrics;
 mod recs;
 mod sound;
 mod sync;
@@ -34,6 +35,7 @@ pub use config::{
 };
 pub use db::{DeviceRow, Event, Status};
 pub use live::{MAX_MESSAGE_BYTES, MAX_PER_SECOND, PING_EVERY};
+pub use lyrics::{LRCLIB_URL, PROVIDER as LYRICS_PROVIDER, user_agent as lyrics_user_agent};
 pub use recs::history_from;
 pub use sync::{MAX_PULL, MAX_PUSH};
 
@@ -65,6 +67,8 @@ pub struct AppState {
     live: live::Hub,
     /// Heavy jobs running now, one of each kind per profile.
     jobs: Mutex<std::collections::HashSet<(i64, &'static str)>>,
+    /// Online lyrics from LRCLIB (ADR core-0027).
+    lyrics: lyrics::Lyrics,
     config: Config,
     started: Instant,
 }
@@ -89,9 +93,27 @@ impl AppState {
             waiters: Mutex::new(HashMap::new()),
             live: live::Hub::default(),
             jobs: Mutex::new(std::collections::HashSet::new()),
+            lyrics: lyrics::Lyrics::new(
+                None,
+                url::Url::parse(lyrics::LRCLIB_URL).expect("LRCLIB's address"),
+            ),
             config,
             started: Instant::now(),
         }
+    }
+
+    /// Ask LRCLIB through `transport` (the real HTTP client, or a stand-in in tests), at
+    /// `base` (LRCLIB's own address unless a test says otherwise). Without this, lookups
+    /// answer "try later".
+    pub fn with_lyrics(
+        mut self,
+        transport: Arc<dyn encore_sources::Transport>,
+        base: &str,
+    ) -> Self {
+        let base = url::Url::parse(base)
+            .unwrap_or_else(|_| url::Url::parse(lyrics::LRCLIB_URL).expect("LRCLIB's address"));
+        self.lyrics = lyrics::Lyrics::new(Some(transport), base);
+        self
     }
 
     fn ttl(&self) -> (i64, i64) {
@@ -262,6 +284,7 @@ pub fn app(state: Arc<AppState>) -> Router {
         .route("/sound/claim", post(sound::claim))
         .route("/sound", axum::routing::put(sound::put))
         .route("/catalog/hash", get(recs::catalog_hash))
+        .route("/lyrics/lookup", post(lyrics::lookup))
         .layer(DefaultBodyLimit::max(4 * 1024 * 1024))
         // A big library's song list is larger than any other request.
         .route(

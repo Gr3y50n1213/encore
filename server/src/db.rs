@@ -13,7 +13,20 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 /// Every migration, oldest first. Append only.
-const MIGRATIONS: &[&str] = &[V1, V2, V3];
+const MIGRATIONS: &[&str] = &[V1, V2, V3, V4];
+
+/// Online lyrics (ADR core-0027): LRCLIB's answers by song (a hash of the title, artist,
+/// album and length), shared by every profile, each kept until `expires_utc_ms`. About
+/// songs, not people: nothing says who asked.
+const V4: &str = r#"
+CREATE TABLE lyrics_cache (
+    key             TEXT    PRIMARY KEY,
+    reply_json      TEXT    NOT NULL,
+    fetched_utc_ms  INTEGER NOT NULL,
+    expires_utc_ms  INTEGER NOT NULL
+);
+CREATE INDEX lyrics_cache_expires ON lyrics_cache (expires_utc_ms);
+"#;
 
 /// Shared sound analysis (Phase 10, docs/adr/core-0019): one row per song per media server,
 /// made by whichever device analysed it first (`sound.rs`), and short claims so two devices
@@ -520,6 +533,31 @@ impl Db {
         }
         tx.commit()?;
         Ok(mine)
+    }
+
+    /// A kept LRCLIB answer for this song, while it is fresh.
+    pub(crate) fn cached_lyrics(&self, key: &str, now: i64) -> Result<Option<String>> {
+        self.conn()
+            .query_row(
+                "SELECT reply_json FROM lyrics_cache WHERE key = ?1 AND expires_utc_ms > ?2",
+                params![key, now],
+                |r| r.get(0),
+            )
+            .optional()
+    }
+
+    /// Keep an LRCLIB answer; answers past their time go.
+    pub(crate) fn put_lyrics(&self, key: &str, json: &str, now: i64, expires: i64) -> Result<()> {
+        let c = self.conn();
+        c.execute(
+            "INSERT INTO lyrics_cache (key, reply_json, fetched_utc_ms, expires_utc_ms)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (key) DO UPDATE SET reply_json = excluded.reply_json,
+                 fetched_utc_ms = excluded.fetched_utc_ms, expires_utc_ms = excluded.expires_utc_ms",
+            params![key, json, now, expires],
+        )?;
+        c.execute("DELETE FROM lyrics_cache WHERE expires_utc_ms <= ?1", [now])?;
+        Ok(())
     }
 
     /// Whether this app install was signed out of the profile (revoked). It can't sign

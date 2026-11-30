@@ -71,6 +71,8 @@ pub struct Response {
     pub server_date_utc_ms: Option<i64>,
     /// The whole file's size from a partial reply's Content-Range (ytes 0-99/12345), when the server sent one.
     pub content_range_total: Option<u64>,
+    /// The reply's `Retry-After` in seconds, when it gave one (a 429 or 503).
+    pub retry_after_s: Option<u64>,
 }
 
 impl Response {
@@ -279,6 +281,7 @@ impl Transport for FixtureTransport {
                         .or_else(|| crate::jellyfin::time::parse_utc_ms(d))
                 }),
                 content_range_total: None,
+                retry_after_s: None,
             })
         })
     }

@@ -259,12 +259,19 @@ impl Transport for HttpTransport {
                 .and_then(|v| v.to_str().ok())
                 .and_then(|v| v.rsplit('/').next())
                 .and_then(|total| total.trim().parse::<u64>().ok());
+            // Seconds only (an HTTP date there is read as unknown).
+            let retry_after_s = resp
+                .headers()
+                .get("retry-after")
+                .and_then(|v| v.to_str().ok())
+                .and_then(|v| v.trim().parse::<u64>().ok());
             let body = resp.bytes().await.map_err(|e| self.map_error(e))?.to_vec();
             Ok(Response {
                 status,
                 body,
                 server_date_utc_ms,
                 content_range_total,
+                retry_after_s,
             })
         })
     }

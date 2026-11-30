@@ -19,6 +19,9 @@ pub const DATA_DIR_ENV: &str = "ENCORE_DATA_DIR";
 /// in with an account on one of these: the server never takes a Jellyfin address
 /// from a device, or a fake Jellyfin could claim to be anyone.
 pub const JELLYFIN_URLS_ENV: &str = "ENCORE_JELLYFIN_URLS";
+/// `off` turns online lyrics lookups (LRCLIB, ADR core-0027) off on this server. On
+/// otherwise: each profile still chooses on its devices, and it is off there by default.
+pub const ONLINE_LYRICS_ENV: &str = "ENCORE_ONLINE_LYRICS";
 /// The media servers this server trusts, Jellyfin or OpenSubsonic (Navidrome and others):
 /// the new name for `ENCORE_JELLYFIN_URLS`, which is still read when this isn't set.
 pub const MEDIA_URLS_ENV: &str = "ENCORE_MEDIA_URLS";
@@ -34,6 +37,8 @@ pub struct Config {
     pub refresh_ttl: Duration,
     /// The longest a pull may wait for something new.
     pub max_wait: Duration,
+    /// Devices may ask this server for lyrics from LRCLIB (`ENCORE_ONLINE_LYRICS`).
+    pub online_lyrics: bool,
 }
 
 impl Config {
@@ -57,6 +62,8 @@ impl Config {
             access_ttl: Duration::from_secs(60 * 60),
             refresh_ttl: Duration::from_secs(180 * 24 * 60 * 60),
             max_wait: Duration::from_secs(25),
+            online_lyrics: !get(ONLINE_LYRICS_ENV)
+                .is_some_and(|v| v.trim().eq_ignore_ascii_case("off")),
         })
     }
 }

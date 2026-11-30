@@ -127,10 +127,13 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let check = Arc::new(JellyfinCheck::new(config.jellyfin_urls.clone(), transport));
+    let check = Arc::new(JellyfinCheck::new(
+        config.jellyfin_urls.clone(),
+        transport.clone(),
+    ));
     let bind = config.bind;
     let state = match AppState::open(config, check) {
-        Ok(s) => Arc::new(s),
+        Ok(s) => Arc::new(s.with_lyrics(transport, encore_server::LRCLIB_URL)),
         Err(e) => {
             eprintln!("encore-server: {e}");
             return ExitCode::FAILURE;

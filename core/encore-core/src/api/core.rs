@@ -3476,95 +3476,7 @@ impl EncoreCore {
     /// used, however old.
     /// A file that can't be read counts as no lyrics, so the view never fails. Async.
     pub async fn lyrics(&self, song_id: i64) -> Result<Option<SongLyrics>, EncoreError> {
-        let inner = self.inner.clone();
-        self.spawn(async move {
-            let p = inner.profile()?;
-            let t = tokens();
-            let (track, cached) = {
-                let store = lock(&p.store)?;
-                // A song hidden as explicit has no lyrics to show (ADR core-0026).
-                if explicit::is_hidden(&store, song_id) {
-                    return Ok(None);
-                }
-                (store.track(song_id)?, store.cached_lyrics(song_id)?)
-            };
-            let now = now_ms();
-            let from_cache = |c: &CachedLyrics| -> Result<Option<SongLyrics>, EncoreError> {
-                let Some(json) = &c.model_json else {
-                    return Ok(None);
-                };
-                let model: encore_lyrics::Lyrics =
-                    serde_json::from_str(json).map_err(EncoreError::internal)?;
-                Ok(Some(SongLyrics::from_model(
-                    song_id,
-                    model,
-                    c.fetched_utc_ms,
-                )))
-            };
-            if let Some(c) = &cached
-                && now - c.fetched_utc_ms < t.lyrics_refresh_after_ms.min(LYRICS_RECHECK_MS)
-            {
-                return from_cache(c);
-            }
-            if !track.has_lyrics {
-                // The server says it has none: no request.
-                return Ok(None);
-            }
-            let fetched = match inner.source(&p, track.source_id) {
-                Ok(source) => source
-                    .lyrics(&track.source_item_id)
-                    .await
-                    .map_err(EncoreError::from),
-                Err(e) => Err(e),
-            };
-            let fetched = match (fetched, &cached) {
-                (Ok(f), _) => f,
-                // Offline or signed out: the kept copy, however old.
-                (Err(_), Some(c)) => return from_cache(c),
-                (Err(e), None) => return Err(e),
-            };
-            let rules = encore_lyrics::Rules {
-                instrumental_gap_ms: t.lyrics_gap_ms,
-                last_line_ms: t.lyrics_last_line_ms,
-                song_duration_ms: Some(track.duration_ms as i64).filter(|d| *d > 0),
-            };
-            let parsed = fetched.and_then(|raw| {
-                encore_lyrics::parse(&raw.body, encore_lyrics::Origin::MediaServer, &rules)
-                    .ok()
-                    .flatten()
-            });
-            let (format, model_json) = match &parsed {
-                Some(l) => (
-                    serde_json::to_value(l.format)
-                        .ok()
-                        .and_then(|v| v.as_str().map(str::to_owned))
-                        .unwrap_or_default(),
-                    Some(serde_json::to_string(l).map_err(EncoreError::internal)?),
-                ),
-                None => ("none".to_owned(), None),
-            };
-            {
-                let store = lock(&p.store)?;
-                store.save_lyrics(
-                    song_id,
-                    &CachedLyrics {
-                        origin: "mediaServer".into(),
-                        format,
-                        model_json,
-                        fetched_utc_ms: now,
-                    },
-                )?;
-                // Searchable from now on (board 07).
-                let lines: Vec<(String, Option<i64>)> = parsed
-                    .iter()
-                    .flat_map(|l| l.lines.iter())
-                    .map(|line| (line.text.clone(), line.start_ms))
-                    .collect();
-                store.index_lyrics(song_id, &lines)?;
-            }
-            Ok(parsed.map(|l| SongLyrics::from_model(song_id, l, now)))
-        })
-        .await
+        self.lyrics_with(song_id, true).await
     }
 
     /// Fetch lyrics for songs that have them and aren't kept yet, trying up to
@@ -3588,7 +3500,7 @@ impl EncoreCore {
         let mut tried = 0;
         for id in ids {
             tried += 1;
-            match self.lyrics(id).await {
+            match self.lyrics_with(id, false).await {
                 Ok(_) => {}
                 Err(e @ (EncoreError::Unreachable { .. } | EncoreError::SessionExpired { .. })) => {
                     return if tried == 1 { Err(e) } else { Ok(tried - 1) };
@@ -3639,6 +3551,130 @@ impl EncoreCore {
     }
 }
 
+impl EncoreCore {
+    /// [`Self::lyrics`]; `online`: an online provider may be asked when the profile
+    /// turned it on (never for `fetch_lyrics_ahead`, which would ask for every song).
+    async fn lyrics_with(
+        &self,
+        song_id: i64,
+        online: bool,
+    ) -> Result<Option<SongLyrics>, EncoreError> {
+        let inner = self.inner.clone();
+        self.spawn(async move {
+            let p = inner.profile()?;
+            let t = tokens();
+            let (track, cached) = {
+                let store = lock(&p.store)?;
+                // A song hidden as explicit has no lyrics to show (ADR core-0026).
+                if explicit::is_hidden(&store, song_id) {
+                    return Ok(None);
+                }
+                (store.track(song_id)?, store.cached_lyrics(song_id)?)
+            };
+            let now = now_ms();
+            let from_cache = |c: &CachedLyrics| -> Result<Option<SongLyrics>, EncoreError> {
+                let Some(json) = &c.model_json else {
+                    return Ok(None);
+                };
+                let model: encore_lyrics::Lyrics =
+                    serde_json::from_str(json).map_err(EncoreError::internal)?;
+                Ok(Some(SongLyrics::from_model(
+                    song_id,
+                    model,
+                    c.fetched_utc_ms,
+                )))
+            };
+            if let Some(c) = &cached
+                && now - c.fetched_utc_ms < t.lyrics_refresh_after_ms.min(LYRICS_RECHECK_MS)
+            {
+                return from_cache(c);
+            }
+            let online = online && inner.online_lyrics_ready(&p)?;
+            if !track.has_lyrics && !online {
+                // The server says it has none: no request.
+                return Ok(None);
+            }
+            let fetched = if !track.has_lyrics {
+                Ok(None)
+            } else {
+                match inner.source(&p, track.source_id) {
+                    Ok(source) => source
+                        .lyrics(&track.source_item_id)
+                        .await
+                        .map_err(EncoreError::from),
+                    Err(e) => Err(e),
+                }
+            };
+            let fetched = match (fetched, &cached) {
+                (Ok(f), _) => f,
+                // Offline or signed out: the kept copy, however old.
+                (Err(_), Some(c)) => return from_cache(c),
+                (Err(e), None) => return Err(e),
+            };
+            let rules = encore_lyrics::Rules {
+                instrumental_gap_ms: t.lyrics_gap_ms,
+                last_line_ms: t.lyrics_last_line_ms,
+                song_duration_ms: Some(track.duration_ms as i64).filter(|d| *d > 0),
+            };
+            let mut parsed = fetched.and_then(|raw| {
+                encore_lyrics::parse(&raw.body, encore_lyrics::Origin::MediaServer, &rules)
+                    .ok()
+                    .flatten()
+            });
+            // None from the media server or the file: the online provider, when the
+            // profile turned it on (ADR core-0027). "Try later" keeps nothing, so the
+            // next opening asks again.
+            let mut origin = "mediaServer";
+            if parsed.is_none() && online {
+                match inner.online_lyrics_for(&p, &track, &rules).await {
+                    online_lyrics::Found::Lyrics(l) => {
+                        parsed = Some(l);
+                        origin = "provider";
+                    }
+                    online_lyrics::Found::None => {}
+                    online_lyrics::Found::Later => {
+                        return match &cached {
+                            Some(c) => from_cache(c),
+                            None => Ok(None),
+                        };
+                    }
+                }
+            }
+            let (format, model_json) = match &parsed {
+                Some(l) => (
+                    serde_json::to_value(l.format)
+                        .ok()
+                        .and_then(|v| v.as_str().map(str::to_owned))
+                        .unwrap_or_default(),
+                    Some(serde_json::to_string(l).map_err(EncoreError::internal)?),
+                ),
+                None => ("none".to_owned(), None),
+            };
+            {
+                let store = lock(&p.store)?;
+                store.save_lyrics(
+                    song_id,
+                    &CachedLyrics {
+                        origin: origin.into(),
+                        format,
+                        model_json,
+                        fetched_utc_ms: now,
+                    },
+                )?;
+                // Searchable from now on (board 07).
+                let lines: Vec<(String, Option<i64>)> = parsed
+                    .iter()
+                    .flat_map(|l| l.lines.iter())
+                    .map(|line| (line.text.clone(), line.start_ms))
+                    .collect();
+                store.index_lyrics(song_id, &lines)?;
+            }
+            Ok(parsed.map(|l| SongLyrics::from_model(song_id, l, now)))
+        })
+        .await
+    }
+}
+
 // Phase 10: sound analysis.
 mod analysis;
 mod downloads;
@@ -3650,6 +3686,9 @@ mod listening;
 mod live;
 mod local;
 mod pending_delete;
+// ADR core-0027: lyrics from LRCLIB through the companion server.
+mod online_lyrics;
+pub(crate) use online_lyrics::PROVIDER as LYRICS_PROVIDER;
 mod profiles;
 mod recap;
 mod recs;

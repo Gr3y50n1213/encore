@@ -66,6 +66,7 @@ impl Transport for Split {
                     body: vec![0x42; 3_000],
                     server_date_utc_ms: None,
                     content_range_total: None,
+                    retry_after_s: None,
                 })
             })
         } else {
@@ -170,6 +171,15 @@ fn start_server(data: &TempDir) -> (SocketAddr, tokio::runtime::Runtime) {
 
 /// The same on `port` (0: any free one). Dropping the runtime stops the server.
 fn start_server_at(data: &TempDir, port: u16) -> (SocketAddr, tokio::runtime::Runtime) {
+    start_server_with(data, port, None)
+}
+
+/// A server that asks `lyrics` (a stand-in for LRCLIB) for online lyrics.
+fn start_server_with(
+    data: &TempDir,
+    port: u16,
+    lyrics: Option<Arc<dyn Transport>>,
+) -> (SocketAddr, tokio::runtime::Runtime) {
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
@@ -181,7 +191,11 @@ fn start_server_at(data: &TempDir, port: u16) -> (SocketAddr, tokio::runtime::Ru
         _ => None,
     })
     .unwrap();
-    let state = Arc::new(AppState::open(config, Arc::new(AnyToken)).unwrap());
+    let mut state = AppState::open(config, Arc::new(AnyToken)).unwrap();
+    if let Some(t) = lyrics {
+        state = state.with_lyrics(t, "https://lrclib.test");
+    }
+    let state = Arc::new(state);
     let listener = rt
         .block_on(tokio::net::TcpListener::bind(("127.0.0.1", port)))
         .unwrap();
@@ -606,6 +620,86 @@ fn a_delete_while_the_server_is_away_finishes_when_it_is_back() {
             .is_some(),
         "the other device is signed out once it finishes"
     );
+}
+
+/// LRCLIB as a stand-in: every song has the same two synced lines; it counts requests.
+#[derive(Debug, Default)]
+struct FakeLrclib(std::sync::atomic::AtomicUsize);
+
+impl Transport for FakeLrclib {
+    fn send(&self, req: Request) -> BoxFuture<'_, encore_sources::Result<Response>> {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        assert_eq!(
+            req.url.host_str(),
+            Some("lrclib.test"),
+            "only the server asks"
+        );
+        Box::pin(async {
+            Ok(Response {
+                status: 200,
+                body: serde_json::json!({
+                    "instrumental": false,
+                    "plainLyrics": "First line
+                Second line",
+                    "syncedLyrics": "[00:01.00]First line
+                [00:05.00]Second line",
+                })
+                .to_string()
+                .into_bytes(),
+                server_date_utc_ms: None,
+                content_range_total: None,
+                retry_after_s: None,
+            })
+        })
+    }
+}
+
+/// ADR core-0027: a song with no lyrics on the media server gets LRCLIB's, through the
+/// companion server, once the profile turns it on; without a companion it says it needs
+/// one; the server asks LRCLIB once for every device.
+#[test]
+fn lyrics_come_from_lrclib_through_the_companion_when_turned_on() {
+    use encore_core::api::{LyricsOrigin, LyricsSync, OnlineLyricsState};
+    let fake = Arc::new(FakeLrclib::default());
+    let server_dir = temp_dir("server-lyrics");
+    let (addr, _server) = start_server_with(&server_dir, 0, Some(fake.clone()));
+    let url = format!("http://127.0.0.1:{}", addr.port());
+    let (_pd, phone, _pe, _) = device("phone", addr);
+    let (_md, mac, _me, _) = device("mac", addr);
+    let song = phone
+        .songs(SongSort::Title, 0, 10_000)
+        .unwrap()
+        .into_iter()
+        .find(|s| !s.has_lyrics)
+        .expect("a song with no lyrics on the media server");
+    // Off by default: nothing is asked.
+    assert_eq!(phone.online_lyrics().unwrap().state, OnlineLyricsState::Off);
+    assert!(block(phone.lyrics(song.id)).unwrap().is_none());
+    // On without a companion: it says it needs one.
+    let st = phone.set_online_lyrics(true).unwrap();
+    assert_eq!(st.state, OnlineLyricsState::NeedsCompanion);
+    assert!(st.privacy.contains("LRCLIB") && st.privacy.contains("title, artist, album"));
+    assert!(block(phone.lyrics(song.id)).unwrap().is_none());
+    assert_eq!(fake.0.load(std::sync::atomic::Ordering::SeqCst), 0);
+
+    block(phone.connect_companion(url.clone())).unwrap();
+    assert_eq!(
+        phone.online_lyrics().unwrap().state,
+        OnlineLyricsState::Ready
+    );
+    let l = block(phone.lyrics(song.id))
+        .unwrap()
+        .expect("LRCLIB's lyrics");
+    assert_eq!(l.origin, LyricsOrigin::Provider);
+    assert_eq!(l.provider.as_deref(), Some("LRCLIB"));
+    assert_eq!(l.sync_level, LyricsSync::Line);
+    assert_eq!(l.lines[1].text, "Second line");
+    // Kept on the phone; the Mac's ask is answered from the server's cache.
+    assert!(block(phone.lyrics(song.id)).unwrap().is_some());
+    block(mac.connect_companion(url)).unwrap();
+    mac.set_online_lyrics(true).unwrap();
+    assert!(block(mac.lyrics(song.id)).unwrap().is_some());
+    assert_eq!(fake.0.load(std::sync::atomic::Ordering::SeqCst), 1);
 }
 
 #[test]
