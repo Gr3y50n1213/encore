@@ -3,10 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/app_controller.dart';
+import '../library/actions.dart';
 import '../theme/encore_theme.dart';
 import '../theme/size_class.dart';
+import 'collection_rows.dart';
 import 'components.dart';
+import 'drag.dart';
 import 'material.dart';
+import 'playlist_pages.dart';
+import 'song_list.dart';
 
 /// Board 06's shelves, in the Android app's order. Downloaded comes with stage D5.
 enum Shelf { albums, playlists, artists, songs }
@@ -137,7 +142,7 @@ class LibraryScreen extends ConsumerWidget {
         Expanded(
           child: switch (prefs.shelf) {
             Shelf.albums => AlbumsView(key: ValueKey('albums-${prefs.albumSort}-${prefs.grid}-$generation'), sort: prefs.albumSort.albums!, grid: prefs.grid),
-            Shelf.playlists => _PlaylistsView(key: ValueKey('playlists-$generation')),
+            Shelf.playlists => _PlaylistsView(key: ValueKey('playlists-$generation-${ref.watch(playlistsProvider)}')),
             Shelf.artists => _ArtistsView(key: ValueKey('artists-$generation')),
             Shelf.songs => _SongsView(key: ValueKey('songs-${prefs.songSort}-$generation'), sort: prefs.songSort.songs!),
           },
@@ -193,12 +198,7 @@ class _AlbumsViewState extends ConsumerState<AlbumsView> {
         itemBuilder: (context, i) {
           _more(i);
           final a = items[i];
-          return EncoreRow(
-            title: a.title,
-            subtitle: a.artist,
-            leading: Artwork(of: ArtworkOf.album, id: a.id, size: 48, radius: 8, hasArtwork: a.hasArtwork),
-            onTap: () => context.push('/album/${a.id}'),
-          );
+          return albumRow(a, () => context.push('/album/${a.id}'));
         },
       );
     }
@@ -255,12 +255,7 @@ class _ArtistsViewState extends ConsumerState<_ArtistsView> {
           });
         }
         final a = items[i];
-        return EncoreRow(
-          title: a.name,
-          subtitle: a.albumCount == 1 ? '1 album' : '${a.albumCount} albums',
-          leading: Artwork(of: ArtworkOf.artist, id: a.id, size: 48, round: true),
-          onTap: () => context.push('/artist/${a.id}'),
-        );
+        return artistRow(a, () => context.push('/artist/${a.id}'));
       },
     );
   }
@@ -286,22 +281,28 @@ class _PlaylistsViewState extends ConsumerState<_PlaylistsView> {
   @override
   Widget build(BuildContext context) {
     final items = _lists.items;
-    if (items.isEmpty) return _empty('playlists');
+    final liked = DropZone(
+      place: DropPlace.liked,
+      child: EncoreRow(
+        title: 'Liked Songs',
+        subtitle: "Every song you've liked",
+        leading: const LikedCover(size: 48),
+        onTap: () => context.push('/liked'),
+      ),
+    );
     return ListView.builder(
-      itemCount: items.length,
-      itemBuilder: (context, i) {
+      itemCount: items.length + 1 + (items.isEmpty ? 1 : 0),
+      itemBuilder: (context, index) {
+        if (index == 0) return liked;
+        if (items.isEmpty) return _empty('playlists');
+        final i = index - 1;
         if (i >= items.length - 20 && !_lists.done) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted && _lists.ensure(items.length)) setState(() {});
           });
         }
         final p = items[i];
-        return EncoreRow(
-          title: p.name,
-          subtitle: '${songsCount(p.songCount)} · ${formatLength(p.durationMs)}',
-          leading: Artwork(of: ArtworkOf.playlist, id: p.id, size: 48, radius: 8),
-          onTap: () => context.push('/playlist/${p.id}'),
-        );
+        return playlistRow(p, () => context.push('/playlist/${p.id}'));
       },
     );
   }
@@ -334,7 +335,10 @@ class _SongsViewState extends ConsumerState<_SongsView> {
     return PlayerSelect<int?>(
       player: player,
       select: (state) => state.current?.song.id,
-      builder: (context, playingId) => ListView.builder(
+      builder: (context, playingId) => SongListScope(
+        rows: () => [for (final s in items) ListedSong(s.id, s)],
+        child: DragScroll(builder: (controller) => ListView.builder(
+        controller: controller,
         itemCount: items.length,
         itemBuilder: (context, i) {
           if (i >= items.length - 20 && !_songs.done) {
@@ -350,6 +354,7 @@ class _SongsViewState extends ConsumerState<_SongsView> {
             onTap: () => player.playSongs(List.of(items), i, StartedFrom.songs),
           );
         },
+      )),
       ),
     );
   }

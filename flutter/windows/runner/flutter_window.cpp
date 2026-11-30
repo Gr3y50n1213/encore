@@ -30,6 +30,31 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
+  channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "encore/window",
+          &flutter::StandardMethodCodec::GetInstance());
+  channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        const bool* asked =
+            call.arguments() ? std::get_if<bool>(call.arguments()) : nullptr;
+        const bool on = asked != nullptr && *asked;
+        if (call.method_name() == "setFullScreen") {
+          SetFullScreen(on);
+          result->Success();
+        } else if (call.method_name() == "setAwake") {
+          // Held by this thread, which lives as long as the window.
+          ::SetThreadExecutionState(
+              on ? ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED
+                 : ES_CONTINUOUS);
+          result->Success();
+        } else {
+          result->NotImplemented();
+        }
+      });
+
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     ::ShowWindow(this->GetHandle(), show_command_);
   });
@@ -42,7 +67,40 @@ bool FlutterWindow::OnCreate() {
   return true;
 }
 
+void FlutterWindow::SetFullScreen(bool on) {
+  HWND window = GetHandle();
+  if (window == nullptr || on == full_screen_) {
+    return;
+  }
+  if (on) {
+    MONITORINFO monitor = {};
+    monitor.cbSize = sizeof(monitor);
+    placement_before_.length = sizeof(placement_before_);
+    if (!::GetWindowPlacement(window, &placement_before_) ||
+        !::GetMonitorInfoW(
+            ::MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor)) {
+      return;
+    }
+    // Set first, so the full size is never remembered.
+    full_screen_ = true;
+    style_before_ = ::GetWindowLongW(window, GWL_STYLE);
+    ::SetWindowLongW(window, GWL_STYLE, style_before_ & ~WS_OVERLAPPEDWINDOW);
+    const RECT& area = monitor.rcMonitor;
+    ::SetWindowPos(window, HWND_TOP, area.left, area.top,
+                   area.right - area.left, area.bottom - area.top,
+                   SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+  } else {
+    ::SetWindowLongW(window, GWL_STYLE, style_before_);
+    ::SetWindowPlacement(window, &placement_before_);
+    ::SetWindowPos(window, nullptr, 0, 0, 0, 0,
+                   SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER |
+                       SWP_FRAMECHANGED);
+    full_screen_ = false;
+  }
+}
+
 void FlutterWindow::OnDestroy() {
+  channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -57,11 +115,18 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   // Before Flutter sees the messages: it may answer a close itself.
   switch (message) {
     case WM_CLOSE:
-    case WM_EXITSIZEMOVE:
+      // The window's own place is what is remembered.
+      SetFullScreen(false);
       SaveWindowPlacement(hwnd);
       break;
+    case WM_EXITSIZEMOVE:
+      if (!full_screen_) {
+        SaveWindowPlacement(hwnd);
+      }
+      break;
     case WM_SIZE:
-      if (wparam == SIZE_MAXIMIZED || wparam == SIZE_RESTORED) {
+      if (!full_screen_ &&
+          (wparam == SIZE_MAXIMIZED || wparam == SIZE_RESTORED)) {
         SaveWindowPlacement(hwnd);
       }
       break;

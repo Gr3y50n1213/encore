@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:encore_core/encore_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,9 +7,11 @@ import 'package:go_router/go_router.dart';
 import '../core/app_controller.dart';
 import '../theme/encore_theme.dart';
 import '../theme/size_class.dart';
+import 'collection_rows.dart';
 import 'components.dart';
 import 'library_screen.dart';
 import 'material.dart';
+import 'player_pane.dart';
 import 'shortcuts.dart';
 
 /// The query, kept while the window resizes or the tab changes.
@@ -267,24 +271,15 @@ class _Results extends ConsumerWidget {
               switch (top.kind) {
                 ResultKind.song when top.song != null =>
                   SongRow(song: top.song!, playing: top.song!.id == playingId, onTap: () => playSong(top.song!, results.songs.isEmpty ? [top.song!] : results.songs)),
-                ResultKind.album when top.album != null => EncoreRow(
-                    title: top.album!.title,
+                ResultKind.album when top.album != null => albumRow(
+                    top.album!,
+                    () => context.push('/album/${top.album!.id}'),
                     subtitle: 'Album · ${top.album!.artist}',
-                    leading: Artwork(of: ArtworkOf.album, id: top.album!.id, size: 48, radius: 8, hasArtwork: top.album!.hasArtwork),
-                    onTap: () => context.push('/album/${top.album!.id}'),
                   ),
-                ResultKind.artist when top.artist != null => EncoreRow(
-                    title: top.artist!.name,
-                    subtitle: 'Artist',
-                    leading: Artwork(of: ArtworkOf.artist, id: top.artist!.id, size: 48, round: true),
-                    onTap: () => context.push('/artist/${top.artist!.id}'),
-                  ),
-                ResultKind.playlist when top.playlist != null => EncoreRow(
-                    title: top.playlist!.name,
-                    subtitle: 'Playlist',
-                    leading: Artwork(of: ArtworkOf.playlist, id: top.playlist!.id, size: 48, radius: 8),
-                    onTap: () => context.push('/playlist/${top.playlist!.id}'),
-                  ),
+                ResultKind.artist when top.artist != null =>
+                  artistRow(top.artist!, () => context.push('/artist/${top.artist!.id}'), subtitle: 'Artist'),
+                ResultKind.playlist when top.playlist != null =>
+                  playlistRow(top.playlist!, () => context.push('/playlist/${top.playlist!.id}'), subtitle: 'Playlist'),
                 _ => const SizedBox.shrink(),
               },
             ],
@@ -293,37 +288,32 @@ class _Results extends ConsumerWidget {
               for (final s in results.songs) SongRow(song: s, playing: s.id == playingId, onTap: () => playSong(s, results.songs)),
               // Songs found by a line of their lyrics, the line under the title.
               for (final m in results.lyrics)
-                SongRow(song: m.song, playing: m.song.id == playingId, subtitle: '“${m.line}”', onTap: () => playSong(m.song, [m.song])),
+                SongRow(
+                  song: m.song,
+                  playing: m.song.id == playingId,
+                  subtitle: '“${m.line}”',
+                  // It opens the lyrics at the line that was found.
+                  onTap: () {
+                    player.playSongs([m.song], 0, StartedFrom.search, startMs: m.startMs ?? 0);
+                    ref.read(paneTabProvider.notifier).show(PaneTab.lyrics);
+                    unawaited(context.push('/now-playing'));
+                  },
+                ),
             ],
             if (results.albums.isNotEmpty) ...[
               const SectionTitle('Albums'),
               for (final a in results.albums)
-                EncoreRow(
-                  title: a.title,
-                  subtitle: a.artist,
-                  leading: Artwork(of: ArtworkOf.album, id: a.id, size: 48, radius: 8, hasArtwork: a.hasArtwork),
-                  onTap: () => context.push('/album/${a.id}'),
-                ),
+                albumRow(a, () => context.push('/album/${a.id}')),
             ],
             if (results.artists.isNotEmpty) ...[
               const SectionTitle('Artists'),
               for (final a in results.artists)
-                EncoreRow(
-                  title: a.name,
-                  subtitle: a.albumCount == 1 ? '1 album' : '${a.albumCount} albums',
-                  leading: Artwork(of: ArtworkOf.artist, id: a.id, size: 48, round: true),
-                  onTap: () => context.push('/artist/${a.id}'),
-                ),
+                artistRow(a, () => context.push('/artist/${a.id}')),
             ],
             if (results.playlists.isNotEmpty) ...[
               const SectionTitle('Playlists'),
               for (final p in results.playlists)
-                EncoreRow(
-                  title: p.name,
-                  subtitle: songsCount(p.songCount),
-                  leading: Artwork(of: ArtworkOf.playlist, id: p.id, size: 48, radius: 8),
-                  onTap: () => context.push('/playlist/${p.id}'),
-                ),
+                playlistRow(p, () => context.push('/playlist/${p.id}'), subtitle: songsCount(p.songCount)),
             ],
           ],
         );

@@ -194,7 +194,280 @@ class FakeCore implements Encore {
       offset == 0 ? const [ArtistSummary(id: 1, name: 'The Examples', albumCount: 1)] : const [];
   @override
   List<PlaylistSummary> playlists({required int offset, required int limit}) =>
-      offset == 0 ? const [PlaylistSummary(id: 1, name: 'Examples', songCount: 3, durationMs: 600000)] : const [];
+      offset == 0 ? [for (final id in lists.keys) _summary(id)] : const [];
+
+  // playlists and likes, kept in memory
+  final Map<int, ({String name, List<int?> songs})> lists = {
+    1: (name: 'Examples', songs: [1, 2, 3]),
+    2: (name: 'Quiet', songs: []),
+  };
+  final List<int> liked = [];
+  final Map<String, void Function()> _undos = {};
+  int _edit = 0;
+
+  Song _song(int id) => songsList.firstWhere((s) => s.id == id);
+
+  PlaylistSummary _summary(int id) {
+    final songs = lists[id]!.songs;
+    return PlaylistSummary(id: id, name: lists[id]!.name, songCount: songs.length, durationMs: songs.length * 200000);
+  }
+
+  EditResult _done(void Function() back, {int added = 0, int already = 0, int? playlist}) {
+    final id = 'edit-${++_edit}';
+    _undos[id] = back;
+    return EditResult(
+      editId: id,
+      added: added,
+      alreadyThere: already,
+      playlistId: playlist,
+      undoUntilUtcMs: DateTime.now().millisecondsSinceEpoch + 10000,
+    );
+  }
+
+  void Function() _keep(int id) {
+    final was = (name: lists[id]!.name, songs: [...lists[id]!.songs]);
+    return () => lists[id] = was;
+  }
+
+  @override
+  PlaylistDetail playlist({required int playlistId}) {
+    final list = lists[playlistId];
+    if (list == null) throw const ApiError(kind: ErrorKind.notFound, message: 'No such playlist');
+    return PlaylistDetail(
+      playlist: _summary(playlistId),
+      entries: [
+        for (final (i, id) in list.songs.indexed) PlaylistEntry(position: i, song: id == null ? null : _song(id)),
+      ],
+    );
+  }
+
+  @override
+  Future<ArtworkPalette?> playlistPalette({required int playlistId}) async => null;
+
+  @override
+  DropPreview dropPreview({required DropTarget target, required Int64List songIds}) {
+    final album = target.kind == DropTargetKind.album;
+    final there = switch (target.kind) {
+      DropTargetKind.playlist => songIds.where((s) => lists[target.id]!.songs.contains(s.toInt())).length,
+      DropTargetKind.likedSongs => songIds.where((s) => liked.contains(s.toInt())).length,
+      _ => 0,
+    };
+    return DropPreview(
+      count: songIds.length,
+      alreadyThere: there,
+      needsConfirm: songIds.length > 100,
+      suggestedName: target.kind == DropTargetKind.newPlaylist ? 'Album 1' : null,
+      refusal: album ? DropRefusal.albumsTakeNoSongs : null,
+      refusalReason: album ? 'Albums take no songs' : null,
+    );
+  }
+
+  @override
+  EditResult addTo({required DropTarget target, required Int64List songIds, int? position, required bool allowDuplicates}) {
+    final ids = [for (final s in songIds) s.toInt()];
+    log.add('addTo ${target.kind.name} ${target.id ?? '-'} $ids ${position ?? '-'}');
+    switch (target.kind) {
+      case DropTargetKind.playlist:
+        final id = target.id!;
+        final back = _keep(id);
+        final fresh = [for (final s in ids) if (allowDuplicates || !lists[id]!.songs.contains(s)) s];
+        lists[id]!.songs.insertAll(position ?? lists[id]!.songs.length, fresh);
+        return _done(back, added: fresh.length, already: ids.length - fresh.length, playlist: id);
+      case DropTargetKind.newPlaylist:
+        final id = lists.keys.reduce((a, b) => a > b ? a : b) + 1;
+        lists[id] = (name: 'Album 1', songs: [...ids]);
+        return _done(() => lists.remove(id), added: ids.length, playlist: id);
+      case DropTargetKind.likedSongs:
+        return like(songIds: songIds);
+      case DropTargetKind.playNext:
+        playNext(songIds: songIds);
+        return _done(() {}, added: ids.length);
+      case DropTargetKind.upNext:
+        final next = [...state.upNext];
+        next.insertAll(position ?? next.length, [for (final s in ids) entry(_song(s))]);
+        _queue(upNext: next);
+        return _done(() {}, added: ids.length);
+      case DropTargetKind.album:
+        throw const ApiError(kind: ErrorKind.notAllowed, message: 'Albums take no songs');
+    }
+  }
+
+  @override
+  EditResult like({required Int64List songIds}) {
+    final was = [...liked];
+    final fresh = [for (final s in songIds) if (!liked.contains(s.toInt())) s.toInt()];
+    liked.insertAll(0, fresh);
+    log.add('like $fresh');
+    return _done(() => liked..clear()..addAll(was), added: fresh.length, already: songIds.length - fresh.length);
+  }
+
+  @override
+  EditResult unlike({required Int64List songIds}) {
+    final was = [...liked];
+    for (final s in songIds) {
+      liked.remove(s.toInt());
+    }
+    log.add('unlike ${songIds.toList()}');
+    return _done(() => liked..clear()..addAll(was));
+  }
+
+  @override
+  List<bool> areLiked({required Int64List songIds}) => [for (final s in songIds) liked.contains(s.toInt())];
+
+  @override
+  List<Song> likedSongs({required int offset, required int limit}) =>
+      offset == 0 ? [for (final id in liked) _song(id)] : const [];
+
+  @override
+  EditResult removeFromPlaylist({required int playlistId, required List<int> positions}) {
+    final back = _keep(playlistId);
+    for (final p in [...positions]..sort((a, b) => b - a)) {
+      lists[playlistId]!.songs.removeAt(p);
+    }
+    log.add('removeFromPlaylist $playlistId $positions');
+    return _done(back, playlist: playlistId);
+  }
+
+  @override
+  EditResult moveInPlaylist({required int playlistId, required int fromPosition, required int toPosition}) {
+    final back = _keep(playlistId);
+    final songs = lists[playlistId]!.songs;
+    final moved = songs.removeAt(fromPosition);
+    songs.insert(toPosition, moved);
+    log.add('moveInPlaylist $playlistId $fromPosition $toPosition');
+    return _done(back, playlist: playlistId);
+  }
+
+  @override
+  EditResult renamePlaylist({required int playlistId, required String name}) {
+    final back = _keep(playlistId);
+    lists[playlistId] = (name: name, songs: lists[playlistId]!.songs);
+    log.add('rename $playlistId $name');
+    return _done(back, playlist: playlistId);
+  }
+
+  @override
+  EditResult deletePlaylist({required int playlistId}) {
+    lists.remove(playlistId);
+    log.add('delete $playlistId');
+    return _done(() {});
+  }
+
+  @override
+  void undo({required String editId}) {
+    log.add('undo $editId');
+    _undos.remove(editId)?.call();
+  }
+
+  // smart picks and the library
+  @override
+  QueueState startRadio({required RadioSeed seed, required int id}) {
+    log.add('radio ${seed.name} $id');
+    return _queue(history: [], current: entry(songsList.first), upNext: []);
+  }
+
+  @override
+  WhyThisSong whyThisSong({required int songId}) => const WhyThisSong(
+        reasons: [PickReason(kind: ReasonKind.finishedOften, count: 4, of: 5)],
+        soundsLike: [],
+      );
+  @override
+  void moreLikeThis({required int songId}) => log.add('more $songId');
+  @override
+  void fewerLikeThis({required int songId}) => log.add('fewer $songId');
+  @override
+  NotInterestedItem notInterestedSong({required int songId, required NotInterestedReason reason}) {
+    log.add('notInterested $songId ${reason.name}');
+    return NotInterestedItem(songId: songId, label: 'Song', reason: reason, addedUtcMs: 0);
+  }
+
+  @override
+  NotInterestedItem notInterestedArtist({required String artist, required NotInterestedReason reason}) {
+    log.add('notInterested $artist ${reason.name}');
+    return NotInterestedItem(artist: artist, label: artist, reason: reason, addedUtcMs: 0);
+  }
+
+  @override
+  void removeNotInterested({required NotInterestedItem item}) => log.add('interested again');
+  @override
+  int removeFromLibrary({required Int64List songIds}) {
+    log.add('removeFromLibrary ${songIds.toList()}');
+    songsList.removeWhere((s) => songIds.contains(s.id));
+    return songIds.length;
+  }
+
+  // lyrics
+  SongLyrics? words;
+  OnlineLyrics online = const OnlineLyrics(
+    enabled: false,
+    provider: 'LRCLIB',
+    state: OnlineLyricsState.off,
+    privacy: '',
+  );
+  @override
+  Future<SongLyrics?> lyrics({required int songId}) async => words;
+  @override
+  Future<SongLyrics?> refreshLyrics({required int songId}) async {
+    log.add('refreshLyrics $songId');
+    return words;
+  }
+
+  @override
+  OnlineLyrics onlineLyrics() => online;
+  @override
+  void lyricLineTapped({required int lineIndex, required int lineStartMs}) => log.add('line $lineIndex $lineStartMs');
+
+  // the sleep timer
+  SleepTimer? timer;
+  SleepFadePlan plan = const SleepFadePlan(action: SleepFadeAction.keepPlaying, fadeFromMs: 0, fadeMs: 0);
+  @override
+  SleepTimer? sleepTimer() => timer;
+  @override
+  SleepTimer setSleepTimer({required SleepTimerSpec spec}) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    log.add('sleep ${spec.mode.name} ${spec.minutes}');
+    return timer = SleepTimer(
+      mode: spec.mode,
+      setUtcMs: now,
+      endsAtUtcMs: now + (spec.minutes > 0 ? spec.minutes * 60000 : 200000),
+      stopAfterUid: spec.mode == SleepTimerMode.minutes ? null : state.current?.uid,
+      fadeMs: 10000,
+    );
+  }
+
+  @override
+  SleepTimer extendSleepTimer({required int minutes}) {
+    log.add('extend $minutes');
+    final t = timer!;
+    return timer = SleepTimer(
+      mode: SleepTimerMode.minutes,
+      setUtcMs: t.setUtcMs,
+      endsAtUtcMs: t.endsAtUtcMs + minutes * 60000,
+      fadeMs: t.fadeMs,
+    );
+  }
+
+  @override
+  SleepTimer? cancelSleepTimer() {
+    log.add('cancelSleep');
+    final was = timer;
+    timer = null;
+    return was;
+  }
+
+  @override
+  SleepTimer restoreSleepTimer({required SleepTimer timer}) {
+    log.add('restoreSleep');
+    return this.timer = timer;
+  }
+
+  @override
+  SleepFadePlan sleepFadePlan({required int positionMs, required int durationMs}) => plan;
+  @override
+  void sleepTimerEnded({required int listenedMs}) {
+    log.add('sleepEnded $listenedMs');
+    timer = null;
+  }
   @override
   Future<ArtworkPalette?> albumPalette({required int albumId}) async => null;
   @override

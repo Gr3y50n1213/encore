@@ -3,6 +3,8 @@
 
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
+#include <flutter/method_channel.h>
+#include <flutter/standard_method_codec.h>
 
 #include <memory>
 
@@ -25,6 +27,16 @@ class FlutterWindow : public Win32Window {
  private:
   // The project to run.
   flutter::DartProject project_;
+
+  // Fills the screen the window is on, or puts it back as it was.
+  void SetFullScreen(bool on);
+
+  // What the app asks of its window ("encore/window"): full screen, and keeping
+  // the screen on.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
+  bool full_screen_ = false;
+  LONG style_before_ = 0;
+  WINDOWPLACEMENT placement_before_ = {};
 
   // How to show the window once it has drawn (maximized when it was left so).
   int show_command_ = SW_SHOWNORMAL;

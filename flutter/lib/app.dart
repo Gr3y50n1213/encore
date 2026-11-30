@@ -8,16 +8,19 @@ import 'theme/encore_theme.dart';
 import 'theme/size_class.dart';
 import 'ui/collection_pages.dart';
 import 'ui/connect_screen.dart';
+import 'ui/full_screen.dart';
 import 'ui/home_screen.dart';
 import 'ui/launch_screen.dart';
 import 'ui/library_screen.dart';
 import 'ui/material.dart';
 import 'ui/mixes_screen.dart';
 import 'ui/now_playing.dart';
+import 'ui/playlist_pages.dart';
 import 'ui/queue_view.dart';
 import 'ui/search_screen.dart';
 import 'ui/shell.dart';
 import 'ui/shortcuts.dart';
+import 'ui/toast.dart';
 import 'ui/welcome_screen.dart';
 
 /// The app's pages.
@@ -31,6 +34,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       page('/welcome', (_) => const WelcomeScreen()),
       page('/connect', (state) => ConnectScreen(add: state.uri.queryParameters['add'] == '1')),
       page('/now-playing', (_) => const NowPlayingScreen()),
+      page('/lyrics', (_) => const LyricsScreen()),
+      page('/sleep', (_) => const SleepModeScreen()),
       ShellRoute(
         builder: (context, state, child) => AppShell(location: state.uri.path, child: child),
         routes: [
@@ -42,6 +47,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           page('/album/:id', (s) => AlbumPage(albumId: id(s))),
           page('/artist/:id', (s) => ArtistPage(artistId: id(s))),
           page('/playlist/:id', (s) => PlaylistPage(playlistId: id(s))),
+          page('/liked', (_) => const LikedPage()),
         ],
       ),
     ],
@@ -90,6 +96,7 @@ class _EncoreAppState extends ConsumerState<EncoreApp> {
       theme: encoreTheme(Brightness.light),
       darkTheme: encoreTheme(Brightness.dark),
       routerConfig: router,
+      scaffoldMessengerKey: ref.watch(toastProvider).messenger,
       builder: (context, child) => EncoreTypeScope(
         type: SizeClass.of(context).wideType ? EncoreType.wide : EncoreType.compact,
         child: AppShortcuts(router: router, child: child ?? const SizedBox.shrink()),

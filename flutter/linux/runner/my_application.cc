@@ -2,6 +2,8 @@
 
 #include <flutter_linux/flutter_linux.h>
 
+#include <cstring>
+
 #include "flutter/generated_plugin_registrant.h"
 
 struct _MyApplication {
@@ -11,6 +13,12 @@ struct _MyApplication {
   int width;
   int height;
   gboolean maximized;
+  gboolean full_screen;
+  // What the app asks of its window ("encore/window"): full screen, and keeping
+  // the screen on (the inhibit's cookie, 0 when there is none).
+  GtkWindow* window;
+  FlMethodChannel* window_channel;
+  guint awake_cookie;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -60,7 +68,7 @@ static void save_window(MyApplication* self) {
 static gboolean window_configured_cb(GtkWidget* window, GdkEvent* event,
                                      gpointer data) {
   MyApplication* self = MY_APPLICATION(data);
-  if (!self->maximized) {
+  if (!self->maximized && !self->full_screen) {
     gtk_window_get_size(GTK_WINDOW(window), &self->width, &self->height);
   }
   return FALSE;
@@ -69,9 +77,48 @@ static gboolean window_configured_cb(GtkWidget* window, GdkEvent* event,
 static gboolean window_state_cb(GtkWidget* window, GdkEventWindowState* event,
                                 gpointer data) {
   MyApplication* self = MY_APPLICATION(data);
-  self->maximized =
-      (event->new_window_state & GDK_WINDOW_STATE_MAXIMIZED) != 0;
+  self->full_screen =
+      (event->new_window_state & GDK_WINDOW_STATE_FULLSCREEN) != 0;
+  if (!self->full_screen) {
+    self->maximized =
+        (event->new_window_state & GDK_WINDOW_STATE_MAXIMIZED) != 0;
+  }
   return FALSE;
+}
+
+// "setFullScreen" and "setAwake", each with true or false.
+static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
+                             gpointer data) {
+  MyApplication* self = MY_APPLICATION(data);
+  const gchar* method = fl_method_call_get_name(call);
+  FlValue* args = fl_method_call_get_args(call);
+  const gboolean on = args != nullptr &&
+                      fl_value_get_type(args) == FL_VALUE_TYPE_BOOL &&
+                      fl_value_get_bool(args);
+  g_autoptr(FlMethodResponse) response = nullptr;
+  if (strcmp(method, "setFullScreen") == 0) {
+    if (on) {
+      // Before the first resize, so the full size is never remembered.
+      self->full_screen = TRUE;
+      gtk_window_fullscreen(self->window);
+    } else {
+      gtk_window_unfullscreen(self->window);
+    }
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (strcmp(method, "setAwake") == 0) {
+    if (on && self->awake_cookie == 0) {
+      self->awake_cookie = gtk_application_inhibit(
+          GTK_APPLICATION(self), self->window, GTK_APPLICATION_INHIBIT_IDLE,
+          "Music is playing in Sleep mode");
+    } else if (!on && self->awake_cookie != 0) {
+      gtk_application_uninhibit(GTK_APPLICATION(self), self->awake_cookie);
+      self->awake_cookie = 0;
+    }
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+  fl_method_call_respond(call, response, nullptr);
 }
 
 static gboolean window_closing_cb(GtkWidget* window, GdkEvent* event,
@@ -138,6 +185,14 @@ static void my_application_activate(GApplication* application) {
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
 
+  self->window = window;
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  self->window_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "encore/window", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(self->window_channel,
+                                            window_method_cb, self, nullptr);
+
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
@@ -183,6 +238,7 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  g_clear_object(&self->window_channel);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
