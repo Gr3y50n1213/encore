@@ -367,6 +367,20 @@ impl Store {
                             a.recs = true;
                         }
                     }
+                    // Where the profile stopped in a recap story (board 41).
+                    "recapProgress" => {
+                        let v = &e.payload;
+                        if let (Some(year), Some(card)) = (v["year"].as_i64(), v["card"].as_u64()) {
+                            s.apply_recap_progress(
+                                year as i32,
+                                card as u32,
+                                v["finished"].as_bool().unwrap_or(false),
+                                &e.hlc,
+                                &e.device_id,
+                                e.created_utc_ms,
+                            )?;
+                        }
+                    }
                     "playlistCreate" => a.new_playlists = true,
                     k if k.starts_with("playlist") => match s.playlist_named_by(&e.payload)? {
                         Some(id) => {

@@ -314,6 +314,7 @@ fun LicencesScreen(onBack: () -> Unit) = LicencesPage(onBack, PaddingValues())
 fun SettingsScreen(host: CoreHost, page: String, onBack: () -> Unit, onProfiles: () -> Unit, onAddServer: () -> Unit, contentPadding: PaddingValues) {
     when (page) {
         "playback" -> PlaybackPage(host, onBack, contentPadding)
+        "equalizer" -> EqualizerPage(onBack, contentPadding) // ADR android-0011
         "suggestions" -> SuggestionsPage(host, onBack, contentPadding)
         "sound" -> uk.gcartee.encore.app.ui.sound.SoundAnalysisPage(host, onBack, contentPadding) // Phase 10
         "appearance" -> AppearancePage(host, onBack, contentPadding)
@@ -341,6 +342,7 @@ private fun SettingsHome(host: CoreHost, onBack: () -> Unit, onProfiles: () -> U
     val haptics = rememberHaptics()
     val appearance by Appearance.choice.collectAsState()
     var hapticsOn by remember { mutableStateOf(uk.gcartee.encore.app.ui.components.HapticSetting.enabled) }
+    val crossfade by uk.gcartee.encore.app.playback.audio.AudioEffects.crossfade.collectAsState()
     val server = remember { runCatching { host.core.servers().firstOrNull()?.name }.getOrNull() }
     val downloads = uk.gcartee.encore.app.ui.components.LocalDownloads.current
     val used = remember(downloads) { runCatching { host.core.downloadsOverview().usedBytes.toLong() }.getOrDefault(0L) }
@@ -359,6 +361,13 @@ private fun SettingsHome(host: CoreHost, onBack: () -> Unit, onProfiles: () -> U
         ),
         listOf(
             Row0("Appearance", right = if (appearance.mode == ThemeMode.System) "Auto" else appearance.mode.label) { actions.open(Route.Settings("appearance")) },
+            // Board 17: Crossfade on the root, beside Haptics; its length is on Playback and quality.
+            Row0("Crossfade", if (crossfade.on) "${crossfade.seconds} s between songs" else null, trailing = {
+                CheckSwitch(crossfade.on, onCheckedChange = { on ->
+                    haptics.perform(if (on) Haptic.ToggleOn else Haptic.ToggleOff)
+                    uk.gcartee.encore.app.playback.audio.AudioEffects.setCrossfade(context, crossfade.copy(on = on))
+                })
+            }),
             Row0("Haptics", trailing = {
                 CheckSwitch(hapticsOn, onCheckedChange = { on ->
                     uk.gcartee.encore.app.ui.components.HapticSetting.set(context, on)
@@ -473,11 +482,20 @@ private fun PlaybackPage(host: CoreHost, onBack: () -> Unit, contentPadding: Pad
     var cell by remember { mutableStateOf(runCatching { host.core.streamQuality(Network.CELLULAR) }.getOrDefault(StreamQuality.HIGH)) }
     val context = LocalContext.current
     val sleep by uk.gcartee.encore.app.ui.player.rememberSleepTimer(host)
+    val eq by uk.gcartee.encore.app.playback.audio.AudioEffects.eq.collectAsState()
+    val crossfade by uk.gcartee.encore.app.playback.audio.AudioEffects.crossfade.collectAsState()
+    val actions = LocalAppActions.current
     Page("Playback and quality", onBack, contentPadding) {
         // Phase 9: the sleep timer's sheet (board 31) opens from here too.
-        group(null, listOf(Row0("Sleep timer", right = uk.gcartee.encore.app.ui.player.sleepSummary(context, sleep), icon = { Icons.sleepTimer() }) {
-            host.openRequest.value = uk.gcartee.encore.app.MainActivity.OPEN_SLEEP_TIMER
-        }))
+        group(null, listOf(
+            Row0("Sleep timer", right = uk.gcartee.encore.app.ui.player.sleepSummary(context, sleep), icon = { Icons.sleepTimer() }) {
+                host.openRequest.value = uk.gcartee.encore.app.MainActivity.OPEN_SLEEP_TIMER
+            },
+            // ADR android-0011: the 10-band equalizer, on its own page.
+            Row0("Equalizer", right = eqSummary(eq), icon = { Icons.mixes() }) { actions.open(Route.Settings("equalizer")) },
+        ))
+        item { Label("Between songs") }
+        crossfadeRows(crossfade) { uk.gcartee.encore.app.playback.audio.AudioEffects.setCrossfade(context, it) }
         item { Label("Streaming on Wi-Fi") }
         item { RadioRows(qualities, wifi, { q -> runCatching { host.core.setStreamQuality(Network.WIFI, q) }.onSuccess { wifi = q } }) }
         item { Label("Streaming on cellular") }
@@ -486,7 +504,6 @@ private fun PlaybackPage(host: CoreHost, onBack: () -> Unit, contentPadding: Pad
         // Mock-up 47: what a swipe right on a song does.
         item { Label("Swipe a song to the right") }
         item {
-            val actions = LocalAppActions.current
             RadioRows(
                 listOf(
                     Triple(false, "Play next", "It plays after the song that's on"),

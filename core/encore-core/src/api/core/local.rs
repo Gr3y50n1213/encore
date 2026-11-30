@@ -284,6 +284,8 @@ impl EncoreCore {
             .await
             .map_err(EncoreError::from)?;
             lock(&p.store)?.drop_device_twins()?;
+            // The files' explicit marks are in force (ADR core-0026).
+            inner.apply_explicit(&p)?;
             let _ = inner.reconcile_downloads(&p, None);
             inner.refresh_playable(&p)?;
             inner.widgets_soon();

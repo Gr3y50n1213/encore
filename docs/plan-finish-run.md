@@ -16,15 +16,49 @@ Builds and tests run in CI. Work lands on the branch `finish` and is merged into
 
 ## F1. Phone, TV, watch and server
 
-- [ ] Online lyrics through the companion (core and server, then the Android setting).
-- [ ] Explicit-song filter (core, then the Android setting).
-- [ ] Equalizer (Android).
-- [ ] Crossfade (Android).
-- [ ] Recap leftovers: the server job and archive, the synced card position, song snippets, sound in the mood arc.
-- [ ] Profile delete queued while the companion is away.
-- [ ] Gaps found by the audit (listed below once it is in).
+- [ ] Online lyrics through the companion: core and server done (CORE-API 15, ADR core-0027); the Android setting is next.
+- [ ] Explicit-song filter: core done (ADR core-0026; only OpenSubsonic and tagged device files can mark songs); the Android setting is next.
+- [x] Equalizer (Android): passes CI (7fc2405, ADR android-0011); still to be heard on a device.
+- [x] Crossfade (Android): passes CI (7fc2405, ADR android-0011); still to be heard on a device.
+- [ ] Recap leftovers: core and server done (ADR core-0028); the Android card position and snippets are next.
+- [ ] Profile delete queued while the companion is away: core done; the Android screen is next.
+- [ ] Gaps found by the audit (below).
 - [ ] The companion on the owner's PC brought up to date.
-- [x] Dependabot alerts in the TV simulator's tools (b09f01b; check the roku run).
+- [x] Dependabot alerts in the TV simulator's tools (b09f01b).
+- [x] The real Encore logo on the Roku tile, splash screen and waiting screen (3fdba58); on the TV only with the owner's OK.
+
+## Gaps the audit found (29 November)
+
+An audit compared the plans with the code. Each item is checked again before it is fixed.
+
+**Privacy and security first** (helpers `finish-account` and `finish-core`)
+- [ ] Learning off is lost after a profile switch; leaving Private listening turns recording on; Private listening can record in Guest; the Private badge goes stale.
+- [ ] No way to remove a lost phone (no Devices list or device sign-out in the app; nothing on the server).
+
+**Android accounts** (`finish-account`)
+- [ ] Silent playback errors; set or remove a profile PIN; server page, sign out and remove; profile management and quick switch; the Privacy page's missing items.
+
+**Android library and discovery** (next)
+- [ ] Liked Songs page; playlist reordering; Genres; "How suggestions are doing"; Smart shuffle; full "Why this song" and Not interested; radio from albums, artists and playlists; the mix page's menu; the artist page; Share; library sorts and fast scroll.
+- [ ] Volume normalisation; the missing playback, lyrics and mix settings; sharing a lyric and full-screen lyrics; like on the notification and in the car.
+- [ ] Recap: past years, square sharing, off and delete, monthly; the recap widget. A demo library and "Choose what to include" on Welcome.
+- [ ] Android TV: Sleep mode after a while untouched.
+
+**Core and server** (after the current core work)
+- [ ] Recaps in the export; several servers in one profile; time capsules; the server's status page for jobs, devices and storage; mix feedback and mid-mix refresh; mix rename and one-mix refresh; recap "since" day, monthly and household facts; finding the companion on the home network; household learning (opt-in); the tests reviews asked for.
+
+**Roku**
+- [ ] Plays made on the TV reach Encore's history; Encore's mixes on the TV.
+
+**Tablets, foldables, watch** (after the above)
+- [ ] Drag and drop; fold postures; keyboard, mouse and large-window layout; predictive back; touches just after waking.
+- [ ] Watch: "Play on" and songs kept on the watch.
+
+**Tests and documents** (before the release)
+- [ ] Section 24 checks that need no hardware (control states, right to left, large text, reduced motion, inset lint, swipes, recap snapshots, licences, reproducible builds).
+- [ ] README, CHANGELOG, PRIVACY and SECURITY cover TVs, watches and Roku; `release.yml` builds every download; stale notes.
+
+**Left out unless the owner wants them:** a Postgres option, optional server-side encryption, MusicBrainz lookups (they send song details to an outside service).
 
 ## F2. Windows and Linux
 
@@ -37,6 +71,15 @@ One web code base with a browser layout and the shared TV look. Plan to be writt
 ## F4. Release
 
 Version, changelog, docs, `release.yml` for every download, the GitHub release, and the owner's devices.
+
+## F5. Handover documents (asked on 29 November; written last)
+
+Store rules are checked on the stores' own pages when each guide is written.
+
+- [ ] The GitHub page: easy to understand and use without GitHub experience, and still useful to people who know their way around (README, downloads by device, install steps, docs index, contributing, security, issue forms).
+- [ ] A guide to publishing on Google Play.
+- [ ] Guides for the Roku Channel Store, Samsung's TV store, LG's TV store and every other place the apps could go: what to sign up for, what to prepare, each step, for a reader who is not technical.
+- [ ] Last: the Apple handover (iPhone, iPad, Mac, Apple TV, Watch): which boards and plans apply, what changed while building for Android that they must follow, what the owner needs, and a prompt to paste into a new session.
 
 ## Only the owner can do
 

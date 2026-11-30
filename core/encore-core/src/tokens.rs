@@ -44,6 +44,11 @@ pub struct Tokens {
     pub guest_idle_ms: i64,
     pub switch_flush: std::time::Duration,
     pub private_ends_after_ms: i64,
+    /// A recap song card's snippet (`recap.sound`): its length, where it starts when no
+    /// lyric line was jumped to, and the crossfade.
+    pub recap_snippet_ms: i64,
+    pub recap_snippet_start_percent: u32,
+    pub recap_crossfade_ms: i64,
     pub confirm_over_songs: u32,
     pub downloads: Downloads,
     /// The sleep timer's fade (Phase 9; `motion.timing.sleepTimerFadeOutMs`).
@@ -171,6 +176,9 @@ fn parse() -> Tokens {
         switch_flush: std::time::Duration::from_secs(num(&v, "profiles.switchFlushSeconds")),
         private_ends_after_ms: num(&v, "smartPicks.privateListeningEndsAfterHoursSilent") as i64
             * 3_600_000,
+        recap_snippet_ms: num(&v, "recap.sound.snippetSeconds") as i64 * 1000,
+        recap_snippet_start_percent: num(&v, "recap.sound.fallbackStartPercent") as u32,
+        recap_crossfade_ms: num(&v, "recap.sound.crossfadeMs") as i64,
         confirm_over_songs: num(&v, "gestures.dragAndDrop.confirmOverSongs") as u32,
         downloads: Downloads {
             default_quality: text(&v, "downloads.defaultQuality"),

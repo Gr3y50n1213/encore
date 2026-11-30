@@ -51,6 +51,7 @@ fn config() -> Config {
         access_ttl: Duration::from_secs(3600),
         refresh_ttl: Duration::from_secs(86_400),
         max_wait: Duration::from_secs(5),
+        online_lyrics: true,
     }
 }
 
@@ -386,6 +387,254 @@ async fn a_revoked_device_and_a_deleted_profile_stop_working() {
             events: 0
         }
     );
+}
+
+/// A lost phone: signed out from the Mac, it can't sign itself in again with the media
+/// token it still holds; once forgotten (it was found), it can. The server's owner does
+/// the same from the machine.
+#[tokio::test]
+async fn a_signed_out_phone_stays_out_until_it_is_forgotten() {
+    let (app, state) = server();
+    let phone = sign_in(&app, "good-sam", "phone").await;
+    let mac = sign_in(&app, "good-sam", "mac").await;
+    let mac_t = mac["access_token"].as_str().unwrap();
+    let id = phone["device_id"].as_str().unwrap();
+    let path = format!("/devices/{id}");
+    assert_eq!(
+        call(&app, "DELETE", &path, Some(mac_t), None).await.0,
+        StatusCode::NO_CONTENT
+    );
+    let again = json!({
+        "server_id": "srv", "media_token": "good-sam", "device_id": "phone",
+        "device_name": "phone", "platform": "ios"
+    });
+    let (s, v) = call(&app, "POST", "/auth/exchange", None, Some(again.clone())).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
+    assert!(v["reason"].as_str().unwrap().contains("signed out"));
+    // Forgetting a device that is still signed in does nothing.
+    let mac_path = format!(
+        "/devices/{}?forget=true",
+        mac["device_id"].as_str().unwrap()
+    );
+    assert_eq!(
+        call(&app, "DELETE", &mac_path, Some(mac_t), None).await.0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        call(
+            &app,
+            "DELETE",
+            &format!("{path}?forget=true"),
+            Some(mac_t),
+            None
+        )
+        .await
+        .0,
+        StatusCode::NO_CONTENT
+    );
+    let (s, v) = call(&app, "POST", "/auth/exchange", None, Some(again)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    // The owner, on the server's machine: list, revoke, forget.
+    let lines = crate::devices_command_on(&state.db, &["devices".into()], 1).unwrap();
+    assert_eq!(lines.len(), 3, "{lines:?}");
+    assert!(lines.iter().skip(1).all(|l| l.ends_with("signed in")));
+    let phone_id = v["device_id"].as_str().unwrap().to_owned();
+    crate::devices_command_on(&state.db, &["revoke-device".into(), phone_id.clone()], 2).unwrap();
+    let t = v["access_token"].as_str().unwrap();
+    assert_eq!(
+        call(&app, "GET", "/sync/pull", Some(t), None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (s, _) = call(
+        &app,
+        "POST",
+        "/auth/refresh",
+        None,
+        Some(json!({ "refresh_token": v["refresh_token"] })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    assert!(
+        crate::devices_command_on(&state.db, &["revoke-device".into(), "nope".into()], 3).is_err()
+    );
+    crate::devices_command_on(&state.db, &["forget-device".into(), phone_id], 4).unwrap();
+}
+
+/// A stand-in for LRCLIB (ADR core-0027): one song found, one unknown, and a 429 for
+/// anything with "busy" in its title. It keeps every request it gets.
+#[derive(Debug, Default)]
+struct FakeLrclib(std::sync::Mutex<Vec<encore_sources::transport::Request>>);
+
+impl encore_sources::Transport for FakeLrclib {
+    fn send(
+        &self,
+        req: encore_sources::transport::Request,
+    ) -> encore_sources::transport::BoxFuture<
+        '_,
+        encore_sources::Result<encore_sources::transport::Response>,
+    > {
+        let title = req
+            .url
+            .query_pairs()
+            .find(|(k, _)| k == "track_name")
+            .map(|(_, v)| v.into_owned())
+            .unwrap_or_default();
+        self.0.lock().unwrap().push(req);
+        Box::pin(async move {
+            let (status, body, retry) = if title == "Slow Tide" {
+                (
+                    200,
+                    json!({ "id": 1, "trackName": "Slow Tide", "instrumental": false,
+                            "plainLyrics": "Under the pier", "syncedLyrics": "[00:01.00]Under the pier" })
+                        .to_string(),
+                    None,
+                )
+            } else if title.contains("busy") {
+                (429, String::new(), Some(30))
+            } else {
+                (404, json!({ "name": "TrackNotFound" }).to_string(), None)
+            };
+            Ok(encore_sources::transport::Response {
+                status,
+                body: body.into_bytes(),
+                server_date_utc_ms: None,
+                content_range_total: None,
+                retry_after_s: retry,
+            })
+        })
+    }
+}
+
+#[tokio::test]
+async fn lyrics_come_from_lrclib_once_with_only_the_songs_details() {
+    let fake = Arc::new(FakeLrclib::default());
+    let state = Arc::new(
+        AppState::with_db(db::Db::open_in_memory(), config(), Arc::new(StubCheck))
+            .with_lyrics(fake.clone(), "https://lrclib.test"),
+    );
+    let app = router_from(&state, "192.168.1.20:5000");
+    let me = sign_in(&app, "good-sam", "phone").await;
+    let t = me["access_token"].as_str().unwrap();
+    let ask = |title: &str| {
+        json!({ "title": title, "artist": "Ember Cove", "album": "Golden Hour Static",
+                "durationMs": 201_400 })
+    };
+    assert_eq!(
+        call(&app, "POST", "/lyrics/lookup", None, Some(ask("Slow Tide")))
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (s, v) = call(
+        &app,
+        "POST",
+        "/lyrics/lookup",
+        Some(t),
+        Some(ask("Slow Tide")),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["status"], "found");
+    assert_eq!(v["provider"], "LRCLIB");
+    assert_eq!(v["synced"], "[00:01.00]Under the pier");
+    // Only the song's four details, and a generic name.
+    {
+        let sent = fake.0.lock().unwrap();
+        assert_eq!(sent.len(), 1);
+        let r = &sent[0];
+        assert_eq!(r.url.host_str(), Some("lrclib.test"));
+        assert_eq!(r.url.path(), "/api/get");
+        let q: Vec<(String, String)> = r
+            .url
+            .query_pairs()
+            .map(|(k, v)| (k.into(), v.into()))
+            .collect();
+        assert_eq!(
+            q,
+            [
+                ("track_name".to_owned(), "Slow Tide".to_owned()),
+                ("artist_name".into(), "Ember Cove".into()),
+                ("album_name".into(), "Golden Hour Static".into()),
+                ("duration".into(), "201".into()),
+            ]
+        );
+        let ua = r.headers.iter().find(|(k, _)| k == "User-Agent").unwrap();
+        assert_eq!(ua.1, format!("Encore/{}", env!("CARGO_PKG_VERSION")));
+        assert!(!r.headers.iter().any(|(k, _)| k == "Authorization"));
+    }
+    // Asked again (any device, any profile): from the cache.
+    let other = sign_in(&app, "good-alex", "tablet").await;
+    let (_, again) = call(
+        &app,
+        "POST",
+        "/lyrics/lookup",
+        Some(other["access_token"].as_str().unwrap()),
+        Some(ask("slow tide")),
+    )
+    .await;
+    assert_eq!(again, v);
+    assert_eq!(fake.0.lock().unwrap().len(), 1);
+    // "None found" is kept too.
+    let (_, none) = call(
+        &app,
+        "POST",
+        "/lyrics/lookup",
+        Some(t),
+        Some(ask("Quiet Field")),
+    )
+    .await;
+    assert_eq!(none["status"], "none");
+    call(
+        &app,
+        "POST",
+        "/lyrics/lookup",
+        Some(t),
+        Some(ask("Quiet Field")),
+    )
+    .await;
+    assert_eq!(fake.0.lock().unwrap().len(), 2);
+    // A 429: told to wait, and nothing more is asked of LRCLIB meanwhile.
+    let (_, later) = call(
+        &app,
+        "POST",
+        "/lyrics/lookup",
+        Some(t),
+        Some(ask("busy one")),
+    )
+    .await;
+    assert_eq!(later["status"], "later");
+    assert!(later["retryAfterS"].as_u64().unwrap() >= 30);
+    let (_, still) = call(
+        &app,
+        "POST",
+        "/lyrics/lookup",
+        Some(t),
+        Some(ask("Another")),
+    )
+    .await;
+    assert_eq!(still["status"], "later");
+    assert_eq!(fake.0.lock().unwrap().len(), 3);
+
+    // Turned off on the server: refused.
+    let mut off = config();
+    off.online_lyrics = false;
+    let state = Arc::new(AppState::with_db(
+        db::Db::open_in_memory(),
+        off,
+        Arc::new(StubCheck),
+    ));
+    let app = router_from(&state, "192.168.1.20:5000");
+    let me = sign_in(&app, "good-sam", "phone").await;
+    let (s, _) = call(
+        &app,
+        "POST",
+        "/lyrics/lookup",
+        Some(me["access_token"].as_str().unwrap()),
+        Some(ask("Slow Tide")),
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
 }
 
 #[tokio::test]

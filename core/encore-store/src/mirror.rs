@@ -38,6 +38,13 @@ impl Store {
     pub fn apply_delta(&self, source_id: i64, d: &LibraryDelta) -> Result<ApplyStats> {
         let tx = self.conn.unchecked_transaction()?;
         let mut stats = ApplyStats::default();
+        // A full sync says everything the source marks explicit (ADR core-0026).
+        if d.full {
+            tx.execute(
+                "DELETE FROM explicit_marks WHERE source_id = ?1",
+                [source_id],
+            )?;
+        }
         for a in &d.artists {
             upsert_artist(&tx, source_id, a)?;
             stats.artists += 1;
@@ -91,8 +98,55 @@ impl Store {
                 st.execute(rusqlite::params![source_id, item, count, last])?;
             }
         }
+        self.refresh_explicit()?;
         tx.commit()?;
         Ok(stats)
+    }
+
+    /// Set or clear a source's explicit mark on a song key by hand, then work the marks
+    /// out again. For tests and tools; syncs set marks from what the source says.
+    pub fn set_explicit_mark(&self, source_id: i64, song_key: &str, explicit: bool) -> Result<()> {
+        if explicit {
+            self.conn.execute(
+                "INSERT OR IGNORE INTO explicit_marks (source_id, song_key) VALUES (?1, ?2)",
+                params![source_id, song_key],
+            )?;
+        } else {
+            self.conn.execute(
+                "DELETE FROM explicit_marks WHERE source_id = ?1 AND song_key = ?2",
+                params![source_id, song_key],
+            )?;
+        }
+        self.refresh_explicit()
+    }
+
+    /// Work out every song's explicit mark again from what the sources mark (ADR
+    /// core-0026): explicit when any source marks the same song, by key or, for a `t1`
+    /// key, by artist and title within the song key's duration tolerance. Called after
+    /// every sync and when a source goes.
+    pub fn refresh_explicit(&self) -> Result<()> {
+        let keys: Vec<String> = {
+            let mut st = self
+                .conn
+                .prepare_cached("SELECT DISTINCT song_key FROM explicit_marks")?;
+            st.query_map([], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?
+        };
+        let marked = self.track_ids_with_keys(&keys)?;
+        let before = self.explicit_track_ids()?;
+        let mut clear = self
+            .conn
+            .prepare_cached("UPDATE tracks SET explicit = 0 WHERE id = ?1")?;
+        for id in before.difference(&marked) {
+            clear.execute([id])?;
+        }
+        let mut set = self
+            .conn
+            .prepare_cached("UPDATE tracks SET explicit = 1 WHERE id = ?1")?;
+        for id in marked.difference(&before) {
+            set.execute([id])?;
+        }
+        Ok(())
     }
 
     /// A song both on a server and in the device's own files is listed once, as the
@@ -163,6 +217,7 @@ impl Store {
                 &artists.iter().map(String::as_str).collect::<Vec<_>>(),
             )?;
         }
+        self.refresh_explicit()?;
         tx.commit()?;
         Ok(removed)
     }
@@ -313,9 +368,9 @@ fn upsert_track(tx: &Transaction<'_>, source_id: i64, t: &Track) -> Result<()> {
                                  album_item_id, album_title, artist_display, album_artist_display,
                                  disc_number, track_number, duration_ms, year, container, bitrate,
                                  mbid_recording, song_key, date_added_utc_ms, has_lyrics,
-                                 track_gain_db, album_gain_db)
+                                 track_gain_db, album_gain_db, explicit)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
-                     ?19, ?20, ?21, ?22)
+                     ?19, ?20, ?21, ?22, ?23)
              ON CONFLICT (source_id, source_item_id) DO UPDATE SET
                  title = excluded.title, sort_title = excluded.sort_title,
                  search_name = excluded.search_name, album_id = excluded.album_id,
@@ -327,7 +382,8 @@ fn upsert_track(tx: &Transaction<'_>, source_id: i64, t: &Track) -> Result<()> {
                  container = excluded.container, bitrate = excluded.bitrate,
                  mbid_recording = excluded.mbid_recording, song_key = excluded.song_key,
                  date_added_utc_ms = excluded.date_added_utc_ms, has_lyrics = excluded.has_lyrics,
-                 track_gain_db = excluded.track_gain_db, album_gain_db = excluded.album_gain_db
+                 track_gain_db = excluded.track_gain_db, album_gain_db = excluded.album_gain_db,
+                 explicit = excluded.explicit
              RETURNING id",
         )?
         .query_row(
@@ -353,10 +409,21 @@ fn upsert_track(tx: &Transaction<'_>, source_id: i64, t: &Track) -> Result<()> {
                 t.date_added_utc_ms,
                 t.has_lyrics,
                 t.track_gain_db,
-                t.album_gain_db
+                t.album_gain_db,
+                t.explicit
             ],
             |r| r.get(0),
         )?;
+    // The source's own mark (ADR core-0026); `tracks.explicit` is worked out from these.
+    if t.explicit {
+        tx.prepare_cached(
+            "INSERT OR IGNORE INTO explicit_marks (source_id, song_key) VALUES (?1, ?2)",
+        )?
+        .execute(params![source_id, t.song_key()])?;
+    } else {
+        tx.prepare_cached("DELETE FROM explicit_marks WHERE source_id = ?1 AND song_key = ?2")?
+            .execute(params![source_id, t.song_key()])?;
+    }
     tx.prepare_cached("DELETE FROM track_artists WHERE track_id = ?1")?
         .execute([id])?;
     let mut ins = tx.prepare_cached(
@@ -565,6 +632,7 @@ pub(crate) mod tests {
             has_lyrics: n == 1,
             track_gain_db: Some(-6.5),
             album_gain_db: None,
+            explicit: false,
         }
     }
 

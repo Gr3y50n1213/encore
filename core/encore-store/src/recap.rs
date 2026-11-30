@@ -121,6 +121,50 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// Where the profile stopped in a year's story, from this device or another (board 41):
+    /// the latest change by (clock, device) wins for the card; `finished` stays once set,
+    /// so the "new" dot clears everywhere. Kept as JSON in `recs_state`
+    /// (`recap.progress.<year>`). Returns whether it changed.
+    pub fn apply_recap_progress(
+        &self,
+        year: i32,
+        card: u32,
+        finished: bool,
+        hlc: &str,
+        device_id: &str,
+        at_utc_ms: i64,
+    ) -> Result<bool> {
+        let key = format!("recap.progress.{year}");
+        let held: Option<serde_json::Value> = self
+            .recs_state(&key)?
+            .and_then(|j| serde_json::from_str(&j).ok());
+        let (newer, was_finished) = match &held {
+            Some(v) => (
+                (hlc, device_id)
+                    > (
+                        v["hlc"].as_str().unwrap_or(""),
+                        v["deviceId"].as_str().unwrap_or(""),
+                    ),
+                v["finished"].as_bool().unwrap_or(false),
+            ),
+            None => (true, false),
+        };
+        let finished = finished || was_finished;
+        if !newer && finished == was_finished {
+            return Ok(false);
+        }
+        let mut v = held.unwrap_or_else(|| serde_json::json!({}));
+        if newer {
+            v["card"] = card.into();
+            v["hlc"] = hlc.into();
+            v["deviceId"] = device_id.into();
+            v["updatedUtcMs"] = at_utc_ms.into();
+        }
+        v["finished"] = finished.into();
+        self.set_recs_state(&key, Some(&v.to_string()))?;
+        Ok(true)
+    }
+
     /// How many songs the library has on an album ("played start to finish").
     pub fn album_song_count(&self, album_id: i64) -> Result<u32> {
         Ok(self.conn.query_row(
@@ -136,6 +180,44 @@ mod tests {
     use crate::LyricJumpRecord;
     use crate::playlog::tests::event;
     use crate::test_support::store_with_source;
+
+    /// Board 41: the latest card wins, whichever device it came from and in whatever
+    /// order they arrive; finished stays finished.
+    #[test]
+    fn the_recap_card_position_is_the_latest_and_finished_stays() {
+        let (s, _) = store_with_source();
+        assert!(
+            s.apply_recap_progress(2026, 3, false, "0002", "phone", 20)
+                .unwrap()
+        );
+        // An older change arriving late doesn't move it back.
+        assert!(
+            !s.apply_recap_progress(2026, 1, false, "0001", "mac", 10)
+                .unwrap()
+        );
+        let v: serde_json::Value =
+            serde_json::from_str(&s.recs_state("recap.progress.2026").unwrap().unwrap()).unwrap();
+        assert_eq!(
+            (v["card"].as_u64(), v["finished"].as_bool()),
+            (Some(3), Some(false))
+        );
+        // An older "finished" still marks it finished, and keeps the card.
+        assert!(
+            s.apply_recap_progress(2026, 11, true, "0001", "mac", 10)
+                .unwrap()
+        );
+        assert!(
+            s.apply_recap_progress(2026, 2, false, "0003", "mac", 30)
+                .unwrap()
+        );
+        let v: serde_json::Value =
+            serde_json::from_str(&s.recs_state("recap.progress.2026").unwrap().unwrap()).unwrap();
+        assert_eq!(
+            (v["card"].as_u64(), v["finished"].as_bool()),
+            (Some(2), Some(true))
+        );
+        assert!(s.recs_state("recap.progress.2025").unwrap().is_none());
+    }
 
     #[test]
     fn a_span_reads_finished_plays_with_their_lyric_taps() {

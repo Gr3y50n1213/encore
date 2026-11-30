@@ -15,7 +15,11 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.DataSourceBitmapLoader
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.util.EventLogger
@@ -31,6 +35,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.Dispatchers
 import uk.gcartee.encore.app.MainActivity
 import uk.gcartee.encore.app.core.CoreHost
+import uk.gcartee.encore.app.playback.audio.AudioEffects
+import uk.gcartee.encore.app.playback.audio.EncoreAudioProcessor
 import uk.gcartee.encore.app.playback.tv.DataSourceSong
 import uk.gcartee.encore.app.playback.tv.PhoneRelay
 import uk.gcartee.encore.app.playback.tv.TvOutput
@@ -84,11 +90,11 @@ class PlaybackService : MediaLibraryService() {
         // Started by the car or Bluetooth with the app closed: the last profile.
         host.ensureProfile()
         val dataSource = dataSourceFactory()
-        // Constant-bitrate seeking: a song downloaded at a capped quality is a plain AAC
-        // (ADTS) file with no index, and seeks by its byte rate.
-        val extractors = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
-        val exo = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource, extractors).setLoadErrorHandlingPolicy(PatientRetries()))
+        // ADR android-0011: the equalizer and crossfade settings, before the first player.
+        AudioEffects.load(this)
+        val effects = EncoreAudioProcessor()
+        val exo = ExoPlayer.Builder(this, renderers(effects))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource, extractors()).setLoadErrorHandlingPolicy(PatientRetries()))
             .setLoadControl(wholeSongLoadControl())
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -105,7 +111,7 @@ class PlaybackService : MediaLibraryService() {
         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             exo.addAnalyticsListener(EventLogger("EncorePlayer"))
         }
-        val core = CorePlayback(host, exo, headers, scope, { key -> RollingCache.isWhole(this, key) }, AudioManagerVolume(this)).also { it.start() }
+        val core = CorePlayback(host, exo, headers, scope, { key -> RollingCache.isWhole(this, key) }, AudioManagerVolume(this), effects, ::tailPlayer).also { it.start() }
         playback = core
         PlaybackHub.attach(core)
 
@@ -338,6 +344,46 @@ class PlaybackService : MediaLibraryService() {
         session = null
         scope.cancel()
         super.onDestroy()
+    }
+
+    /** Constant-bitrate seeking: a song downloaded at a capped quality is a plain AAC (ADTS) file with no index, and seeks by its byte rate. */
+    private fun extractors() = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
+
+    /**
+     * ADR android-0011: every player this device plays through has the app's own audio step
+     * (the equalizer and the crossfade's curves), its own instance, at the end of ExoPlayer's
+     * audio path. Nothing else about the audio path changes.
+     */
+    private fun renderers(effects: EncoreAudioProcessor) = object : DefaultRenderersFactory(this) {
+        override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
+            DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(enableFloatOutput)
+                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                .setAudioProcessors(arrayOf<AudioProcessor>(effects))
+                .build()
+    }
+
+    /** Reads songs the way the player does (headers, the rolling cache, downloads), for the crossfade's helper. */
+    private val tailSource: DataSource.Factory by lazy { dataSourceFactory() }
+
+    /**
+     * ADR android-0011: the helper that plays the end of a song fading out. It never asks for
+     * audio focus (this device's player holds it, and a pause there ends the crossfade) and is
+     * never the session's player: the lock screen, the car and the widgets don't know it exists.
+     */
+    private fun tailPlayer(): TailPlayer {
+        val effects = EncoreAudioProcessor()
+        val player = ExoPlayer.Builder(this, renderers(effects))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(tailSource, extractors()))
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .build(),
+                /* handleAudioFocus = */ false,
+            )
+            .build()
+        return TailPlayer(player, effects)
     }
 
     /**

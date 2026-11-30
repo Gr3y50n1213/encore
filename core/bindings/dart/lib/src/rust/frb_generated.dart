@@ -69,7 +69,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
                   String get codegenVersion => '2.13.0';
 
                   @override
-                  int get rustContentHash => 1705182427;
+                  int get rustContentHash => -217920851;
 
                   static const kDefaultExternalLibraryLoaderConfig = ExternalLibraryLoaderConfig(
                     stem: 'encore_dart',
@@ -109,6 +109,8 @@ Future<void> crateApiCoreEncoreBackupProfile({required Encore that , required St
 
 void crateApiCoreEncoreBiometricsChanged({required Encore that });
 
+void crateApiCoreEncoreCancelProfileDelete({required Encore that , required String profileId });
+
 SleepTimer? crateApiCoreEncoreCancelSleepTimer({required Encore that });
 
 Future<ServerCheck> crateApiCoreEncoreCheckAddress({required Encore that , required String address });
@@ -135,6 +137,8 @@ String? crateApiCoreEncoreCurrentProfile({required Encore that });
 
 Future<void> crateApiCoreEncoreDeleteProfileEverywhere({required Encore that , required String profileId , required String typedName });
 
+Future<ProfileDeletion> crateApiCoreEncoreDeleteProfileEverywhereOrQueue({required Encore that , required String profileId , required String typedName });
+
 int crateApiCoreEncoreDeleteSoundAnalysis({required Encore that });
 
 Future<void> crateApiCoreEncoreDisconnectCompanion({required Encore that });
@@ -155,6 +159,8 @@ QueueState crateApiCoreEncoreEndGuest({required Encore that });
 
 Stream<CoreEvent> crateApiCoreEncoreEvents({required Encore that });
 
+ExplicitFilter crateApiCoreEncoreExplicitFilter({required Encore that });
+
 Future<ExportSummary> crateApiCoreEncoreExportProfile({required Encore that , required String profileId , required String destPath });
 
 SleepTimer crateApiCoreEncoreExtendSleepTimer({required Encore that , required int minutes });
@@ -162,6 +168,10 @@ SleepTimer crateApiCoreEncoreExtendSleepTimer({required Encore that , required i
 Future<int> crateApiCoreEncoreFetchLyricsAhead({required Encore that , required int maxSongs });
 
 void crateApiCoreEncoreFewerLikeThis({required Encore that , required PlatformInt64 songId });
+
+Future<ProfileDeletion> crateApiCoreEncoreFinishProfileDelete({required Encore that , required String profileId , required String companionToken });
+
+Future<void> crateApiCoreEncoreForgetDevice({required Encore that , required String deviceId });
 
 List<Song> crateApiCoreEncoreGenreSongs({required Encore that , required String genre , required int offset , required int limit });
 
@@ -186,6 +196,8 @@ String? crateApiCoreEncoreLastActiveProfile({required Encore that });
 EditResult crateApiCoreEncoreLike({required Encore that , required Int64List songIds });
 
 List<Song> crateApiCoreEncoreLikedSongs({required Encore that , required int offset , required int limit });
+
+ListeningState crateApiCoreEncoreListeningState({required Encore that });
 
 void crateApiCoreEncoreLyricLineTapped({required Encore that , required int lineIndex , required PlatformInt64 lineStartMs });
 
@@ -215,6 +227,8 @@ List<NotInterestedItem> crateApiCoreEncoreNotInterestedList({required Encore tha
 
 NotInterestedItem crateApiCoreEncoreNotInterestedSong({required Encore that , required PlatformInt64 songId , required NotInterestedReason reason });
 
+OnlineLyrics crateApiCoreEncoreOnlineLyrics({required Encore that });
+
 void crateApiCoreEncoreOpenProfile({required Encore that , required String profileId , required List<SourceToken> tokens });
 
 OutputDevices crateApiCoreEncoreOutputDevices({required Encore that });
@@ -222,6 +236,8 @@ OutputDevices crateApiCoreEncoreOutputDevices({required Encore that });
 void crateApiCoreEncorePauseDownload({required Encore that , required DownloadTarget target , required bool paused });
 
 int crateApiCoreEncorePendingEdits({required Encore that });
+
+List<PendingDelete> crateApiCoreEncorePendingProfileDeletes({required Encore that });
 
 void crateApiCoreEncorePinMix({required Encore that , required String mixId , required bool pinned });
 
@@ -268,6 +284,14 @@ void crateApiCoreEncoreQuickConnectCancel({required Encore that });
 Future<QuickConnectStart> crateApiCoreEncoreQuickConnectStart({required Encore that , required String baseUrl });
 
 Future<SignedIn> crateApiCoreEncoreQuickConnectWait({required Encore that });
+
+Future<String> crateApiCoreEncoreRecap({required Encore that , required int year , required List<String> packs , required bool southern , required int utcOffsetMinutes });
+
+RecapProgress? crateApiCoreEncoreRecapProgress({required Encore that , required int year });
+
+List<RecapSong> crateApiCoreEncoreRecapSongs({required Encore that , required List<String> songKeys });
+
+Int32List crateApiCoreEncoreRecapYears({required Encore that });
 
 List<String> crateApiCoreEncoreRecentSearches({required Encore that });
 
@@ -345,11 +369,21 @@ void crateApiCoreEncoreSetConnectivity({required Encore that , required bool onl
 
 void crateApiCoreEncoreSetDownloadSettings({required Encore that , required DownloadSettings settings });
 
+ExplicitFilter crateApiCoreEncoreSetHideExplicit({required Encore that , required bool hide_ , String? pin });
+
+ListeningState crateApiCoreEncoreSetLearning({required Encore that , required bool on_ });
+
 void crateApiCoreEncoreSetListeningMode({required Encore that , required ListeningMode mode });
+
+OnlineLyrics crateApiCoreEncoreSetOnlineLyrics({required Encore that , required bool enabled });
 
 void crateApiCoreEncoreSetPlaybackCapabilities({required Encore that , required List<String> directPlayContainers , required TranscodeCodec transcodeCodec });
 
+ListeningState crateApiCoreEncoreSetPrivateListening({required Encore that , required bool on_ });
+
 void crateApiCoreEncoreSetProfilePin({required Encore that , required String profileId , required String pin });
+
+RecapProgress crateApiCoreEncoreSetRecapProgress({required Encore that , required int year , required int card , required bool finished });
 
 QueueState crateApiCoreEncoreSetRepeat({required Encore that , required RepeatMode mode });
 
@@ -836,11 +870,37 @@ sse_encode_String(destPath, serializer);
         );
         
 
+@override void crateApiCoreEncoreCancelProfileDelete({required Encore that , required String profileId })  { return handler.executeSync(SyncTask(
+            callFfi: () {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
+sse_encode_String(profileId, serializer);
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_api_error,
+        )
+        ,
+            constMeta: kCrateApiCoreEncoreCancelProfileDeleteConstMeta,
+            argValues: [that, profileId],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiCoreEncoreCancelProfileDeleteConstMeta => const TaskConstMeta(
+            debugName: "Encore_cancel_profile_delete",
+            argNames: ["that", "profileId"],
+        );
+        
+
 @override SleepTimer? crateApiCoreEncoreCancelSleepTimer({required Encore that })  { return handler.executeSync(SyncTask(
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
             
             },
             codec: 
@@ -866,7 +926,7 @@ sse_encode_String(destPath, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(address, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17, port: port_);
             
             },
             codec: 
@@ -891,7 +951,7 @@ sse_encode_String(address, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
             
             },
             codec: 
@@ -916,7 +976,7 @@ sse_encode_String(address, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19)!;
             
             },
             codec: 
@@ -941,7 +1001,7 @@ sse_encode_String(address, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
             
             },
             codec: 
@@ -966,7 +1026,7 @@ sse_encode_String(address, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21)!;
             
             },
             codec: 
@@ -991,7 +1051,7 @@ sse_encode_String(address, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 22)!;
             
             },
             codec: 
@@ -1016,7 +1076,7 @@ sse_encode_String(address, serializer);
             callFfi: (port_) {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 22, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 23, port: port_);
             
             },
             codec: 
@@ -1042,7 +1102,7 @@ sse_encode_String(address, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(url, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 23, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 24, port: port_);
             
             },
             codec: 
@@ -1068,7 +1128,7 @@ sse_encode_String(url, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(deviceId, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 24)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 25)!;
             
             },
             codec: 
@@ -1093,7 +1153,7 @@ sse_encode_String(deviceId, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_box_autoadd_core_config(config, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 25)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 26)!;
             
             },
             codec: 
@@ -1118,7 +1178,7 @@ sse_encode_String(deviceId, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 26)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 27)!;
             
             },
             codec: 
@@ -1145,7 +1205,7 @@ sse_encode_String(deviceId, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(profileId, serializer);
 sse_encode_String(typedName, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 27, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 28, port: port_);
             
             },
             codec: 
@@ -1166,11 +1226,38 @@ sse_encode_String(typedName, serializer);
         );
         
 
+@override Future<ProfileDeletion> crateApiCoreEncoreDeleteProfileEverywhereOrQueue({required Encore that , required String profileId , required String typedName })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
+sse_encode_String(profileId, serializer);
+sse_encode_String(typedName, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 29, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_profile_deletion,
+          decodeErrorData: sse_decode_api_error,
+        )
+        ,
+            constMeta: kCrateApiCoreEncoreDeleteProfileEverywhereOrQueueConstMeta,
+            argValues: [that, profileId, typedName],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiCoreEncoreDeleteProfileEverywhereOrQueueConstMeta => const TaskConstMeta(
+            debugName: "Encore_delete_profile_everywhere_or_queue",
+            argNames: ["that", "profileId", "typedName"],
+        );
+        
+
 @override int crateApiCoreEncoreDeleteSoundAnalysis({required Encore that })  { return handler.executeSync(SyncTask(
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 28)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 30)!;
             
             },
             codec: 
@@ -1195,7 +1282,7 @@ sse_encode_String(typedName, serializer);
             callFfi: (port_) {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 29, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 31, port: port_);
             
             },
             codec: 
@@ -1221,7 +1308,7 @@ sse_encode_String(typedName, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(deviceId, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 30)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 32)!;
             
             },
             codec: 
@@ -1247,7 +1334,7 @@ sse_encode_String(deviceId, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_box_autoadd_download_target(target, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 31)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 33)!;
             
             },
             codec: 
@@ -1272,7 +1359,7 @@ sse_encode_box_autoadd_download_target(target, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 32)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 34)!;
             
             },
             codec: 
@@ -1297,7 +1384,7 @@ sse_encode_box_autoadd_download_target(target, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 33)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 35)!;
             
             },
             codec: 
@@ -1322,7 +1409,7 @@ sse_encode_box_autoadd_download_target(target, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 34)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 36)!;
             
             },
             codec: 
@@ -1349,7 +1436,7 @@ sse_encode_box_autoadd_download_target(target, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_box_autoadd_drop_target(target, serializer);
 sse_encode_list_prim_i_64_strict(songIds, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 35)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 37)!;
             
             },
             codec: 
@@ -1374,7 +1461,7 @@ sse_encode_list_prim_i_64_strict(songIds, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 36)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 38)!;
             
             },
             codec: 
@@ -1402,7 +1489,7 @@ sse_encode_list_prim_i_64_strict(songIds, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_StreamSink_core_event_Sse(sink, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 37, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 39, port: port_);
             
             },
             codec: 
@@ -1425,13 +1512,38 @@ sse_encode_StreamSink_core_event_Sse(sink, serializer);
         );
         
 
+@override ExplicitFilter crateApiCoreEncoreExplicitFilter({required Encore that })  { return handler.executeSync(SyncTask(
+            callFfi: () {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 40)!;
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_explicit_filter,
+          decodeErrorData: sse_decode_api_error,
+        )
+        ,
+            constMeta: kCrateApiCoreEncoreExplicitFilterConstMeta,
+            argValues: [that],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiCoreEncoreExplicitFilterConstMeta => const TaskConstMeta(
+            debugName: "Encore_explicit_filter",
+            argNames: ["that"],
+        );
+        
+
 @override Future<ExportSummary> crateApiCoreEncoreExportProfile({required Encore that , required String profileId , required String destPath })  { return handler.executeNormal(NormalTask(
             callFfi: (port_) {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(profileId, serializer);
 sse_encode_String(destPath, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 38, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 41, port: port_);
             
             },
             codec: 
@@ -1457,7 +1569,7 @@ sse_encode_String(destPath, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_u_32(minutes, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 39)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 42)!;
             
             },
             codec: 
@@ -1483,7 +1595,7 @@ sse_encode_u_32(minutes, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_u_32(maxSongs, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 40, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 43, port: port_);
             
             },
             codec: 
@@ -1509,7 +1621,7 @@ sse_encode_u_32(maxSongs, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(songId, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 41)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 44)!;
             
             },
             codec: 
@@ -1530,6 +1642,59 @@ sse_encode_i_64(songId, serializer);
         );
         
 
+@override Future<ProfileDeletion> crateApiCoreEncoreFinishProfileDelete({required Encore that , required String profileId , required String companionToken })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
+sse_encode_String(profileId, serializer);
+sse_encode_String(companionToken, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 45, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_profile_deletion,
+          decodeErrorData: sse_decode_api_error,
+        )
+        ,
+            constMeta: kCrateApiCoreEncoreFinishProfileDeleteConstMeta,
+            argValues: [that, profileId, companionToken],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiCoreEncoreFinishProfileDeleteConstMeta => const TaskConstMeta(
+            debugName: "Encore_finish_profile_delete",
+            argNames: ["that", "profileId", "companionToken"],
+        );
+        
+
+@override Future<void> crateApiCoreEncoreForgetDevice({required Encore that , required String deviceId })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
+sse_encode_String(deviceId, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 46, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_api_error,
+        )
+        ,
+            constMeta: kCrateApiCoreEncoreForgetDeviceConstMeta,
+            argValues: [that, deviceId],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiCoreEncoreForgetDeviceConstMeta => const TaskConstMeta(
+            debugName: "Encore_forget_device",
+            argNames: ["that", "deviceId"],
+        );
+        
+
 @override List<Song> crateApiCoreEncoreGenreSongs({required Encore that , required String genre , required int offset , required int limit })  { return handler.executeSync(SyncTask(
             callFfi: () {
               
@@ -1537,7 +1702,7 @@ sse_encode_i_64(songId, serializer);
 sse_encode_String(genre, serializer);
 sse_encode_u_32(offset, serializer);
 sse_encode_u_32(limit, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 42)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 47)!;
             
             },
             codec: 
@@ -1562,7 +1727,7 @@ sse_encode_u_32(limit, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 43)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 48)!;
             
             },
             codec: 
@@ -1587,7 +1752,7 @@ sse_encode_u_32(limit, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 44)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 49)!;
             
             },
             codec: 
@@ -1613,7 +1778,7 @@ sse_encode_u_32(limit, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(deviceId, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 45, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 50, port: port_);
             
             },
             codec: 
@@ -1640,7 +1805,7 @@ sse_encode_String(deviceId, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(transferId, serializer);
 sse_encode_String(reason, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 46)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 51)!;
             
             },
             codec: 
@@ -1666,7 +1831,7 @@ sse_encode_String(reason, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(transferId, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 47)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 52)!;
             
             },
             codec: 
@@ -1692,7 +1857,7 @@ sse_encode_String(transferId, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(mixId, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 48)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 53)!;
             
             },
             codec: 
@@ -1717,7 +1882,7 @@ sse_encode_String(mixId, serializer);
             callFfi: (port_) {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 49, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 54, port: port_);
             
             },
             codec: 
@@ -1743,7 +1908,7 @@ sse_encode_String(mixId, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(uid, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 50)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 55)!;
             
             },
             codec: 
@@ -1768,7 +1933,7 @@ sse_encode_i_64(uid, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 51)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 56)!;
             
             },
             codec: 
@@ -1794,7 +1959,7 @@ sse_encode_i_64(uid, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_list_prim_i_64_strict(songIds, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 52)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 57)!;
             
             },
             codec: 
@@ -1821,7 +1986,7 @@ sse_encode_list_prim_i_64_strict(songIds, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_u_32(offset, serializer);
 sse_encode_u_32(limit, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 53)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 58)!;
             
             },
             codec: 
@@ -1842,13 +2007,38 @@ sse_encode_u_32(limit, serializer);
         );
         
 
+@override ListeningState crateApiCoreEncoreListeningState({required Encore that })  { return handler.executeSync(SyncTask(
+            callFfi: () {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 59)!;
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_listening_state,
+          decodeErrorData: sse_decode_api_error,
+        )
+        ,
+            constMeta: kCrateApiCoreEncoreListeningStateConstMeta,
+            argValues: [that],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiCoreEncoreListeningStateConstMeta => const TaskConstMeta(
+            debugName: "Encore_listening_state",
+            argNames: ["that"],
+        );
+        
+
 @override void crateApiCoreEncoreLyricLineTapped({required Encore that , required int lineIndex , required PlatformInt64 lineStartMs })  { return handler.executeSync(SyncTask(
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_u_32(lineIndex, serializer);
 sse_encode_i_64(lineStartMs, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 54)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 60)!;
             
             },
             codec: 
@@ -1874,7 +2064,7 @@ sse_encode_i_64(lineStartMs, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(songId, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 55, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 61, port: port_);
             
             },
             codec: 
@@ -1900,7 +2090,7 @@ sse_encode_i_64(songId, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(songId, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 56, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 62, port: port_);
             
             },
             codec: 
@@ -1926,7 +2116,7 @@ sse_encode_i_64(songId, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(mixId, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 57)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 63)!;
             
             },
             codec: 
@@ -1951,7 +2141,7 @@ sse_encode_String(mixId, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 58)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 64)!;
             
             },
             codec: 
@@ -1977,7 +2167,7 @@ sse_encode_String(mixId, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(songId, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 59)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 65)!;
             
             },
             codec: 
@@ -2005,7 +2195,7 @@ sse_encode_i_64(songId, serializer);
 sse_encode_i_64(playlistId, serializer);
 sse_encode_u_32(fromPosition, serializer);
 sse_encode_u_32(toPosition, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 60)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 66)!;
             
             },
             codec: 
@@ -2032,7 +2222,7 @@ sse_encode_u_32(toPosition, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(uid, serializer);
 sse_encode_u_32(toIndex, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 61)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 67)!;
             
             },
             codec: 
@@ -2057,7 +2247,7 @@ sse_encode_u_32(toIndex, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 62)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 68)!;
             
             },
             codec: 
@@ -2082,7 +2272,7 @@ sse_encode_u_32(toIndex, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 63)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 69)!;
             
             },
             codec: 
@@ -2109,7 +2299,7 @@ sse_encode_u_32(toIndex, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(mixId, serializer);
 sse_encode_i_64(songId, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 64)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 70)!;
             
             },
             codec: 
@@ -2136,7 +2326,7 @@ sse_encode_i_64(songId, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(artist, serializer);
 sse_encode_not_interested_reason(reason, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 65)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 71)!;
             
             },
             codec: 
@@ -2161,7 +2351,7 @@ sse_encode_not_interested_reason(reason, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 66)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 72)!;
             
             },
             codec: 
@@ -2188,7 +2378,7 @@ sse_encode_not_interested_reason(reason, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(songId, serializer);
 sse_encode_not_interested_reason(reason, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 67)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 73)!;
             
             },
             codec: 
@@ -2209,13 +2399,38 @@ sse_encode_not_interested_reason(reason, serializer);
         );
         
 
+@override OnlineLyrics crateApiCoreEncoreOnlineLyrics({required Encore that })  { return handler.executeSync(SyncTask(
+            callFfi: () {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 74)!;
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_online_lyrics,
+          decodeErrorData: sse_decode_api_error,
+        )
+        ,
+            constMeta: kCrateApiCoreEncoreOnlineLyricsConstMeta,
+            argValues: [that],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiCoreEncoreOnlineLyricsConstMeta => const TaskConstMeta(
+            debugName: "Encore_online_lyrics",
+            argNames: ["that"],
+        );
+        
+
 @override void crateApiCoreEncoreOpenProfile({required Encore that , required String profileId , required List<SourceToken> tokens })  { return handler.executeSync(SyncTask(
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(profileId, serializer);
 sse_encode_list_source_token(tokens, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 68)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 75)!;
             
             },
             codec: 
@@ -2240,7 +2455,7 @@ sse_encode_list_source_token(tokens, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 69)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 76)!;
             
             },
             codec: 
@@ -2267,7 +2482,7 @@ sse_encode_list_source_token(tokens, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_box_autoadd_download_target(target, serializer);
 sse_encode_bool(paused, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 70)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 77)!;
             
             },
             codec: 
@@ -2292,7 +2507,7 @@ sse_encode_bool(paused, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 71)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 78)!;
             
             },
             codec: 
@@ -2313,13 +2528,38 @@ sse_encode_bool(paused, serializer);
         );
         
 
+@override List<PendingDelete> crateApiCoreEncorePendingProfileDeletes({required Encore that })  { return handler.executeSync(SyncTask(
+            callFfi: () {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 79)!;
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_list_pending_delete,
+          decodeErrorData: sse_decode_api_error,
+        )
+        ,
+            constMeta: kCrateApiCoreEncorePendingProfileDeletesConstMeta,
+            argValues: [that],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiCoreEncorePendingProfileDeletesConstMeta => const TaskConstMeta(
+            debugName: "Encore_pending_profile_deletes",
+            argNames: ["that"],
+        );
+        
+
 @override void crateApiCoreEncorePinMix({required Encore that , required String mixId , required bool pinned })  { return handler.executeSync(SyncTask(
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(mixId, serializer);
 sse_encode_bool(pinned, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 72)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 80)!;
             
             },
             codec: 
@@ -2348,7 +2588,7 @@ sse_encode_list_prim_i_64_strict(songIds, serializer);
 sse_encode_u_32(startIndex, serializer);
 sse_encode_started_from(startedFrom, serializer);
 sse_encode_opt_String(contextId, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 73)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 81)!;
             
             },
             codec: 
@@ -2374,7 +2614,7 @@ sse_encode_opt_String(contextId, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_box_autoadd_mix_ref(mix, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 74)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 82)!;
             
             },
             codec: 
@@ -2400,7 +2640,7 @@ sse_encode_box_autoadd_mix_ref(mix, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_list_prim_i_64_strict(songIds, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 75)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 83)!;
             
             },
             codec: 
@@ -2427,7 +2667,7 @@ sse_encode_list_prim_i_64_strict(songIds, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_end_reason(reason, serializer);
 sse_encode_i_64(listenedMs, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 76)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 84)!;
             
             },
             codec: 
@@ -2453,7 +2693,7 @@ sse_encode_i_64(listenedMs, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_interruption_kind(kind, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 77)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 85)!;
             
             },
             codec: 
@@ -2479,7 +2719,7 @@ sse_encode_interruption_kind(kind, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(positionMs, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 78)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 86)!;
             
             },
             codec: 
@@ -2506,7 +2746,7 @@ sse_encode_i_64(positionMs, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(positionMs, serializer);
 sse_encode_i_64(listenedMs, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 79)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 87)!;
             
             },
             codec: 
@@ -2532,7 +2772,7 @@ sse_encode_i_64(listenedMs, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(positionMs, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 80)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 88)!;
             
             },
             codec: 
@@ -2559,7 +2799,7 @@ sse_encode_i_64(positionMs, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(fromMs, serializer);
 sse_encode_i_64(toMs, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 81)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 89)!;
             
             },
             codec: 
@@ -2586,7 +2826,7 @@ sse_encode_i_64(toMs, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(uid, serializer);
 sse_encode_i_32(utcOffsetMinutes, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 82)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 90)!;
             
             },
             codec: 
@@ -2612,7 +2852,7 @@ sse_encode_i_32(utcOffsetMinutes, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(playlistId, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 83)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 91)!;
             
             },
             codec: 
@@ -2638,7 +2878,7 @@ sse_encode_i_64(playlistId, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(playlistId, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 84, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 92, port: port_);
             
             },
             codec: 
@@ -2665,7 +2905,7 @@ sse_encode_i_64(playlistId, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_u_32(offset, serializer);
 sse_encode_u_32(limit, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 85)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 93)!;
             
             },
             codec: 
@@ -2692,7 +2932,7 @@ sse_encode_u_32(limit, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(positionMs, serializer);
 sse_encode_bool(fromSwipe, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 86)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 94)!;
             
             },
             codec: 
@@ -2717,7 +2957,7 @@ sse_encode_bool(fromSwipe, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 87)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 95)!;
             
             },
             codec: 
@@ -2742,7 +2982,7 @@ sse_encode_bool(fromSwipe, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 88)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 96)!;
             
             },
             codec: 
@@ -2768,7 +3008,7 @@ sse_encode_bool(fromSwipe, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(deviceId, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 89, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 97, port: port_);
             
             },
             codec: 
@@ -2793,7 +3033,7 @@ sse_encode_String(deviceId, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 90)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 98)!;
             
             },
             codec: 
@@ -2819,7 +3059,7 @@ sse_encode_String(deviceId, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(code, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 91, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 99, port: port_);
             
             },
             codec: 
@@ -2844,7 +3084,7 @@ sse_encode_String(code, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 92)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 100)!;
             
             },
             codec: 
@@ -2870,7 +3110,7 @@ sse_encode_String(code, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(baseUrl, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 93, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 101, port: port_);
             
             },
             codec: 
@@ -2895,7 +3135,7 @@ sse_encode_String(baseUrl, serializer);
             callFfi: (port_) {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 94, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 102, port: port_);
             
             },
             codec: 
@@ -2916,11 +3156,117 @@ sse_encode_String(baseUrl, serializer);
         );
         
 
+@override Future<String> crateApiCoreEncoreRecap({required Encore that , required int year , required List<String> packs , required bool southern , required int utcOffsetMinutes })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
+sse_encode_i_32(year, serializer);
+sse_encode_list_String(packs, serializer);
+sse_encode_bool(southern, serializer);
+sse_encode_i_32(utcOffsetMinutes, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 103, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_api_error,
+        )
+        ,
+            constMeta: kCrateApiCoreEncoreRecapConstMeta,
+            argValues: [that, year, packs, southern, utcOffsetMinutes],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiCoreEncoreRecapConstMeta => const TaskConstMeta(
+            debugName: "Encore_recap",
+            argNames: ["that", "year", "packs", "southern", "utcOffsetMinutes"],
+        );
+        
+
+@override RecapProgress? crateApiCoreEncoreRecapProgress({required Encore that , required int year })  { return handler.executeSync(SyncTask(
+            callFfi: () {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
+sse_encode_i_32(year, serializer);
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 104)!;
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_recap_progress,
+          decodeErrorData: sse_decode_api_error,
+        )
+        ,
+            constMeta: kCrateApiCoreEncoreRecapProgressConstMeta,
+            argValues: [that, year],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiCoreEncoreRecapProgressConstMeta => const TaskConstMeta(
+            debugName: "Encore_recap_progress",
+            argNames: ["that", "year"],
+        );
+        
+
+@override List<RecapSong> crateApiCoreEncoreRecapSongs({required Encore that , required List<String> songKeys })  { return handler.executeSync(SyncTask(
+            callFfi: () {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
+sse_encode_list_String(songKeys, serializer);
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 105)!;
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_list_recap_song,
+          decodeErrorData: sse_decode_api_error,
+        )
+        ,
+            constMeta: kCrateApiCoreEncoreRecapSongsConstMeta,
+            argValues: [that, songKeys],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiCoreEncoreRecapSongsConstMeta => const TaskConstMeta(
+            debugName: "Encore_recap_songs",
+            argNames: ["that", "songKeys"],
+        );
+        
+
+@override Int32List crateApiCoreEncoreRecapYears({required Encore that })  { return handler.executeSync(SyncTask(
+            callFfi: () {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 106)!;
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_list_prim_i_32_strict,
+          decodeErrorData: sse_decode_api_error,
+        )
+        ,
+            constMeta: kCrateApiCoreEncoreRecapYearsConstMeta,
+            argValues: [that],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiCoreEncoreRecapYearsConstMeta => const TaskConstMeta(
+            debugName: "Encore_recap_years",
+            argNames: ["that"],
+        );
+        
+
 @override List<String> crateApiCoreEncoreRecentSearches({required Encore that })  { return handler.executeSync(SyncTask(
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 95)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 107)!;
             
             },
             codec: 
@@ -2945,7 +3291,7 @@ sse_encode_String(baseUrl, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 96)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 108)!;
             
             },
             codec: 
@@ -2970,7 +3316,7 @@ sse_encode_String(baseUrl, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 97)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 109)!;
             
             },
             codec: 
@@ -2995,7 +3341,7 @@ sse_encode_String(baseUrl, serializer);
             callFfi: (port_) {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 98, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 110, port: port_);
             
             },
             codec: 
@@ -3022,7 +3368,7 @@ sse_encode_String(baseUrl, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(deviceId, serializer);
 sse_encode_box_autoadd_remote_command(command, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 99, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 111, port: port_);
             
             },
             codec: 
@@ -3048,7 +3394,7 @@ sse_encode_box_autoadd_remote_command(command, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(deviceId, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 100, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 112, port: port_);
             
             },
             codec: 
@@ -3073,7 +3419,7 @@ sse_encode_String(deviceId, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 101)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 113)!;
             
             },
             codec: 
@@ -3099,7 +3445,7 @@ sse_encode_String(deviceId, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_box_autoadd_download_target(target, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 102)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 114)!;
             
             },
             codec: 
@@ -3126,7 +3472,7 @@ sse_encode_box_autoadd_download_target(target, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(playlistId, serializer);
 sse_encode_list_prim_u_32_loose(positions, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 103)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 115)!;
             
             },
             codec: 
@@ -3152,7 +3498,7 @@ sse_encode_list_prim_u_32_loose(positions, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(uid, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 104)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 116)!;
             
             },
             codec: 
@@ -3178,7 +3524,7 @@ sse_encode_i_64(uid, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_box_autoadd_not_interested_item(item, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 105)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 117)!;
             
             },
             codec: 
@@ -3204,7 +3550,7 @@ sse_encode_box_autoadd_not_interested_item(item, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(profileId, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 106, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 118, port: port_);
             
             },
             codec: 
@@ -3230,7 +3576,7 @@ sse_encode_String(profileId, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(profileId, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 107)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 119)!;
             
             },
             codec: 
@@ -3256,7 +3602,7 @@ sse_encode_String(profileId, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(query, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 108)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 120)!;
             
             },
             codec: 
@@ -3282,7 +3628,7 @@ sse_encode_String(query, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(sourceId, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 109)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 121)!;
             
             },
             codec: 
@@ -3307,7 +3653,7 @@ sse_encode_i_64(sourceId, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 110)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 122)!;
             
             },
             codec: 
@@ -3334,7 +3680,7 @@ sse_encode_i_64(sourceId, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(deviceId, serializer);
 sse_encode_String(name, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 111, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 123, port: port_);
             
             },
             codec: 
@@ -3361,7 +3707,7 @@ sse_encode_String(name, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(playlistId, serializer);
 sse_encode_String(name, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 112)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 124)!;
             
             },
             codec: 
@@ -3388,7 +3734,7 @@ sse_encode_String(name, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(profileId, serializer);
 sse_encode_opt_String(name, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 113)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 125)!;
             
             },
             codec: 
@@ -3414,7 +3760,7 @@ sse_encode_opt_String(name, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_list_String(profileIds, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 114)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 126)!;
             
             },
             codec: 
@@ -3440,7 +3786,7 @@ sse_encode_list_String(profileIds, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(uid, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 115)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 127)!;
             
             },
             codec: 
@@ -3465,7 +3811,7 @@ sse_encode_i_64(uid, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 116)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 128)!;
             
             },
             codec: 
@@ -3492,7 +3838,7 @@ sse_encode_i_64(uid, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(profileId, serializer);
 sse_encode_String(fromPath, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 117, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 129, port: port_);
             
             },
             codec: 
@@ -3518,7 +3864,7 @@ sse_encode_String(fromPath, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_box_autoadd_sleep_timer(timer, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 118)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 130)!;
             
             },
             codec: 
@@ -3543,7 +3889,7 @@ sse_encode_box_autoadd_sleep_timer(timer, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 119)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 131)!;
             
             },
             codec: 
@@ -3568,7 +3914,7 @@ sse_encode_box_autoadd_sleep_timer(timer, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 120)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 132)!;
             
             },
             codec: 
@@ -3594,7 +3940,7 @@ sse_encode_box_autoadd_sleep_timer(timer, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(deviceId, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 121, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 133, port: port_);
             
             },
             codec: 
@@ -3621,7 +3967,7 @@ sse_encode_String(deviceId, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_network(network, serializer);
 sse_encode_u_64(freeBytes, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 122, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 134, port: port_);
             
             },
             codec: 
@@ -3648,7 +3994,7 @@ sse_encode_u_64(freeBytes, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_network(network, serializer);
 sse_encode_box_autoadd_power_state(power, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 123, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 135, port: port_);
             
             },
             codec: 
@@ -3674,7 +4020,7 @@ sse_encode_box_autoadd_power_state(power, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(mixId, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 124)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 136)!;
             
             },
             codec: 
@@ -3700,7 +4046,7 @@ sse_encode_String(mixId, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(query, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 125)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 137)!;
             
             },
             codec: 
@@ -3726,7 +4072,7 @@ sse_encode_String(query, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(query, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 126)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 138)!;
             
             },
             codec: 
@@ -3751,7 +4097,7 @@ sse_encode_String(query, serializer);
             callFfi: (port_) {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 127, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 139, port: port_);
             
             },
             codec: 
@@ -3776,7 +4122,7 @@ sse_encode_String(query, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 128)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 140)!;
             
             },
             codec: 
@@ -3802,7 +4148,7 @@ sse_encode_String(query, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_adventurousness(level, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 129)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 141)!;
             
             },
             codec: 
@@ -3828,7 +4174,7 @@ sse_encode_adventurousness(level, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_bool(enabled, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 130)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 142)!;
             
             },
             codec: 
@@ -3856,7 +4202,7 @@ sse_encode_bool(enabled, serializer);
 sse_encode_bool(online, serializer);
 sse_encode_network(network, serializer);
 sse_encode_list_String(cachedKeys, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 131)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 143)!;
             
             },
             codec: 
@@ -3882,7 +4228,7 @@ sse_encode_list_String(cachedKeys, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_box_autoadd_download_settings(settings, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 132)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 144)!;
             
             },
             codec: 
@@ -3903,12 +4249,65 @@ sse_encode_box_autoadd_download_settings(settings, serializer);
         );
         
 
+@override ExplicitFilter crateApiCoreEncoreSetHideExplicit({required Encore that , required bool hide_ , String? pin })  { return handler.executeSync(SyncTask(
+            callFfi: () {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
+sse_encode_bool(hide_, serializer);
+sse_encode_opt_String(pin, serializer);
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 145)!;
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_explicit_filter,
+          decodeErrorData: sse_decode_api_error,
+        )
+        ,
+            constMeta: kCrateApiCoreEncoreSetHideExplicitConstMeta,
+            argValues: [that, hide_, pin],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiCoreEncoreSetHideExplicitConstMeta => const TaskConstMeta(
+            debugName: "Encore_set_hide_explicit",
+            argNames: ["that", "hide_", "pin"],
+        );
+        
+
+@override ListeningState crateApiCoreEncoreSetLearning({required Encore that , required bool on_ })  { return handler.executeSync(SyncTask(
+            callFfi: () {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
+sse_encode_bool(on_, serializer);
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 146)!;
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_listening_state,
+          decodeErrorData: sse_decode_api_error,
+        )
+        ,
+            constMeta: kCrateApiCoreEncoreSetLearningConstMeta,
+            argValues: [that, on_],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiCoreEncoreSetLearningConstMeta => const TaskConstMeta(
+            debugName: "Encore_set_learning",
+            argNames: ["that", "on_"],
+        );
+        
+
 @override void crateApiCoreEncoreSetListeningMode({required Encore that , required ListeningMode mode })  { return handler.executeSync(SyncTask(
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_listening_mode(mode, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 133)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 147)!;
             
             },
             codec: 
@@ -3929,13 +4328,39 @@ sse_encode_listening_mode(mode, serializer);
         );
         
 
+@override OnlineLyrics crateApiCoreEncoreSetOnlineLyrics({required Encore that , required bool enabled })  { return handler.executeSync(SyncTask(
+            callFfi: () {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
+sse_encode_bool(enabled, serializer);
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 148)!;
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_online_lyrics,
+          decodeErrorData: sse_decode_api_error,
+        )
+        ,
+            constMeta: kCrateApiCoreEncoreSetOnlineLyricsConstMeta,
+            argValues: [that, enabled],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiCoreEncoreSetOnlineLyricsConstMeta => const TaskConstMeta(
+            debugName: "Encore_set_online_lyrics",
+            argNames: ["that", "enabled"],
+        );
+        
+
 @override void crateApiCoreEncoreSetPlaybackCapabilities({required Encore that , required List<String> directPlayContainers , required TranscodeCodec transcodeCodec })  { return handler.executeSync(SyncTask(
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_list_String(directPlayContainers, serializer);
 sse_encode_transcode_codec(transcodeCodec, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 134)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 149)!;
             
             },
             codec: 
@@ -3956,13 +4381,39 @@ sse_encode_transcode_codec(transcodeCodec, serializer);
         );
         
 
+@override ListeningState crateApiCoreEncoreSetPrivateListening({required Encore that , required bool on_ })  { return handler.executeSync(SyncTask(
+            callFfi: () {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
+sse_encode_bool(on_, serializer);
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 150)!;
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_listening_state,
+          decodeErrorData: sse_decode_api_error,
+        )
+        ,
+            constMeta: kCrateApiCoreEncoreSetPrivateListeningConstMeta,
+            argValues: [that, on_],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiCoreEncoreSetPrivateListeningConstMeta => const TaskConstMeta(
+            debugName: "Encore_set_private_listening",
+            argNames: ["that", "on_"],
+        );
+        
+
 @override void crateApiCoreEncoreSetProfilePin({required Encore that , required String profileId , required String pin })  { return handler.executeSync(SyncTask(
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(profileId, serializer);
 sse_encode_String(pin, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 135)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 151)!;
             
             },
             codec: 
@@ -3983,12 +4434,40 @@ sse_encode_String(pin, serializer);
         );
         
 
+@override RecapProgress crateApiCoreEncoreSetRecapProgress({required Encore that , required int year , required int card , required bool finished })  { return handler.executeSync(SyncTask(
+            callFfi: () {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
+sse_encode_i_32(year, serializer);
+sse_encode_u_32(card, serializer);
+sse_encode_bool(finished, serializer);
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 152)!;
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_recap_progress,
+          decodeErrorData: sse_decode_api_error,
+        )
+        ,
+            constMeta: kCrateApiCoreEncoreSetRecapProgressConstMeta,
+            argValues: [that, year, card, finished],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiCoreEncoreSetRecapProgressConstMeta => const TaskConstMeta(
+            debugName: "Encore_set_recap_progress",
+            argNames: ["that", "year", "card", "finished"],
+        );
+        
+
 @override QueueState crateApiCoreEncoreSetRepeat({required Encore that , required RepeatMode mode })  { return handler.executeSync(SyncTask(
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_repeat_mode(mode, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 136)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 153)!;
             
             },
             codec: 
@@ -4014,7 +4493,7 @@ sse_encode_repeat_mode(mode, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_bool(on_, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 137)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 154)!;
             
             },
             codec: 
@@ -4040,7 +4519,7 @@ sse_encode_bool(on_, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_box_autoadd_sleep_timer_spec(spec, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 138)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 155)!;
             
             },
             codec: 
@@ -4066,7 +4545,7 @@ sse_encode_box_autoadd_sleep_timer_spec(spec, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_u_32(seconds, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 139)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 156)!;
             
             },
             codec: 
@@ -4092,7 +4571,7 @@ sse_encode_u_32(seconds, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(path, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 140)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 157)!;
             
             },
             codec: 
@@ -4118,7 +4597,7 @@ sse_encode_String(path, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_box_autoadd_sound_settings(settings, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 141)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 158)!;
             
             },
             codec: 
@@ -4145,7 +4624,7 @@ sse_encode_box_autoadd_sound_settings(settings, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_network(network, serializer);
 sse_encode_stream_quality(quality, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 142)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 159)!;
             
             },
             codec: 
@@ -4171,7 +4650,7 @@ sse_encode_stream_quality(quality, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_f_64(level, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 143)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 160)!;
             
             },
             codec: 
@@ -4199,7 +4678,7 @@ sse_encode_f_64(level, serializer);
 sse_encode_String(baseUrl, serializer);
 sse_encode_String(username, serializer);
 sse_encode_String(password, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 144, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 161, port: port_);
             
             },
             codec: 
@@ -4225,7 +4704,7 @@ sse_encode_String(password, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(sourceId, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 145, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 162, port: port_);
             
             },
             codec: 
@@ -4251,7 +4730,7 @@ sse_encode_i_64(sourceId, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_skip_origin(origin, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 146)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 163)!;
             
             },
             codec: 
@@ -4278,7 +4757,7 @@ sse_encode_skip_origin(origin, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_skip_origin(origin, serializer);
 sse_encode_i_64(positionMs, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 147)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 164)!;
             
             },
             codec: 
@@ -4305,7 +4784,7 @@ sse_encode_i_64(positionMs, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(positionMs, serializer);
 sse_encode_i_64(durationMs, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 148)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 165)!;
             
             },
             codec: 
@@ -4330,7 +4809,7 @@ sse_encode_i_64(durationMs, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 149)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 166)!;
             
             },
             codec: 
@@ -4356,7 +4835,7 @@ sse_encode_i_64(durationMs, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(listenedMs, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 150)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 167)!;
             
             },
             codec: 
@@ -4384,7 +4863,7 @@ sse_encode_i_64(listenedMs, serializer);
 sse_encode_list_prim_i_64_strict(songIds, serializer);
 sse_encode_started_from(startedFrom, serializer);
 sse_encode_opt_String(contextId, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 151)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 168)!;
             
             },
             codec: 
@@ -4410,7 +4889,7 @@ sse_encode_opt_String(contextId, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(songId, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 152)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 169)!;
             
             },
             codec: 
@@ -4436,7 +4915,7 @@ sse_encode_i_64(songId, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_list_prim_i_64_strict(songIds, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 153)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 170)!;
             
             },
             codec: 
@@ -4464,7 +4943,7 @@ sse_encode_list_prim_i_64_strict(songIds, serializer);
 sse_encode_song_sort(sort, serializer);
 sse_encode_u_32(offset, serializer);
 sse_encode_u_32(limit, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 154)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 171)!;
             
             },
             codec: 
@@ -4491,7 +4970,7 @@ sse_encode_u_32(limit, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(serverId, serializer);
 sse_encode_list_String(itemIds, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 155)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 172)!;
             
             },
             codec: 
@@ -4516,7 +4995,7 @@ sse_encode_list_String(itemIds, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 156)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 173)!;
             
             },
             codec: 
@@ -4541,7 +5020,7 @@ sse_encode_list_String(itemIds, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 157)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 174)!;
             
             },
             codec: 
@@ -4566,7 +5045,7 @@ sse_encode_list_String(itemIds, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 158)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 175)!;
             
             },
             codec: 
@@ -4593,7 +5072,7 @@ sse_encode_list_String(itemIds, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_radio_seed(seed, serializer);
 sse_encode_i_64(id, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 159)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 176)!;
             
             },
             codec: 
@@ -4618,7 +5097,7 @@ sse_encode_i_64(id, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 160)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 177)!;
             
             },
             codec: 
@@ -4643,7 +5122,7 @@ sse_encode_i_64(id, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 161)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 178)!;
             
             },
             codec: 
@@ -4668,7 +5147,7 @@ sse_encode_i_64(id, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 162)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 179)!;
             
             },
             codec: 
@@ -4693,7 +5172,7 @@ sse_encode_i_64(id, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 163)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 180)!;
             
             },
             codec: 
@@ -4720,7 +5199,7 @@ sse_encode_i_64(id, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(songId, serializer);
 sse_encode_network(network, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 164)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 181)!;
             
             },
             codec: 
@@ -4746,7 +5225,7 @@ sse_encode_network(network, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_network(network, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 165)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 182)!;
             
             },
             codec: 
@@ -4771,7 +5250,7 @@ sse_encode_network(network, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 166)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 183)!;
             
             },
             codec: 
@@ -4799,7 +5278,7 @@ sse_encode_network(network, serializer);
 sse_encode_String(profileId, serializer);
 sse_encode_list_source_token(tokens, serializer);
 sse_encode_bool(keepPlaying, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 167, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 184, port: port_);
             
             },
             codec: 
@@ -4824,7 +5303,7 @@ sse_encode_bool(keepPlaying, serializer);
             callFfi: (port_) {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 168, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 185, port: port_);
             
             },
             codec: 
@@ -4849,7 +5328,7 @@ sse_encode_bool(keepPlaying, serializer);
             callFfi: (port_) {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 169, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 186, port: port_);
             
             },
             codec: 
@@ -4874,7 +5353,7 @@ sse_encode_bool(keepPlaying, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 170)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 187)!;
             
             },
             codec: 
@@ -4903,7 +5382,7 @@ sse_encode_String(serverId, serializer);
 sse_encode_list_String(itemIds, serializer);
 sse_encode_u_32(current, serializer);
 sse_encode_bool(shuffle, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 171)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 188)!;
             
             },
             codec: 
@@ -4928,7 +5407,7 @@ sse_encode_bool(shuffle, serializer);
             callFfi: (port_) {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 172, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 189, port: port_);
             
             },
             codec: 
@@ -4955,7 +5434,7 @@ sse_encode_bool(shuffle, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(address, serializer);
 sse_encode_String(sha256, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 173)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 190)!;
             
             },
             codec: 
@@ -4981,7 +5460,7 @@ sse_encode_String(sha256, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(editId, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 174)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 191)!;
             
             },
             codec: 
@@ -5006,7 +5485,7 @@ sse_encode_String(editId, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 175)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 192)!;
             
             },
             codec: 
@@ -5032,7 +5511,7 @@ sse_encode_String(editId, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_list_prim_i_64_strict(songIds, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 176)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 193)!;
             
             },
             codec: 
@@ -5059,7 +5538,7 @@ sse_encode_list_prim_i_64_strict(songIds, serializer);
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_String(profileId, serializer);
 sse_encode_opt_String(pin, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 177)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 194)!;
             
             },
             codec: 
@@ -5085,7 +5564,7 @@ sse_encode_opt_String(pin, serializer);
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
 sse_encode_i_64(songId, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 178)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 195)!;
             
             },
             codec: 
@@ -5110,7 +5589,7 @@ sse_encode_i_64(songId, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEncore(that, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 179)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 196)!;
             
             },
             codec: 
@@ -5135,7 +5614,7 @@ sse_encode_i_64(songId, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 180)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 197)!;
             
             },
             codec: 
@@ -5160,7 +5639,7 @@ sse_encode_i_64(songId, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 181)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 198)!;
             
             },
             codec: 
@@ -5185,7 +5664,7 @@ sse_encode_i_64(songId, serializer);
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(name, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 182)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 199)!;
             
             },
             codec: 
@@ -5344,6 +5823,9 @@ return raw as int; }
 @protected PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return dco_decode_i_64(raw); }
 
+@protected ListeningState dco_decode_box_autoadd_listening_state(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return dco_decode_listening_state(raw); }
+
 @protected MixRef dco_decode_box_autoadd_mix_ref(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return dco_decode_mix_ref(raw); }
 
@@ -5355,6 +5837,9 @@ return dco_decode_output_device(raw); }
 
 @protected OutputDevices dco_decode_box_autoadd_output_devices(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return dco_decode_output_devices(raw); }
+
+@protected PendingDelete dco_decode_box_autoadd_pending_delete(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return dco_decode_pending_delete(raw); }
 
 @protected PickReason dco_decode_box_autoadd_pick_reason(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return dco_decode_pick_reason(raw); }
@@ -5370,6 +5855,9 @@ return dco_decode_queue_entry(raw); }
 
 @protected QueueState dco_decode_box_autoadd_queue_state(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return dco_decode_queue_state(raw); }
+
+@protected RecapProgress dco_decode_box_autoadd_recap_progress(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return dco_decode_recap_progress(raw); }
 
 @protected RemoteChange dco_decode_box_autoadd_remote_change(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return dco_decode_remote_change(raw); }
@@ -5458,7 +5946,7 @@ platform: dco_decode_String(arr[3]),); }
 
 @protected CoreEvent dco_decode_core_event(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 final arr = raw as List<dynamic>;
-                if (arr.length != 18) throw Exception('unexpected arr length: expect 18 but see ${arr.length}');
+                if (arr.length != 19) throw Exception('unexpected arr length: expect 19 but see ${arr.length}');
                 return CoreEvent(kind: dco_decode_event_kind(arr[0]),
 queue: dco_decode_opt_box_autoadd_queue_state(arr[1]),
 nowPlaying: dco_decode_opt_box_autoadd_queue_entry(arr[2]),
@@ -5476,7 +5964,8 @@ remoteCommand: dco_decode_opt_box_autoadd_remote_command(arr[13]),
 download: dco_decode_opt_box_autoadd_download_progress(arr[14]),
 widgetProfileId: dco_decode_opt_String(arr[15]),
 sleepTimer: dco_decode_opt_box_autoadd_sleep_timer(arr[16]),
-sound: dco_decode_opt_box_autoadd_sound_status(arr[17]),); }
+sound: dco_decode_opt_box_autoadd_sound_status(arr[17]),
+listening: dco_decode_opt_box_autoadd_listening_state(arr[18]),); }
 
 @protected CredentialKey dco_decode_credential_key(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 final arr = raw as List<dynamic>;
@@ -5613,6 +6102,24 @@ return ErrorKind.values[raw as int]; }
 @protected EventKind dco_decode_event_kind(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return EventKind.values[raw as int]; }
 
+@protected ExplicitFilter dco_decode_explicit_filter(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+                return ExplicitFilter(hideExplicit: dco_decode_bool(arr[0]),
+pinNeededToTurnOff: dco_decode_bool(arr[1]),
+markedSongs: dco_decode_u_32(arr[2]),
+sources: dco_decode_list_explicit_source(arr[3]),); }
+
+@protected ExplicitSource dco_decode_explicit_source(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 6) throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+                return ExplicitSource(sourceId: dco_decode_i_64(arr[0]),
+name: dco_decode_String(arr[1]),
+kind: dco_decode_String(arr[2]),
+canMark: dco_decode_bool(arr[3]),
+markedSongs: dco_decode_u_32(arr[4]),
+note: dco_decode_opt_String(arr[5]),); }
+
 @protected ExportSummary dco_decode_export_summary(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 final arr = raw as List<dynamic>;
                 if (arr.length != 5) throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
@@ -5696,6 +6203,9 @@ return (raw as List<dynamic>).map(dco_decode_credential_key).toList(); }
 @protected List<DownloadedItem> dco_decode_list_downloaded_item(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return (raw as List<dynamic>).map(dco_decode_downloaded_item).toList(); }
 
+@protected List<ExplicitSource> dco_decode_list_explicit_source(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return (raw as List<dynamic>).map(dco_decode_explicit_source).toList(); }
+
 @protected List<GenreSummary> dco_decode_list_genre_summary(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return (raw as List<dynamic>).map(dco_decode_genre_summary).toList(); }
 
@@ -5735,6 +6245,9 @@ return (raw as List<dynamic>).map(dco_decode_output_device).toList(); }
 @protected List<PaletteSwatch> dco_decode_list_palette_swatch(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return (raw as List<dynamic>).map(dco_decode_palette_swatch).toList(); }
 
+@protected List<PendingDelete> dco_decode_list_pending_delete(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return (raw as List<dynamic>).map(dco_decode_pending_delete).toList(); }
+
 @protected List<PickReason> dco_decode_list_pick_reason(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return (raw as List<dynamic>).map(dco_decode_pick_reason).toList(); }
 
@@ -5743,6 +6256,9 @@ return (raw as List<dynamic>).map(dco_decode_playlist_entry).toList(); }
 
 @protected List<PlaylistSummary> dco_decode_list_playlist_summary(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return (raw as List<dynamic>).map(dco_decode_playlist_summary).toList(); }
+
+@protected Int32List dco_decode_list_prim_i_32_strict(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw as Int32List; }
 
 @protected Int64List dco_decode_list_prim_i_64_strict(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return dcoDecodeInt64List(raw); }
@@ -5761,6 +6277,9 @@ return (raw as List<dynamic>).map(dco_decode_profile_summary).toList(); }
 
 @protected List<QueueEntry> dco_decode_list_queue_entry(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return (raw as List<dynamic>).map(dco_decode_queue_entry).toList(); }
+
+@protected List<RecapSong> dco_decode_list_recap_song(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return (raw as List<dynamic>).map(dco_decode_recap_song).toList(); }
 
 @protected List<RemoteQueueItem> dco_decode_list_remote_queue_item(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return (raw as List<dynamic>).map(dco_decode_remote_queue_item).toList(); }
@@ -5794,6 +6313,15 @@ return (raw as List<dynamic>).map(dco_decode_widget_mix).toList(); }
 
 @protected ListeningMode dco_decode_listening_mode(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return ListeningMode.values[raw as int]; }
+
+@protected ListeningState dco_decode_listening_state(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 5) throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+                return ListeningState(mode: dco_decode_listening_mode(arr[0]),
+learning: dco_decode_bool(arr[1]),
+privateListening: dco_decode_bool(arr[2]),
+privateEndsIfIdleUtcMs: dco_decode_opt_box_autoadd_i_64(arr[3]),
+guest: dco_decode_bool(arr[4]),); }
 
 @protected LyricBackground dco_decode_lyric_background(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 final arr = raw as List<dynamic>;
@@ -5924,6 +6452,17 @@ addedUtcMs: dco_decode_i_64(arr[4]),); }
 @protected NotInterestedReason dco_decode_not_interested_reason(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return NotInterestedReason.values[raw as int]; }
 
+@protected OnlineLyrics dco_decode_online_lyrics(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+                return OnlineLyrics(enabled: dco_decode_bool(arr[0]),
+provider: dco_decode_String(arr[1]),
+state: dco_decode_online_lyrics_state(arr[2]),
+privacy: dco_decode_String(arr[3]),); }
+
+@protected OnlineLyricsState dco_decode_online_lyrics_state(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return OnlineLyricsState.values[raw as int]; }
+
 @protected String? dco_decode_opt_String(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return raw == null ? null : dco_decode_String(raw); }
 
@@ -5960,11 +6499,17 @@ return raw == null ? null : dco_decode_box_autoadd_i_32(raw); }
 @protected PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return raw == null ? null : dco_decode_box_autoadd_i_64(raw); }
 
+@protected ListeningState? dco_decode_opt_box_autoadd_listening_state(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw == null ? null : dco_decode_box_autoadd_listening_state(raw); }
+
 @protected OutputDevice? dco_decode_opt_box_autoadd_output_device(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return raw == null ? null : dco_decode_box_autoadd_output_device(raw); }
 
 @protected OutputDevices? dco_decode_opt_box_autoadd_output_devices(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return raw == null ? null : dco_decode_box_autoadd_output_devices(raw); }
+
+@protected PendingDelete? dco_decode_opt_box_autoadd_pending_delete(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw == null ? null : dco_decode_box_autoadd_pending_delete(raw); }
 
 @protected PickReason? dco_decode_opt_box_autoadd_pick_reason(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return raw == null ? null : dco_decode_box_autoadd_pick_reason(raw); }
@@ -5977,6 +6522,9 @@ return raw == null ? null : dco_decode_box_autoadd_queue_entry(raw); }
 
 @protected QueueState? dco_decode_opt_box_autoadd_queue_state(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return raw == null ? null : dco_decode_box_autoadd_queue_state(raw); }
+
+@protected RecapProgress? dco_decode_opt_box_autoadd_recap_progress(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw == null ? null : dco_decode_box_autoadd_recap_progress(raw); }
 
 @protected RemoteChange? dco_decode_opt_box_autoadd_remote_change(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return raw == null ? null : dco_decode_box_autoadd_remote_change(raw); }
@@ -6068,6 +6616,21 @@ final arr = raw as List<dynamic>;
                 return PaletteSwatch(colour: dco_decode_String(arr[0]),
 share: dco_decode_f_64(arr[1]),); }
 
+@protected PendingDelete dco_decode_pending_delete(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 8) throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+                return PendingDelete(profileId: dco_decode_String(arr[0]),
+displayName: dco_decode_String(arr[1]),
+serverUrl: dco_decode_String(arr[2]),
+credentialKey: dco_decode_String(arr[3]),
+queuedUtcMs: dco_decode_i_64(arr[4]),
+lastTryUtcMs: dco_decode_opt_box_autoadd_i_64(arr[5]),
+reason: dco_decode_opt_String(arr[6]),
+state: dco_decode_pending_delete_state(arr[7]),); }
+
+@protected PendingDeleteState dco_decode_pending_delete_state(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return PendingDeleteState.values[raw as int]; }
+
 @protected PickReason dco_decode_pick_reason(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 final arr = raw as List<dynamic>;
                 if (arr.length != 8) throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
@@ -6109,6 +6672,13 @@ hot: dco_decode_bool(arr[2]),); }
 
 @protected PreviousResult dco_decode_previous_result(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return PreviousResult.values[raw as int]; }
+
+@protected ProfileDeletion dco_decode_profile_deletion(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+                return ProfileDeletion(finished: dco_decode_bool(arr[0]),
+waiting: dco_decode_opt_box_autoadd_pending_delete(arr[1]),
+token: dco_decode_opt_String(arr[2]),); }
 
 @protected ProfileSummary dco_decode_profile_summary(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 final arr = raw as List<dynamic>;
@@ -6152,6 +6722,24 @@ return RadioSeed.values[raw as int]; }
 
 @protected ReasonKind dco_decode_reason_kind(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return ReasonKind.values[raw as int]; }
+
+@protected RecapProgress dco_decode_recap_progress(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+                return RecapProgress(year: dco_decode_i_32(arr[0]),
+card: dco_decode_u_32(arr[1]),
+finished: dco_decode_bool(arr[2]),
+updatedUtcMs: dco_decode_i_64(arr[3]),); }
+
+@protected RecapSong dco_decode_recap_song(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+final arr = raw as List<dynamic>;
+                if (arr.length != 6) throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+                return RecapSong(songKey: dco_decode_String(arr[0]),
+song: dco_decode_opt_box_autoadd_song(arr[1]),
+fallbackStartMs: dco_decode_i_64(arr[2]),
+snippetMs: dco_decode_i_64(arr[3]),
+crossfadeMs: dco_decode_i_64(arr[4]),
+playableNow: dco_decode_bool(arr[5]),); }
 
 @protected RemoteChange dco_decode_remote_change(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 final arr = raw as List<dynamic>;
@@ -6334,7 +6922,7 @@ albumGainDb: dco_decode_opt_box_autoadd_f_64(arr[14]),); }
 
 @protected SongLyrics dco_decode_song_lyrics(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 final arr = raw as List<dynamic>;
-                if (arr.length != 10) throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+                if (arr.length != 11) throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
                 return SongLyrics(songId: dco_decode_i_64(arr[0]),
 syncLevel: dco_decode_lyrics_sync(arr[1]),
 origin: dco_decode_lyrics_origin(arr[2]),
@@ -6344,7 +6932,8 @@ singers: dco_decode_list_singer(arr[5]),
 gaps: dco_decode_list_lyric_gap(arr[6]),
 instrumental: dco_decode_bool(arr[7]),
 language: dco_decode_opt_String(arr[8]),
-fetchedUtcMs: dco_decode_i_64(arr[9]),); }
+fetchedUtcMs: dco_decode_i_64(arr[9]),
+provider: dco_decode_opt_String(arr[10]),); }
 
 @protected SongOrigin dco_decode_song_origin(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 final arr = raw as List<dynamic>;
@@ -6665,6 +7254,9 @@ return (sse_decode_i_32(deserializer)); }
 @protected PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 return (sse_decode_i_64(deserializer)); }
 
+@protected ListeningState sse_decode_box_autoadd_listening_state(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return (sse_decode_listening_state(deserializer)); }
+
 @protected MixRef sse_decode_box_autoadd_mix_ref(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 return (sse_decode_mix_ref(deserializer)); }
 
@@ -6676,6 +7268,9 @@ return (sse_decode_output_device(deserializer)); }
 
 @protected OutputDevices sse_decode_box_autoadd_output_devices(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 return (sse_decode_output_devices(deserializer)); }
+
+@protected PendingDelete sse_decode_box_autoadd_pending_delete(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return (sse_decode_pending_delete(deserializer)); }
 
 @protected PickReason sse_decode_box_autoadd_pick_reason(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 return (sse_decode_pick_reason(deserializer)); }
@@ -6691,6 +7286,9 @@ return (sse_decode_queue_entry(deserializer)); }
 
 @protected QueueState sse_decode_box_autoadd_queue_state(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 return (sse_decode_queue_state(deserializer)); }
+
+@protected RecapProgress sse_decode_box_autoadd_recap_progress(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return (sse_decode_recap_progress(deserializer)); }
 
 @protected RemoteChange sse_decode_box_autoadd_remote_change(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 return (sse_decode_remote_change(deserializer)); }
@@ -6795,7 +7393,8 @@ var var_download = sse_decode_opt_box_autoadd_download_progress(deserializer);
 var var_widgetProfileId = sse_decode_opt_String(deserializer);
 var var_sleepTimer = sse_decode_opt_box_autoadd_sleep_timer(deserializer);
 var var_sound = sse_decode_opt_box_autoadd_sound_status(deserializer);
-return CoreEvent(kind: var_kind, queue: var_queue, nowPlaying: var_nowPlaying, preload: var_preload, syncSourceId: var_syncSourceId, syncDone: var_syncDone, syncTotal: var_syncTotal, syncStatus: var_syncStatus, remoteChange: var_remoteChange, credential: var_credential, outputDevices: var_outputDevices, device: var_device, handoff: var_handoff, remoteCommand: var_remoteCommand, download: var_download, widgetProfileId: var_widgetProfileId, sleepTimer: var_sleepTimer, sound: var_sound); }
+var var_listening = sse_decode_opt_box_autoadd_listening_state(deserializer);
+return CoreEvent(kind: var_kind, queue: var_queue, nowPlaying: var_nowPlaying, preload: var_preload, syncSourceId: var_syncSourceId, syncDone: var_syncDone, syncTotal: var_syncTotal, syncStatus: var_syncStatus, remoteChange: var_remoteChange, credential: var_credential, outputDevices: var_outputDevices, device: var_device, handoff: var_handoff, remoteCommand: var_remoteCommand, download: var_download, widgetProfileId: var_widgetProfileId, sleepTimer: var_sleepTimer, sound: var_sound, listening: var_listening); }
 
 @protected CredentialKey sse_decode_credential_key(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 var var_sourceId = sse_decode_i_64(deserializer);
@@ -6930,6 +7529,22 @@ var inner = sse_decode_i_32(deserializer);
 var inner = sse_decode_i_32(deserializer);
         return EventKind.values[inner]; }
 
+@protected ExplicitFilter sse_decode_explicit_filter(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_hideExplicit = sse_decode_bool(deserializer);
+var var_pinNeededToTurnOff = sse_decode_bool(deserializer);
+var var_markedSongs = sse_decode_u_32(deserializer);
+var var_sources = sse_decode_list_explicit_source(deserializer);
+return ExplicitFilter(hideExplicit: var_hideExplicit, pinNeededToTurnOff: var_pinNeededToTurnOff, markedSongs: var_markedSongs, sources: var_sources); }
+
+@protected ExplicitSource sse_decode_explicit_source(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_sourceId = sse_decode_i_64(deserializer);
+var var_name = sse_decode_String(deserializer);
+var var_kind = sse_decode_String(deserializer);
+var var_canMark = sse_decode_bool(deserializer);
+var var_markedSongs = sse_decode_u_32(deserializer);
+var var_note = sse_decode_opt_String(deserializer);
+return ExplicitSource(sourceId: var_sourceId, name: var_name, kind: var_kind, canMark: var_canMark, markedSongs: var_markedSongs, note: var_note); }
+
 @protected ExportSummary sse_decode_export_summary(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 var var_plays = sse_decode_u_64(deserializer);
 var var_likes = sse_decode_u_64(deserializer);
@@ -7043,6 +7658,14 @@ var inner = sse_decode_i_32(deserializer);
         return ans_;
          }
 
+@protected List<ExplicitSource> sse_decode_list_explicit_source(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+        var len_ = sse_decode_i_32(deserializer);
+        var ans_ = <ExplicitSource>[];
+        for (var idx_ = 0; idx_ < len_; ++idx_) { ans_.add(sse_decode_explicit_source(deserializer)); }
+        return ans_;
+         }
+
 @protected List<GenreSummary> sse_decode_list_genre_summary(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 
         var len_ = sse_decode_i_32(deserializer);
@@ -7147,6 +7770,14 @@ var inner = sse_decode_i_32(deserializer);
         return ans_;
          }
 
+@protected List<PendingDelete> sse_decode_list_pending_delete(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+        var len_ = sse_decode_i_32(deserializer);
+        var ans_ = <PendingDelete>[];
+        for (var idx_ = 0; idx_ < len_; ++idx_) { ans_.add(sse_decode_pending_delete(deserializer)); }
+        return ans_;
+         }
+
 @protected List<PickReason> sse_decode_list_pick_reason(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 
         var len_ = sse_decode_i_32(deserializer);
@@ -7170,6 +7801,10 @@ var inner = sse_decode_i_32(deserializer);
         for (var idx_ = 0; idx_ < len_; ++idx_) { ans_.add(sse_decode_playlist_summary(deserializer)); }
         return ans_;
          }
+
+@protected Int32List sse_decode_list_prim_i_32_strict(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var len_ = sse_decode_i_32(deserializer);
+                return deserializer.buffer.getInt32List(len_); }
 
 @protected Int64List sse_decode_list_prim_i_64_strict(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 var len_ = sse_decode_i_32(deserializer);
@@ -7200,6 +7835,14 @@ var len_ = sse_decode_i_32(deserializer);
         var len_ = sse_decode_i_32(deserializer);
         var ans_ = <QueueEntry>[];
         for (var idx_ = 0; idx_ < len_; ++idx_) { ans_.add(sse_decode_queue_entry(deserializer)); }
+        return ans_;
+         }
+
+@protected List<RecapSong> sse_decode_list_recap_song(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+        var len_ = sse_decode_i_32(deserializer);
+        var ans_ = <RecapSong>[];
+        for (var idx_ = 0; idx_ < len_; ++idx_) { ans_.add(sse_decode_recap_song(deserializer)); }
         return ans_;
          }
 
@@ -7286,6 +7929,14 @@ var len_ = sse_decode_i_32(deserializer);
 @protected ListeningMode sse_decode_listening_mode(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 var inner = sse_decode_i_32(deserializer);
         return ListeningMode.values[inner]; }
+
+@protected ListeningState sse_decode_listening_state(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_mode = sse_decode_listening_mode(deserializer);
+var var_learning = sse_decode_bool(deserializer);
+var var_privateListening = sse_decode_bool(deserializer);
+var var_privateEndsIfIdleUtcMs = sse_decode_opt_box_autoadd_i_64(deserializer);
+var var_guest = sse_decode_bool(deserializer);
+return ListeningState(mode: var_mode, learning: var_learning, privateListening: var_privateListening, privateEndsIfIdleUtcMs: var_privateEndsIfIdleUtcMs, guest: var_guest); }
 
 @protected LyricBackground sse_decode_lyric_background(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 var var_text = sse_decode_String(deserializer);
@@ -7413,6 +8064,17 @@ return NotInterestedItem(songId: var_songId, artist: var_artist, label: var_labe
 var inner = sse_decode_i_32(deserializer);
         return NotInterestedReason.values[inner]; }
 
+@protected OnlineLyrics sse_decode_online_lyrics(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_enabled = sse_decode_bool(deserializer);
+var var_provider = sse_decode_String(deserializer);
+var var_state = sse_decode_online_lyrics_state(deserializer);
+var var_privacy = sse_decode_String(deserializer);
+return OnlineLyrics(enabled: var_enabled, provider: var_provider, state: var_state, privacy: var_privacy); }
+
+@protected OnlineLyricsState sse_decode_online_lyrics_state(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return OnlineLyricsState.values[inner]; }
+
 @protected String? sse_decode_opt_String(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 
             if (sse_decode_bool(deserializer)) {
@@ -7521,6 +8183,15 @@ var inner = sse_decode_i_32(deserializer);
             }
              }
 
+@protected ListeningState? sse_decode_opt_box_autoadd_listening_state(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+            if (sse_decode_bool(deserializer)) {
+                return (sse_decode_box_autoadd_listening_state(deserializer));
+            } else {
+                return null;
+            }
+             }
+
 @protected OutputDevice? sse_decode_opt_box_autoadd_output_device(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 
             if (sse_decode_bool(deserializer)) {
@@ -7534,6 +8205,15 @@ var inner = sse_decode_i_32(deserializer);
 
             if (sse_decode_bool(deserializer)) {
                 return (sse_decode_box_autoadd_output_devices(deserializer));
+            } else {
+                return null;
+            }
+             }
+
+@protected PendingDelete? sse_decode_opt_box_autoadd_pending_delete(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+            if (sse_decode_bool(deserializer)) {
+                return (sse_decode_box_autoadd_pending_delete(deserializer));
             } else {
                 return null;
             }
@@ -7570,6 +8250,15 @@ var inner = sse_decode_i_32(deserializer);
 
             if (sse_decode_bool(deserializer)) {
                 return (sse_decode_box_autoadd_queue_state(deserializer));
+            } else {
+                return null;
+            }
+             }
+
+@protected RecapProgress? sse_decode_opt_box_autoadd_recap_progress(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+            if (sse_decode_bool(deserializer)) {
+                return (sse_decode_box_autoadd_recap_progress(deserializer));
             } else {
                 return null;
             }
@@ -7778,6 +8467,21 @@ var var_colour = sse_decode_String(deserializer);
 var var_share = sse_decode_f_64(deserializer);
 return PaletteSwatch(colour: var_colour, share: var_share); }
 
+@protected PendingDelete sse_decode_pending_delete(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_profileId = sse_decode_String(deserializer);
+var var_displayName = sse_decode_String(deserializer);
+var var_serverUrl = sse_decode_String(deserializer);
+var var_credentialKey = sse_decode_String(deserializer);
+var var_queuedUtcMs = sse_decode_i_64(deserializer);
+var var_lastTryUtcMs = sse_decode_opt_box_autoadd_i_64(deserializer);
+var var_reason = sse_decode_opt_String(deserializer);
+var var_state = sse_decode_pending_delete_state(deserializer);
+return PendingDelete(profileId: var_profileId, displayName: var_displayName, serverUrl: var_serverUrl, credentialKey: var_credentialKey, queuedUtcMs: var_queuedUtcMs, lastTryUtcMs: var_lastTryUtcMs, reason: var_reason, state: var_state); }
+
+@protected PendingDeleteState sse_decode_pending_delete_state(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_i_32(deserializer);
+        return PendingDeleteState.values[inner]; }
+
 @protected PickReason sse_decode_pick_reason(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 var var_kind = sse_decode_reason_kind(deserializer);
 var var_song = sse_decode_opt_box_autoadd_song(deserializer);
@@ -7815,6 +8519,12 @@ return PowerState(charging: var_charging, batterySaver: var_batterySaver, hot: v
 @protected PreviousResult sse_decode_previous_result(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 var inner = sse_decode_i_32(deserializer);
         return PreviousResult.values[inner]; }
+
+@protected ProfileDeletion sse_decode_profile_deletion(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_finished = sse_decode_bool(deserializer);
+var var_waiting = sse_decode_opt_box_autoadd_pending_delete(deserializer);
+var var_token = sse_decode_opt_String(deserializer);
+return ProfileDeletion(finished: var_finished, waiting: var_waiting, token: var_token); }
 
 @protected ProfileSummary sse_decode_profile_summary(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 var var_profileId = sse_decode_String(deserializer);
@@ -7856,6 +8566,22 @@ var inner = sse_decode_i_32(deserializer);
 @protected ReasonKind sse_decode_reason_kind(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 var inner = sse_decode_i_32(deserializer);
         return ReasonKind.values[inner]; }
+
+@protected RecapProgress sse_decode_recap_progress(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_year = sse_decode_i_32(deserializer);
+var var_card = sse_decode_u_32(deserializer);
+var var_finished = sse_decode_bool(deserializer);
+var var_updatedUtcMs = sse_decode_i_64(deserializer);
+return RecapProgress(year: var_year, card: var_card, finished: var_finished, updatedUtcMs: var_updatedUtcMs); }
+
+@protected RecapSong sse_decode_recap_song(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var var_songKey = sse_decode_String(deserializer);
+var var_song = sse_decode_opt_box_autoadd_song(deserializer);
+var var_fallbackStartMs = sse_decode_i_64(deserializer);
+var var_snippetMs = sse_decode_i_64(deserializer);
+var var_crossfadeMs = sse_decode_i_64(deserializer);
+var var_playableNow = sse_decode_bool(deserializer);
+return RecapSong(songKey: var_songKey, song: var_song, fallbackStartMs: var_fallbackStartMs, snippetMs: var_snippetMs, crossfadeMs: var_crossfadeMs, playableNow: var_playableNow); }
 
 @protected RemoteChange sse_decode_remote_change(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 var var_likedSongIds = sse_decode_list_prim_i_64_strict(deserializer);
@@ -8038,7 +8764,8 @@ var var_gaps = sse_decode_list_lyric_gap(deserializer);
 var var_instrumental = sse_decode_bool(deserializer);
 var var_language = sse_decode_opt_String(deserializer);
 var var_fetchedUtcMs = sse_decode_i_64(deserializer);
-return SongLyrics(songId: var_songId, syncLevel: var_syncLevel, origin: var_origin, format: var_format, lines: var_lines, singers: var_singers, gaps: var_gaps, instrumental: var_instrumental, language: var_language, fetchedUtcMs: var_fetchedUtcMs); }
+var var_provider = sse_decode_opt_String(deserializer);
+return SongLyrics(songId: var_songId, syncLevel: var_syncLevel, origin: var_origin, format: var_format, lines: var_lines, singers: var_singers, gaps: var_gaps, instrumental: var_instrumental, language: var_language, fetchedUtcMs: var_fetchedUtcMs, provider: var_provider); }
 
 @protected SongOrigin sse_decode_song_origin(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 var var_songId = sse_decode_i_64(deserializer);
@@ -8349,6 +9076,9 @@ sse_encode_i_32(self, serializer); }
 @protected void sse_encode_box_autoadd_i_64(PlatformInt64 self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_i_64(self, serializer); }
 
+@protected void sse_encode_box_autoadd_listening_state(ListeningState self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_listening_state(self, serializer); }
+
 @protected void sse_encode_box_autoadd_mix_ref(MixRef self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_mix_ref(self, serializer); }
 
@@ -8360,6 +9090,9 @@ sse_encode_output_device(self, serializer); }
 
 @protected void sse_encode_box_autoadd_output_devices(OutputDevices self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_output_devices(self, serializer); }
+
+@protected void sse_encode_box_autoadd_pending_delete(PendingDelete self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_pending_delete(self, serializer); }
 
 @protected void sse_encode_box_autoadd_pick_reason(PickReason self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_pick_reason(self, serializer); }
@@ -8375,6 +9108,9 @@ sse_encode_queue_entry(self, serializer); }
 
 @protected void sse_encode_box_autoadd_queue_state(QueueState self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_queue_state(self, serializer); }
+
+@protected void sse_encode_box_autoadd_recap_progress(RecapProgress self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_recap_progress(self, serializer); }
 
 @protected void sse_encode_box_autoadd_remote_change(RemoteChange self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_remote_change(self, serializer); }
@@ -8478,6 +9214,7 @@ sse_encode_opt_box_autoadd_download_progress(self.download, serializer);
 sse_encode_opt_String(self.widgetProfileId, serializer);
 sse_encode_opt_box_autoadd_sleep_timer(self.sleepTimer, serializer);
 sse_encode_opt_box_autoadd_sound_status(self.sound, serializer);
+sse_encode_opt_box_autoadd_listening_state(self.listening, serializer);
  }
 
 @protected void sse_encode_credential_key(CredentialKey self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
@@ -8604,6 +9341,22 @@ sse_encode_i_32(self.index, serializer); }
 @protected void sse_encode_event_kind(EventKind self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_i_32(self.index, serializer); }
 
+@protected void sse_encode_explicit_filter(ExplicitFilter self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bool(self.hideExplicit, serializer);
+sse_encode_bool(self.pinNeededToTurnOff, serializer);
+sse_encode_u_32(self.markedSongs, serializer);
+sse_encode_list_explicit_source(self.sources, serializer);
+ }
+
+@protected void sse_encode_explicit_source(ExplicitSource self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_64(self.sourceId, serializer);
+sse_encode_String(self.name, serializer);
+sse_encode_String(self.kind, serializer);
+sse_encode_bool(self.canMark, serializer);
+sse_encode_u_32(self.markedSongs, serializer);
+sse_encode_opt_String(self.note, serializer);
+ }
+
 @protected void sse_encode_export_summary(ExportSummary self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_u_64(self.plays, serializer);
 sse_encode_u_64(self.likes, serializer);
@@ -8688,6 +9441,10 @@ sse_encode_i_32(self.length, serializer);
 sse_encode_i_32(self.length, serializer);
         for (final item in self) { sse_encode_downloaded_item(item, serializer); } }
 
+@protected void sse_encode_list_explicit_source(List<ExplicitSource> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.length, serializer);
+        for (final item in self) { sse_encode_explicit_source(item, serializer); } }
+
 @protected void sse_encode_list_genre_summary(List<GenreSummary> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_i_32(self.length, serializer);
         for (final item in self) { sse_encode_genre_summary(item, serializer); } }
@@ -8740,6 +9497,10 @@ sse_encode_i_32(self.length, serializer);
 sse_encode_i_32(self.length, serializer);
         for (final item in self) { sse_encode_palette_swatch(item, serializer); } }
 
+@protected void sse_encode_list_pending_delete(List<PendingDelete> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.length, serializer);
+        for (final item in self) { sse_encode_pending_delete(item, serializer); } }
+
 @protected void sse_encode_list_pick_reason(List<PickReason> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_i_32(self.length, serializer);
         for (final item in self) { sse_encode_pick_reason(item, serializer); } }
@@ -8751,6 +9512,10 @@ sse_encode_i_32(self.length, serializer);
 @protected void sse_encode_list_playlist_summary(List<PlaylistSummary> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_i_32(self.length, serializer);
         for (final item in self) { sse_encode_playlist_summary(item, serializer); } }
+
+@protected void sse_encode_list_prim_i_32_strict(Int32List self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.length, serializer);
+                    serializer.buffer.putInt32List(self); }
 
 @protected void sse_encode_list_prim_i_64_strict(Int64List self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_i_32(self.length, serializer);
@@ -8775,6 +9540,10 @@ sse_encode_i_32(self.length, serializer);
 @protected void sse_encode_list_queue_entry(List<QueueEntry> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_i_32(self.length, serializer);
         for (final item in self) { sse_encode_queue_entry(item, serializer); } }
+
+@protected void sse_encode_list_recap_song(List<RecapSong> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.length, serializer);
+        for (final item in self) { sse_encode_recap_song(item, serializer); } }
 
 @protected void sse_encode_list_remote_queue_item(List<RemoteQueueItem> self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_i_32(self.length, serializer);
@@ -8818,6 +9587,14 @@ sse_encode_i_32(self.length, serializer);
 
 @protected void sse_encode_listening_mode(ListeningMode self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_listening_state(ListeningState self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_listening_mode(self.mode, serializer);
+sse_encode_bool(self.learning, serializer);
+sse_encode_bool(self.privateListening, serializer);
+sse_encode_opt_box_autoadd_i_64(self.privateEndsIfIdleUtcMs, serializer);
+sse_encode_bool(self.guest, serializer);
+ }
 
 @protected void sse_encode_lyric_background(LyricBackground self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_String(self.text, serializer);
@@ -8936,6 +9713,16 @@ sse_encode_i_64(self.addedUtcMs, serializer);
 @protected void sse_encode_not_interested_reason(NotInterestedReason self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_i_32(self.index, serializer); }
 
+@protected void sse_encode_online_lyrics(OnlineLyrics self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bool(self.enabled, serializer);
+sse_encode_String(self.provider, serializer);
+sse_encode_online_lyrics_state(self.state, serializer);
+sse_encode_String(self.privacy, serializer);
+ }
+
+@protected void sse_encode_online_lyrics_state(OnlineLyricsState self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
 @protected void sse_encode_opt_String(String? self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 
                 sse_encode_bool(self != null, serializer);
@@ -9032,6 +9819,14 @@ sse_encode_i_32(self.index, serializer); }
                 }
                  }
 
+@protected void sse_encode_opt_box_autoadd_listening_state(ListeningState? self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+                sse_encode_bool(self != null, serializer);
+                if (self != null) {
+                    sse_encode_box_autoadd_listening_state(self, serializer);
+                }
+                 }
+
 @protected void sse_encode_opt_box_autoadd_output_device(OutputDevice? self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 
                 sse_encode_bool(self != null, serializer);
@@ -9045,6 +9840,14 @@ sse_encode_i_32(self.index, serializer); }
                 sse_encode_bool(self != null, serializer);
                 if (self != null) {
                     sse_encode_box_autoadd_output_devices(self, serializer);
+                }
+                 }
+
+@protected void sse_encode_opt_box_autoadd_pending_delete(PendingDelete? self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+                sse_encode_bool(self != null, serializer);
+                if (self != null) {
+                    sse_encode_box_autoadd_pending_delete(self, serializer);
                 }
                  }
 
@@ -9077,6 +9880,14 @@ sse_encode_i_32(self.index, serializer); }
                 sse_encode_bool(self != null, serializer);
                 if (self != null) {
                     sse_encode_box_autoadd_queue_state(self, serializer);
+                }
+                 }
+
+@protected void sse_encode_opt_box_autoadd_recap_progress(RecapProgress? self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+
+                sse_encode_bool(self != null, serializer);
+                if (self != null) {
+                    sse_encode_box_autoadd_recap_progress(self, serializer);
                 }
                  }
 
@@ -9262,6 +10073,20 @@ sse_encode_String(self.colour, serializer);
 sse_encode_f_64(self.share, serializer);
  }
 
+@protected void sse_encode_pending_delete(PendingDelete self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_String(self.profileId, serializer);
+sse_encode_String(self.displayName, serializer);
+sse_encode_String(self.serverUrl, serializer);
+sse_encode_String(self.credentialKey, serializer);
+sse_encode_i_64(self.queuedUtcMs, serializer);
+sse_encode_opt_box_autoadd_i_64(self.lastTryUtcMs, serializer);
+sse_encode_opt_String(self.reason, serializer);
+sse_encode_pending_delete_state(self.state, serializer);
+ }
+
+@protected void sse_encode_pending_delete_state(PendingDeleteState self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.index, serializer); }
+
 @protected void sse_encode_pick_reason(PickReason self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_reason_kind(self.kind, serializer);
 sse_encode_opt_box_autoadd_song(self.song, serializer);
@@ -9298,6 +10123,12 @@ sse_encode_bool(self.hot, serializer);
 
 @protected void sse_encode_previous_result(PreviousResult self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_profile_deletion(ProfileDeletion self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_bool(self.finished, serializer);
+sse_encode_opt_box_autoadd_pending_delete(self.waiting, serializer);
+sse_encode_opt_String(self.token, serializer);
+ }
 
 @protected void sse_encode_profile_summary(ProfileSummary self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_String(self.profileId, serializer);
@@ -9337,6 +10168,22 @@ sse_encode_i_32(self.index, serializer); }
 
 @protected void sse_encode_reason_kind(ReasonKind self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_i_32(self.index, serializer); }
+
+@protected void sse_encode_recap_progress(RecapProgress self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.year, serializer);
+sse_encode_u_32(self.card, serializer);
+sse_encode_bool(self.finished, serializer);
+sse_encode_i_64(self.updatedUtcMs, serializer);
+ }
+
+@protected void sse_encode_recap_song(RecapSong self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_String(self.songKey, serializer);
+sse_encode_opt_box_autoadd_song(self.song, serializer);
+sse_encode_i_64(self.fallbackStartMs, serializer);
+sse_encode_i_64(self.snippetMs, serializer);
+sse_encode_i_64(self.crossfadeMs, serializer);
+sse_encode_bool(self.playableNow, serializer);
+ }
 
 @protected void sse_encode_remote_change(RemoteChange self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 sse_encode_list_prim_i_64_strict(self.likedSongIds, serializer);
@@ -9511,6 +10358,7 @@ sse_encode_list_lyric_gap(self.gaps, serializer);
 sse_encode_bool(self.instrumental, serializer);
 sse_encode_opt_String(self.language, serializer);
 sse_encode_i_64(self.fetchedUtcMs, serializer);
+sse_encode_opt_String(self.provider, serializer);
  }
 
 @protected void sse_encode_song_origin(SongOrigin self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
@@ -9745,6 +10593,9 @@ sse_encode_bool(self.nowPlaying, serializer);
  void  biometricsChanged()=>RustLib.instance.api.crateApiCoreEncoreBiometricsChanged(that: this, );
 
 
+ void  cancelProfileDelete({required String profileId })=>RustLib.instance.api.crateApiCoreEncoreCancelProfileDelete(that: this, profileId: profileId);
+
+
  SleepTimer?  cancelSleepTimer()=>RustLib.instance.api.crateApiCoreEncoreCancelSleepTimer(that: this, );
 
 
@@ -9781,6 +10632,9 @@ sse_encode_bool(self.nowPlaying, serializer);
  Future<void>  deleteProfileEverywhere({required String profileId , required String typedName })=>RustLib.instance.api.crateApiCoreEncoreDeleteProfileEverywhere(that: this, profileId: profileId, typedName: typedName);
 
 
+ Future<ProfileDeletion>  deleteProfileEverywhereOrQueue({required String profileId , required String typedName })=>RustLib.instance.api.crateApiCoreEncoreDeleteProfileEverywhereOrQueue(that: this, profileId: profileId, typedName: typedName);
+
+
  int  deleteSoundAnalysis()=>RustLib.instance.api.crateApiCoreEncoreDeleteSoundAnalysis(that: this, );
 
 
@@ -9813,6 +10667,9 @@ sse_encode_bool(self.nowPlaying, serializer);
  Stream<CoreEvent>  events()=>RustLib.instance.api.crateApiCoreEncoreEvents(that: this, );
 
 
+ ExplicitFilter  explicitFilter()=>RustLib.instance.api.crateApiCoreEncoreExplicitFilter(that: this, );
+
+
  Future<ExportSummary>  exportProfile({required String profileId , required String destPath })=>RustLib.instance.api.crateApiCoreEncoreExportProfile(that: this, profileId: profileId, destPath: destPath);
 
 
@@ -9823,6 +10680,12 @@ sse_encode_bool(self.nowPlaying, serializer);
 
 
  void  fewerLikeThis({required PlatformInt64 songId })=>RustLib.instance.api.crateApiCoreEncoreFewerLikeThis(that: this, songId: songId);
+
+
+ Future<ProfileDeletion>  finishProfileDelete({required String profileId , required String companionToken })=>RustLib.instance.api.crateApiCoreEncoreFinishProfileDelete(that: this, profileId: profileId, companionToken: companionToken);
+
+
+ Future<void>  forgetDevice({required String deviceId })=>RustLib.instance.api.crateApiCoreEncoreForgetDevice(that: this, deviceId: deviceId);
 
 
  List<Song>  genreSongs({required String genre , required int offset , required int limit })=>RustLib.instance.api.crateApiCoreEncoreGenreSongs(that: this, genre: genre, offset: offset, limit: limit);
@@ -9859,6 +10722,9 @@ sse_encode_bool(self.nowPlaying, serializer);
 
 
  List<Song>  likedSongs({required int offset , required int limit })=>RustLib.instance.api.crateApiCoreEncoreLikedSongs(that: this, offset: offset, limit: limit);
+
+
+ ListeningState  listeningState()=>RustLib.instance.api.crateApiCoreEncoreListeningState(that: this, );
 
 
  void  lyricLineTapped({required int lineIndex , required PlatformInt64 lineStartMs })=>RustLib.instance.api.crateApiCoreEncoreLyricLineTapped(that: this, lineIndex: lineIndex, lineStartMs: lineStartMs);
@@ -9903,6 +10769,9 @@ sse_encode_bool(self.nowPlaying, serializer);
  NotInterestedItem  notInterestedSong({required PlatformInt64 songId , required NotInterestedReason reason })=>RustLib.instance.api.crateApiCoreEncoreNotInterestedSong(that: this, songId: songId, reason: reason);
 
 
+ OnlineLyrics  onlineLyrics()=>RustLib.instance.api.crateApiCoreEncoreOnlineLyrics(that: this, );
+
+
  void  openProfile({required String profileId , required List<SourceToken> tokens })=>RustLib.instance.api.crateApiCoreEncoreOpenProfile(that: this, profileId: profileId, tokens: tokens);
 
 
@@ -9913,6 +10782,9 @@ sse_encode_bool(self.nowPlaying, serializer);
 
 
  int  pendingEdits()=>RustLib.instance.api.crateApiCoreEncorePendingEdits(that: this, );
+
+
+ List<PendingDelete>  pendingProfileDeletes()=>RustLib.instance.api.crateApiCoreEncorePendingProfileDeletes(that: this, );
 
 
  void  pinMix({required String mixId , required bool pinned })=>RustLib.instance.api.crateApiCoreEncorePinMix(that: this, mixId: mixId, pinned: pinned);
@@ -9983,6 +10855,18 @@ sse_encode_bool(self.nowPlaying, serializer);
 
 
  Future<SignedIn>  quickConnectWait()=>RustLib.instance.api.crateApiCoreEncoreQuickConnectWait(that: this, );
+
+
+ Future<String>  recap({required int year , required List<String> packs , required bool southern , required int utcOffsetMinutes })=>RustLib.instance.api.crateApiCoreEncoreRecap(that: this, year: year, packs: packs, southern: southern, utcOffsetMinutes: utcOffsetMinutes);
+
+
+ RecapProgress?  recapProgress({required int year })=>RustLib.instance.api.crateApiCoreEncoreRecapProgress(that: this, year: year);
+
+
+ List<RecapSong>  recapSongs({required List<String> songKeys })=>RustLib.instance.api.crateApiCoreEncoreRecapSongs(that: this, songKeys: songKeys);
+
+
+ Int32List  recapYears()=>RustLib.instance.api.crateApiCoreEncoreRecapYears(that: this, );
 
 
  List<String>  recentSearches()=>RustLib.instance.api.crateApiCoreEncoreRecentSearches(that: this, );
@@ -10099,13 +10983,28 @@ sse_encode_bool(self.nowPlaying, serializer);
  void  setDownloadSettings({required DownloadSettings settings })=>RustLib.instance.api.crateApiCoreEncoreSetDownloadSettings(that: this, settings: settings);
 
 
+ ExplicitFilter  setHideExplicit({required bool hide_ , String? pin })=>RustLib.instance.api.crateApiCoreEncoreSetHideExplicit(that: this, hide_: hide_, pin: pin);
+
+
+ ListeningState  setLearning({required bool on_ })=>RustLib.instance.api.crateApiCoreEncoreSetLearning(that: this, on_: on_);
+
+
  void  setListeningMode({required ListeningMode mode })=>RustLib.instance.api.crateApiCoreEncoreSetListeningMode(that: this, mode: mode);
+
+
+ OnlineLyrics  setOnlineLyrics({required bool enabled })=>RustLib.instance.api.crateApiCoreEncoreSetOnlineLyrics(that: this, enabled: enabled);
 
 
  void  setPlaybackCapabilities({required List<String> directPlayContainers , required TranscodeCodec transcodeCodec })=>RustLib.instance.api.crateApiCoreEncoreSetPlaybackCapabilities(that: this, directPlayContainers: directPlayContainers, transcodeCodec: transcodeCodec);
 
 
+ ListeningState  setPrivateListening({required bool on_ })=>RustLib.instance.api.crateApiCoreEncoreSetPrivateListening(that: this, on_: on_);
+
+
  void  setProfilePin({required String profileId , required String pin })=>RustLib.instance.api.crateApiCoreEncoreSetProfilePin(that: this, profileId: profileId, pin: pin);
+
+
+ RecapProgress  setRecapProgress({required int year , required int card , required bool finished })=>RustLib.instance.api.crateApiCoreEncoreSetRecapProgress(that: this, year: year, card: card, finished: finished);
 
 
  QueueState  setRepeat({required RepeatMode mode })=>RustLib.instance.api.crateApiCoreEncoreSetRepeat(that: this, mode: mode);

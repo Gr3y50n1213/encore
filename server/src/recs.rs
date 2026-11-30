@@ -90,6 +90,8 @@ pub(crate) struct HomeBody {
     regenerate: bool,
     /// The mix a device is playing now: its set isn't replaced.
     playing_mix_id: Option<String>,
+    /// The profile hides explicit songs (ADR core-0026): they stay out of the mixes.
+    hide_explicit: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -316,7 +318,11 @@ pub(crate) async fn home(
         BUILD_LIMIT,
         tokio::task::spawn_blocking(move || -> Result<(recs::MixSet, bool), String> {
             let _job = job;
-            let songs: Vec<recs::Song> = serde_json::from_str(&songs).map_err(|e| e.to_string())?;
+            let mut songs: Vec<recs::Song> =
+                serde_json::from_str(&songs).map_err(|e| e.to_string())?;
+            if body.hide_explicit {
+                songs.retain(|s| !s.explicit);
+            }
             let catalog = recs::Catalog::new(songs);
             let history = history_from(&events, &catalog);
             let p = recs::Params::default();

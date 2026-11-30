@@ -124,6 +124,9 @@ pub(crate) fn to_track(item: &BaseItem) -> Option<Track> {
         has_lyrics: item.has_lyrics.unwrap_or(false),
         track_gain_db: item.normalization_gain,
         album_gain_db: item.album_normalization_gain,
+        // Jellyfin and Emby keep no explicit mark for songs: their audio prober reads no
+        // advisory tag, and OfficialRating is a film rating set by hand (ADR core-0026).
+        explicit: false,
     })
 }
 

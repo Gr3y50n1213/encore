@@ -90,6 +90,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
 
+@protected ListeningState dco_decode_box_autoadd_listening_state(dynamic raw);
+
 @protected MixRef dco_decode_box_autoadd_mix_ref(dynamic raw);
 
 @protected NotInterestedItem dco_decode_box_autoadd_not_interested_item(dynamic raw);
@@ -97,6 +99,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected OutputDevice dco_decode_box_autoadd_output_device(dynamic raw);
 
 @protected OutputDevices dco_decode_box_autoadd_output_devices(dynamic raw);
+
+@protected PendingDelete dco_decode_box_autoadd_pending_delete(dynamic raw);
 
 @protected PickReason dco_decode_box_autoadd_pick_reason(dynamic raw);
 
@@ -107,6 +111,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected QueueEntry dco_decode_box_autoadd_queue_entry(dynamic raw);
 
 @protected QueueState dco_decode_box_autoadd_queue_state(dynamic raw);
+
+@protected RecapProgress dco_decode_box_autoadd_recap_progress(dynamic raw);
 
 @protected RemoteChange dco_decode_box_autoadd_remote_change(dynamic raw);
 
@@ -198,6 +204,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected EventKind dco_decode_event_kind(dynamic raw);
 
+@protected ExplicitFilter dco_decode_explicit_filter(dynamic raw);
+
+@protected ExplicitSource dco_decode_explicit_source(dynamic raw);
+
 @protected ExportSummary dco_decode_export_summary(dynamic raw);
 
 @protected double dco_decode_f_64(dynamic raw);
@@ -232,6 +242,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected List<DownloadedItem> dco_decode_list_downloaded_item(dynamic raw);
 
+@protected List<ExplicitSource> dco_decode_list_explicit_source(dynamic raw);
+
 @protected List<GenreSummary> dco_decode_list_genre_summary(dynamic raw);
 
 @protected List<HttpHeader> dco_decode_list_http_header(dynamic raw);
@@ -258,11 +270,15 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected List<PaletteSwatch> dco_decode_list_palette_swatch(dynamic raw);
 
+@protected List<PendingDelete> dco_decode_list_pending_delete(dynamic raw);
+
 @protected List<PickReason> dco_decode_list_pick_reason(dynamic raw);
 
 @protected List<PlaylistEntry> dco_decode_list_playlist_entry(dynamic raw);
 
 @protected List<PlaylistSummary> dco_decode_list_playlist_summary(dynamic raw);
+
+@protected Int32List dco_decode_list_prim_i_32_strict(dynamic raw);
 
 @protected Int64List dco_decode_list_prim_i_64_strict(dynamic raw);
 
@@ -275,6 +291,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected List<ProfileSummary> dco_decode_list_profile_summary(dynamic raw);
 
 @protected List<QueueEntry> dco_decode_list_queue_entry(dynamic raw);
+
+@protected List<RecapSong> dco_decode_list_recap_song(dynamic raw);
 
 @protected List<RemoteQueueItem> dco_decode_list_remote_queue_item(dynamic raw);
 
@@ -297,6 +315,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected List<WidgetMix> dco_decode_list_widget_mix(dynamic raw);
 
 @protected ListeningMode dco_decode_listening_mode(dynamic raw);
+
+@protected ListeningState dco_decode_listening_state(dynamic raw);
 
 @protected LyricBackground dco_decode_lyric_background(dynamic raw);
 
@@ -340,6 +360,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected NotInterestedReason dco_decode_not_interested_reason(dynamic raw);
 
+@protected OnlineLyrics dco_decode_online_lyrics(dynamic raw);
+
+@protected OnlineLyricsState dco_decode_online_lyrics_state(dynamic raw);
+
 @protected String? dco_decode_opt_String(dynamic raw);
 
 @protected AlbumSummary? dco_decode_opt_box_autoadd_album_summary(dynamic raw);
@@ -364,9 +388,13 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
 
+@protected ListeningState? dco_decode_opt_box_autoadd_listening_state(dynamic raw);
+
 @protected OutputDevice? dco_decode_opt_box_autoadd_output_device(dynamic raw);
 
 @protected OutputDevices? dco_decode_opt_box_autoadd_output_devices(dynamic raw);
+
+@protected PendingDelete? dco_decode_opt_box_autoadd_pending_delete(dynamic raw);
 
 @protected PickReason? dco_decode_opt_box_autoadd_pick_reason(dynamic raw);
 
@@ -375,6 +403,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected QueueEntry? dco_decode_opt_box_autoadd_queue_entry(dynamic raw);
 
 @protected QueueState? dco_decode_opt_box_autoadd_queue_state(dynamic raw);
+
+@protected RecapProgress? dco_decode_opt_box_autoadd_recap_progress(dynamic raw);
 
 @protected RemoteChange? dco_decode_opt_box_autoadd_remote_change(dynamic raw);
 
@@ -424,6 +454,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected PaletteSwatch dco_decode_palette_swatch(dynamic raw);
 
+@protected PendingDelete dco_decode_pending_delete(dynamic raw);
+
+@protected PendingDeleteState dco_decode_pending_delete_state(dynamic raw);
+
 @protected PickReason dco_decode_pick_reason(dynamic raw);
 
 @protected PlaylistDetail dco_decode_playlist_detail(dynamic raw);
@@ -436,6 +470,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected PreviousResult dco_decode_previous_result(dynamic raw);
 
+@protected ProfileDeletion dco_decode_profile_deletion(dynamic raw);
+
 @protected ProfileSummary dco_decode_profile_summary(dynamic raw);
 
 @protected QueueEntry dco_decode_queue_entry(dynamic raw);
@@ -447,6 +483,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected RadioSeed dco_decode_radio_seed(dynamic raw);
 
 @protected ReasonKind dco_decode_reason_kind(dynamic raw);
+
+@protected RecapProgress dco_decode_recap_progress(dynamic raw);
+
+@protected RecapSong dco_decode_recap_song(dynamic raw);
 
 @protected RemoteChange dco_decode_remote_change(dynamic raw);
 
@@ -624,6 +664,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
 
+@protected ListeningState sse_decode_box_autoadd_listening_state(SseDeserializer deserializer);
+
 @protected MixRef sse_decode_box_autoadd_mix_ref(SseDeserializer deserializer);
 
 @protected NotInterestedItem sse_decode_box_autoadd_not_interested_item(SseDeserializer deserializer);
@@ -631,6 +673,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected OutputDevice sse_decode_box_autoadd_output_device(SseDeserializer deserializer);
 
 @protected OutputDevices sse_decode_box_autoadd_output_devices(SseDeserializer deserializer);
+
+@protected PendingDelete sse_decode_box_autoadd_pending_delete(SseDeserializer deserializer);
 
 @protected PickReason sse_decode_box_autoadd_pick_reason(SseDeserializer deserializer);
 
@@ -641,6 +685,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected QueueEntry sse_decode_box_autoadd_queue_entry(SseDeserializer deserializer);
 
 @protected QueueState sse_decode_box_autoadd_queue_state(SseDeserializer deserializer);
+
+@protected RecapProgress sse_decode_box_autoadd_recap_progress(SseDeserializer deserializer);
 
 @protected RemoteChange sse_decode_box_autoadd_remote_change(SseDeserializer deserializer);
 
@@ -732,6 +778,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected EventKind sse_decode_event_kind(SseDeserializer deserializer);
 
+@protected ExplicitFilter sse_decode_explicit_filter(SseDeserializer deserializer);
+
+@protected ExplicitSource sse_decode_explicit_source(SseDeserializer deserializer);
+
 @protected ExportSummary sse_decode_export_summary(SseDeserializer deserializer);
 
 @protected double sse_decode_f_64(SseDeserializer deserializer);
@@ -766,6 +816,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected List<DownloadedItem> sse_decode_list_downloaded_item(SseDeserializer deserializer);
 
+@protected List<ExplicitSource> sse_decode_list_explicit_source(SseDeserializer deserializer);
+
 @protected List<GenreSummary> sse_decode_list_genre_summary(SseDeserializer deserializer);
 
 @protected List<HttpHeader> sse_decode_list_http_header(SseDeserializer deserializer);
@@ -792,11 +844,15 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected List<PaletteSwatch> sse_decode_list_palette_swatch(SseDeserializer deserializer);
 
+@protected List<PendingDelete> sse_decode_list_pending_delete(SseDeserializer deserializer);
+
 @protected List<PickReason> sse_decode_list_pick_reason(SseDeserializer deserializer);
 
 @protected List<PlaylistEntry> sse_decode_list_playlist_entry(SseDeserializer deserializer);
 
 @protected List<PlaylistSummary> sse_decode_list_playlist_summary(SseDeserializer deserializer);
+
+@protected Int32List sse_decode_list_prim_i_32_strict(SseDeserializer deserializer);
 
 @protected Int64List sse_decode_list_prim_i_64_strict(SseDeserializer deserializer);
 
@@ -809,6 +865,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected List<ProfileSummary> sse_decode_list_profile_summary(SseDeserializer deserializer);
 
 @protected List<QueueEntry> sse_decode_list_queue_entry(SseDeserializer deserializer);
+
+@protected List<RecapSong> sse_decode_list_recap_song(SseDeserializer deserializer);
 
 @protected List<RemoteQueueItem> sse_decode_list_remote_queue_item(SseDeserializer deserializer);
 
@@ -831,6 +889,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected List<WidgetMix> sse_decode_list_widget_mix(SseDeserializer deserializer);
 
 @protected ListeningMode sse_decode_listening_mode(SseDeserializer deserializer);
+
+@protected ListeningState sse_decode_listening_state(SseDeserializer deserializer);
 
 @protected LyricBackground sse_decode_lyric_background(SseDeserializer deserializer);
 
@@ -874,6 +934,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected NotInterestedReason sse_decode_not_interested_reason(SseDeserializer deserializer);
 
+@protected OnlineLyrics sse_decode_online_lyrics(SseDeserializer deserializer);
+
+@protected OnlineLyricsState sse_decode_online_lyrics_state(SseDeserializer deserializer);
+
 @protected String? sse_decode_opt_String(SseDeserializer deserializer);
 
 @protected AlbumSummary? sse_decode_opt_box_autoadd_album_summary(SseDeserializer deserializer);
@@ -898,9 +962,13 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
 
+@protected ListeningState? sse_decode_opt_box_autoadd_listening_state(SseDeserializer deserializer);
+
 @protected OutputDevice? sse_decode_opt_box_autoadd_output_device(SseDeserializer deserializer);
 
 @protected OutputDevices? sse_decode_opt_box_autoadd_output_devices(SseDeserializer deserializer);
+
+@protected PendingDelete? sse_decode_opt_box_autoadd_pending_delete(SseDeserializer deserializer);
 
 @protected PickReason? sse_decode_opt_box_autoadd_pick_reason(SseDeserializer deserializer);
 
@@ -909,6 +977,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected QueueEntry? sse_decode_opt_box_autoadd_queue_entry(SseDeserializer deserializer);
 
 @protected QueueState? sse_decode_opt_box_autoadd_queue_state(SseDeserializer deserializer);
+
+@protected RecapProgress? sse_decode_opt_box_autoadd_recap_progress(SseDeserializer deserializer);
 
 @protected RemoteChange? sse_decode_opt_box_autoadd_remote_change(SseDeserializer deserializer);
 
@@ -958,6 +1028,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected PaletteSwatch sse_decode_palette_swatch(SseDeserializer deserializer);
 
+@protected PendingDelete sse_decode_pending_delete(SseDeserializer deserializer);
+
+@protected PendingDeleteState sse_decode_pending_delete_state(SseDeserializer deserializer);
+
 @protected PickReason sse_decode_pick_reason(SseDeserializer deserializer);
 
 @protected PlaylistDetail sse_decode_playlist_detail(SseDeserializer deserializer);
@@ -970,6 +1044,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected PreviousResult sse_decode_previous_result(SseDeserializer deserializer);
 
+@protected ProfileDeletion sse_decode_profile_deletion(SseDeserializer deserializer);
+
 @protected ProfileSummary sse_decode_profile_summary(SseDeserializer deserializer);
 
 @protected QueueEntry sse_decode_queue_entry(SseDeserializer deserializer);
@@ -981,6 +1057,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected RadioSeed sse_decode_radio_seed(SseDeserializer deserializer);
 
 @protected ReasonKind sse_decode_reason_kind(SseDeserializer deserializer);
+
+@protected RecapProgress sse_decode_recap_progress(SseDeserializer deserializer);
+
+@protected RecapSong sse_decode_recap_song(SseDeserializer deserializer);
 
 @protected RemoteChange sse_decode_remote_change(SseDeserializer deserializer);
 
@@ -1158,6 +1238,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected void sse_encode_box_autoadd_i_64(PlatformInt64 self, SseSerializer serializer);
 
+@protected void sse_encode_box_autoadd_listening_state(ListeningState self, SseSerializer serializer);
+
 @protected void sse_encode_box_autoadd_mix_ref(MixRef self, SseSerializer serializer);
 
 @protected void sse_encode_box_autoadd_not_interested_item(NotInterestedItem self, SseSerializer serializer);
@@ -1165,6 +1247,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected void sse_encode_box_autoadd_output_device(OutputDevice self, SseSerializer serializer);
 
 @protected void sse_encode_box_autoadd_output_devices(OutputDevices self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_pending_delete(PendingDelete self, SseSerializer serializer);
 
 @protected void sse_encode_box_autoadd_pick_reason(PickReason self, SseSerializer serializer);
 
@@ -1175,6 +1259,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected void sse_encode_box_autoadd_queue_entry(QueueEntry self, SseSerializer serializer);
 
 @protected void sse_encode_box_autoadd_queue_state(QueueState self, SseSerializer serializer);
+
+@protected void sse_encode_box_autoadd_recap_progress(RecapProgress self, SseSerializer serializer);
 
 @protected void sse_encode_box_autoadd_remote_change(RemoteChange self, SseSerializer serializer);
 
@@ -1266,6 +1352,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected void sse_encode_event_kind(EventKind self, SseSerializer serializer);
 
+@protected void sse_encode_explicit_filter(ExplicitFilter self, SseSerializer serializer);
+
+@protected void sse_encode_explicit_source(ExplicitSource self, SseSerializer serializer);
+
 @protected void sse_encode_export_summary(ExportSummary self, SseSerializer serializer);
 
 @protected void sse_encode_f_64(double self, SseSerializer serializer);
@@ -1300,6 +1390,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected void sse_encode_list_downloaded_item(List<DownloadedItem> self, SseSerializer serializer);
 
+@protected void sse_encode_list_explicit_source(List<ExplicitSource> self, SseSerializer serializer);
+
 @protected void sse_encode_list_genre_summary(List<GenreSummary> self, SseSerializer serializer);
 
 @protected void sse_encode_list_http_header(List<HttpHeader> self, SseSerializer serializer);
@@ -1326,11 +1418,15 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected void sse_encode_list_palette_swatch(List<PaletteSwatch> self, SseSerializer serializer);
 
+@protected void sse_encode_list_pending_delete(List<PendingDelete> self, SseSerializer serializer);
+
 @protected void sse_encode_list_pick_reason(List<PickReason> self, SseSerializer serializer);
 
 @protected void sse_encode_list_playlist_entry(List<PlaylistEntry> self, SseSerializer serializer);
 
 @protected void sse_encode_list_playlist_summary(List<PlaylistSummary> self, SseSerializer serializer);
+
+@protected void sse_encode_list_prim_i_32_strict(Int32List self, SseSerializer serializer);
 
 @protected void sse_encode_list_prim_i_64_strict(Int64List self, SseSerializer serializer);
 
@@ -1343,6 +1439,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected void sse_encode_list_profile_summary(List<ProfileSummary> self, SseSerializer serializer);
 
 @protected void sse_encode_list_queue_entry(List<QueueEntry> self, SseSerializer serializer);
+
+@protected void sse_encode_list_recap_song(List<RecapSong> self, SseSerializer serializer);
 
 @protected void sse_encode_list_remote_queue_item(List<RemoteQueueItem> self, SseSerializer serializer);
 
@@ -1365,6 +1463,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected void sse_encode_list_widget_mix(List<WidgetMix> self, SseSerializer serializer);
 
 @protected void sse_encode_listening_mode(ListeningMode self, SseSerializer serializer);
+
+@protected void sse_encode_listening_state(ListeningState self, SseSerializer serializer);
 
 @protected void sse_encode_lyric_background(LyricBackground self, SseSerializer serializer);
 
@@ -1408,6 +1508,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected void sse_encode_not_interested_reason(NotInterestedReason self, SseSerializer serializer);
 
+@protected void sse_encode_online_lyrics(OnlineLyrics self, SseSerializer serializer);
+
+@protected void sse_encode_online_lyrics_state(OnlineLyricsState self, SseSerializer serializer);
+
 @protected void sse_encode_opt_String(String? self, SseSerializer serializer);
 
 @protected void sse_encode_opt_box_autoadd_album_summary(AlbumSummary? self, SseSerializer serializer);
@@ -1432,9 +1536,13 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected void sse_encode_opt_box_autoadd_i_64(PlatformInt64? self, SseSerializer serializer);
 
+@protected void sse_encode_opt_box_autoadd_listening_state(ListeningState? self, SseSerializer serializer);
+
 @protected void sse_encode_opt_box_autoadd_output_device(OutputDevice? self, SseSerializer serializer);
 
 @protected void sse_encode_opt_box_autoadd_output_devices(OutputDevices? self, SseSerializer serializer);
+
+@protected void sse_encode_opt_box_autoadd_pending_delete(PendingDelete? self, SseSerializer serializer);
 
 @protected void sse_encode_opt_box_autoadd_pick_reason(PickReason? self, SseSerializer serializer);
 
@@ -1443,6 +1551,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected void sse_encode_opt_box_autoadd_queue_entry(QueueEntry? self, SseSerializer serializer);
 
 @protected void sse_encode_opt_box_autoadd_queue_state(QueueState? self, SseSerializer serializer);
+
+@protected void sse_encode_opt_box_autoadd_recap_progress(RecapProgress? self, SseSerializer serializer);
 
 @protected void sse_encode_opt_box_autoadd_remote_change(RemoteChange? self, SseSerializer serializer);
 
@@ -1492,6 +1602,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected void sse_encode_palette_swatch(PaletteSwatch self, SseSerializer serializer);
 
+@protected void sse_encode_pending_delete(PendingDelete self, SseSerializer serializer);
+
+@protected void sse_encode_pending_delete_state(PendingDeleteState self, SseSerializer serializer);
+
 @protected void sse_encode_pick_reason(PickReason self, SseSerializer serializer);
 
 @protected void sse_encode_playlist_detail(PlaylistDetail self, SseSerializer serializer);
@@ -1504,6 +1618,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected void sse_encode_previous_result(PreviousResult self, SseSerializer serializer);
 
+@protected void sse_encode_profile_deletion(ProfileDeletion self, SseSerializer serializer);
+
 @protected void sse_encode_profile_summary(ProfileSummary self, SseSerializer serializer);
 
 @protected void sse_encode_queue_entry(QueueEntry self, SseSerializer serializer);
@@ -1515,6 +1631,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected void sse_encode_radio_seed(RadioSeed self, SseSerializer serializer);
 
 @protected void sse_encode_reason_kind(ReasonKind self, SseSerializer serializer);
+
+@protected void sse_encode_recap_progress(RecapProgress self, SseSerializer serializer);
+
+@protected void sse_encode_recap_song(RecapSong self, SseSerializer serializer);
 
 @protected void sse_encode_remote_change(RemoteChange self, SseSerializer serializer);
 
