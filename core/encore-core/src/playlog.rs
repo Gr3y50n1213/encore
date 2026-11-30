@@ -275,7 +275,8 @@ impl PlayLog {
             // Closed as of when it ended; a skip of a play this old is never one
             // "passed over", so it is kept.
             Ok(Some(_)) => {
-                let ended = ended.max(s.started_utc_ms + crate::tokens::tokens().signal.coalesce_ms);
+                let ended =
+                    ended.max(s.started_utc_ms + crate::tokens::tokens().signal.coalesce_ms);
                 self.close(store, listened_ms, reason, ended, &Close::default())
                     .map(|_| true)
             }
