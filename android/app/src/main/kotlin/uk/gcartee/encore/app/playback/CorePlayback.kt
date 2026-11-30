@@ -874,7 +874,6 @@ class CorePlayback(
         // Paused first, so the core's NowPlaying for the next song doesn't play it.
         if (stopped) exo.pause()
         val next = if (startedUid != null || uid != null) {
-        val next = if (startedUid != null || uid != null) {
             runCatching { core.playbackEnded(EndReason.ERROR, clock.listenedMs) }.getOrNull()
         } else {
             null
