@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import uk.gcartee.encore.app.ui.input.onScrollSteps
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -85,13 +86,23 @@ fun RemoteCapsule(device: OutputDevice, content: Color, modifier: Modifier = Mod
                     RemoteControl.send(RemoteCommandKind.SET_VOLUME, level = level.toDouble())
                 },
                 colors = SliderDefaults.colors(thumbColor = content, activeTrackColor = content, inactiveTrackColor = content.copy(alpha = 0.24f)),
-                modifier = Modifier.weight(1f).padding(horizontal = Grid.base.dp).semantics { contentDescription = "Volume on ${device.name}" },
+                modifier = Modifier.weight(1f).padding(horizontal = Grid.base.dp)
+                    // Board 29: scrolling over the volume changes it.
+                    .onScrollSteps { up ->
+                        uk.gcartee.encore.app.playback.RemoteControl.send(
+                            uk.gcartee.encore.core.RemoteCommandKind.SET_VOLUME,
+                            level = (device.volume + if (up) SCROLL_VOLUME_STEP else -SCROLL_VOLUME_STEP).coerceIn(0.0, 1.0),
+                        )
+                    }
+                    .semantics { contentDescription = "Volume on ${device.name}" },
             )
         }
     }
 }
 
 /** The controlled device's queue (board 12: queue edits act there): now, Up Next, then Autoplay. */
+private const val SCROLL_VOLUME_STEP = 1.0 / 20
+
 @Composable
 fun RemoteQueuePanel(host: CoreHost, device: OutputDevice, content: Color, modifier: Modifier = Modifier) {
     val type = LocalEncoreType.current

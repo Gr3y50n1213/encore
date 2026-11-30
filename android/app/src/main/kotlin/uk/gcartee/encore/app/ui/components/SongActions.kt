@@ -265,6 +265,11 @@ class AppActions(
             .onFailure(::refuse)
     }
 
+    /** ADR android-0016: these songs' files on this phone go to the watch. */
+    fun keepOnWatch(songs: List<Song>) {
+        uk.gcartee.encore.app.wear.WatchSend.send(context, songs) { toaster.show(it) }
+    }
+
     /** Several songs kept on the device at once, with one message. */
     fun downloadSongs(songs: List<Song>) {
         if (songs.isEmpty()) return
@@ -576,6 +581,8 @@ fun SongMenu(song: Song, expanded: Boolean, onDismiss: () -> Unit, place: MenuPl
                         SheetAction("Download", downloadIcon, reason = if (downloads.online) null else "Download when you're back online") { actions.download(target, song.title) }
                     },
                     SheetAction("Start radio", radio, reason = if (downloads.canPlay(song.id)) null else NOT_DOWNLOADED) { actions.startRadio(song) },
+                    // ADR android-0016: only with a watch in reach.
+                    if (uk.gcartee.encore.app.wear.WearLink.watchReachable) SheetAction("Keep on watch", downloadIcon) { actions.keepOnWatch(listOf(song)) } else null,
                     if (song.albumId != null && song.albumId != place.onAlbum) SheetAction("Go to album", album) { actions.goToAlbum(song) } else null,
                     if (!place.onArtist) SheetAction("Go to artist", artist) { actions.goToArtist(song) } else null,
                     if (tv) null else SheetAction("Share", shareIcon) { shareText(context, shareSongText(song.title, song.artist, song.albumTitle)) },

@@ -1,5 +1,11 @@
 package uk.gcartee.encore.wear
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.wear.compose.foundation.BasicSwipeToDismissBox
+import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -111,28 +117,54 @@ fun NowPlayingApp(locked: StateFlow<Boolean>, checkLocked: () -> Unit, send: (We
     val showSong = WatchPrivacy.showSong(isLocked, n)
     val pages = if (n == null || n.isEmpty) 1 else 2
     val pager = rememberPagerState(pageCount = { pages })
+    val kept by KeptStore.songs.collectAsState()
+    LaunchedEffect(Unit) { KeptStore.load(context) }
+    var screen by rememberSaveable { mutableStateOf(Screen.NowPlaying) }
+    if (screen != Screen.NowPlaying) {
+        // Swiping right, or the side button, goes back.
+        BackHandler { screen = Screen.NowPlaying }
+        BasicSwipeToDismissBox(onDismissed = { screen = Screen.NowPlaying }) { background ->
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
+                if (!background) {
+                    if (screen == Screen.PlayOn) PlayOnScreen(isLocked, send) else KeptScreen(isLocked)
+                }
+            }
+        }
+        return
+    }
     VerticalPager(state = pager, modifier = Modifier.fillMaxSize().background(Color.Black)) { page ->
         if (n == null || n.isEmpty) {
-            Empty()
+            Empty(hasKept = kept.isNotEmpty(), onKept = { screen = Screen.Kept })
         } else if (page == 0) {
             NowPlayingPage(n, showSong, send)
         } else {
-            MorePage(n, showSong, if (showSong) cover else null, send)
+            MorePage(n, showSong, if (showSong) cover else null, send, open = { screen = it })
         }
     }
 }
 
+/** What the app shows: Now Playing's pages, or one of the lists over them. */
+private enum class Screen { NowPlaying, PlayOn, Kept }
+
 private const val LOCK_CHECK_MS = 3_000L
 
 @Composable
-private fun Empty() {
-    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+private fun Empty(hasKept: Boolean, onKept: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
         Text(
             stringResource(R.string.open_on_phone, stringResource(R.string.app_name)),
             style = MaterialTheme.typography.bodyMedium,
             color = Words,
             textAlign = TextAlign.Center,
         )
+        if (hasKept) {
+            Spacer(Modifier.height(8.dp))
+            WideButton(stringResource(R.string.on_this_watch), onClick = onKept)
+        }
     }
 }
 
@@ -260,42 +292,49 @@ private fun ProgressRing(n: NowPlaying) {
 private const val RING_TICK_MS = 1_000L
 private const val RING_IDLE_MS = 10_000L
 
-/** Swipe up from Now Playing: Like and Up Next (mock-up 50, screen 4). */
+/**
+ * Swipe up from Now Playing: Like and Up Next (mock-up 50, screen 4), then Play on and the
+ * songs kept on the watch (ADR android-0016).
+ */
 @Composable
-private fun MorePage(n: NowPlaying, showSong: Boolean, cover: ImageBitmap?, send: (WearCommand) -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        if (cover != null) {
+private fun MorePage(n: NowPlaying, showSong: Boolean, cover: ImageBitmap?, send: (WearCommand) -> Unit, open: (Screen) -> Unit) {
+    val notice by WatchStore.notice.collectAsState()
+    ScalingLazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (cover != null) item {
             Image(
                 cover,
                 contentDescription = stringResource(R.string.cover),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(44.dp).clip(CircleShape),
             )
-            Spacer(Modifier.height(8.dp))
         }
-        val likeLabel = stringResource(if (n.liked) R.string.unlike else R.string.like)
-        Button(
-            onClick = { send(if (n.liked) WearCommand.Unlike else WearCommand.Like) },
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = likeLabel },
-            colors = ButtonDefaults.filledTonalButtonColors(),
-            icon = {
-                Icon(
-                    painterResource(if (n.liked) R.drawable.sym_favorite_fill else R.drawable.sym_favorite),
-                    contentDescription = null,
-                )
-            },
-            label = {
-                Text(stringResource(if (n.liked) R.string.liked else R.string.like))
-            },
-        )
-        if (showSong && n.upNext.isNotBlank()) {
-            Spacer(Modifier.height(10.dp))
-            Text(stringResource(R.string.up_next), style = MaterialTheme.typography.labelSmall, color = Muted)
-            Text(n.upNext, style = MaterialTheme.typography.bodyMedium, color = Words, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, fontSize = 14.sp)
+        item {
+            val likeLabel = stringResource(if (n.liked) R.string.unlike else R.string.like)
+            Button(
+                onClick = { send(if (n.liked) WearCommand.Unlike else WearCommand.Like) },
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = likeLabel },
+                colors = ButtonDefaults.filledTonalButtonColors(),
+                icon = {
+                    Icon(
+                        painterResource(if (n.liked) R.drawable.sym_favorite_fill else R.drawable.sym_favorite),
+                        contentDescription = null,
+                    )
+                },
+                label = {
+                    Text(stringResource(if (n.liked) R.string.liked else R.string.like))
+                },
+            )
         }
+        if (showSong && n.upNext.isNotBlank()) item {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(R.string.up_next), style = MaterialTheme.typography.labelSmall, color = Muted)
+                Text(n.upNext, style = MaterialTheme.typography.bodyMedium, color = Words, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, fontSize = 14.sp)
+            }
+        }
+        item { WideButton(stringResource(R.string.play_on), onClick = { open(Screen.PlayOn) }) }
+        item { WideButton(stringResource(R.string.keep_song), onClick = { send(WearCommand.KeepSong) }) }
+        item { WideButton(stringResource(R.string.keep_album), onClick = { send(WearCommand.KeepAlbum) }) }
+        notice?.let { said -> item { Text(said.text, style = MaterialTheme.typography.bodySmall, color = Muted, textAlign = TextAlign.Center) } }
+        item { WideButton(stringResource(R.string.on_this_watch), onClick = { open(Screen.Kept) }) }
     }
 }

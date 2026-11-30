@@ -20,4 +20,21 @@
     <string name="tile_empty">Open %1$s on your phone</string>
     <string name="tile_liked">Liked</string>
     <string name="complication_label">Now playing</string>
+    <!-- ADR android-0016: Play on, and songs kept on the watch. -->
+    <string name="play_on">Play on</string>
+    <string name="playing_here">Playing</string>
+    <string name="offline">Offline</string>
+    <string name="tv">TV</string>
+    <string name="looking">Looking for devices…</string>
+    <string name="look_again">Look again</string>
+    <string name="unlock_to_see">Unlock your watch to see them</string>
+    <string name="on_this_watch">On this watch</string>
+    <string name="keep_song">Keep this song</string>
+    <string name="keep_album">Keep this album</string>
+    <string name="nothing_kept">No songs yet. Keep downloaded songs from your phone.</string>
+    <string name="connect_headphones">Connect headphones to play</string>
+    <string name="bluetooth">Bluetooth settings</string>
+    <string name="play_all">Play all</string>
+    <string name="remove_all">Remove all</string>
+    <string name="remove_all_sure">Tap again to remove all</string>
 </resources>

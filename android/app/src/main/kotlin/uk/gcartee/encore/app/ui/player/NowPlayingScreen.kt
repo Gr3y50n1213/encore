@@ -87,6 +87,9 @@ import uk.gcartee.encore.app.ui.components.formatDuration
 import uk.gcartee.encore.app.ui.components.rememberHaptics
 import uk.gcartee.encore.app.ui.nav.Route
 import uk.gcartee.encore.app.ui.onboarding.reduceMotion
+import uk.gcartee.encore.app.ui.fold.FoldSplit
+import uk.gcartee.encore.app.ui.fold.LocalPosture
+import uk.gcartee.encore.app.ui.fold.Posture
 import uk.gcartee.encore.app.ui.theme.LocalEncoreType
 import uk.gcartee.encore.core.ArtworkOf
 import uk.gcartee.encore.tokens.EncoreTokens.Grid
@@ -238,12 +241,20 @@ fun NowPlayingScreen(
         val landscape = maxWidth > maxHeight
         // Read here, in the BoxWithConstraints scope itself.
         val shortWindow = maxHeight < LANDSCAPE_TALL_DP.dp
+        // Boards 29 and 36: a foldable held half open.
+        val fold = if (tv) Posture.Flat else LocalPosture.current
         // A phone on its side: nothing scrolls on the controls side, so the top bar's two
-        // buttons move into that column and the spacing tightens.
-        val dense = landscape && shortWindow
+        // buttons move into that column and the spacing tightens. Half open, the same.
+        val dense = (landscape && shortWindow) || fold != Posture.Flat
         AlbumField(colours, Modifier.fillMaxSize())
         // A projector's picture can be cut at its edges: TV keeps a wider margin (overscan).
-        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = if (tv) TV_SIDE_DP.dp else (Grid.base * 3).dp, vertical = if (tv) TV_TOP_DP.dp else 0.dp)) {
+        val framed = if (fold == Posture.Flat) {
+            Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = if (tv) TV_SIDE_DP.dp else (Grid.base * 3).dp, vertical = if (tv) TV_TOP_DP.dp else 0.dp)
+        } else {
+            // The two sides keep their own margins, so the split is measured from the edges.
+            Modifier.fillMaxSize()
+        }
+        Column(framed) {
             // Item 1: collapse, "Playing from", More.
             // Board 10: with Lyrics or the Queue open the header is the compact song row below.
             if ((panel == PlayerPanel.Artwork || landscape) && !dense) Row(Modifier.fillMaxWidth().padding(vertical = Grid.base.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -478,6 +489,28 @@ fun NowPlayingScreen(
                         }
                     }
                 }
+            } else if (fold != Posture.Flat) {
+                // Tabletop: artwork and lyrics above the hinge, controls below. Book: the
+                // artwork (or lyrics, or the queue) one side, the controls the other. Nothing
+                // crosses the hinge.
+                val margin = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = (Grid.base * 3).dp)
+                FoldSplit(
+                    fold,
+                    Modifier.fillMaxSize(),
+                    first = {
+                        Row(margin.testTag("fold-content"), horizontalArrangement = Arrangement.spacedBy((Grid.base * 3).dp)) {
+                            artArea(Modifier.weight(1f).fillMaxSize().padding(vertical = Grid.base.dp))
+                            if (fold is Posture.Tabletop && panel == PlayerPanel.Artwork && song.hasLyrics) {
+                                LyricsPanel(host, song, state.positionMs, state.isPlaying, state.durationMs, { scrubbing }, content, onSeek = { PlaybackHub.seekAndPlay(context, it) }, modifier = Modifier.weight(1f).fillMaxSize().fadingEdges())
+                            }
+                        }
+                    },
+                    second = {
+                        Box(margin.verticalScroll(rememberScrollState()).testTag("fold-controls"), contentAlignment = Alignment.Center) {
+                            controls(false, TransportSize.Medium)
+                        }
+                    },
+                )
             } else if (landscape) {
                 // The controls side is fixed: it fits (the medium transport on a short window),
                 // so only the artwork's swipe, the lyrics and the queue move.

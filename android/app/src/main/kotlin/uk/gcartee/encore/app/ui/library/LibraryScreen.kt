@@ -306,7 +306,7 @@ private fun AlbumsList(host: CoreHost, sort: AlbumSort, grid: Boolean, generatio
                 items(pager.items, key = { it.id }) { album ->
                     var menu by remember { mutableStateOf(false) }
                     if (menu) AlbumSheet(host, album) { menu = false }
-                    ListRow(album.title, album.artist, onClick = { onOpen(Route.Album(album.id)) }, onLongClick = { menu = true }) {
+                    ListRow(album.title, album.artist, onClick = { onOpen(Route.Album(album.id)) }, onLongClick = { menu = true }, drag = uk.gcartee.encore.app.ui.drag.DragPayload.Album(album.id, album.title, album.artist)) {
                         uk.gcartee.encore.app.ui.components.Artwork(uk.gcartee.encore.core.ArtworkOf.ALBUM, album.id, LIST_ART_DP.dp, Modifier.size(LIST_ART_DP.dp), cornerRadius = LIST_ART_RADIUS_DP.dp)
                     }
                 }
@@ -416,7 +416,7 @@ private fun PlaylistsList(host: CoreHost, generation: Int, onOpen: (Route) -> Un
             // Mock-up 47, board 3: press and hold for the playlist's menu.
             var menu by remember { mutableStateOf(false) }
             if (menu) PlaylistMenu(host, p) { menu = false }
-            ListRow(p.name, if (n == 1) "1 song" else "$n songs", onClick = { onOpen(Route.Playlist(p.id)) }, onLongClick = { menu = true }) {
+            ListRow(p.name, if (n == 1) "1 song" else "$n songs", onClick = { onOpen(Route.Playlist(p.id)) }, onLongClick = { menu = true }, drag = uk.gcartee.encore.app.ui.drag.DragPayload.Playlist(p.id, p.name)) {
                 PlaylistCover(p.id, Modifier.size(LIST_ART_DP.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(LIST_ART_RADIUS_DP.dp)))
             }
         }

@@ -86,6 +86,28 @@ internal object WearCommands {
             is WearCommand.Volume -> main.post { volume(context, command.up) }
             is WearCommand.PlayMix -> playMix(context, command.mixId)
             WearCommand.PlayLiked -> playLiked(context)
+            WearCommand.ListOutputs -> WearOutputs.list(context)
+            is WearCommand.PlayOn -> WearOutputs.playOn(context, command.target)
+            WearCommand.KeepSong -> keep(context, album = false)
+            WearCommand.KeepAlbum -> keep(context, album = true)
+        }
+    }
+
+    /** ADR android-0016: the playing song (or its album) goes to the watch. */
+    private fun keep(context: Context, album: Boolean) {
+        scope.launch {
+            val host = CoreHost.get(context)
+            if (!host.ensureProfile()) return@launch WearOutputs.say(context, "Open Encore on your phone")
+            val song = PlaybackHub.isConnected.value?.state?.value?.entry?.song
+                ?: runCatching { host.core.queue().current?.song }.getOrNull()
+                ?: return@launch WearOutputs.say(context, "Nothing is playing")
+            val albumId = song.albumId
+            val songs = if (album && albumId != null) {
+                runCatching { host.core.album(albumId).songs }.getOrDefault(listOf(song))
+            } else {
+                listOf(song)
+            }
+            WatchSend.send(context, songs)
         }
     }
 

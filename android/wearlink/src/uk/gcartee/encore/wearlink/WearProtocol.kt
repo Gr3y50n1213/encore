@@ -16,6 +16,10 @@ object Paths {
     const val NOW = "/encore/now"
     const val MIXES = "/encore/mixes"
     const val CMD = "/encore/cmd"
+    /** ADR android-0016: the Play on list, a sentence for the watch, and songs' channels. */
+    const val OUTPUTS = "/encore/outputs"
+    const val NOTICE = "/encore/notice"
+    const val SONG_CHANNEL = "/encore/song/"
 
     /** The watch app declares this (res/values/wear.xml): the phone publishes only when it is reachable. */
     const val WATCH_CAPABILITY = "encore_watch"
@@ -219,6 +223,18 @@ sealed interface WearCommand {
     /** Start Liked songs. */
     data object PlayLiked : WearCommand { override val wire = "liked" }
 
+    /** Ask for the Play on list ([Paths.OUTPUTS]). */
+    data object ListOutputs : WearCommand { override val wire = "outputs" }
+
+    /** Move the music to one of that list's places. */
+    data class PlayOn(val target: String) : WearCommand {
+        override val wire get() = "on:$target"
+    }
+
+    /** Keep the playing song, or its whole album, on the watch. */
+    data object KeepSong : WearCommand { override val wire = "keep:song" }
+    data object KeepAlbum : WearCommand { override val wire = "keep:album" }
+
     companion object {
         /** Commands are short; anything longer is not one. */
         const val MAX_BYTES = 200
@@ -228,7 +244,14 @@ sealed interface WearCommand {
             id.isNotEmpty() && id.length <= 128 &&
                 id.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' || it == '_' || it == '.' }
 
+        /** An output's ID: visible ASCII (a TV's has colons), short enough for a command. */
+        fun isSafeTarget(id: String): Boolean =
+            id.isNotEmpty() && id.length <= MAX_BYTES - 3 && id.all { it.code in 0x21..0x7e }
+
         fun parse(text: String): WearCommand? = when (text) {
+            "outputs" -> ListOutputs
+            "keep:song" -> KeepSong
+            "keep:album" -> KeepAlbum
             "play" -> Play
             "pause" -> Pause
             "next" -> Next
@@ -238,7 +261,11 @@ sealed interface WearCommand {
             "volume:+1" -> Volume(up = true)
             "volume:-1" -> Volume(up = false)
             "liked" -> PlayLiked
-            else -> text.removePrefix("mix:").takeIf { text.startsWith("mix:") && isSafeId(it) }?.let(::PlayMix)
+            else -> if (text.startsWith("on:")) {
+                text.removePrefix("on:").takeIf(::isSafeTarget)?.let(::PlayOn)
+            } else {
+                text.removePrefix("mix:").takeIf { text.startsWith("mix:") && isSafeId(it) }?.let(::PlayMix)
+            }
         }
 
         fun parse(bytes: ByteArray?): WearCommand? {
