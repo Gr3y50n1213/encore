@@ -5,7 +5,7 @@ name: web
 
 on:
   push:
-    branches: [main, finish-web]
+    branches: [main]
     paths: ["web/**", "tools/web/**", "tools/roku/**", "server/**", "design/tokens.json", ".github/workflows/web.yml", ".github/workflows/web-build.yml"]
   pull_request:
     paths: ["web/**", "tools/web/**", "tools/roku/**", "server/**", "design/tokens.json", ".github/workflows/web.yml", ".github/workflows/web-build.yml"]

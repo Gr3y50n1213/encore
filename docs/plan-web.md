@@ -17,7 +17,7 @@ One web code base in `web/`, built three ways. It follows the Roku channel (ADR 
 | Samsung Tizen 3.0 (2017) and later | Chromium 47 | Samsung, "Web engine specifications" |
 | Browsers | current Chrome, Edge, Firefox and Safari | |
 
-webOS 1.x and 2.x and Tizen 2.x (WebKit, 2014 to 2016) are not supported. CI runs the TV build in old Chromium images (about versions 48 and 53); Chromium 38 and 47 themselves are only built for.
+webOS 1.x and 2.x and Tizen 2.x (WebKit, 2014 to 2016) are not supported. CI runs the TV build in Chromium 38, 47 and 53 on Linux: the engines' versions, not the TVs' own builds of them.
 
 ## Music servers
 
@@ -52,7 +52,7 @@ Tokens stay in the app's local storage. A strict Content-Security-Policy allows 
 
 ## Packaged and tested
 
-- `.github/workflows/web.yml`: type check, unit tests, build, browser tests against stand-in servers (screenshots uploaded), tests against real Jellyfin, Emby and companion servers started in CI, the TV build in old Chromium, the webOS `.ipk` with LG's `ares-package` and the Tizen `.wgt` with Tizen Studio's CLI.
+- `.github/workflows/web.yml`: type check, unit tests, build, browser tests against stand-in servers (screenshots uploaded), tests against real Jellyfin, Emby and companion servers started in CI, the TV build in old Chromium, and (`web-build.yml`) the webOS `.ipk` with LG's `ares-package` and the Tizen `.wgt` with Tizen Studio's CLI.
 - The `.wgt` is signed with a throwaway certificate made in CI. A retail Samsung TV only installs a package signed with the owner's Samsung certificate (see `web/README.md`).
 - `release.yml` adds the web player (zip), the `.ipk` and the `.wgt` to a release.
 - Only a real TV can check: sound formats, the remote's keys, the screen saver, the on-screen keyboard and memory use.

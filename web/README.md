@@ -59,4 +59,4 @@ Arrows move, OK presses, Back goes back (on Home it leaves the app; a Samsung TV
 
 ## Build and test
 
-Everything runs in GitHub Actions (`web.yml`): type check, unit tests (`npm test`), the build (`npm run build`, into `dist/`), browser tests against stand-in servers (`npm run e2e`), tests against real Jellyfin, Emby and companion servers (`e2e/real.mjs`), the TV build in 2016's Chromium (`e2e/old.mjs`), and the packages (`web-build.yml`). The pictures each test takes are the run's artifacts.
+Everything runs in GitHub Actions (`web.yml`): type check, unit tests (`npm test`), the build (`npm run build`, into `dist/`), browser tests against stand-in servers (`npm run e2e`), tests against real Jellyfin, Emby and companion servers (`e2e/real.mjs`), the TV build in Chromium 38, 47 and 53 (`e2e/old.mjs`), and the packages (`web-build.yml`). The pictures each test takes are the run's artifacts.
