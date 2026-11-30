@@ -140,6 +140,8 @@ jobs:
             core/Cargo.lock
             core/encore-audio/
             core/encore-dart/src/
+            core/encore-core/src/
+            core/encore-desktop/
             !core/bindings/dart/.dart_tool/
             !core/bindings/dart/pubspec.lock
           retention-days: 3
@@ -229,6 +231,15 @@ jobs:
           printf 'pcm.!default { type null }\nctl.!default { type null }\n' > "$HOME/.asoundrc"
           cargo test --locked -q -p encore-audio --test playback the_system_output_plays -- --ignored
           rm "$HOME/.asoundrc"
+
+      # Stage D3: sign-in tokens in a real keyring, and MPRIS as another program sees
+      # it, on a session bus of its own.
+      - name: The desktop app's keyring and media keys
+        working-directory: core
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends gnome-keyring dbus >/dev/null
+          dbus-run-session -- bash -c 'printf ci | gnome-keyring-daemon --unlock --components=secrets >/dev/null &&
+            cargo test --locked -q -p encore-desktop -- --ignored'
 
       - name: Colour schemes in tokens.json match tools/palette
         run: python3 -I -B tools/palette/palette.py check design/tokens.json

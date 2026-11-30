@@ -7,9 +7,78 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  // The window's size and state, kept between starts.
+  int width;
+  int height;
+  gboolean maximized;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
+
+// The smallest size the window can be made: the compact layout still fits.
+static const int kMinimumWidth = 420;
+static const int kMinimumHeight = 600;
+
+static gchar* window_file() {
+  return g_build_filename(g_get_user_config_dir(), "encore", "window.ini",
+                          nullptr);
+}
+
+static void load_window(MyApplication* self) {
+  self->width = 1280;
+  self->height = 720;
+  self->maximized = FALSE;
+  g_autofree gchar* path = window_file();
+  g_autoptr(GKeyFile) file = g_key_file_new();
+  if (!g_key_file_load_from_file(file, path, G_KEY_FILE_NONE, nullptr)) {
+    return;
+  }
+  const int width = g_key_file_get_integer(file, "window", "width", nullptr);
+  const int height = g_key_file_get_integer(file, "window", "height", nullptr);
+  if (width >= kMinimumWidth && height >= kMinimumHeight) {
+    self->width = width;
+    self->height = height;
+  }
+  self->maximized =
+      g_key_file_get_boolean(file, "window", "maximized", nullptr);
+}
+
+static void save_window(MyApplication* self) {
+  if (self->width <= 0) {
+    return;
+  }
+  g_autofree gchar* path = window_file();
+  g_autofree gchar* folder = g_path_get_dirname(path);
+  g_mkdir_with_parents(folder, 0700);
+  g_autoptr(GKeyFile) file = g_key_file_new();
+  g_key_file_set_integer(file, "window", "width", self->width);
+  g_key_file_set_integer(file, "window", "height", self->height);
+  g_key_file_set_boolean(file, "window", "maximized", self->maximized);
+  g_key_file_save_to_file(file, path, nullptr);
+}
+
+static gboolean window_configured_cb(GtkWidget* window, GdkEvent* event,
+                                     gpointer data) {
+  MyApplication* self = MY_APPLICATION(data);
+  if (!self->maximized) {
+    gtk_window_get_size(GTK_WINDOW(window), &self->width, &self->height);
+  }
+  return FALSE;
+}
+
+static gboolean window_state_cb(GtkWidget* window, GdkEventWindowState* event,
+                                gpointer data) {
+  MyApplication* self = MY_APPLICATION(data);
+  self->maximized =
+      (event->new_window_state & GDK_WINDOW_STATE_MAXIMIZED) != 0;
+  return FALSE;
+}
+
+static gboolean window_closing_cb(GtkWidget* window, GdkEvent* event,
+                                  gpointer data) {
+  save_window(MY_APPLICATION(data));
+  return FALSE;
+}
 
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
@@ -22,7 +91,20 @@ static void my_application_activate(GApplication* application) {
 
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
-  gtk_window_set_default_size(window, 1280, 720);
+  load_window(self);
+  gtk_window_set_default_size(window, self->width, self->height);
+  gtk_widget_set_size_request(GTK_WIDGET(window), kMinimumWidth,
+                              kMinimumHeight);
+  if (self->maximized) {
+    gtk_window_maximize(window);
+  }
+  // Connected before the view's own handlers, so a close is saved first.
+  g_signal_connect(window, "configure-event",
+                   G_CALLBACK(window_configured_cb), self);
+  g_signal_connect(window, "window-state-event", G_CALLBACK(window_state_cb),
+                   self);
+  g_signal_connect(window, "delete-event", G_CALLBACK(window_closing_cb),
+                   self);
 
   // If you want to use a header bar, uncomment the following lines.
   // Header bars are commonly used in GNOME based desktop environments and
@@ -91,9 +173,8 @@ static void my_application_startup(GApplication* application) {
 
 // Implements GApplication::shutdown.
 static void my_application_shutdown(GApplication* application) {
-  // MyApplication* self = MY_APPLICATION(object);
-
-  // Perform any actions required at application shutdown.
+  // A quit that didn't come through the close button.
+  save_window(MY_APPLICATION(application));
 
   G_APPLICATION_CLASS(my_application_parent_class)->shutdown(application);
 }

@@ -634,6 +634,24 @@ fileprivate struct FfiConverterString: FfiConverter {
     }
 }
 
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterData: FfiConverterRustBuffer {
+    typealias SwiftType = Data
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Data {
+        let len: Int32 = try readInt(&buf)
+        return Data(try readBytes(&buf, count: Int(len)))
+    }
+
+    public static func write(_ value: Data, into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        writeBytes(&buf, value)
+    }
+}
+
 
 
 
@@ -984,6 +1002,14 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
      * thread, with the board's progress row showing until it returns.
      */
     func exportProfile(profileId: String, destPath: String) throws  -> ExportSummary
+    
+    /**
+     * The bytes of a picture one of the open profile's servers serves (`artwork`'s
+     * address and headers, or a profile's `avatar_url`), asked with the server's
+     * trusted certificate and counted in `connections()`. For a platform whose image
+     * loader can't do that itself. Any other address is `NotAllowed`. Async.
+     */
+    func fetchImage(url: String, headers: [HttpHeader]) async throws  -> Data
     
     /**
      * Fetch lyrics for songs that have them and aren't kept yet, trying up to
@@ -1368,6 +1394,13 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
      * saw the fingerprint). Then check the address again.
      */
     func trustCertificate(address: String, sha256: String) 
+    
+    /**
+     * The certificate the user chose to trust for the server `url` is on, for a
+     * player or image loader the platform runs itself: the one kept with the signed-in
+     * server, or else the one just trusted. None: the system's own checks apply.
+     */
+    func trustedCertificate(url: String)  -> String?
     
     /**
      * Undo an edit (the toast's Undo, or Command/Ctrl+Z), within
@@ -2757,6 +2790,28 @@ open func exportProfile(profileId: String, destPath: String)throws  -> ExportSum
 }
     
     /**
+     * The bytes of a picture one of the open profile's servers serves (`artwork`'s
+     * address and headers, or a profile's `avatar_url`), asked with the server's
+     * trusted certificate and counted in `connections()`. For a platform whose image
+     * loader can't do that itself. Any other address is `NotAllowed`. Async.
+     */
+open func fetchImage(url: String, headers: [HttpHeader])async throws  -> Data  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_fetch_image(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(url),FfiConverterSequenceTypeHttpHeader.lower(headers)
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_rust_buffer,
+            completeFunc: ffi_encore_core_rust_future_complete_rust_buffer,
+            freeFunc: ffi_encore_core_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterData.lift,
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
+}
+    
+    /**
      * Fetch lyrics for songs that have them and aren't kept yet, trying up to
      * `max_songs`, so search finds songs by their lyrics before they were ever
      * opened. Call it after a sync, on Wi-Fi; call again while it returns more
@@ -3842,6 +3897,21 @@ open func trustCertificate(address: String, sha256: String)  {try! rustCall() {
         FfiConverterString.lower(sha256),uniffiCallStatus
     )
 }
+}
+    
+    /**
+     * The certificate the user chose to trust for the server `url` is on, for a
+     * player or image loader the platform runs itself: the one kept with the signed-in
+     * server, or else the one just trusted. None: the system's own checks apply.
+     */
+open func trustedCertificate(url: String) -> String?  {
+    return try!  FfiConverterOptionString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_trusted_certificate(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(url),uniffiCallStatus
+    )
+})
 }
     
     /**
@@ -22017,6 +22087,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_encore_core_checksum_method_encorecore_export_profile() != 18528) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_encore_core_checksum_method_encorecore_fetch_image() != 3219) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_encore_core_checksum_method_encorecore_fetch_lyrics_ahead() != 11521) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -22237,6 +22310,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_trust_certificate() != 49158) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_trusted_certificate() != 5294) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_undo() != 24370) {
