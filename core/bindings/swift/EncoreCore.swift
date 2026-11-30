@@ -1223,7 +1223,7 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
      * Learning off now, or this play is already there. `NotFound` for a song no
      * longer in the library. The caller drops plays made while nothing was recorded.
      */
-    func recordOfflinePlay(songId: Int64, startedUtcMs: Int64, utcOffsetMinutes: Int32, listenedMs: Int64, reason: EndReason) throws  -> Bool
+    func recordOfflinePlay(songId: Int64, startedUtcMs: Int64, utcOffsetMinutes: Int32, listenedMs: Int64, end: OfflineEnd) throws  -> Bool
     
     /**
      * Look for a song's lyrics again, now ("Search again" on "No lyrics"): the media
@@ -3418,7 +3418,7 @@ open func recentSearches()throws  -> [String]  {
      * Learning off now, or this play is already there. `NotFound` for a song no
      * longer in the library. The caller drops plays made while nothing was recorded.
      */
-open func recordOfflinePlay(songId: Int64, startedUtcMs: Int64, utcOffsetMinutes: Int32, listenedMs: Int64, reason: EndReason)throws  -> Bool  {
+open func recordOfflinePlay(songId: Int64, startedUtcMs: Int64, utcOffsetMinutes: Int32, listenedMs: Int64, end: OfflineEnd)throws  -> Bool  {
     return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
         uniffiCallStatus in
     uniffi_encore_core_fn_method_encorecore_record_offline_play(
@@ -3427,7 +3427,7 @@ open func recordOfflinePlay(songId: Int64, startedUtcMs: Int64, utcOffsetMinutes
         FfiConverterInt64.lower(startedUtcMs),
         FfiConverterInt32.lower(utcOffsetMinutes),
         FfiConverterInt64.lower(listenedMs),
-        FfiConverterTypeEndReason_lower(reason),uniffiCallStatus
+        FfiConverterTypeOfflineEnd_lower(end),uniffiCallStatus
     )
 })
 }
@@ -17526,6 +17526,91 @@ public func FfiConverterTypeNotInterestedReason_lower(_ value: NotInterestedReas
 
 
 /**
+ * How a play delivered afterwards ended (`record_offline_play`).
+ */
+
+public enum OfflineEnd: Equatable, Hashable {
+    
+    /**
+     * Played to the end.
+     */
+    case finished
+    /**
+     * Moved on from to another song.
+     */
+    case skipped
+    /**
+     * Stopped: the player closed or another list was chosen.
+     */
+    case stopped
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension OfflineEnd: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeOfflineEnd: FfiConverterRustBuffer {
+    typealias SwiftType = OfflineEnd
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> OfflineEnd {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .finished
+        
+        case 2: return .skipped
+        
+        case 3: return .stopped
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: OfflineEnd, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .finished:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .skipped:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .stopped:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeOfflineEnd_lift(_ buf: RustBuffer) throws -> OfflineEnd {
+    return try FfiConverterTypeOfflineEnd.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeOfflineEnd_lower(_ value: OfflineEnd) -> RustBuffer {
+    return FfiConverterTypeOfflineEnd.lower(value)
+}
+
+
+
+/**
  * Whether online lyrics can be looked up now.
  */
 
@@ -22262,7 +22347,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_encore_core_checksum_method_encorecore_recent_searches() != 18607) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_encore_core_checksum_method_encorecore_record_offline_play() != 17418) {
+    if (uniffi_encore_core_checksum_method_encorecore_record_offline_play() != 14350) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_refresh_lyrics() != 63294) {

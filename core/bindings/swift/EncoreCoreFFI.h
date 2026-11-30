@@ -601,7 +601,7 @@ RustBuffer uniffi_encore_core_fn_method_encorecore_recent_searches(uint64_t ptr,
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_RECORD_OFFLINE_PLAY
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_RECORD_OFFLINE_PLAY
-int8_t uniffi_encore_core_fn_method_encorecore_record_offline_play(uint64_t ptr, int64_t song_id, int64_t started_utc_ms, int32_t utc_offset_minutes, int64_t listened_ms, RustBuffer reason, RustCallStatus *_Nonnull out_status
+int8_t uniffi_encore_core_fn_method_encorecore_record_offline_play(uint64_t ptr, int64_t song_id, int64_t started_utc_ms, int32_t utc_offset_minutes, int64_t listened_ms, RustBuffer end, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_REFRESH_LYRICS

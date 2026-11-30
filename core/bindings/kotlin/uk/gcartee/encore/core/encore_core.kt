@@ -1367,7 +1367,7 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_encore_core_fn_method_encorecore_recent_searches(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
-    external fun uniffi_encore_core_fn_method_encorecore_record_offline_play(`ptr`: Long,`songId`: Long,`startedUtcMs`: Long,`utcOffsetMinutes`: Int,`listenedMs`: Long,`reason`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_encore_core_fn_method_encorecore_record_offline_play(`ptr`: Long,`songId`: Long,`startedUtcMs`: Long,`utcOffsetMinutes`: Int,`listenedMs`: Long,`end`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     external fun uniffi_encore_core_fn_method_encorecore_refresh_lyrics(`ptr`: Long,`songId`: Long,
     ): Long
@@ -2070,7 +2070,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_encore_core_checksum_method_encorecore_recent_searches() and 0xFFFF) != 18607) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_encore_core_checksum_method_encorecore_record_offline_play() and 0xFFFF) != 17418) {
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_record_offline_play() and 0xFFFF) != 14350) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_refresh_lyrics() and 0xFFFF) != 63294) {
@@ -3871,7 +3871,7 @@ public interface EncoreCoreInterface {
      * Learning off now, or this play is already there. `NotFound` for a song no
      * longer in the library. The caller drops plays made while nothing was recorded.
      */
-    fun `recordOfflinePlay`(`songId`: kotlin.Long, `startedUtcMs`: kotlin.Long, `utcOffsetMinutes`: kotlin.Int, `listenedMs`: kotlin.Long, `reason`: EndReason): kotlin.Boolean
+    fun `recordOfflinePlay`(`songId`: kotlin.Long, `startedUtcMs`: kotlin.Long, `utcOffsetMinutes`: kotlin.Int, `listenedMs`: kotlin.Long, `end`: OfflineEnd): kotlin.Boolean
     
     /**
      * Look for a song's lyrics again, now ("Search again" on "No lyrics"): the media
@@ -6457,7 +6457,7 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
      * Learning off now, or this play is already there. `NotFound` for a song no
      * longer in the library. The caller drops plays made while nothing was recorded.
      */
-    @Throws(EncoreException::class)override fun `recordOfflinePlay`(`songId`: kotlin.Long, `startedUtcMs`: kotlin.Long, `utcOffsetMinutes`: kotlin.Int, `listenedMs`: kotlin.Long, `reason`: EndReason): kotlin.Boolean {
+    @Throws(EncoreException::class)override fun `recordOfflinePlay`(`songId`: kotlin.Long, `startedUtcMs`: kotlin.Long, `utcOffsetMinutes`: kotlin.Int, `listenedMs`: kotlin.Long, `end`: OfflineEnd): kotlin.Boolean {
             return FfiConverterBoolean.lift(
     callWithHandle {
     uniffiRustCallWithError(EncoreException) { _status ->
@@ -6468,7 +6468,7 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
         FfiConverterLong.lower(`startedUtcMs`),
         FfiConverterInt.lower(`utcOffsetMinutes`),
         FfiConverterLong.lower(`listenedMs`),
-        FfiConverterTypeEndReason.lower(`reason`),_status)
+        FfiConverterTypeOfflineEnd.lower(`end`),_status)
 }
     }
     )
@@ -18385,6 +18385,53 @@ public object FfiConverterTypeNotInterestedReason: FfiConverterRustBuffer<NotInt
     override fun allocationSize(value: NotInterestedReason) = 4UL
 
     override fun write(value: NotInterestedReason, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * How a play delivered afterwards ended (`record_offline_play`).
+ */
+
+enum class OfflineEnd {
+    
+    /**
+     * Played to the end.
+     */
+    FINISHED,
+    /**
+     * Moved on from to another song.
+     */
+    SKIPPED,
+    /**
+     * Stopped: the player closed or another list was chosen.
+     */
+    STOPPED;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeOfflineEnd: FfiConverterRustBuffer<OfflineEnd> {
+    override fun read(buf: ByteBuffer) = try {
+        OfflineEnd.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: OfflineEnd) = 4UL
+
+    override fun write(value: OfflineEnd, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }
