@@ -445,7 +445,7 @@ fun NowPlayingScreen(
                                     checkedContainerColor = content.copy(alpha = 0.3f),
                                     checkedContentColor = content,
                                 ),
-                                contentPadding = if (largeText) androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp) else ToggleButtonDefaults.ContentPadding,
+                                contentPadding = if (largeText) androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp) else androidx.compose.material3.ButtonDefaults.ContentPadding,
                                 modifier = Modifier.weight(1f),
                             ) {
                                 if (!largeText) {
