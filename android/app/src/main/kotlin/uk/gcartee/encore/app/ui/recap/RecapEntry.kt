@@ -45,9 +45,10 @@ import uk.gcartee.encore.app.recap.Recap
 import uk.gcartee.encore.app.recap.RecapColour
 import uk.gcartee.encore.app.recap.RecapFormat
 import uk.gcartee.encore.app.recap.RecapKind
-import uk.gcartee.encore.app.recap.RecapProgress
 import uk.gcartee.encore.app.recap.RecapRules
+import uk.gcartee.encore.app.recap.RecapSeen
 import uk.gcartee.encore.app.recap.RecapStore
+import uk.gcartee.encore.app.recap.StoryPlace
 import uk.gcartee.encore.app.ui.components.Icons
 import uk.gcartee.encore.app.ui.theme.LocalEncoreType
 import uk.gcartee.encore.tokens.EncoreTokens.Grid
@@ -73,16 +74,19 @@ fun RecapHomeCard(host: CoreHost, modifier: Modifier = Modifier) {
     val today = remember { LocalDate.now(ZoneId.systemDefault()) }
     val year = remember(today) { RecapRules.seasonYear(today) } ?: return
     var recap by remember { mutableStateOf<Recap?>(null) }
+    var place by remember { mutableStateOf<StoryPlace?>(null) }
     LaunchedEffect(year) {
         if (RecapStore.isGuest(host)) return@LaunchedEffect
-        recap = RecapStore.load(host, year).getOrNull()
+        val loaded = RecapStore.load(host, year).getOrNull()
+        place = RecapStore.progress(host, year)
+        recap = loaded
     }
     val r = recap ?: return
     if (r.kind == RecapKind.NONE || r.story.isEmpty()) return
     val profile = remember { runCatching { host.core.currentProfile() }.getOrNull().orEmpty() }
-    val progress = remember(profile) { RecapProgress(context, profile) }
-    val fresh = !progress.finished(r.year)
-    val seen = progress.seenPlays(r.year)
+    // Board 41, "Seen": the dot clears on every device once the story was finished on one.
+    val fresh = place?.finished != true
+    val seen = remember(profile, r) { RecapSeen(context, profile).plays(r.year) }
     val more = if (RecapRules.inFinalRun(today) && seen >= 0 && r.totals.plays > seen) r.totals.plays - seen else 0L
     val type = LocalEncoreType.current
     val (lead, second) = remember(r) { entryColours(r) }

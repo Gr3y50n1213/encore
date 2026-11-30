@@ -44,6 +44,7 @@ object WidgetRefresh {
         NowPlayingWidgetReceiver::class.java to NowPlayingWidget(),
         MixesWidgetReceiver::class.java to MixesWidget(),
         RecentWidgetReceiver::class.java to RecentWidget(),
+        RecapWidgetReceiver::class.java to RecapWidget(),
     )
 
     /** The app widget ids placed for [receiver]. */

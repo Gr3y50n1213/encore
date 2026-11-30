@@ -8,7 +8,10 @@ import androidx.core.content.FileProvider
 import java.io.File
 import java.util.Locale
 import java.util.TimeZone
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.core.DropTarget
@@ -34,7 +37,9 @@ object RecapStore {
 
     /** The open profile's recap of [year]; [fresh] builds it again even when one is cached. */
     suspend fun load(host: CoreHost, year: Int, fresh: Boolean = false): Result<Recap> = withContext(Dispatchers.IO) {
-        val key = "${profile(host)}:$year"
+        val profile = profile(host)
+        if (!RecapSwitch.on(host.context, profile)) return@withContext Result.success(Recap.off(year))
+        val key = "$profile:$year"
         val now = System.currentTimeMillis()
         if (!fresh) {
             synchronized(cache) { cache[key] }?.takeIf { now - it.first < CACHE_MS }?.let { return@withContext Result.success(it.second) }
@@ -44,8 +49,31 @@ object RecapStore {
         }.onSuccess { r -> synchronized(cache) { cache[key] = now to r } }
     }
 
+    /** Forgets the built documents: after history is cleared, or Recap is turned off. */
+    fun forget() = synchronized(cache) { cache.clear() }
+
+    /** Where the profile stopped in [year]'s story, on any of its devices (`recap_progress`). */
+    suspend fun progress(host: CoreHost, year: Int): StoryPlace? = withContext(Dispatchers.IO) {
+        runCatching {
+            host.core.recapProgress(year)?.let { StoryPlace(it.card.toInt(), it.finished, it.updatedUtcMs) }
+        }.getOrNull()
+    }
+
+    /** One writer at a time and in order, in a scope that outlives the story: Close is never lost. */
+    private val writer = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+
+    /** The card on screen (`set_recap_progress`). Nothing is kept in Guest, where the core refuses. */
+    fun saveProgress(host: CoreHost, year: Int, card: Int, finished: Boolean) {
+        val profile = profile(host)
+        writer.launch {
+            // A profile switched meanwhile never takes another profile's place.
+            if (profile(host) == profile) runCatching { host.core.setRecapProgress(year, card.coerceAtLeast(0).toUInt(), finished) }
+        }
+    }
+
     /** The years with a kept (locked) recap on this device, newest first. */
     suspend fun pastYears(host: CoreHost): List<Int> = withContext(Dispatchers.IO) {
+        if (!RecapSwitch.on(host.context, profile(host))) return@withContext emptyList()
         runCatching { host.core.recapYears() }.getOrDefault(emptyList())
     }
 
@@ -133,32 +161,36 @@ object RecapStore {
     }
 }
 
+/** The synced place in a year's story. */
+data class StoryPlace(val card: Int, val finished: Boolean, val updatedUtcMs: Long)
+
 /**
- * Board 41, "Progress": the card the story was left on, whether it was finished (the Home
- * card's "new" dot) and the plays seen last time (the final run's "12 more plays" line), per
- * profile and year, on this device.
+ * Board 41, "Updated": the plays seen last time (the final run's "12 more plays" line), per
+ * profile and year, on this device. The card and the finish flag are the core's, synced.
  */
-class RecapProgress(context: Context, private val profile: String) {
+class RecapSeen(context: Context, private val profile: String) {
     private val prefs = context.getSharedPreferences("recap-progress", Context.MODE_PRIVATE)
 
-    private fun k(year: Int, what: String) = "$profile:$year:$what"
+    private fun k(year: Int) = "$profile:$year:plays"
 
-    fun resumeIndex(year: Int, count: Int, nowMs: Long = System.currentTimeMillis()): Int =
-        RecapRules.resumeIndex(prefs.getInt(k(year, "index"), 0), prefs.getLong(k(year, "at"), 0L), nowMs, finished(year) && prefs.getInt(k(year, "index"), 0) >= count - 1, count)
+    fun plays(year: Int): Long = prefs.getLong(k(year), -1L)
 
-    fun save(year: Int, index: Int, nowMs: Long = System.currentTimeMillis()) {
-        prefs.edit().putInt(k(year, "index"), index).putLong(k(year, "at"), nowMs).apply()
+    fun setPlays(year: Int, plays: Long) {
+        prefs.edit().putLong(k(year), plays).apply()
     }
+}
 
-    fun finished(year: Int): Boolean = prefs.getBoolean(k(year, "done"), false)
+/**
+ * Board 41, "Recap off": nothing is shown on Home, in Mixes or on the widget, and this device
+ * asks the core for no recap. Per profile, on this device (the core has no such setting yet).
+ */
+object RecapSwitch {
+    private fun prefs(context: Context) = context.getSharedPreferences("recap-switch", Context.MODE_PRIVATE)
 
-    fun markFinished(year: Int) {
-        prefs.edit().putBoolean(k(year, "done"), true).apply()
-    }
+    fun on(context: Context, profile: String): Boolean = !prefs(context).getBoolean(profile, false)
 
-    fun seenPlays(year: Int): Long = prefs.getLong(k(year, "plays"), -1L)
-
-    fun setSeenPlays(year: Int, plays: Long) {
-        prefs.edit().putLong(k(year, "plays"), plays).apply()
+    fun set(context: Context, profile: String, on: Boolean) {
+        prefs(context).edit().putBoolean(profile, !on).apply()
+        if (!on) RecapStore.forget()
     }
 }

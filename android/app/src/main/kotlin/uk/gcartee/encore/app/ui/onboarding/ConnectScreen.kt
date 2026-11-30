@@ -1,8 +1,11 @@
 package uk.gcartee.encore.app.ui.onboarding
 
+import android.util.Log
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -49,19 +53,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.foundation.background
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentType
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -69,12 +71,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.activity.compose.BackHandler
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import uk.gcartee.encore.app.core.CoreHost
+import uk.gcartee.encore.app.core.DemoLibrary
 import uk.gcartee.encore.app.core.TrustedCertificates
 import uk.gcartee.encore.app.core.userMessage
 import uk.gcartee.encore.app.ui.components.Haptic
@@ -125,6 +127,8 @@ fun ConnectScreen(host: CoreHost, step: Int, steps: Int, onBack: () -> Unit, onS
     val type = LocalEncoreType.current
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
+    var makingDemo by remember { mutableStateOf(false) }
+    var demoFailed by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val dark = isSystemInDarkTheme()
 
@@ -592,8 +596,26 @@ fun ConnectScreen(host: CoreHost, step: Int, steps: Int, onBack: () -> Unit, onS
                 }
                 } // not Plex
                 } // no Plex step
-                // Item 7, the demo library, waits for openly licensed tracks to bundle
-                // (docs/android/REVIEW-PHASE2.md); no button that does nothing is shown.
+                // Item 7: the demo library, made on the phone; no server, sign-in or network.
+                if (offerDeviceMusic) {
+                    TextButton(
+                        enabled = !makingDemo,
+                        onClick = {
+                            makingDemo = true
+                            scope.launch {
+                                DemoLibrary.create(host)
+                                    .onSuccess { onSignedIn(it) }
+                                    .onFailure {
+                                        Log.w("EncoreDemo", "couldn't make the demo library", it)
+                                        demoFailed = true
+                                    }
+                                makingDemo = false
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(top = Grid.base.dp).height(48.dp),
+                    ) { Text(if (makingDemo) "Making the demo library\u2026" else "Try a demo library", style = type.sectionHeader.copy(fontSize = 16.sp)) }
+                    if (demoFailed) Text("The demo library couldn't be made. Check that there is free space.", style = type.caption, color = MaterialTheme.colorScheme.error)
+                }
             }
         }
     }

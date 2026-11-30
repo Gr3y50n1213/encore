@@ -258,10 +258,12 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
     // Phase 8: the settled network (board 20: in after 2 s, out 2 s after it returns)
     // and what is downloaded, for every screen.
     val offline by host.connectivity.offline.collectAsState()
-    // The offline pill floats over the page; pages move their content down by its height.
+    // Board 21, item 7: the demo library says what it is on every page.
+    val demo = remember(switches) { uk.gcartee.encore.app.core.DemoLibrary.isDemo(host) }
+    // The offline pill (or the demo's) floats over the page; pages move their content down by its height.
     var bannerPx by remember { mutableIntStateOf(0) }
     val bannerTop by androidx.compose.animation.core.animateDpAsState(
-        if (offline) with(LocalDensity.current) { bannerPx.toDp() } else 0.dp,
+        if (offline || demo) with(LocalDensity.current) { bannerPx.toDp() } else 0.dp,
         tween(BANNER_MS),
         label = "banner",
     )
@@ -312,6 +314,18 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
             nav.push(Route.Album(album.albumId))
         } else {
             toaster.show("That album isn't in this library")
+        }
+    }
+    // The Recap widget opens its year's story, but only for the profile that is open.
+    LaunchedEffect(openRequest) {
+        val recap = uk.gcartee.encore.app.widgets.RecapOpenRequest.parse(openRequest) ?: return@LaunchedEffect
+        host.openRequest.value = null
+        nowPlaying = false
+        if (runCatching { host.core.currentProfile() }.getOrNull() != recap.profileId) {
+            profiles = true
+        } else {
+            profiles = false
+            recapYear = recap.year
         }
     }
     // Phase 9 (WP8): touch and hold on the Start a mix tile opens the mix the tile starts (the
@@ -538,7 +552,9 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                         // amber pill that floats under the status bar. The page keeps drawing
                         // behind it (an album's colour, the status bar's icons) and moves its
                         // content down by the pill's height (LocalTopBanner), so it covers nothing.
-                        OfflineBanner(offline, Modifier.align(Alignment.TopCenter), onHeight = { bannerPx = it })
+                        // The demo needs no network, so its pill takes the offline one's place.
+                        OfflineBanner(offline && !demo, Modifier.align(Alignment.TopCenter), onHeight = { bannerPx = it })
+                        if (demo) DemoBanner(Modifier.align(Alignment.TopCenter), onHeight = { bannerPx = it }, onConnect = { addingAccount = true })
                         uk.gcartee.encore.app.ui.components.SelectionTopBar(selection, Modifier.align(Alignment.TopCenter))
                         uk.gcartee.encore.app.ui.components.SelectionBar(
                             selection,
@@ -893,6 +909,28 @@ private fun OfflineBanner(visible: Boolean, modifier: Modifier = Modifier, onHei
             }
         }
     }
+    }
+}
+
+/** Board 21, item 7: "Demo library" with "Connect a server", which adds a profile of its own. */
+@Composable
+private fun DemoBanner(modifier: Modifier = Modifier, onHeight: (Int) -> Unit, onConnect: () -> Unit) {
+    Box(modifier.fillMaxWidth().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.padding(horizontal = (Grid.base * 2).dp, vertical = 6.dp).onSizeChanged { onHeight(it.height) }) {
+            Surface(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(BANNER_RADIUS_DP.dp),
+                color = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                shadowElevation = BANNER_LIFT_DP.dp,
+                modifier = Modifier.testTag("demo-banner"),
+            ) {
+                Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Demo library", style = LocalEncoreType.current.body.copy(fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), maxLines = 1)
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                    androidx.compose.material3.TextButton(onClick = onConnect) { Text("Connect a server", maxLines = 1) }
+                }
+            }
+        }
     }
 }
 

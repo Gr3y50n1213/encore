@@ -5,8 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -34,6 +35,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.app.core.userMessage
+import uk.gcartee.encore.app.recap.RecapHeadlines
+import uk.gcartee.encore.app.recap.RecapSwitch
 import uk.gcartee.encore.app.ui.components.Haptic
 import uk.gcartee.encore.app.ui.components.Icons
 import uk.gcartee.encore.app.ui.components.LocalAppActions
@@ -209,6 +212,31 @@ internal fun ExplicitSongs(host: CoreHost) {
  * "Find lyrics online" (CORE-API `online_lyrics`): off by default, looked up by the
  * companion server on LRCLIB. The sentence under it is the core's.
  */
+/** Board 41, "Recap off": a switch per profile (RecapSwitch). */
+@Composable
+internal fun RecapSetting(host: CoreHost) {
+    val context = LocalContext.current
+    val haptics = rememberHaptics()
+    val profile = remember { runCatching { host.core.currentProfile() }.getOrNull() } ?: return
+    var on by remember(profile) { mutableStateOf(RecapSwitch.on(context, profile)) }
+    val toggle: @Composable () -> Unit = {
+        CheckSwitch(on) { now ->
+            RecapSwitch.set(context, profile, now)
+            RecapHeadlines.forget(host)
+            on = now
+            haptics.perform(if (now) Haptic.ToggleOn else Haptic.ToggleOff)
+        }
+    }
+    Column {
+        SectionLabel("Year recap")
+        SettingRows(listOf(Row0("Year recap", "Your year in music, on Home, Mixes and the widget", trailing = toggle)))
+        Body(
+            "Off hides the recap on this device, and this device builds none. Your listening history stays, " +
+                "and so does any recap a companion server has already made.",
+        )
+    }
+}
+
 @Composable
 internal fun OnlineLyricsSetting(host: CoreHost) {
     val actions = LocalAppActions.current
