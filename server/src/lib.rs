@@ -7,6 +7,7 @@ mod admin;
 mod auth;
 mod config;
 mod db;
+mod discovery;
 mod error;
 mod household;
 mod limit;
@@ -37,6 +38,7 @@ pub use config::{
     ONLINE_LYRICS_ENV, bind_address, jellyfin_urls,
 };
 pub use db::{DeviceRow, Event, Status};
+pub use discovery::start_discovery;
 pub use live::{MAX_MESSAGE_BYTES, MAX_PER_SECOND, PING_EVERY};
 pub use lyrics::{LRCLIB_URL, PROVIDER as LYRICS_PROVIDER, user_agent as lyrics_user_agent};
 pub use recap::run_due as run_due_recaps;

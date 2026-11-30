@@ -52,6 +52,9 @@ fn config() -> Config {
         refresh_ttl: Duration::from_secs(86_400),
         max_wait: Duration::from_secs(5),
         online_lyrics: true,
+        discovery: true,
+        announce_url: None,
+        server_name: "Encore server".into(),
     }
 }
 
@@ -872,6 +875,32 @@ async fn the_status_page_signs_devices_out_only_with_the_owners_key() {
             .0;
     }
     assert_eq!(last, StatusCode::TOO_MANY_REQUESTS);
+}
+
+/// Finding the server (ADR core-0032): it answers an app's search with its port, never
+/// while it only listens on its own machine.
+#[test]
+fn the_server_answers_a_search_of_the_home_network() {
+    use encore_core::discovery;
+    let socket = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    let at = socket.local_addr().unwrap();
+    std::thread::spawn(move || {
+        crate::discovery::answer(socket, "Den".into(), 8097, None);
+    });
+    let found = discovery::search_at(&[at], Duration::from_millis(1_500)).unwrap();
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].url, "http://127.0.0.1:8097");
+    assert_eq!(found[0].name, "Den");
+
+    let mut c = config();
+    assert!(!crate::discovery::announces(&c), "loopback only");
+    c.announce_url = Some("https://music.example".into());
+    assert!(crate::discovery::announces(&c));
+    c.bind = "0.0.0.0:8097".parse().unwrap();
+    c.announce_url = None;
+    assert!(crate::discovery::announces(&c));
+    c.discovery = false;
+    assert!(!crate::discovery::announces(&c));
 }
 
 /// The real check against Jellyfin's replies (stand-ins until the recording).

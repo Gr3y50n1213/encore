@@ -200,6 +200,16 @@ pub struct ServerRow {
     pub signed_in: bool,
 }
 
+/// A companion server that answered a search of the home network (ADR core-0032).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct FoundCompanion {
+    /// What to give `connect_companion`.
+    pub url: String,
+    pub name: String,
+    pub version: String,
+}
+
 /// What failed in a server's last sync (ADR core-0031).
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]

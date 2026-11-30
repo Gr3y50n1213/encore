@@ -46,7 +46,15 @@ pub use encore_core::api::{
 };
 pub use encore_core::api::{PowerState, SoundRun, SoundSettings, SoundStatus, SoundStop};
 // API 16.
+pub use encore_core::api::FoundCompanion;
 pub use encore_core::api::{HouseholdLearning, MediaLibrary, ServerProblem, WidgetRecap};
+
+#[frb(mirror(FoundCompanion))]
+pub struct _FoundCompanion {
+    pub url: String,
+    pub name: String,
+    pub version: String,
+}
 
 #[frb(mirror(ServerProblem))]
 pub struct _ServerProblem {
@@ -2169,6 +2177,12 @@ impl Encore {
             .core
             .recap_month(year, month, packs, southern, utc_offset_minutes)
             .await?)
+    }
+    pub async fn discover_companions(
+        &self,
+        timeout_ms: u32,
+    ) -> Result<Vec<FoundCompanion>, ApiError> {
+        Ok(self.core.discover_companions(timeout_ms).await?)
     }
     pub async fn household_learning(&self) -> Result<HouseholdLearning, ApiError> {
         Ok(self.core.household_learning().await?)

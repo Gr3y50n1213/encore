@@ -145,6 +145,8 @@ async fn main() -> ExitCode {
         transport.clone(),
     ));
     let bind = config.bind;
+    // Apps on the home network find a server that listens there (ADR core-0032).
+    let announce = config.clone();
     let state = match AppState::open(config, check) {
         Ok(s) => Arc::new(s.with_lyrics(transport, encore_server::LRCLIB_URL)),
         Err(e) => {
@@ -165,6 +167,7 @@ async fn main() -> ExitCode {
         "encore-server {} listening on http://{bind}",
         env!("CARGO_PKG_VERSION")
     );
+    encore_server::start_discovery(&announce);
     let shutdown = async {
         #[cfg(unix)]
         {

@@ -3852,6 +3852,7 @@ impl EncoreCore {
 
 // Phase 10: sound analysis.
 mod analysis;
+mod discover;
 mod downloads;
 // ADR core-0026: hide explicit songs.
 mod explicit;
