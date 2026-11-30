@@ -5,6 +5,6 @@
 // plan approves only Riverpod, go_router and flutter_rust_bridge as dependencies,
 // so the app keeps the SDK's copy until the owner approves material_ui as a direct
 // dependency. Moving is this one line (docs/plan-desktop.md, D3 notes).
-// ignore: deprecated_member_use
 // The core's RepeatMode is the one the app means.
+// ignore: deprecated_member_use
 export 'package:flutter/material.dart' hide RepeatMode;

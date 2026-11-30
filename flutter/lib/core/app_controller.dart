@@ -191,7 +191,7 @@ class AppController extends Notifier<AppState> {
       notice: tokens.problem,
       clearNotice: tokens.problem == null,
     );
-    _profileOpened(keepPlayer: joined && ref.read(playerProvider).state.value.playing);
+    _profileOpened(keepPlayer: joined);
   }
 
   void _profileOpened({bool keepPlayer = false}) {
