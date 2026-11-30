@@ -130,7 +130,7 @@ fn a_mix_can_be_renamed_and_refreshed_and_is_swapped_after_three_skips() {
                     hlc: format!("skip-{n}"),
                     song_key: song.song_key,
                     source_item_id: song.source_item_id,
-                    started_utc_ms: open.started_utc_ms - 20_000 * n as i64,
+                    started_utc_ms: open.started_utc_ms - n as i64,
                     listened_ms: 5_000,
                     end_reason: "skipped".into(),
                     signal: Some("skippedUserPick".into()),

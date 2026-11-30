@@ -23,6 +23,8 @@ const EDITS_KEY: &str = "mixEdits";
 const MAX_TITLE_CHARS: usize = 60;
 /// Three early skips in a row inside a mix swap the rest of it.
 const SKIPS_TO_SWAP: usize = 3;
+/// Plays read to find the run.
+const RECENT_READ: u32 = 40;
 /// The skips count as in a row only this close together.
 const SKIP_RUN_MS: i64 = 30 * 60_000;
 
@@ -229,7 +231,11 @@ impl Inner {
         }
         let (mix, skipped, now_started, queued_keys) = {
             let store = lock(&p.store)?;
-            let recent = store.recent_play_events(SKIPS_TO_SWAP as u32 + 1)?;
+            // This device's latest plays, newest start first (other devices' synced
+            // plays don't break a run here).
+            let mut recent = store.recent_play_events(RECENT_READ)?;
+            recent.retain(|e| e.device_id == self.config.device_id);
+            recent.sort_by_key(|e| std::cmp::Reverse(e.started_utc_ms));
             let Some(open) = recent
                 .first()
                 .filter(|e| e.end_reason == IN_PROGRESS && e.context_id.as_ref() == Some(&mix_id))
