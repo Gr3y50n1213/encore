@@ -1,0 +1,574 @@
+import 'dart:async';
+
+import 'package:encore_core/encore_core.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter/scheduler.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/app_controller.dart';
+import '../player/player_controller.dart';
+import '../theme/encore_theme.dart';
+import 'components.dart';
+import 'material.dart';
+
+/// A song's lyrics (`lyrics`), kept by the core, so offline once fetched.
+final lyricsProvider = FutureProvider.autoDispose.family<SongLyrics?, int>(
+  (ref, id) {
+    // A library sync may bring new ones.
+    ref.watch(syncProvider.select((s) => s.generation));
+    return ref.watch(coreProvider).lyrics(songId: id);
+  },
+  retry: (_, _) => null,
+);
+
+/// A line lights a moment before it is sung (the Android app's lead).
+const lyricLeadMs = 150;
+
+/// The line being sung at `positionMs`, or -1 before the first.
+int lyricIndex(SongLyrics lyrics, int positionMs) =>
+    lyrics.lines.lastIndexWhere((l) => l.startMs != null && l.startMs! <= positionMs + lyricLeadMs);
+
+/// Whether the lines follow the song.
+bool lyricsFollow(SongLyrics lyrics) =>
+    !lyrics.instrumental && lyrics.syncLevel != LyricsSync.unsynced && lyrics.lines.isNotEmpty;
+
+/// How far a word is filled at `positionMs`, 0 to 1.
+double wordFill(int startMs, int endMs, int positionMs) {
+  if (positionMs <= startMs) return 0;
+  if (positionMs >= endMs || endMs <= startMs) return 1;
+  return (positionMs - startMs) / (endMs - startMs);
+}
+
+/// The silence being played at `positionMs`, or null.
+LyricGap? gapAt(SongLyrics lyrics, int positionMs) {
+  for (final g in lyrics.gaps) {
+    if (positionMs >= g.startMs && positionMs < g.endMs - lyricLeadMs) return g;
+  }
+  return null;
+}
+
+/// Board 10: the lyrics of the song playing.
+class LyricsView extends ConsumerWidget {
+  const LyricsView({this.large = false, super.key});
+
+  /// The full-window size.
+  final bool large;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final player = ref.watch(playerProvider);
+    return PlayerSelect<Song?>(
+      player: player,
+      select: (state) => state.current?.song,
+      builder: (context, song) {
+        if (song == null) {
+          return const Center(child: EmptyState('Nothing is playing', 'Pick something from your library.'));
+        }
+        final lyrics = ref.watch(lyricsProvider(song.id));
+        return lyrics.when(
+          loading: () => const _Loading(),
+          error: (e, _) => Center(
+            child: EmptyState(
+              "The lyrics couldn't be read",
+              e is ApiError ? e.message : 'Try again.',
+              action: TextButton(onPressed: () => ref.invalidate(lyricsProvider(song.id)), child: const Text('Try again')),
+            ),
+          ),
+          data: (l) {
+            if (l == null || (l.lines.isEmpty && !l.instrumental)) return _None(song: song);
+            if (l.instrumental) return _Instrumental(title: song.title);
+            if (!lyricsFollow(l)) return _Plain(lyrics: l, large: large);
+            return _Synced(key: ValueKey(song.id), player: player, lyrics: l, large: large);
+          },
+        );
+      },
+    );
+  }
+}
+
+class _Loading extends StatelessWidget {
+  const _Loading();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      label: 'Loading lyrics',
+      child: Padding(
+        key: const Key('lyrics-loading'),
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final w in const [0.7, 0.5, 0.8, 0.6, 0.4])
+              Flexible(
+                child: FractionallySizedBox(
+                  widthFactor: w,
+                  child: Container(
+                    height: 20,
+                    margin: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(color: scheme.onSurface.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(8)),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _None extends ConsumerStatefulWidget {
+  const _None({required this.song});
+
+  final Song song;
+
+  @override
+  ConsumerState<_None> createState() => _NoneState();
+}
+
+class _NoneState extends ConsumerState<_None> {
+  bool _searching = false;
+  String? _said;
+
+  bool get _online {
+    try {
+      return ref.read(coreProvider).onlineLyrics().state == OnlineLyricsState.ready;
+    } on ApiError {
+      return false;
+    }
+  }
+
+  Future<void> _search() async {
+    setState(() => _searching = true);
+    String? said;
+    try {
+      final found = await ref.read(coreProvider).refreshLyrics(songId: widget.song.id);
+      if (found == null) said = 'Still no lyrics found';
+    } on ApiError catch (e) {
+      said = e.message;
+    }
+    if (!mounted) return;
+    setState(() {
+      _searching = false;
+      _said = said;
+    });
+    if (said == null) ref.invalidate(lyricsProvider(widget.song.id));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: EmptyState(
+        'No lyrics for this song',
+        _said ?? widget.song.title,
+        action: _online
+            ? TextButton(onPressed: _searching ? null : _search, child: Text(_searching ? 'Searching' : 'Search again'))
+            : null,
+      ),
+    );
+  }
+}
+
+class _Instrumental extends StatelessWidget {
+  const _Instrumental({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final type = EncoreType.of(context);
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const LyricDots(fill: 1),
+          const SizedBox(height: 16),
+          Text(title, textAlign: TextAlign.center, style: type.sectionHeader.copyWith(color: scheme.onSurface)),
+          Text('Instrumental', style: type.caption.copyWith(color: scheme.onSurfaceVariant)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Unsynced: a plain scroll, no highlight, and a "Not synced" tag.
+class _Plain extends StatelessWidget {
+  const _Plain({required this.lyrics, required this.large});
+
+  final SongLyrics lyrics;
+  final bool large;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final type = EncoreType.of(context);
+    final style = _lineStyle(context, large).copyWith(color: scheme.onSurface, fontSize: large ? 28 : 20);
+    return ListView(
+      key: const Key('lyrics'),
+      padding: const EdgeInsets.all(24),
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(8)),
+            child: Text('Not synced', style: type.caption.copyWith(color: scheme.onSurfaceVariant)),
+          ),
+        ),
+        const SizedBox(height: 12),
+        for (final l in lyrics.lines) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(l.text, style: style)),
+        if (lyrics.provider case final p?) _From(p),
+      ],
+    );
+  }
+}
+
+class _From extends StatelessWidget {
+  const _From(this.provider);
+
+  final String provider;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 24),
+        child: Text(
+          'Lyrics from $provider',
+          style: EncoreType.of(context).caption.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+      );
+}
+
+TextStyle _lineStyle(BuildContext context, bool large) =>
+    EncoreType.of(context).collectionTitle.copyWith(fontSize: large ? 40 : 26, height: 1.25);
+
+/// Three dots that fill one by one through a silence.
+class LyricDots extends StatelessWidget {
+  const LyricDots({required this.fill, this.color, super.key});
+
+  /// 0 to 1 through the silence.
+  final double fill;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = color ?? Theme.of(context).colorScheme.onSurface;
+    return Semantics(
+      label: 'Instrumental break',
+      child: Row(
+        key: const Key('lyric-dots'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < 3; i++)
+            Container(
+              width: 12,
+              height: 12,
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: c.withValues(alpha: 0.25 + 0.75 * (fill * 3 - i).clamp(0.0, 1.0)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Synced extends StatefulWidget {
+  const _Synced({required this.player, required this.lyrics, required this.large, super.key});
+
+  final PlayerController player;
+  final SongLyrics lyrics;
+  final bool large;
+
+  @override
+  State<_Synced> createState() => _SyncedState();
+}
+
+class _SyncedState extends State<_Synced> with SingleTickerProviderStateMixin {
+  /// Scrolling by hand pauses the following this long (board 30, item 7).
+  static const _byHand = Duration(seconds: 4);
+
+  /// The "Back to" pill (board 10, item 7).
+  static const _pill = Duration(seconds: 4);
+
+  /// The sung line sits this far down the view.
+  static const _from = 0.3;
+
+  late final Ticker _ticker = createTicker((_) => _tick());
+  late final ValueNotifier<int> _position = ValueNotifier(widget.player.smoothPositionMs);
+  late final List<GlobalKey> _keys = [for (final _ in widget.lyrics.lines) GlobalKey()];
+  int _current = -1;
+  LyricGap? _gap;
+  Timer? _handTimer;
+  Timer? _backTimer;
+  int? _back;
+
+  @override
+  void initState() {
+    super.initState();
+    _current = lyricIndex(widget.lyrics, _position.value);
+    _gap = gapAt(widget.lyrics, _position.value);
+    widget.player.state.addListener(_changed);
+    _run();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _follow(jump: true));
+  }
+
+  /// Frames only while the song moves.
+  void _run() {
+    final moving = widget.player.state.value.playing;
+    if (moving && !_ticker.isActive) {
+      _ticker.start();
+    } else if (!moving && _ticker.isActive) {
+      _ticker.stop();
+    }
+  }
+
+  void _changed() {
+    _run();
+    _tick();
+  }
+
+  void _tick() {
+    if (!mounted) return;
+    final at = widget.player.smoothPositionMs;
+    _position.value = at;
+    final line = lyricIndex(widget.lyrics, at);
+    final gap = gapAt(widget.lyrics, at);
+    if (line == _current && gap == _gap) return;
+    final moved = line != _current;
+    setState(() {
+      _current = line;
+      _gap = gap;
+    });
+    if (moved) WidgetsBinding.instance.addPostFrameCallback((_) => _follow());
+  }
+
+  void _follow({bool jump = false}) {
+    if (!mounted || (_handTimer?.isActive ?? false) || _keys.isEmpty) return;
+    final context = _keys[_current < 0 ? 0 : _current].currentContext;
+    if (context == null) return;
+    unawaited(Scrollable.ensureVisible(
+      context,
+      alignment: _from,
+      duration: jump || MediaQuery.disableAnimationsOf(this.context) ? Duration.zero : const Duration(milliseconds: 650),
+      curve: Curves.easeOutCubic,
+    ));
+  }
+
+  void _scrolledByHand() {
+    _handTimer?.cancel();
+    _handTimer = Timer(_byHand, _follow);
+  }
+
+  void _seek(int index, int startMs) {
+    final was = widget.player.state.value.positionMs;
+    widget.player.tapLyricLine(index, startMs);
+    _handTimer?.cancel();
+    _backTimer?.cancel();
+    _backTimer = Timer(_pill, () => setState(() => _back = null));
+    setState(() => _back = was);
+    _tick();
+  }
+
+  void _goBack() {
+    final to = _back;
+    if (to == null) return;
+    _backTimer?.cancel();
+    widget.player.seek(to);
+    setState(() => _back = null);
+    _tick();
+  }
+
+  @override
+  void dispose() {
+    widget.player.state.removeListener(_changed);
+    _ticker.dispose();
+    _handTimer?.cancel();
+    _backTimer?.cancel();
+    _position.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lyrics = widget.lyrics;
+    final gap = _gap;
+    Widget dots(LyricGap g) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: ValueListenableBuilder<int>(
+              valueListenable: _position,
+              builder: (context, at, _) => LyricDots(fill: wordFill(g.startMs, g.endMs, at)),
+            ),
+          ),
+        );
+    return Stack(
+      children: [
+        LayoutBuilder(builder: (context, box) {
+          return NotificationListener<UserScrollNotification>(
+            onNotification: (n) {
+              if (n.direction != ScrollDirection.idle) _scrolledByHand();
+              return false;
+            },
+            child: SingleChildScrollView(
+              key: const Key('lyrics'),
+              padding: EdgeInsets.only(
+                left: 12,
+                right: 12,
+                top: box.maxHeight * _from,
+                bottom: box.maxHeight * (1 - _from),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (gap != null && gap.afterLine == null) dots(gap),
+                  for (var i = 0; i < lyrics.lines.length; i++) ...[
+                    _Line(
+                      key: _keys[i],
+                      line: lyrics.lines[i],
+                      state: i == _current && gap == null
+                          ? _LineState.now
+                          : i <= _current
+                              ? _LineState.past
+                              : _LineState.next,
+                      position: _position,
+                      large: widget.large,
+                      onTap: lyrics.lines[i].startMs == null ? null : () => _seek(i, lyrics.lines[i].startMs!),
+                    ),
+                    if (gap != null && gap.afterLine == i) dots(gap),
+                  ],
+                  if (lyrics.provider case final p?) _From(p),
+                ],
+              ),
+            ),
+          );
+        }),
+        if (_back case final back?)
+          Positioned(
+            bottom: 12,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: FilledButton.tonalIcon(
+                key: const Key('lyrics-back'),
+                onPressed: _goBack,
+                icon: const Icon(Icons.undo_rounded, size: 18),
+                label: Text('Back to ${formatTime(back)}'),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+enum _LineState { past, now, next }
+
+class _Line extends StatelessWidget {
+  const _Line({
+    required this.line,
+    required this.state,
+    required this.position,
+    required this.large,
+    required this.onTap,
+    super.key,
+  });
+
+  final LyricLine line;
+  final _LineState state;
+  final ValueNotifier<int> position;
+  final bool large;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final style = _lineStyle(context, large);
+    final now = state == _LineState.now;
+    final opposite = line.side == LyricSide.opposite;
+    final align = opposite ? TextAlign.end : TextAlign.start;
+    final color = scheme.onSurface.withValues(
+      alpha: switch (state) { _LineState.now => 1, _LineState.past => 0.4, _LineState.next => 0.55 },
+    );
+    final small = style.copyWith(fontSize: style.fontSize! * 0.6, color: color);
+    Widget words(List<LyricWord> list, String text, TextStyle style) {
+      if (!now || list.isEmpty) {
+        return Text(text, textAlign: align, style: style.copyWith(color: color));
+      }
+      return Wrap(
+        alignment: opposite ? WrapAlignment.end : WrapAlignment.start,
+        children: [
+          for (final w in list) _Word(word: w, style: style.copyWith(color: scheme.onSurface), position: position),
+        ],
+      );
+    }
+
+    return Semantics(
+      button: onTap != null,
+      selected: now,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Column(
+              crossAxisAlignment: opposite ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+              children: [
+                AnimatedScale(
+                  duration: const Duration(milliseconds: 250),
+                  alignment: opposite ? Alignment.centerRight : Alignment.centerLeft,
+                  scale: now ? 1 : 0.96,
+                  child: words(line.words, line.text, style),
+                ),
+                // Background voices: smaller and dimmer, while the line is sung.
+                if (now)
+                  for (final b in line.background)
+                    Opacity(opacity: 0.7, child: words(b.words, b.text, style.copyWith(fontSize: style.fontSize! * 0.65))),
+                if (line.pronunciation case final p?) Text(p, textAlign: align, style: small),
+                if (line.translation case final t?) Text(t, textAlign: align, style: small),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A word that fills from left to right across its own sung time, with a soft edge.
+class _Word extends StatelessWidget {
+  const _Word({required this.word, required this.style, required this.position});
+
+  final LyricWord word;
+  final TextStyle style;
+  final ValueNotifier<int> position;
+
+  @override
+  Widget build(BuildContext context) {
+    // The space after a word is part of its box, so syllables of one word touch.
+    final text = Text(word.spaceAfter ? '${word.text} ' : word.text, style: style);
+    final full = style.color!;
+    final dim = full.withValues(alpha: 0.35);
+    return ValueListenableBuilder<int>(
+      valueListenable: position,
+      child: text,
+      builder: (context, at, child) {
+        final f = wordFill(word.startMs, word.endMs, at);
+        return ShaderMask(
+          blendMode: BlendMode.srcIn,
+          shaderCallback: (bounds) => LinearGradient(
+            colors: [full, full, dim, dim],
+            stops: [0, (f * 1.1 - 0.1).clamp(0.0, 1.0), (f * 1.1).clamp(0.0, 1.0), 1],
+          ).createShader(bounds),
+          child: child,
+        );
+      },
+    );
+  }
+}

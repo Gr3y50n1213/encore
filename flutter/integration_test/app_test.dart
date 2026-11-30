@@ -12,10 +12,15 @@ import 'package:encore/app.dart';
 import 'package:encore/core/app_controller.dart';
 import 'package:encore/core/bridge.dart';
 import 'package:encore/core/token_store.dart';
+import 'package:encore/desktop/window_control.dart';
+import 'package:encore/library/actions.dart';
 import 'package:encore/player/audio_backend.dart';
 import 'package:encore/ui/library_screen.dart';
 import 'package:encore/ui/material.dart';
+import 'package:encore/ui/player_pane.dart';
+import 'package:encore/ui/shell.dart';
 import 'package:encore_core/encore_core.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -129,6 +134,146 @@ foreach ($session in $manager.GetSessions()) {
 }
 "LISTED"
 ''';
+
+/// Stage D4 on the real core: menus, playlists, likes, drag and drop, lyrics, the
+/// full screen, Sleep mode and the sleep timer.
+Future<void> _lyricsAndTheRest(WidgetTester tester, ProviderContainer container) async {
+  final core = container.read(coreProvider);
+  final player = container.read(playerProvider);
+  final actions = container.read(actionsProvider);
+  final router = container.read(routerProvider);
+
+  final album = core
+      .albums(sort: AlbumSort.recentlyAdded, offset: 0, limit: 20)
+      .firstWhere((a) => a.songCount >= 3);
+  final songs = core.album(albumId: album.id).songs;
+  router.go('/album/${album.id}');
+  await _see(tester, find.text('Play'));
+  // The table row, not the player bar or the queue.
+  final row = find.byKey(ValueKey('song-${songs[1].id}'));
+  await _see(tester, row);
+  await tester.ensureVisible(row);
+  await _frames(tester);
+  await tester.tap(row, buttons: kSecondaryButton, kind: PointerDeviceKind.mouse);
+  await _see(tester, find.text('Add to queue'));
+  await _shot(tester, '14-song-menu');
+  await _tap(tester, find.textContaining('playlist…'));
+  await _see(tester, find.byKey(const Key('add-to-playlist')));
+  // A new playlist, saved by the core.
+  await _tap(tester, find.text('New playlist').last);
+  await tester.enterText(find.byKey(const Key('new-playlist-name')), 'Integration list');
+  await _tap(tester, find.byTooltip('Create playlist'));
+  await _shot(tester, '15-add-to-playlist');
+  await _tap(tester, find.text('Done'));
+  final made = core.playlists(offset: 0, limit: 500).firstWhere((p) => p.name == 'Integration list');
+  expect(made.songCount, 1);
+
+  // A row dragged onto it in the rail.
+  final target = find.byKey(ValueKey('rail-${made.id}'));
+  await tester.scrollUntilVisible(
+    target,
+    200,
+    scrollable: find.descendant(of: find.byKey(const Key('nav-rail-expanded')), matching: find.byType(Scrollable)).first,
+  );
+  final third = find.byKey(ValueKey('song-${songs[2].id}'));
+  await tester.ensureVisible(third);
+  await _frames(tester);
+  final gesture = await tester.startGesture(tester.getCenter(third), kind: PointerDeviceKind.mouse);
+  await tester.pump(const Duration(milliseconds: 50));
+  await gesture.moveBy(const Offset(-20, 0));
+  await tester.pump(const Duration(milliseconds: 50));
+  await gesture.moveTo(tester.getCenter(target));
+  await _frames(tester, 200);
+  await gesture.moveBy(const Offset(1, 0));
+  await _frames(tester, 200);
+  await _shot(tester, '16-drag');
+  await gesture.up();
+  await _frames(tester);
+  expect(core.playlist(playlistId: made.id).entries, hasLength(2));
+  actions.undoLast();
+  await _frames(tester);
+  expect(core.playlist(playlistId: made.id).entries, hasLength(1));
+
+  router.go('/playlist/${made.id}');
+  await _see(tester, find.text('Integration list'));
+  await _shot(tester, '17-playlist');
+  expect(await actions.drop(tester.element(find.byType(AppShell)), DropPlace.playlist(made.id, made.name), [songs.first]), isTrue);
+  actions.moveInPlaylist(made.id, 1, 0);
+  expect(core.playlist(playlistId: made.id).entries.first.song!.id, songs.first.id);
+  core.deletePlaylist(playlistId: made.id);
+  expect(core.playlists(offset: 0, limit: 500).any((p) => p.id == made.id), isFalse);
+
+  actions.setLiked([songs.first, songs[1]], true);
+  router.go('/liked');
+  await _see(tester, find.text('Liked Songs'));
+  expect(core.likedSongs(offset: 0, limit: 10).map((s) => s.id), containsAll([songs.first.id, songs[1].id]));
+  await _shot(tester, '18-liked');
+  actions.setLiked([songs.first, songs[1]], false);
+
+  // Lyrics: a song the server has them for.
+  final all = core.songs(sort: SongSort.title, offset: 0, limit: 500);
+  Song? sung;
+  SongLyrics? words;
+  for (final s in all.where((s) => s.hasLyrics).take(6)) {
+    final found = await tester.runAsync(() => core.lyrics(songId: s.id));
+    if (found != null && found.lines.isNotEmpty) {
+      sung = s;
+      words = found;
+      if (found.syncLevel != LyricsSync.unsynced) break;
+    }
+  }
+  expect(sung, isNotNull, reason: 'the replay library has lyrics');
+  final at = words!.lines.length > 3 ? words.lines[2].startMs ?? 0 : 0;
+  router.go('/home');
+  await _frames(tester);
+  player.playSongs([sung!, ...songs], 0, StartedFrom.songs, startMs: at);
+  await _until(tester, () => player.state.value.positionMs > at + 500, 'the sung song');
+  container.read(paneTabProvider.notifier).show(PaneTab.lyrics);
+  await _see(tester, find.byKey(const Key('lyrics')));
+  await _shot(tester, '19-lyrics-pane');
+  await _control(tester, LogicalKeyboardKey.keyY);
+  await _see(tester, find.byKey(const Key('lyrics-screen')));
+  await _shot(tester, '20-lyrics-full');
+  await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+  await _frames(tester);
+
+  // The runner fills the screen and keeps it on (these throw if it doesn't answer).
+  for (final method in ['setFullScreen', 'setAwake']) {
+    await tester.runAsync(() => WindowControl.channel.invokeMethod<void>(method, true));
+    await _frames(tester, 500);
+    await tester.runAsync(() => WindowControl.channel.invokeMethod<void>(method, false));
+    await _frames(tester, 500);
+  }
+  await _control(tester, LogicalKeyboardKey.keyB);
+  await _see(tester, find.byKey(const Key('sleep-mode')));
+  await _shot(tester, '21-sleep-mode');
+  await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+  await _see(tester, find.byTooltip('Leave Sleep mode'));
+  await _shot(tester, '22-sleep-controls');
+  await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+  await _frames(tester);
+
+  await _control(tester, LogicalKeyboardKey.keyT);
+  await _tap(tester, find.text('15 min'));
+  await _tap(tester, find.text('Start for 15 minutes'));
+  await _see(tester, find.byKey(const Key('sleep-left')));
+  await _shot(tester, '23-sleep-timer');
+  await _tap(tester, find.text('Cancel timer'));
+  expect(core.sleepTimer(), isNull);
+
+  // End of this song, on the real engine: it stops with the next song loaded.
+  final playing = player.state.value.current!;
+  expect(player.setSleepTimer(const SleepTimerSpec(mode: SleepTimerMode.endOfSong, minutes: 0)), isNotNull);
+  player.seek(playing.song.durationMs - 1500);
+  await _until(tester, () => !player.state.value.playing, 'the sleep timer to stop the music');
+  expect(player.state.value.current!.uid, isNot(playing.uid));
+  expect(core.sleepTimer(), isNull);
+  player.play();
+  await _until(tester, () => player.state.value.positionMs > 300, 'the next song after the timer');
+
+  actions.startRadio(RadioSeed.song, songs.first.id, songs.first.title);
+  await _until(tester, () => player.state.value.current!.song.id == songs.first.id, 'the radio');
+}
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -261,6 +406,8 @@ void main() {
     await _see(tester, find.text(list.name));
     await _shot(tester, '12-playlist');
 
+    await _lyricsAndTheRest(tester, container);
+
     // The narrow window.
     tester.view.physicalSize = const Size(480, 800);
     container.read(routerProvider).go('/home');
@@ -285,7 +432,7 @@ void main() {
     expect(await tester.runAsync(() => secrets.fetch(key)), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     container.dispose();
-  }, timeout: const Timeout(Duration(minutes: 6)));
+  }, timeout: const Timeout(Duration(minutes: 9)));
 
   testWidgets('the engine plays a file through the bundle', (tester) async {
     await tester.runAsync(() async {

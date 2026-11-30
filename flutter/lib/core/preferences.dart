@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-/// What this computer remembers of its own: the volume and volume normalization.
+/// What this computer remembers of its own: the volume, volume normalization, the
+/// pane's width and the playlists added to last.
 /// Nothing private, so a small file in the app's folder.
 class Preferences {
   Preferences._(this._file, this._values);
@@ -35,6 +36,22 @@ class Preferences {
   bool get normalise => _values['normalise'] == true;
 
   set normalise(bool on) => _put('normalise', on);
+
+  /// The playlists the profile added to last, newest first.
+  List<int> recentPlaylists(String profile) {
+    final v = _values['recentPlaylists $profile'];
+    return v is List ? v.whereType<int>().toList() : const [];
+  }
+
+  void setRecentPlaylists(String profile, List<int> ids) => _put('recentPlaylists $profile', ids);
+
+  /// The width of the pane docked beside the page in a large window.
+  double get paneWidth {
+    final v = _values['paneWidth'];
+    return v is num ? v.toDouble() : 320;
+  }
+
+  set paneWidth(double v) => _put('paneWidth', v);
 
   void _put(String key, Object value) {
     if (_values[key] == value) return;

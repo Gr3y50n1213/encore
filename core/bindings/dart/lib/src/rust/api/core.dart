@@ -397,6 +397,10 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  QueueState  refreshAutoplay();
 
 
+/// Ask again, even where a source said it had none ("Search again").
+ Future<SongLyrics?>  refreshLyrics({required PlatformInt64 songId });
+
+
  MixPage  refreshMix({required String mixId });
 
 

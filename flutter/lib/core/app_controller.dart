@@ -200,6 +200,8 @@ class AppController extends Notifier<AppState> {
     // window is up by then).
     ref.read(mediaProvider);
     ref.read(syncProvider.notifier).changed();
+    ref.read(likesProvider.notifier).bump();
+    ref.read(playlistsProvider.notifier).bump();
     unawaited(ref.read(syncProvider.notifier).run());
   }
 
@@ -245,8 +247,21 @@ class AppController extends Notifier<AppState> {
             .firstOrNull
             ?.key;
         if (key != null) unawaited(ref.read(tokenStoreProvider).save(key, credential.token));
-      case EventKind.queueChanged || EventKind.nowPlaying || EventKind.preload:
+      case EventKind.queueChanged || EventKind.nowPlaying || EventKind.preload || EventKind.sleepTimerChanged:
         if (state.profileId != null) ref.read(playerProvider).onCoreEvent(e);
+        // CORE-API: a song's lyrics are fetched when it is next, so they are ready
+        // before the view opens.
+        final next = e.preload?.song.id;
+        if (next != null && core != null) {
+          unawaited(core.lyrics(songId: next).then<void>((_) {}).catchError((Object _) {}));
+        }
+      case EventKind.remoteChange:
+        // Another device's likes and playlist edits.
+        ref.read(likesProvider.notifier).bump();
+        ref.read(playlistsProvider.notifier).bump();
+        if (e.remoteChange?.librarySyncSuggested ?? false) {
+          unawaited(ref.read(syncProvider.notifier).run());
+        }
       default:
         break;
     }
@@ -396,3 +411,18 @@ class SyncController extends Notifier<SyncUi> {
 }
 
 final syncProvider = NotifierProvider<SyncController, SyncUi>(SyncController.new);
+
+/// Goes up when something it names changed here or on another device, so what shows it
+/// reads again without the rest of the library doing so.
+class Revision extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state++;
+}
+
+/// The hearts and Liked Songs.
+final likesProvider = NotifierProvider<Revision, int>(Revision.new);
+
+/// Playlists: their names and their songs.
+final playlistsProvider = NotifierProvider<Revision, int>(Revision.new);

@@ -7,8 +7,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/app_controller.dart';
+import '../desktop/window_control.dart';
+import '../library/actions.dart';
 import '../theme/encore_theme.dart';
+import 'drag.dart';
 import 'material.dart';
+import 'sleep_timer.dart';
 
 /// The keyboard's list, as the help dialog shows it.
 const shortcutHelp = <(String, String)>[
@@ -26,7 +30,19 @@ const shortcutHelp = <(String, String)>[
   ('Ctrl + F', 'Search'),
   ('Ctrl + L', 'Now playing'),
   ('Ctrl + U', 'Queue'),
-  ('Esc or Alt + Left', 'Back'),
+  ('Ctrl + D', 'Like or unlike the song'),
+  ('Ctrl + Y', 'Full-screen lyrics'),
+  ('F11', 'Full screen'),
+  ('Ctrl + T', 'Sleep timer'),
+  ('Ctrl + B', 'Sleep mode'),
+  ('Ctrl + Z', 'Undo the last drop or playlist edit'),
+  ('Ctrl + A', 'Select every song in the list'),
+  ('Ctrl or Shift + click', 'Select songs'),
+  ('Shift while dropping', 'Move instead of copy'),
+  ('Alt while dropping', 'Add to the end of Up Next'),
+  ('Menu key or Shift + F10', "A song's menu"),
+  ('Delete', 'Remove from the playlist'),
+  ('Esc or Alt + Left', 'Back, or cancel a drag'),
   ('F1', 'This list'),
 ];
 
@@ -85,9 +101,20 @@ class _AppShortcutsState extends ConsumerState<AppShortcuts> {
   void _toggle(String path) {
     if (_path == path) {
       _back();
-    } else if (_path != '/now-playing') {
+    } else if (_path == '/now-playing' && path == '/queue') {
+      return;
+    } else {
       unawaited(widget.router.push(path));
     }
+  }
+
+  bool _timerOpen = false;
+
+  void _sleepTimer() {
+    final context = widget.router.routerDelegate.navigatorKey.currentContext;
+    if (context == null || _timerOpen) return;
+    _timerOpen = true;
+    unawaited(showSleepTimer(context).whenComplete(() => _timerOpen = false));
   }
 
   void _search() {
@@ -111,6 +138,17 @@ class _AppShortcutsState extends ConsumerState<AppShortcuts> {
     if (keys.isMetaPressed) return KeyEventResult.ignored;
     final key = event.logicalKey;
     final repeat = event is KeyRepeatEvent;
+
+    // Escape first cancels a drag under way.
+    final dragging = ref.read(draggingProvider);
+    if (key == LogicalKeyboardKey.escape && dragging.active) {
+      dragging.cancel();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.f11) {
+      unawaited(ref.read(windowControlProvider).toggleFullScreen());
+      return KeyEventResult.handled;
+    }
 
     if (key == LogicalKeyboardKey.f1) {
       _help();
@@ -160,6 +198,17 @@ class _AppShortcutsState extends ConsumerState<AppShortcuts> {
         action = () => _toggle('/now-playing');
       } else if (key == LogicalKeyboardKey.keyU) {
         action = () => _toggle('/queue');
+      } else if (key == LogicalKeyboardKey.keyY) {
+        action = () => _toggle('/lyrics');
+      } else if (key == LogicalKeyboardKey.keyB) {
+        action = () => _toggle('/sleep');
+      } else if (key == LogicalKeyboardKey.keyT) {
+        action = _sleepTimer;
+      } else if (key == LogicalKeyboardKey.keyZ) {
+        action = ref.read(actionsProvider).undoLast;
+      } else if (key == LogicalKeyboardKey.keyD) {
+        final song = state.current?.song;
+        if (song != null) action = () => ref.read(actionsProvider).toggleLiked(song);
       }
     } else if (!control && !_typing) {
       if (!shift && key == LogicalKeyboardKey.space) {

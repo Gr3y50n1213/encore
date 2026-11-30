@@ -10,8 +10,12 @@ import '../core/app_controller.dart';
 import '../player/player_controller.dart';
 import '../theme/encore_theme.dart';
 import '../theme/size_class.dart';
+import '../library/actions.dart';
 import 'components.dart';
+import 'drag.dart';
 import 'material.dart';
+import 'player_pane.dart';
+import 'sleep_timer.dart';
 
 /// The player bar (board 30, item 5): a tonal bar over the panes with the cover,
 /// the title, the transport, shuffle and repeat, and the wavy progress line. Under
@@ -28,7 +32,13 @@ class MiniPlayer extends ConsumerWidget {
         final entry = state.current;
         if (entry == null) return const SizedBox.shrink();
         final compact = SizeClass.of(context) == SizeClass.compact;
-        return compact ? _CompactBar(player: player, state: state, song: entry.song) : _WideBar(player: player, state: state, song: entry.song);
+        // A drop on the player bar plays next: it never replaces what is playing.
+        return DropZone(
+          place: DropPlace.playNext,
+          radius: EncoreSpace.pane,
+          accepts: (load) => !load.current,
+          child: compact ? _CompactBar(player: player, state: state, song: entry.song) : _WideBar(player: player, state: state, song: entry.song),
+        );
       },
     );
   }
@@ -64,6 +74,7 @@ class _CompactBar extends StatelessWidget {
               children: [
                 Expanded(
                   child: OpenNowPlaying(
+                    song: song,
                     child: Row(
                       children: [
                         Artwork(of: ArtworkOf.song, id: song.id, size: 44, radius: 10),
@@ -113,6 +124,7 @@ class _WideBar extends StatelessWidget {
             Flexible(
               flex: 2,
               child: OpenNowPlaying(
+                song: song,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -170,6 +182,31 @@ class _WideBar extends StatelessWidget {
                 onPressed: player.cycleRepeat,
               ),
             ],
+            if (roomy) ...[
+              LikeButton(song: song),
+              Consumer(
+                builder: (context, ref, _) => IconButton(
+                  tooltip: 'Lyrics',
+                  onPressed: () {
+                    ref.read(paneTabProvider.notifier).show(PaneTab.lyrics);
+                    // A large window has the pane beside the page.
+                    if (SizeClass.of(context) != SizeClass.large) unawaited(context.push('/now-playing'));
+                  },
+                  icon: const Icon(Icons.lyrics_outlined),
+                ),
+              ),
+            ],
+            ValueListenableBuilder<SleepTimer?>(
+              valueListenable: player.sleepTimer,
+              builder: (context, timer, _) => timer == null
+                  ? const SizedBox.shrink()
+                  : IconButton(
+                      key: const Key('sleep-chip'),
+                      tooltip: sleepSummary(context, timer),
+                      onPressed: () => unawaited(showSleepTimer(context)),
+                      icon: const Icon(Icons.bedtime_rounded),
+                    ),
+            ),
             if (constraints.maxWidth >= 1000) VolumeControl(player: player, state: state, width: 120),
             if (SizeClass.of(context) != SizeClass.large)
               IconButton(
@@ -212,19 +249,30 @@ class _Titles extends StatelessWidget {
 
 /// The cover and titles: a click opens Now Playing.
 class OpenNowPlaying extends StatelessWidget {
-  const OpenNowPlaying({required this.child, super.key});
+  const OpenNowPlaying({required this.child, required this.song, super.key});
 
   final Widget child;
 
+  /// Dragging the cover and title drags the song playing.
+  final Song song;
+
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: 'Now playing',
-      child: InkWell(
-        key: const Key('open-now-playing'),
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => unawaited(context.push('/now-playing')),
-        child: child,
+    return DragSource(
+      load: () => DragLoad(
+        songs: () => [song],
+        label: song.title,
+        art: (of: ArtworkOf.song, id: song.id),
+        current: true,
+      ),
+      child: Tooltip(
+        message: 'Now playing',
+        child: InkWell(
+          key: const Key('open-now-playing'),
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => unawaited(context.push('/now-playing')),
+          child: child,
+        ),
       ),
     );
   }
