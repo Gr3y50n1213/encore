@@ -38,7 +38,7 @@ Last updated: 6 November 2026, Phase 2 (core): the owner's choices on fixtures a
 | --- | --- | --- |
 | Database encryption | No SQLCipher in version 1. Use OS file protection and the OS keychain or keystore | Plan section 12 |
 | Licences | **Decided by the owner, 7 November 2026:** MPL-2.0 for the core, the apps, the tools and the docs (LICENSE); AGPL-3.0-only for the companion server (server/LICENSE) | Plan section 3 |
-| Server language | Rust with Axum and SQLite; Postgres optional | Plan section 5 |
+| Server language | Rust with Axum and SQLite. The plan's optional Postgres is not built (owner, 29 November 2026) | Plan section 5, `docs/plan-finish-run.md` |
 | Minimum OS versions | iOS and iPadOS 17, macOS 14, Android 9, Windows 10, current Ubuntu and Fedora LTS; newest look on the 26 releases | Plan section 15 |
 | Telemetry | None. No analytics, no crash upload without the user pressing Send | Plan section 12 |
 | Android button shape rule | Play and pause is round when paused and a flatter rounded square when playing; pressed is squarer still. Previous and Next are round on the side their arrow points to and 10 dp on the side beside Play. These radii are Encore tokens | Plan section 22, board 35 |
@@ -66,6 +66,12 @@ Last updated: 6 November 2026, Phase 2 (core): the owner's choices on fixtures a
 | Same answers on every platform (Phase 6) | Each smoke test prints a parity hash (FNV-1a 32) of the library flow's clock-free results; CI compares Swift, Kotlin and Dart, and the phone run is compared with it. FNV, not SHA-256, because Swift on Linux has no hashing library built in | `.github/workflows/core.yml` |
 | The phone run (Phase 6) | The Kotlin smoke test as one dex file run with `app_process` from `/data/local/tmp`: no APK, no Gradle project in a platform folder, no screen input. A throwaway certificate tests the https guard | `tools/android-smoke/run.ps1` |
 | Smart picks v1 (Phase 5) | Pure and deterministic, with its own exp and PRNG so a phone, a desktop and the server pick the same; "sounds like" is played together, artist, genre and era until audio arrives; the hand-tuned score of section 21 | `docs/adr/core-0012-smart-picks-engine.md` |
+| Several servers in one profile | Listed as one library; the server added first is the listed copy and the others stand behind it (kept, not deleted); the best signed-in copy plays; a like with several copies follows changes, not absences | `docs/adr/core-0031-several-media-servers.md` |
+| One mix's name, refresh and skips | Kept on the device beside the day's set; verdicts come from the play log (over 70% played through counts more, 60% skipped rests, two weeks) | `docs/adr/core-0029-what-happens-to-a-mix.md` |
+| Time capsules | Plain history: the last completed instance of each season and each past year, most played first, at most 3 songs an artist | `core/encore-recs/src/capsules.rs` |
+| Household learning, how | The companion counts, at request time, co-listens and listeners across opted-in profiles of one media server; never who. Two opted-in people see each other's counts, and the switch says so | `docs/adr/core-0030-household-learning-monthly-and-widget.md` |
+| The status page | Home network plus a key kept in the data folder for anything that names people or signs devices out | `docs/adr/server-0001-the-status-page.md` |
+| Finding the companion | An SSDP-shaped search on UDP 8097, as the app finds TVs, instead of mDNS; nothing connects until the listener chooses | `docs/adr/core-0032-finding-the-companion.md` |
 | Mixes on the server (Phase 5) | Devices send the song list (no audio, no token) instead of the server holding a Jellyfin API key; the server builds from the synced log; pins stay on the device | `docs/adr/core-0013-mixes-on-the-server.md` |
 | Small libraries (Phase 5) | A library with few artists can't fill 25 songs at 2 per artist: its mixes are as long as the caps allow (at least 10); the caps are never relaxed | `core/encore-recs/src/mixes.rs` |
 | Replay method (Phase 5) | Generated listeners with known tastes in CI (autoplay at most 60% of shuffle's early skips); the owner's history locally, only on songs with known outcomes, labelled by which check the data allowed | `docs/adr/core-0014-replay.md` |
@@ -87,9 +93,9 @@ The owner has not answered these. They are the plan's defaults (plan section 15)
 | Casting | AirPlay and Bluetooth only at first. **Superseded 24 November 2026:** the owner wants Play on a TV in the output picker (Google Cast, then Roku, then DLNA), after the app and server are finished; `docs/ROADMAP.md`, "Play on a TV" | |
 | Lossless and hi-res | Play as-is; no Atmos | |
 | Equalizer | 10-band, phase 8 | |
-| Scrobbling | Optional, off by default | |
+| Scrobbling | Not wanted: no ListenBrainz or Last.fm (owner, 29 November 2026; the earlier default was optional, off by default) | `docs/plan-finish-run.md` |
 | Online lyrics provider | LRCLIB only, off by default, through the companion server | |
-| Import past history | Optional Last.fm or ListenBrainz import | |
+| Import past history | Not built: no ListenBrainz or Last.fm (owner, 29 November 2026) | `docs/plan-finish-run.md` |
 | Word-by-word timing for songs without it | Not in v1. The lyrics model leaves room (optional word timings, source and confidence per line); a later server-side forced-alignment job on the user's own library is the likely route. No commercial or scraped lyric source | Decide after the Phase 2 or 3 lyrics spike |
 | Household learning across profiles | Opt-in | |
 | Default exploration | About 10 percent new-to-you picks ("Balanced") | |
@@ -116,7 +122,8 @@ The owner has not answered these. They are the plan's defaults (plan section 15)
 | Companion on real devices and networks | The like-within-a-second was measured with two cores and the server on one machine (106 to 135 ms, the Docker images included); never over Wi-Fi or with phones | Phase 6 devices on the owner's network |
 | arm64 server speed | The arm64 image ran end to end under QEMU in CI (118.5 ms like), which proves it works, not its speed | A Raspberry Pi 5 or an arm64 NAS |
 | Avatar size | For a 256 px request the owner's Jellyfin returned a 2.7 MB original (not PNG); the address now also asks `maxWidth`/`maxHeight` | A device loading avatars |
-| Queued delete while the companion is offline | Board 19's "Waiting to finish on server" isn't built: `delete_profile_everywhere` refuses while the companion is unreachable | A later phase, if wanted |
+| Several servers against real pairs | Built and tested on one recording and one stand-in; two real servers holding the same music (and how many songs their tags make twins) not tried | A profile with two of the owner's servers |
+| Finding the companion on real networks | The search and the answer are tested on loopback; multicast, broadcast and the sweep not tried over Wi-Fi, on Android, or through Docker | A phone on the owner's network |
 | Word-by-word lyrics source | Spike done in Phase 3 (7 Nov 2026): all 40 recorded songs with lyrics came back line-synced, none with word cues. The core reads word timing from TTML, enhanced LRC and Jellyfin's cues, tested only on written fixtures | Real word-timed files (enhanced LRC sidecars or TTML) when the owner has some; a later provider or the companion server's alignment |
 | `Metadata.Offset` in Jellyfin's lyrics JSON | Applied once, the LRC way (positive shows lyrics earlier); Jellyfin's own LRC parser never sets it, and nothing in the owner's library does | A server or provider that reports it |
 | Palette numbers (`albumGradient`: ranking weight, duplicate distance, light-art threshold, base and light-field lightness) | Starting values; within 0.038 OKLab of board 04 on its four covers, readable on the owner's 38 real covers | The look on devices, next to Apple Music, in Phase 3's platform work |

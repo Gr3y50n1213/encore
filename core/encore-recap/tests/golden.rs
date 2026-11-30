@@ -275,8 +275,15 @@ fn monthly_recaps_and_the_household_deep_cut() {
         ids.contains(&"minutes") && ids.contains(&"topSong"),
         "{ids:?}"
     );
-    assert!(m.to_json().contains("\"month\":3"));
-    assert!(!whole.to_json().contains("\"month\":"));
+    assert!(m.to_json().contains("\"month\":3,\"kind\":\"short\""));
+    // A year's document has no month of its own (its detail page lists months).
+    assert_eq!(whole.month, None);
+    assert!(
+        whole
+            .to_json()
+            .starts_with("{\"schema\":1,\"engine\":1,\"year\":")
+    );
+    assert!(!whole.to_json().contains("\"month\":null"));
     month.month = Some(13);
     assert!(build_recap(&month).is_err());
 

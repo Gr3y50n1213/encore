@@ -1310,6 +1310,66 @@ mod tests {
         }
     }
 
+    /// Asked for by an earlier review: a database made by the first release, holding a
+    /// profile, a device, its token and events, comes forward to today's schema with all
+    /// of it, and what was added since works on it.
+    #[test]
+    fn a_version_1_database_with_data_migrates_forward() {
+        let file =
+            std::env::temp_dir().join(format!("encore-server-v1-{}.sqlite", std::process::id()));
+        let _ = std::fs::remove_file(&file);
+        let access = "eat_from-version-1";
+        {
+            let c = Connection::open(&file).unwrap();
+            c.execute_batch(V1).unwrap();
+            c.pragma_update(None, "user_version", 1).unwrap();
+            c.execute_batch(
+                "INSERT INTO profiles VALUES (1, 'srv', 'user-1', 'Sam', 10);
+                 INSERT INTO devices VALUES ('dev-1', 1, 'phone', 'Phone', 'ios', 10, 20, NULL);
+                 INSERT INTO events (profile_id, id, device_id, kind, hlc, version, payload,
+                     created_utc_ms, received_utc_ms)
+                 VALUES (1, 'e1', 'dev-1', 'like', '0000000000001-0000', 0,
+                         '{\"songKey\":\"k\"}', 5, 6),
+                        (1, 'e2', 'dev-1', 'play', '0000000000002-0000', 1,
+                         '{\"songKey\":\"k\"}', 7, 8);",
+            )
+            .unwrap();
+            c.execute(
+                "INSERT INTO access_tokens VALUES (?1, 'dev-1', 1000000)",
+                [hash(access)],
+            )
+            .unwrap();
+        }
+        let db = Db::open(&file).unwrap();
+        let version: u32 = db
+            .conn()
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(version as usize, MIGRATIONS.len());
+        let authed = db.authed(access, 100).unwrap().expect("still signed in");
+        assert_eq!(authed.profile_id, 1);
+        let events = db.all_events(1).unwrap();
+        assert_eq!(
+            events.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(),
+            ["e1", "e2"]
+        );
+        assert_eq!(events[0].payload["songKey"], "k");
+        assert_eq!(db.play_watermark(1).unwrap(), 2);
+        // The tables added since version 1.
+        db.set_profile_value(1, "householdLearning", "1").unwrap();
+        assert!(db.catalog(1).unwrap().is_none());
+        assert!(db.recap(1, 2025).unwrap().is_none());
+        let (sounds, lyrics, profiles) = db.storage().unwrap();
+        assert_eq!((sounds, lyrics, profiles.len()), (0, 0, 1));
+        assert_eq!(profiles[0].events, 2);
+        drop(db);
+        // Opening again changes nothing.
+        assert_eq!(Db::open(&file).unwrap().status().unwrap().events, 2);
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", file.display()));
+        }
+    }
+
     #[test]
     fn tokens_are_kept_only_as_hashes() {
         let db = Db::open_in_memory();

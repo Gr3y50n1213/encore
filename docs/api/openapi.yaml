@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Encore companion server
   version: 1.0.0
-  summary: Profiles, sign-in by media-server token, the synced event log (Phase 4), the mixes (Phase 5), and the live link for handoff (Phase 7).
+  summary: Profiles, sign-in by media-server token, the synced event log, the mixes, the live link for handoff, shared sound analysis, online lyrics, the year recap, household learning and the owner's status page.
   description: |
     The optional companion server (plan section 5). It never stores music. Owned by
     the core and server track; the core's client is `core/encore-core/src/companion.rs`.
@@ -13,8 +13,8 @@ info:
     for a person and never contains a token. 401 means the device must refresh, or
     sign in again if refreshing fails; 429 carries `Retry-After`.
 
-    Not here yet: lyrics proxy,
-    recap (Phase 11), the admin page beyond status.
+    Apps on the home network find the server with an SSDP-shaped search over UDP 8097
+    (core-0032; not an HTTP route).
 servers:
   - url: http://encore:8097
     description: The default port. Plain http only on the home network.
@@ -25,6 +25,11 @@ components:
       scheme: bearer
       description: An access token (`eat_...`) from /auth/exchange or /auth/refresh. 1 hour.
   schemas:
+    Household:
+      type: object
+      properties:
+        optedIn: { type: boolean }
+        others: { type: integer, description: Other opted-in profiles of the same media server; 0 while this one hasn't opted in. }
     SharedSound:
       type: object
       description: One song's analysis (the core's SoundRow), about the song and not the person.
@@ -196,10 +201,11 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
     delete:
-      summary: Sign one of the profile's devices out everywhere.
+      summary: Sign one of the profile's devices out everywhere, or (`forget=true`) forget a signed-out one so it may sign in again.
       security: [{ access: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: forget, in: query, required: false, schema: { type: boolean } }
       responses:
         "204": { description: Revoked. }
         "401": { $ref: "#/components/responses/Error" }
@@ -421,6 +427,134 @@ paths:
                 properties:
                   stored: { type: integer }
         "400": { $ref: "#/components/responses/Error" }
+  /lyrics/lookup:
+    post:
+      summary: A song's lyrics from LRCLIB through this server (core-0027), cached for every profile.
+      security: [{ access: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, artist]
+              properties:
+                title: { type: string }
+                artist: { type: string }
+                album: { type: [string, "null"] }
+                durationMs: { type: integer }
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [found, none, later] }
+                  provider: { type: string }
+                  synced: { type: [string, "null"] }
+                  plain: { type: [string, "null"] }
+                  instrumental: { type: boolean }
+                  retryAfterS: { type: [integer, "null"] }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /recap/context:
+    put:
+      summary: How this profile's recap is built (core-0028).
+      security: [{ access: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [profileId, packs, southern, utcOffsetMinutes]
+              properties:
+                profileId: { type: string, maxLength: 64 }
+                packs: { type: array, items: { type: string }, maxItems: 32 }
+                southern: { type: boolean }
+                utcOffsetMinutes: { type: integer }
+                kid: { type: boolean }
+                albumPalettes: { type: object, additionalProperties: { type: array, items: { type: string } } }
+                joinedUtcMs: { type: [integer, "null"], description: When the device added the profile's first source. }
+      responses:
+        "204": { description: Kept. }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /recap/{year}:
+    get:
+      summary: The year's recap document, built now unless it is locked. A profile with household learning on may get the householdDeepCut beat.
+      security: [{ access: [] }]
+      parameters:
+        - { name: year, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  document: { type: string, description: The recap data document, as the engine wrote it. }
+                  locked: { type: boolean }
+                  builtUtcMs: { type: integer }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /household:
+    get:
+      summary: The profile's household learning switch (core-0030).
+      security: [{ access: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Household" }
+        "401": { $ref: "#/components/responses/Error" }
+    put:
+      summary: Turn household learning on or off for the profile.
+      security: [{ access: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [optedIn]
+              properties:
+                optedIn: { type: boolean }
+      responses:
+        "200":
+          description: The switch now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Household" }
+        "401": { $ref: "#/components/responses/Error" }
+  /household/co-listens:
+    get:
+      summary: Songs the other opted-in profiles of this media server heard in one session. Empty unless this profile opted in. Never who.
+      security: [{ access: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  others: { type: integer }
+                  pairs:
+                    type: array
+                    maxItems: 5000
+                    items:
+                      type: array
+                      description: "[song key, song key, sessions]"
+                      prefixItems: [{ type: string }, { type: string }, { type: integer }]
+        "401": { $ref: "#/components/responses/Error" }
   /ws:
     get:
       summary: The device's live link, a WebSocket (presence, handoff, remote control, sync nudges).
