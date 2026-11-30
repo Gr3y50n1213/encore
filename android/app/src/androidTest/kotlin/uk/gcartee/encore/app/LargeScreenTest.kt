@@ -82,8 +82,13 @@ class LargeScreenTest {
             rule.onNode(hasText("Library") and hasAnyAncestor(bar)).performClick()
             step("Library shows its shelves") { has("Songs") }
             rule.onAllNodes(hasText("Songs")).onFirst().performClick()
-            val title = host.core.songs(SongSort.TITLE, 0u, 1u).first().title
-            step("the songs are listed") { has(title) }
+            // Whichever order the shelf is in, any of the library's songs that is on screen.
+            val titles = host.core.songs(SongSort.TITLE, 0u, 500u).map { it.title }.distinct()
+            var title = ""
+            step("the songs are listed") {
+                title = titles.firstOrNull { has(it) }.orEmpty()
+                title.isNotEmpty()
+            }
             rule.onAllNodes(hasText(title)).onFirst().performMouseInput { rightClick() }
             step("the song menu opens") { has("Play next") && has("Add to queue") }
         } finally {
