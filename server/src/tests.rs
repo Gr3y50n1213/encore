@@ -52,6 +52,9 @@ fn config() -> Config {
         refresh_ttl: Duration::from_secs(86_400),
         max_wait: Duration::from_secs(5),
         online_lyrics: true,
+        discovery: true,
+        announce_url: None,
+        server_name: "Encore server".into(),
     }
 }
 
@@ -778,6 +781,128 @@ async fn the_status_page_answers_only_on_the_home_network() {
     }
 }
 
+/// The status page (ADR server-0001): the page itself on the home network only; its data
+/// and its actions only with the admin key as well; a sign-out takes at once.
+#[tokio::test]
+async fn the_status_page_signs_devices_out_only_with_the_owners_key() {
+    let (app, state) = server();
+    let t = sign_in(&app, "good-sam", "phone").await["access_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let ask = |method: &'static str, path: String, key: Option<String>, client: &'static str| {
+        let app = router_from(&state, client);
+        async move {
+            let mut req = Request::builder().method(method).uri(path);
+            if let Some(k) = key {
+                req = req.header("X-Encore-Admin-Key", k);
+            }
+            let resp = app.oneshot(req.body(Body::empty()).unwrap()).await.unwrap();
+            let status = resp.status();
+            let headers = resp.headers().clone();
+            let bytes = resp.into_body().collect().await.unwrap().to_bytes();
+            (
+                status,
+                headers,
+                String::from_utf8_lossy(&bytes).into_owned(),
+            )
+        }
+    };
+    const HOME: &str = "192.168.1.20:5000";
+    let (s, headers, page) = ask("GET", "/admin".into(), None, HOME).await;
+    assert_eq!(s, StatusCode::OK);
+    assert!(page.contains("Encore server") && !page.contains("Sam"));
+    assert!(
+        headers["content-security-policy"]
+            .to_str()
+            .unwrap()
+            .contains("default-src 'none'")
+    );
+    for path in ["/admin/app.js", "/admin/style.css"] {
+        assert_eq!(ask("GET", path.into(), None, HOME).await.0, StatusCode::OK);
+    }
+    let key = state.admin_key.clone();
+    let away = ask("GET", "/admin".into(), None, "8.8.8.8:1").await;
+    assert_eq!(away.0, StatusCode::FORBIDDEN);
+    let away = ask(
+        "GET",
+        "/admin/overview".into(),
+        Some(key.clone()),
+        "8.8.8.8:1",
+    )
+    .await;
+    assert_eq!(away.0, StatusCode::FORBIDDEN);
+    for wrong in [None, Some("not-the-key".to_owned())] {
+        let (s, _, body) = ask("GET", "/admin/overview".into(), wrong, HOME).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED);
+        assert!(!body.contains("Sam"));
+    }
+    let (s, _, body) = ask("GET", "/admin/overview".into(), Some(key.clone()), HOME).await;
+    assert_eq!(s, StatusCode::OK, "{body}");
+    let v: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(v["devices"][0]["user_name"], "Sam");
+    assert_eq!(v["devices"][0]["signed_out"], false);
+    assert_eq!(v["storage"]["profiles"][0]["events"], 0);
+    let id = v["devices"][0]["device_id"].as_str().unwrap().to_owned();
+
+    let out = format!("/admin/devices/{id}/sign-out");
+    assert_eq!(
+        ask("POST", out.clone(), None, HOME).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        call(&app, "GET", "/devices", Some(&t), None).await.0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        ask("POST", out, Some(key.clone()), HOME).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        call(&app, "GET", "/devices", Some(&t), None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let forget = format!("/admin/devices/{id}/forget");
+    assert_eq!(
+        ask("POST", forget, Some(key.clone()), HOME).await.0,
+        StatusCode::NO_CONTENT
+    );
+    // Guessing is slowed.
+    let mut last = StatusCode::OK;
+    for _ in 0..12 {
+        last = ask("GET", "/admin/overview".into(), Some("guess".into()), HOME)
+            .await
+            .0;
+    }
+    assert_eq!(last, StatusCode::TOO_MANY_REQUESTS);
+}
+
+/// Finding the server (ADR core-0032): it answers an app's search with its port, never
+/// while it only listens on its own machine.
+#[test]
+fn the_server_answers_a_search_of_the_home_network() {
+    use encore_core::discovery;
+    let socket = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    let at = socket.local_addr().unwrap();
+    std::thread::spawn(move || {
+        crate::discovery::answer(socket, "Den".into(), 8097, None);
+    });
+    let found = discovery::search_at(&[at], Duration::from_millis(1_500)).unwrap();
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].url, "http://127.0.0.1:8097");
+    assert_eq!(found[0].name, "Den");
+
+    let mut c = config();
+    assert!(!crate::discovery::announces(&c), "loopback only");
+    c.announce_url = Some("https://music.example".into());
+    assert!(crate::discovery::announces(&c));
+    c.bind = "0.0.0.0:8097".parse().unwrap();
+    c.announce_url = None;
+    assert!(crate::discovery::announces(&c));
+    c.discovery = false;
+    assert!(!crate::discovery::announces(&c));
+}
+
 /// The real check against Jellyfin's replies (stand-ins until the recording).
 #[tokio::test]
 async fn the_jellyfin_check_asks_the_trusted_server_who_a_token_belongs_to() {
@@ -884,6 +1009,54 @@ fn play_event(id: usize, key: &str, at: i64) -> Value {
     json!({ "id": format!("p{id}"), "kind": "play", "hlc": format!("{:013}-0000", at), "version": 1,
             "created_utc_ms": at, "payload": { "songKey": key, "startedUtcMs": at, "utcOffsetMinutes": 0,
             "listenedMs": 200000, "signal": "finished", "chosenBy": "user", "startedFrom": "album" } })
+}
+
+/// Household learning (ADR core-0030): nothing flows until both profiles opted in, and
+/// what flows is counts of songs heard together, with no name.
+#[tokio::test]
+async fn household_counts_flow_only_between_profiles_that_both_opted_in() {
+    let (app, _) = server();
+    let sam = sign_in(&app, "good-sam", "phone").await["access_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let alex = sign_in(&app, "good-alex", "tablet").await["access_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let now = now_ms();
+    let plays: Vec<Value> = ["a", "b"]
+        .iter()
+        .enumerate()
+        .map(|(i, key)| play_event(i, key, now - 1_000_000 + i as i64 * 200_000))
+        .collect();
+    call(
+        &app,
+        "POST",
+        "/sync/push",
+        Some(&alex),
+        Some(json!({ "events": plays })),
+    )
+    .await;
+
+    let on = Some(json!({ "optedIn": true }));
+    let (s, v) = call(&app, "PUT", "/household", Some(&sam), on.clone()).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v, json!({ "optedIn": true, "others": 0 }));
+    let (_, v) = call(&app, "GET", "/household/co-listens", Some(&sam), None).await;
+    assert_eq!(v, json!({ "others": 0, "pairs": [] }));
+
+    call(&app, "PUT", "/household", Some(&alex), on).await;
+    let (_, v) = call(&app, "GET", "/household/co-listens", Some(&sam), None).await;
+    assert_eq!(v, json!({ "others": 1, "pairs": [["a", "b", 1]] }));
+    assert!(!v.to_string().contains("Alex"));
+
+    let off = Some(json!({ "optedIn": false }));
+    call(&app, "PUT", "/household", Some(&alex), off).await;
+    let (_, v) = call(&app, "GET", "/household", Some(&sam), None).await;
+    assert_eq!(v["others"], 0);
+    let (s, _) = call(&app, "GET", "/household", None, None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
 }
 
 /// Phase 5: the server builds the mixes from the synced plays and the song list a

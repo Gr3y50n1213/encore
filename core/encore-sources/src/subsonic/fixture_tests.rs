@@ -290,6 +290,68 @@ async fn me_names_the_user_and_finds_the_avatar() {
     assert_eq!(signed_in(&t).me().await.unwrap().avatar_url, None);
 }
 
+/// Board 21's "Choose what to include": the folders are listed, and a sync that leaves
+/// one out asks only for the others.
+#[tokio::test]
+async fn a_sync_can_leave_music_folders_out() {
+    let reply = |key: &str, body: serde_json::Value| {
+        let mut r = json!({"subsonic-response": {"status": "ok", "version": "1.16.1"}});
+        r["subsonic-response"][key] = body;
+        r
+    };
+    let folders = reply(
+        "musicFolders",
+        json!({"musicFolder": [{"id": 1, "name": "Music"}, {"id": "2", "name": "Spoken"}]}),
+    );
+    let t = Arc::new(FixtureTransport::new(vec![
+        x("getMusicFolders", &[], folders),
+        x(
+            "getIndexes",
+            &[],
+            reply("indexes", json!({"lastModified": 5})),
+        ),
+        x(
+            "getArtists",
+            &[("musicFolderId", "1")],
+            reply(
+                "artists",
+                json!({"index": [{"artist": [{"id": "ar1", "name": "Wren Alder"}]}]}),
+            ),
+        ),
+        x(
+            "getAlbumList2",
+            &[("musicFolderId", "1")],
+            reply("albumList2", json!({})),
+        ),
+        x("getPlaylists", &[], reply("playlists", json!({}))),
+    ]));
+    let source = SubsonicSource {
+        client: signed_in(&t),
+    };
+    let found = source.libraries().await.unwrap();
+    assert_eq!(
+        found.iter().map(|l| l.id.as_str()).collect::<Vec<_>>(),
+        ["1", "2"]
+    );
+    let delta = source
+        .sync_selected(
+            None,
+            &HashSet::new(),
+            50,
+            &HashSet::from(["2".to_owned()]),
+            &|_| {},
+        )
+        .await
+        .unwrap();
+    assert!(delta.full);
+    assert_eq!(delta.artists.len(), 1);
+    for name in ["getArtists", "getAlbumList2"] {
+        let sent = sent_to(&t, name);
+        assert_eq!(sent.len(), 1, "{name}");
+        assert_eq!(value(&sent[0], "musicFolderId").as_deref(), Some("1"));
+    }
+}
+
 #[tokio::test]
 async fn a_full_sync_maps_the_whole_library() {
     let t = fixture(LIBRARY);

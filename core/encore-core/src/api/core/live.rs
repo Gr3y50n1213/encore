@@ -1043,14 +1043,17 @@ pub(super) async fn run(inner: Arc<Inner>, p: Arc<Profile>, s: Arc<Session>) {
             Ok(a) => {
                 let url = s.client.base().join("ws").ok();
                 match url {
-                    Some(url) => encore_sources::ws::connect(
-                        &url,
-                        &[("Authorization".into(), format!("Bearer {a}"))],
-                        None,
-                        Duration::from_secs(10),
-                    )
-                    .await
-                    .map_err(|e| e.to_string()),
+                    Some(url) => {
+                        inner.contacts.note(&url);
+                        encore_sources::ws::connect(
+                            &url,
+                            &[("Authorization".into(), format!("Bearer {a}"))],
+                            None,
+                            Duration::from_secs(10),
+                        )
+                        .await
+                        .map_err(|e| e.to_string())
+                    }
                     None => Err("the companion's address can't take a live link".into()),
                 }
             }

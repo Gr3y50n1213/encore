@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -217920851;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1055704491;
 
 // Section: executor
 
@@ -93,6 +93,188 @@ fn wire__crate__api__core__Encore_add_recent_search_impl(
                     crate::api::core::Encore::add_recent_search(&*api_that_guard, api_query)?;
                 std::result::Result::Ok(output_ok)
             })())
+        },
+    )
+}
+fn wire__crate__api__core__Encore_add_server_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_add_server",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            let api_base_url = <String>::sse_decode(&mut deserializer);
+            let api_username = <String>::sse_decode(&mut deserializer);
+            let api_password = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::core::ApiError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::core::Encore::add_server(
+                            &*api_that_guard,
+                            api_base_url,
+                            api_username,
+                            api_password,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__core__Encore_add_server_plex_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_add_server_plex",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            let api_server_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::core::ApiError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::core::Encore::add_server_plex(
+                            &*api_that_guard,
+                            api_server_id,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__core__Encore_add_server_quick_connect_wait_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_add_server_quick_connect_wait",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::core::ApiError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::core::Encore::add_server_quick_connect_wait(
+                            &*api_that_guard,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
         },
     )
 }
@@ -554,6 +736,58 @@ fn wire__crate__api__core__Encore_artist_songs_impl(
         },
     )
 }
+fn wire__crate__api__core__Encore_artist_top_songs_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_artist_top_songs",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            let api_artist_id = <i64>::sse_decode(&mut deserializer);
+            let api_limit = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::core::ApiError>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok = crate::api::core::Encore::artist_top_songs(
+                    &*api_that_guard,
+                    api_artist_id,
+                    api_limit,
+                )?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__core__Encore_artists_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -912,6 +1146,64 @@ fn wire__crate__api__core__Encore_check_address_impl(
         },
     )
 }
+fn wire__crate__api__core__Encore_check_server_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_check_server",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            let api_source_id = <i64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::core::ApiError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok =
+                            crate::api::core::Encore::check_server(&*api_that_guard, api_source_id)
+                                .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__core__Encore_clear_listening_history_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -1254,6 +1546,52 @@ fn wire__crate__api__core__Encore_connect_companion_impl(
                     .await,
                 )
             }
+        },
+    )
+}
+fn wire__crate__api__core__Encore_connections_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_connections",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::core::ApiError>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok = crate::api::core::Encore::connections(&*api_that_guard)?;
+                std::result::Result::Ok(output_ok)
+            })())
         },
     )
 }
@@ -1602,6 +1940,66 @@ fn wire__crate__api__core__Encore_disconnect_companion_impl(
                         let output_ok =
                             crate::api::core::Encore::disconnect_companion(&*api_that_guard)
                                 .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__core__Encore_discover_companions_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_discover_companions",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            let api_timeout_ms = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::core::ApiError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::core::Encore::discover_companions(
+                            &*api_that_guard,
+                            api_timeout_ms,
+                        )
+                        .await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -2781,6 +3179,62 @@ fn wire__crate__api__core__Encore_home_impl(
         },
     )
 }
+fn wire__crate__api__core__Encore_household_learning_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_household_learning",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::core::ApiError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok =
+                            crate::api::core::Encore::household_learning(&*api_that_guard).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__core__Encore_jump_to_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -3175,6 +3629,66 @@ fn wire__crate__api__core__Encore_lyrics_raw_impl(
                         let output_ok =
                             crate::api::core::Encore::lyrics_raw(&*api_that_guard, api_song_id)
                                 .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__core__Encore_media_libraries_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_media_libraries",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            let api_source_id = <i64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::core::ApiError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::core::Encore::media_libraries(
+                            &*api_that_guard,
+                            api_source_id,
+                        )
+                        .await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -5260,6 +5774,74 @@ fn wire__crate__api__core__Encore_recap_impl(
         },
     )
 }
+fn wire__crate__api__core__Encore_recap_month_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_recap_month",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            let api_year = <i32>::sse_decode(&mut deserializer);
+            let api_month = <u32>::sse_decode(&mut deserializer);
+            let api_packs = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_southern = <bool>::sse_decode(&mut deserializer);
+            let api_utc_offset_minutes = <i32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::core::ApiError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::core::Encore::recap_month(
+                            &*api_that_guard,
+                            api_year,
+                            api_month,
+                            api_packs,
+                            api_southern,
+                            api_utc_offset_minutes,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__core__Encore_recap_progress_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -5448,6 +6030,55 @@ fn wire__crate__api__core__Encore_recent_searches_impl(
         },
     )
 }
+fn wire__crate__api__core__Encore_record_connection_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_record_connection",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            let api_url = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok = Ok::<_, ()>({
+                    crate::api::core::Encore::record_connection(&*api_that_guard, api_url);
+                })?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__core__Encore_refresh_autoplay_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -5489,6 +6120,54 @@ fn wire__crate__api__core__Encore_refresh_autoplay_impl(
                 }
                 let api_that_guard = api_that_guard.unwrap();
                 let output_ok = crate::api::core::Encore::refresh_autoplay(&*api_that_guard)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__core__Encore_refresh_mix_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_refresh_mix",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            let api_mix_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::core::ApiError>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok =
+                    crate::api::core::Encore::refresh_mix(&*api_that_guard, api_mix_id)?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -5806,6 +6485,54 @@ fn wire__crate__api__core__Encore_remove_download_impl(
                 let api_that_guard = api_that_guard.unwrap();
                 let output_ok =
                     crate::api::core::Encore::remove_download(&*api_that_guard, api_target)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__core__Encore_remove_from_library_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_remove_from_library",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            let api_song_ids = <Vec<i64>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::core::ApiError>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok =
+                    crate::api::core::Encore::remove_from_library(&*api_that_guard, api_song_ids)?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -6203,6 +6930,52 @@ fn wire__crate__api__core__Encore_remove_unplayed_downloads_impl(
         },
     )
 }
+fn wire__crate__api__core__Encore_removed_from_library_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_removed_from_library",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::core::ApiError>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok = crate::api::core::Encore::removed_from_library(&*api_that_guard)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__core__Encore_rename_device_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -6262,6 +7035,55 @@ fn wire__crate__api__core__Encore_rename_device_impl(
                     .await,
                 )
             }
+        },
+    )
+}
+fn wire__crate__api__core__Encore_rename_mix_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_rename_mix",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            let api_mix_id = <String>::sse_decode(&mut deserializer);
+            let api_title = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::core::ApiError>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok =
+                    crate::api::core::Encore::rename_mix(&*api_that_guard, api_mix_id, api_title)?;
+                std::result::Result::Ok(output_ok)
+            })())
         },
     )
 }
@@ -6362,6 +7184,58 @@ fn wire__crate__api__core__Encore_rename_profile_impl(
                 let output_ok = crate::api::core::Encore::rename_profile(
                     &*api_that_guard,
                     api_profile_id,
+                    api_name,
+                )?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__core__Encore_rename_server_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_rename_server",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            let api_source_id = <i64>::sse_decode(&mut deserializer);
+            let api_name = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::core::ApiError>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok = crate::api::core::Encore::rename_server(
+                    &*api_that_guard,
+                    api_source_id,
                     api_name,
                 )?;
                 std::result::Result::Ok(output_ok)
@@ -6609,6 +7483,54 @@ fn wire__crate__api__core__Encore_restore_sleep_timer_impl(
                 let api_that_guard = api_that_guard.unwrap();
                 let output_ok =
                     crate::api::core::Encore::restore_sleep_timer(&*api_that_guard, api_timer)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__core__Encore_restore_to_library_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_restore_to_library",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            let api_song_keys = <Vec<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::core::ApiError>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok =
+                    crate::api::core::Encore::restore_to_library(&*api_that_guard, api_song_keys)?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -7090,6 +8012,52 @@ fn wire__crate__api__core__Encore_send_edits_impl(
         },
     )
 }
+fn wire__crate__api__core__Encore_server_problems_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_server_problems",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::core::ApiError>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok = crate::api::core::Encore::server_problems(&*api_that_guard)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__core__Encore_servers_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -7388,6 +8356,118 @@ fn wire__crate__api__core__Encore_set_hide_explicit_impl(
         },
     )
 }
+fn wire__crate__api__core__Encore_set_household_learning_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_set_household_learning",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            let api_on = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::core::ApiError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::core::Encore::set_household_learning(
+                            &*api_that_guard,
+                            api_on,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__core__Encore_set_included_libraries_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_set_included_libraries",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            let api_source_id = <i64>::sse_decode(&mut deserializer);
+            let api_ids = <Vec<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::core::ApiError>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok = crate::api::core::Encore::set_included_libraries(
+                    &*api_that_guard,
+                    api_source_id,
+                    api_ids,
+                )?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__core__Encore_set_learning_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -7627,6 +8707,58 @@ fn wire__crate__api__core__Encore_set_private_listening_impl(
                 let api_that_guard = api_that_guard.unwrap();
                 let output_ok =
                     crate::api::core::Encore::set_private_listening(&*api_that_guard, api_on)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__core__Encore_set_profile_avatar_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_set_profile_avatar",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            let api_profile_id = <String>::sse_decode(&mut deserializer);
+            let api_image_path = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::core::ApiError>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok = crate::api::core::Encore::set_profile_avatar(
+                    &*api_that_guard,
+                    api_profile_id,
+                    api_image_path,
+                )?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -8078,6 +9210,54 @@ fn wire__crate__api__core__Encore_set_stream_quality_impl(
         },
     )
 }
+fn wire__crate__api__core__Encore_set_sync_listening_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_set_sync_listening",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            let api_on = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::core::ApiError>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok =
+                    crate::api::core::Encore::set_sync_listening(&*api_that_guard, api_on)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__core__Encore_set_volume_level_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -8245,6 +9425,120 @@ fn wire__crate__api__core__Encore_sign_out_impl(
                     .await,
                 )
             }
+        },
+    )
+}
+fn wire__crate__api__core__Encore_sign_out_profile_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_sign_out_profile",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            let api_profile_id = <String>::sse_decode(&mut deserializer);
+            let api_tokens = <Vec<crate::api::core::SourceToken>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::core::ApiError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::core::Encore::sign_out_profile(
+                            &*api_that_guard,
+                            api_profile_id,
+                            api_tokens,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__core__Encore_similar_artists_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_similar_artists",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            let api_artist_id = <i64>::sse_decode(&mut deserializer);
+            let api_limit = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::core::ApiError>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok = crate::api::core::Encore::similar_artists(
+                    &*api_that_guard,
+                    api_artist_id,
+                    api_limit,
+                )?;
+                std::result::Result::Ok(output_ok)
+            })())
         },
     )
 }
@@ -8542,6 +9836,52 @@ fn wire__crate__api__core__Encore_smart_shuffle_impl(
                     api_started_from,
                     api_context_id,
                 )?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__core__Encore_smart_shuffle_up_next_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_smart_shuffle_up_next",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::core::ApiError>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok = crate::api::core::Encore::smart_shuffle_up_next(&*api_that_guard)?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -9125,6 +10465,58 @@ fn wire__crate__api__core__Encore_stop_sound_analysis_impl(
         },
     )
 }
+fn wire__crate__api__core__Encore_stream_fallbacks_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_stream_fallbacks",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            let api_song_id = <i64>::sse_decode(&mut deserializer);
+            let api_network = <crate::api::core::Network>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::core::ApiError>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok = crate::api::core::Encore::stream_fallbacks(
+                    &*api_that_guard,
+                    api_song_id,
+                    api_network,
+                )?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__core__Encore_stream_for_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -9391,6 +10783,52 @@ fn wire__crate__api__core__Encore_sync_library_impl(
         },
     )
 }
+fn wire__crate__api__core__Encore_sync_listening_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_sync_listening",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::core::ApiError>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok = crate::api::core::Encore::sync_listening(&*api_that_guard)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__core__Encore_sync_now_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -9544,6 +10982,54 @@ fn wire__crate__api__core__Encore_take_over_queue_impl(
                     api_current,
                     api_shuffle,
                 )?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__core__Encore_time_capsules_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_time_capsules",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            let api_southern = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::core::ApiError>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok =
+                    crate::api::core::Encore::time_capsules(&*api_that_guard, api_southern)?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -10091,6 +11577,12 @@ const _: fn() = || {
         let _: bool = CompanionDevice.this_device;
     }
     {
+        let ContactedAddress = None::<crate::api::core::ContactedAddress>.unwrap();
+        let _: String = ContactedAddress.address;
+        let _: i64 = ContactedAddress.count;
+        let _: i64 = ContactedAddress.last_utc_ms;
+    }
+    {
         let CoreConfig = None::<crate::api::core::CoreConfig>.unwrap();
         let _: String = CoreConfig.data_dir;
         let _: String = CoreConfig.device_id;
@@ -10241,6 +11733,12 @@ const _: fn() = || {
         let _: u64 = ExportSummary.bytes;
     }
     {
+        let FoundCompanion = None::<crate::api::core::FoundCompanion>.unwrap();
+        let _: String = FoundCompanion.url;
+        let _: String = FoundCompanion.name;
+        let _: String = FoundCompanion.version;
+    }
+    {
         let GenreSummary = None::<crate::api::core::GenreSummary>.unwrap();
         let _: String = GenreSummary.name;
         let _: u32 = GenreSummary.song_count;
@@ -10270,6 +11768,13 @@ const _: fn() = || {
         let _: Vec<crate::api::core::Song> = Home.deep_cuts;
         let _: Vec<crate::api::core::Song> = Home.recently_added;
         let _: Vec<crate::api::core::Song> = Home.most_played;
+    }
+    {
+        let HouseholdLearning = None::<crate::api::core::HouseholdLearning>.unwrap();
+        let _: bool = HouseholdLearning.available;
+        let _: bool = HouseholdLearning.enabled;
+        let _: u32 = HouseholdLearning.others;
+        let _: String = HouseholdLearning.privacy;
     }
     {
         let HttpHeader = None::<crate::api::core::HttpHeader>.unwrap();
@@ -10323,6 +11828,13 @@ const _: fn() = || {
         let _: i64 = LyricWord.start_ms;
         let _: i64 = LyricWord.end_ms;
         let _: bool = LyricWord.space_after;
+    }
+    {
+        let MediaLibrary = None::<crate::api::core::MediaLibrary>.unwrap();
+        let _: String = MediaLibrary.id;
+        let _: String = MediaLibrary.name;
+        let _: Option<u32> = MediaLibrary.song_count;
+        let _: bool = MediaLibrary.included;
     }
     {
         let MixPage = None::<crate::api::core::MixPage>.unwrap();
@@ -10543,6 +12055,14 @@ const _: fn() = || {
         let _: Option<i64> = RemoteSong.song_id;
     }
     {
+        let RemovedSong = None::<crate::api::core::RemovedSong>.unwrap();
+        let _: String = RemovedSong.song_key;
+        let _: String = RemovedSong.title;
+        let _: String = RemovedSong.artist;
+        let _: Option<String> = RemovedSong.album;
+        let _: i64 = RemovedSong.removed_utc_ms;
+    }
+    {
         let SearchResults = None::<crate::api::core::SearchResults>.unwrap();
         let _: Option<crate::api::core::TopResult> = SearchResults.top;
         let _: Vec<crate::api::core::Song> = SearchResults.songs;
@@ -10565,6 +12085,21 @@ const _: fn() = || {
         let _: String = ServerCheck.version;
         let _: String = ServerCheck.server_id;
         let _: bool = ServerCheck.plain_http_on_local_network;
+    }
+    {
+        let ServerHealth = None::<crate::api::core::ServerHealth>.unwrap();
+        let _: i64 = ServerHealth.source_id;
+        let _: bool = ServerHealth.ok;
+        let _: Option<crate::api::core::ErrorKind> = ServerHealth.kind;
+        let _: Option<String> = ServerHealth.reason;
+        let _: i64 = ServerHealth.checked_utc_ms;
+    }
+    {
+        let ServerProblem = None::<crate::api::core::ServerProblem>.unwrap();
+        let _: i64 = ServerProblem.source_id;
+        let _: crate::api::core::ErrorKind = ServerProblem.kind;
+        let _: String = ServerProblem.reason;
+        let _: i64 = ServerProblem.at_utc_ms;
     }
     {
         let ServerRow = None::<crate::api::core::ServerRow>.unwrap();
@@ -10762,6 +12297,16 @@ const _: fn() = || {
         let _: String = WidgetPalette.text;
     }
     {
+        let WidgetRecap = None::<crate::api::core::WidgetRecap>.unwrap();
+        let _: i32 = WidgetRecap.year;
+        let _: bool = WidgetRecap.ready;
+        let _: Option<String> = WidgetRecap.top_artist;
+        let _: i64 = WidgetRecap.minutes;
+        let _: i64 = WidgetRecap.plays;
+        let _: Option<String> = WidgetRecap.pack;
+        let _: Vec<String> = WidgetRecap.colors;
+    }
+    {
         let WidgetSnapshot = None::<crate::api::core::WidgetSnapshot>.unwrap();
         let _: u32 = WidgetSnapshot.schema;
         let _: String = WidgetSnapshot.profile_id;
@@ -10773,6 +12318,7 @@ const _: fn() = || {
         let _: Vec<crate::api::core::WidgetMix> = WidgetSnapshot.pinned_mixes;
         let _: Option<crate::api::core::WidgetMix> = WidgetSnapshot.next_up;
         let _: Vec<crate::api::core::WidgetAlbum> = WidgetSnapshot.recent_albums;
+        let _: Option<crate::api::core::WidgetRecap> = WidgetSnapshot.recap;
         let _: bool = WidgetSnapshot.reachable;
         let _: i64 = WidgetSnapshot.written_at_utc_ms;
     }
@@ -10876,6 +12422,8 @@ impl SseDecode for crate::api::core::AlbumSort {
             1 => crate::api::core::AlbumSort::Artist,
             2 => crate::api::core::AlbumSort::Year,
             3 => crate::api::core::AlbumSort::RecentlyAdded,
+            4 => crate::api::core::AlbumSort::MostPlayed,
+            5 => crate::api::core::AlbumSort::FewestSkips,
             _ => unreachable!("Invalid variant for AlbumSort: {}", inner),
         };
     }
@@ -11034,6 +12582,20 @@ impl SseDecode for crate::api::core::CompanionDevice {
             last_seen_utc_ms: var_lastSeenUtcMs,
             signed_out: var_signedOut,
             this_device: var_thisDevice,
+        };
+    }
+}
+
+impl SseDecode for crate::api::core::ContactedAddress {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_address = <String>::sse_decode(deserializer);
+        let mut var_count = <i64>::sse_decode(deserializer);
+        let mut var_lastUtcMs = <i64>::sse_decode(deserializer);
+        return crate::api::core::ContactedAddress {
+            address: var_address,
+            count: var_count,
+            last_utc_ms: var_lastUtcMs,
         };
     }
 }
@@ -11549,6 +13111,20 @@ impl SseDecode for f64 {
     }
 }
 
+impl SseDecode for crate::api::core::FoundCompanion {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_url = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_version = <String>::sse_decode(deserializer);
+        return crate::api::core::FoundCompanion {
+            url: var_url,
+            name: var_name,
+            version: var_version,
+        };
+    }
+}
+
 impl SseDecode for crate::api::core::GenreSummary {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -11615,6 +13191,22 @@ impl SseDecode for crate::api::core::Home {
             deep_cuts: var_deepCuts,
             recently_added: var_recentlyAdded,
             most_played: var_mostPlayed,
+        };
+    }
+}
+
+impl SseDecode for crate::api::core::HouseholdLearning {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_available = <bool>::sse_decode(deserializer);
+        let mut var_enabled = <bool>::sse_decode(deserializer);
+        let mut var_others = <u32>::sse_decode(deserializer);
+        let mut var_privacy = <String>::sse_decode(deserializer);
+        return crate::api::core::HouseholdLearning {
+            available: var_available,
+            enabled: var_enabled,
+            others: var_others,
+            privacy: var_privacy,
         };
     }
 }
@@ -11721,6 +13313,20 @@ impl SseDecode for Vec<crate::api::core::CompanionDevice> {
     }
 }
 
+impl SseDecode for Vec<crate::api::core::ContactedAddress> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::core::ContactedAddress>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::core::CredentialKey> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -11752,6 +13358,18 @@ impl SseDecode for Vec<crate::api::core::ExplicitSource> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::core::ExplicitSource>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::core::FoundCompanion> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::core::FoundCompanion>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -11838,6 +13456,18 @@ impl SseDecode for Vec<crate::api::core::LyricWord> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::core::LyricWord>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::core::MediaLibrary> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::core::MediaLibrary>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -12065,6 +13695,30 @@ impl SseDecode for Vec<crate::api::core::RemoteQueueItem> {
     }
 }
 
+impl SseDecode for Vec<crate::api::core::RemovedSong> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::core::RemovedSong>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::core::ServerProblem> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::core::ServerProblem>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::core::ServerRow> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -12132,6 +13786,18 @@ impl SseDecode for Vec<crate::api::core::SourceToken> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::core::SourceToken>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::core::StreamInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::core::StreamInfo>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -12350,6 +14016,22 @@ impl SseDecode for crate::api::core::LyricsSync {
     }
 }
 
+impl SseDecode for crate::api::core::MediaLibrary {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_songCount = <Option<u32>>::sse_decode(deserializer);
+        let mut var_included = <bool>::sse_decode(deserializer);
+        return crate::api::core::MediaLibrary {
+            id: var_id,
+            name: var_name,
+            song_count: var_songCount,
+            included: var_included,
+        };
+    }
+}
+
 impl SseDecode for crate::api::core::MixKind {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -12363,6 +14045,7 @@ impl SseDecode for crate::api::core::MixKind {
             5 => crate::api::core::MixKind::Family,
             6 => crate::api::core::MixKind::Starter,
             7 => crate::api::core::MixKind::Mood,
+            8 => crate::api::core::MixKind::Capsule,
             _ => unreachable!("Invalid variant for MixKind: {}", inner),
         };
     }
@@ -12636,6 +14319,17 @@ impl SseDecode for Option<crate::api::core::DropRefusal> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<crate::api::core::DropRefusal>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::core::ErrorKind> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::core::ErrorKind>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -12992,6 +14686,17 @@ impl SseDecode for Option<crate::api::core::WidgetPalette> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<crate::api::core::WidgetPalette>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::core::WidgetRecap> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::core::WidgetRecap>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -13479,6 +15184,24 @@ impl SseDecode for crate::api::core::RemoteSong {
     }
 }
 
+impl SseDecode for crate::api::core::RemovedSong {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_songKey = <String>::sse_decode(deserializer);
+        let mut var_title = <String>::sse_decode(deserializer);
+        let mut var_artist = <String>::sse_decode(deserializer);
+        let mut var_album = <Option<String>>::sse_decode(deserializer);
+        let mut var_removedUtcMs = <i64>::sse_decode(deserializer);
+        return crate::api::core::RemovedSong {
+            song_key: var_songKey,
+            title: var_title,
+            artist: var_artist,
+            album: var_album,
+            removed_utc_ms: var_removedUtcMs,
+        };
+    }
+}
+
 impl SseDecode for crate::api::core::RepeatMode {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -13560,6 +15283,24 @@ impl SseDecode for crate::api::core::ServerCheck {
     }
 }
 
+impl SseDecode for crate::api::core::ServerHealth {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_sourceId = <i64>::sse_decode(deserializer);
+        let mut var_ok = <bool>::sse_decode(deserializer);
+        let mut var_kind = <Option<crate::api::core::ErrorKind>>::sse_decode(deserializer);
+        let mut var_reason = <Option<String>>::sse_decode(deserializer);
+        let mut var_checkedUtcMs = <i64>::sse_decode(deserializer);
+        return crate::api::core::ServerHealth {
+            source_id: var_sourceId,
+            ok: var_ok,
+            kind: var_kind,
+            reason: var_reason,
+            checked_utc_ms: var_checkedUtcMs,
+        };
+    }
+}
+
 impl SseDecode for crate::api::core::ServerKind {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -13570,6 +15311,22 @@ impl SseDecode for crate::api::core::ServerKind {
             2 => crate::api::core::ServerKind::Emby,
             3 => crate::api::core::ServerKind::Plex,
             _ => unreachable!("Invalid variant for ServerKind: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::core::ServerProblem {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_sourceId = <i64>::sse_decode(deserializer);
+        let mut var_kind = <crate::api::core::ErrorKind>::sse_decode(deserializer);
+        let mut var_reason = <String>::sse_decode(deserializer);
+        let mut var_atUtcMs = <i64>::sse_decode(deserializer);
+        return crate::api::core::ServerProblem {
+            source_id: var_sourceId,
+            kind: var_kind,
+            reason: var_reason,
+            at_utc_ms: var_atUtcMs,
         };
     }
 }
@@ -13854,6 +15611,8 @@ impl SseDecode for crate::api::core::SongSort {
             1 => crate::api::core::SongSort::Artist,
             2 => crate::api::core::SongSort::Album,
             3 => crate::api::core::SongSort::RecentlyAdded,
+            4 => crate::api::core::SongSort::MostPlayed,
+            5 => crate::api::core::SongSort::FewestSkips,
             _ => unreachable!("Invalid variant for SongSort: {}", inner),
         };
     }
@@ -14233,6 +15992,28 @@ impl SseDecode for crate::api::core::WidgetPrivacy {
     }
 }
 
+impl SseDecode for crate::api::core::WidgetRecap {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_year = <i32>::sse_decode(deserializer);
+        let mut var_ready = <bool>::sse_decode(deserializer);
+        let mut var_topArtist = <Option<String>>::sse_decode(deserializer);
+        let mut var_minutes = <i64>::sse_decode(deserializer);
+        let mut var_plays = <i64>::sse_decode(deserializer);
+        let mut var_pack = <Option<String>>::sse_decode(deserializer);
+        let mut var_colors = <Vec<String>>::sse_decode(deserializer);
+        return crate::api::core::WidgetRecap {
+            year: var_year,
+            ready: var_ready,
+            top_artist: var_topArtist,
+            minutes: var_minutes,
+            plays: var_plays,
+            pack: var_pack,
+            colors: var_colors,
+        };
+    }
+}
+
 impl SseDecode for crate::api::core::WidgetSnapshot {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -14246,6 +16027,7 @@ impl SseDecode for crate::api::core::WidgetSnapshot {
         let mut var_pinnedMixes = <Vec<crate::api::core::WidgetMix>>::sse_decode(deserializer);
         let mut var_nextUp = <Option<crate::api::core::WidgetMix>>::sse_decode(deserializer);
         let mut var_recentAlbums = <Vec<crate::api::core::WidgetAlbum>>::sse_decode(deserializer);
+        let mut var_recap = <Option<crate::api::core::WidgetRecap>>::sse_decode(deserializer);
         let mut var_reachable = <bool>::sse_decode(deserializer);
         let mut var_writtenAtUtcMs = <i64>::sse_decode(deserializer);
         return crate::api::core::WidgetSnapshot {
@@ -14259,6 +16041,7 @@ impl SseDecode for crate::api::core::WidgetSnapshot {
             pinned_mixes: var_pinnedMixes,
             next_up: var_nextUp,
             recent_albums: var_recentAlbums,
+            recap: var_recap,
             reachable: var_reachable,
             written_at_utc_ms: var_writtenAtUtcMs,
         };
@@ -14300,109 +16083,143 @@ fn pde_ffi_dispatcher_primary_impl(
 ) {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        6 => wire__crate__api__core__Encore_album_palette_impl(port, ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__core__Encore_backup_profile_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__core__Encore_check_address_impl(port, ptr, rust_vec_len, data_len),
-        23 => {
+        2 => wire__crate__api__core__Encore_add_server_impl(port, ptr, rust_vec_len, data_len),
+        3 => wire__crate__api__core__Encore_add_server_plex_impl(port, ptr, rust_vec_len, data_len),
+        4 => wire__crate__api__core__Encore_add_server_quick_connect_wait_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        9 => wire__crate__api__core__Encore_album_palette_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__core__Encore_backup_profile_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__core__Encore_check_address_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__core__Encore_check_server_impl(port, ptr, rust_vec_len, data_len),
+        28 => {
             wire__crate__api__core__Encore_companion_devices_impl(port, ptr, rust_vec_len, data_len)
         }
-        24 => {
+        29 => {
             wire__crate__api__core__Encore_connect_companion_impl(port, ptr, rust_vec_len, data_len)
         }
-        28 => wire__crate__api__core__Encore_delete_profile_everywhere_impl(
+        34 => wire__crate__api__core__Encore_delete_profile_everywhere_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        29 => wire__crate__api__core__Encore_delete_profile_everywhere_or_queue_impl(
+        35 => wire__crate__api__core__Encore_delete_profile_everywhere_or_queue_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        31 => wire__crate__api__core__Encore_disconnect_companion_impl(
+        37 => wire__crate__api__core__Encore_disconnect_companion_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        39 => wire__crate__api__core__Encore_events_impl(port, ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__core__Encore_export_profile_impl(port, ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__core__Encore_fetch_lyrics_ahead_impl(
+        38 => wire__crate__api__core__Encore_discover_companions_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        45 => wire__crate__api__core__Encore_finish_profile_delete_impl(
+        46 => wire__crate__api__core__Encore_events_impl(port, ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__core__Encore_export_profile_impl(port, ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__core__Encore_fetch_lyrics_ahead_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        46 => wire__crate__api__core__Encore_forget_device_impl(port, ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__core__Encore_hand_off_to_impl(port, ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__core__Encore_home_impl(port, ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__core__Encore_lyrics_impl(port, ptr, rust_vec_len, data_len),
-        62 => wire__crate__api__core__Encore_lyrics_raw_impl(port, ptr, rust_vec_len, data_len),
-        92 => {
+        52 => wire__crate__api__core__Encore_finish_profile_delete_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        53 => wire__crate__api__core__Encore_forget_device_impl(port, ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__core__Encore_hand_off_to_impl(port, ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__core__Encore_home_impl(port, ptr, rust_vec_len, data_len),
+        62 => wire__crate__api__core__Encore_household_learning_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        69 => wire__crate__api__core__Encore_lyrics_impl(port, ptr, rust_vec_len, data_len),
+        70 => wire__crate__api__core__Encore_lyrics_raw_impl(port, ptr, rust_vec_len, data_len),
+        71 => {
+            wire__crate__api__core__Encore_media_libraries_impl(port, ptr, rust_vec_len, data_len)
+        }
+        101 => {
             wire__crate__api__core__Encore_playlist_palette_impl(port, ptr, rust_vec_len, data_len)
         }
-        97 => wire__crate__api__core__Encore_pull_from_impl(port, ptr, rust_vec_len, data_len),
-        99 => wire__crate__api__core__Encore_quick_connect_authorize_impl(
+        106 => wire__crate__api__core__Encore_pull_from_impl(port, ptr, rust_vec_len, data_len),
+        108 => wire__crate__api__core__Encore_quick_connect_authorize_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        101 => wire__crate__api__core__Encore_quick_connect_start_impl(
+        110 => wire__crate__api__core__Encore_quick_connect_start_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        102 => wire__crate__api__core__Encore_quick_connect_wait_impl(
+        111 => wire__crate__api__core__Encore_quick_connect_wait_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        103 => wire__crate__api__core__Encore_recap_impl(port, ptr, rust_vec_len, data_len),
-        110 => {
+        112 => wire__crate__api__core__Encore_recap_impl(port, ptr, rust_vec_len, data_len),
+        113 => wire__crate__api__core__Encore_recap_month_impl(port, ptr, rust_vec_len, data_len),
+        122 => {
             wire__crate__api__core__Encore_regenerate_mixes_impl(port, ptr, rust_vec_len, data_len)
         }
-        111 => {
+        123 => {
             wire__crate__api__core__Encore_remote_command_impl(port, ptr, rust_vec_len, data_len)
         }
-        112 => wire__crate__api__core__Encore_remote_queue_impl(port, ptr, rust_vec_len, data_len),
-        118 => wire__crate__api__core__Encore_remove_profile_from_device_impl(
+        124 => wire__crate__api__core__Encore_remote_queue_impl(port, ptr, rust_vec_len, data_len),
+        131 => wire__crate__api__core__Encore_remove_profile_from_device_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        123 => wire__crate__api__core__Encore_rename_device_impl(port, ptr, rust_vec_len, data_len),
-        129 => {
+        137 => wire__crate__api__core__Encore_rename_device_impl(port, ptr, rust_vec_len, data_len),
+        145 => {
             wire__crate__api__core__Encore_restore_profile_impl(port, ptr, rust_vec_len, data_len)
         }
-        133 => wire__crate__api__core__Encore_revoke_device_impl(port, ptr, rust_vec_len, data_len),
-        134 => wire__crate__api__core__Encore_run_downloads_impl(port, ptr, rust_vec_len, data_len),
-        135 => wire__crate__api__core__Encore_run_sound_analysis_impl(
+        150 => wire__crate__api__core__Encore_revoke_device_impl(port, ptr, rust_vec_len, data_len),
+        151 => wire__crate__api__core__Encore_run_downloads_impl(port, ptr, rust_vec_len, data_len),
+        152 => wire__crate__api__core__Encore_run_sound_analysis_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        139 => wire__crate__api__core__Encore_send_edits_impl(port, ptr, rust_vec_len, data_len),
-        161 => wire__crate__api__core__Encore_sign_in_impl(port, ptr, rust_vec_len, data_len),
-        162 => wire__crate__api__core__Encore_sign_out_impl(port, ptr, rust_vec_len, data_len),
-        184 => {
+        156 => wire__crate__api__core__Encore_send_edits_impl(port, ptr, rust_vec_len, data_len),
+        164 => wire__crate__api__core__Encore_set_household_learning_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        183 => wire__crate__api__core__Encore_sign_in_impl(port, ptr, rust_vec_len, data_len),
+        184 => wire__crate__api__core__Encore_sign_out_impl(port, ptr, rust_vec_len, data_len),
+        185 => {
+            wire__crate__api__core__Encore_sign_out_profile_impl(port, ptr, rust_vec_len, data_len)
+        }
+        210 => {
             wire__crate__api__core__Encore_switch_profile_impl(port, ptr, rust_vec_len, data_len)
         }
-        185 => wire__crate__api__core__Encore_sync_library_impl(port, ptr, rust_vec_len, data_len),
-        186 => wire__crate__api__core__Encore_sync_now_impl(port, ptr, rust_vec_len, data_len),
-        189 => wire__crate__api__core__Encore_train_ranker_if_due_impl(
+        211 => wire__crate__api__core__Encore_sync_library_impl(port, ptr, rust_vec_len, data_len),
+        213 => wire__crate__api__core__Encore_sync_now_impl(port, ptr, rust_vec_len, data_len),
+        217 => wire__crate__api__core__Encore_train_ranker_if_due_impl(
             port,
             ptr,
             rust_vec_len,
@@ -14421,209 +16238,233 @@ fn pde_ffi_dispatcher_sync_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         1 => wire__crate__api__core__Encore_add_recent_search_impl(ptr, rust_vec_len, data_len),
-        2 => wire__crate__api__core__Encore_add_to_impl(ptr, rust_vec_len, data_len),
-        3 => wire__crate__api__core__Encore_add_to_up_next_impl(ptr, rust_vec_len, data_len),
-        4 => wire__crate__api__core__Encore_adventurousness_impl(ptr, rust_vec_len, data_len),
-        5 => wire__crate__api__core__Encore_album_impl(ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__core__Encore_albums_impl(ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__core__Encore_are_liked_impl(ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__core__Encore_artist_impl(ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__core__Encore_artist_songs_impl(ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__core__Encore_artists_impl(ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__core__Encore_artwork_impl(ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__core__Encore_biometrics_changed_impl(ptr, rust_vec_len, data_len),
-        15 => {
+        5 => wire__crate__api__core__Encore_add_to_impl(ptr, rust_vec_len, data_len),
+        6 => wire__crate__api__core__Encore_add_to_up_next_impl(ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__core__Encore_adventurousness_impl(ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__core__Encore_album_impl(ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__core__Encore_albums_impl(ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__core__Encore_are_liked_impl(ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__core__Encore_artist_impl(ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__core__Encore_artist_songs_impl(ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__core__Encore_artist_top_songs_impl(ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__core__Encore_artists_impl(ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__core__Encore_artwork_impl(ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__core__Encore_biometrics_changed_impl(ptr, rust_vec_len, data_len),
+        19 => {
             wire__crate__api__core__Encore_cancel_profile_delete_impl(ptr, rust_vec_len, data_len)
         }
-        16 => wire__crate__api__core__Encore_cancel_sleep_timer_impl(ptr, rust_vec_len, data_len),
-        18 => {
+        20 => wire__crate__api__core__Encore_cancel_sleep_timer_impl(ptr, rust_vec_len, data_len),
+        23 => {
             wire__crate__api__core__Encore_clear_listening_history_impl(ptr, rust_vec_len, data_len)
         }
-        19 => wire__crate__api__core__Encore_clear_not_interested_impl(ptr, rust_vec_len, data_len),
-        20 => {
+        24 => wire__crate__api__core__Encore_clear_not_interested_impl(ptr, rust_vec_len, data_len),
+        25 => {
             wire__crate__api__core__Encore_clear_recent_searches_impl(ptr, rust_vec_len, data_len)
         }
-        21 => wire__crate__api__core__Encore_clear_up_next_impl(ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__core__Encore_close_profile_impl(ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__core__Encore_control_only_impl(ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__core__Encore_create_impl(ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__core__Encore_current_profile_impl(ptr, rust_vec_len, data_len),
-        30 => {
+        26 => wire__crate__api__core__Encore_clear_up_next_impl(ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__core__Encore_close_profile_impl(ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__core__Encore_connections_impl(ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__core__Encore_control_only_impl(ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__core__Encore_create_impl(ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__core__Encore_current_profile_impl(ptr, rust_vec_len, data_len),
+        36 => {
             wire__crate__api__core__Encore_delete_sound_analysis_impl(ptr, rust_vec_len, data_len)
         }
-        32 => wire__crate__api__core__Encore_dismiss_continue_impl(ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__core__Encore_download_impl(ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__core__Encore_download_marks_impl(ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__core__Encore_download_settings_impl(ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__core__Encore_downloads_overview_impl(ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__core__Encore_drop_preview_impl(ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__core__Encore_end_guest_impl(ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__core__Encore_explicit_filter_impl(ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__core__Encore_extend_sleep_timer_impl(ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__core__Encore_fewer_like_this_impl(ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__core__Encore_genre_songs_impl(ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__core__Encore_genres_impl(ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__core__Encore_guest_session_impl(ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__core__Encore_handoff_failed_impl(ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__core__Encore_handoff_ready_impl(ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__core__Encore_hide_mix_impl(ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__core__Encore_jump_to_impl(ptr, rust_vec_len, data_len),
-        56 => wire__crate__api__core__Encore_last_active_profile_impl(ptr, rust_vec_len, data_len),
-        57 => wire__crate__api__core__Encore_like_impl(ptr, rust_vec_len, data_len),
-        58 => wire__crate__api__core__Encore_liked_songs_impl(ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__core__Encore_listening_state_impl(ptr, rust_vec_len, data_len),
-        60 => wire__crate__api__core__Encore_lyric_line_tapped_impl(ptr, rust_vec_len, data_len),
-        63 => wire__crate__api__core__Encore_mix_impl(ptr, rust_vec_len, data_len),
-        64 => wire__crate__api__core__Encore_moods_impl(ptr, rust_vec_len, data_len),
-        65 => wire__crate__api__core__Encore_more_like_this_impl(ptr, rust_vec_len, data_len),
-        66 => wire__crate__api__core__Encore_move_in_playlist_impl(ptr, rust_vec_len, data_len),
-        67 => wire__crate__api__core__Encore_move_in_queue_impl(ptr, rust_vec_len, data_len),
-        68 => wire__crate__api__core__Encore_next_impl(ptr, rust_vec_len, data_len),
-        69 => wire__crate__api__core__Encore_next_target_impl(ptr, rust_vec_len, data_len),
-        70 => wire__crate__api__core__Encore_not_in_this_mix_impl(ptr, rust_vec_len, data_len),
-        71 => {
+        39 => wire__crate__api__core__Encore_dismiss_continue_impl(ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__core__Encore_download_impl(ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__core__Encore_download_marks_impl(ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__core__Encore_download_settings_impl(ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__core__Encore_downloads_overview_impl(ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__core__Encore_drop_preview_impl(ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__core__Encore_end_guest_impl(ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__core__Encore_explicit_filter_impl(ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__core__Encore_extend_sleep_timer_impl(ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__core__Encore_fewer_like_this_impl(ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__core__Encore_genre_songs_impl(ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__core__Encore_genres_impl(ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__core__Encore_guest_session_impl(ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__core__Encore_handoff_failed_impl(ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__core__Encore_handoff_ready_impl(ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__core__Encore_hide_mix_impl(ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__core__Encore_jump_to_impl(ptr, rust_vec_len, data_len),
+        64 => wire__crate__api__core__Encore_last_active_profile_impl(ptr, rust_vec_len, data_len),
+        65 => wire__crate__api__core__Encore_like_impl(ptr, rust_vec_len, data_len),
+        66 => wire__crate__api__core__Encore_liked_songs_impl(ptr, rust_vec_len, data_len),
+        67 => wire__crate__api__core__Encore_listening_state_impl(ptr, rust_vec_len, data_len),
+        68 => wire__crate__api__core__Encore_lyric_line_tapped_impl(ptr, rust_vec_len, data_len),
+        72 => wire__crate__api__core__Encore_mix_impl(ptr, rust_vec_len, data_len),
+        73 => wire__crate__api__core__Encore_moods_impl(ptr, rust_vec_len, data_len),
+        74 => wire__crate__api__core__Encore_more_like_this_impl(ptr, rust_vec_len, data_len),
+        75 => wire__crate__api__core__Encore_move_in_playlist_impl(ptr, rust_vec_len, data_len),
+        76 => wire__crate__api__core__Encore_move_in_queue_impl(ptr, rust_vec_len, data_len),
+        77 => wire__crate__api__core__Encore_next_impl(ptr, rust_vec_len, data_len),
+        78 => wire__crate__api__core__Encore_next_target_impl(ptr, rust_vec_len, data_len),
+        79 => wire__crate__api__core__Encore_not_in_this_mix_impl(ptr, rust_vec_len, data_len),
+        80 => {
             wire__crate__api__core__Encore_not_interested_artist_impl(ptr, rust_vec_len, data_len)
         }
-        72 => wire__crate__api__core__Encore_not_interested_list_impl(ptr, rust_vec_len, data_len),
-        73 => wire__crate__api__core__Encore_not_interested_song_impl(ptr, rust_vec_len, data_len),
-        74 => wire__crate__api__core__Encore_online_lyrics_impl(ptr, rust_vec_len, data_len),
-        75 => wire__crate__api__core__Encore_open_profile_impl(ptr, rust_vec_len, data_len),
-        76 => wire__crate__api__core__Encore_output_devices_impl(ptr, rust_vec_len, data_len),
-        77 => wire__crate__api__core__Encore_pause_download_impl(ptr, rust_vec_len, data_len),
-        78 => wire__crate__api__core__Encore_pending_edits_impl(ptr, rust_vec_len, data_len),
-        79 => {
+        81 => wire__crate__api__core__Encore_not_interested_list_impl(ptr, rust_vec_len, data_len),
+        82 => wire__crate__api__core__Encore_not_interested_song_impl(ptr, rust_vec_len, data_len),
+        83 => wire__crate__api__core__Encore_online_lyrics_impl(ptr, rust_vec_len, data_len),
+        84 => wire__crate__api__core__Encore_open_profile_impl(ptr, rust_vec_len, data_len),
+        85 => wire__crate__api__core__Encore_output_devices_impl(ptr, rust_vec_len, data_len),
+        86 => wire__crate__api__core__Encore_pause_download_impl(ptr, rust_vec_len, data_len),
+        87 => wire__crate__api__core__Encore_pending_edits_impl(ptr, rust_vec_len, data_len),
+        88 => {
             wire__crate__api__core__Encore_pending_profile_deletes_impl(ptr, rust_vec_len, data_len)
         }
-        80 => wire__crate__api__core__Encore_pin_mix_impl(ptr, rust_vec_len, data_len),
-        81 => wire__crate__api__core__Encore_play_impl(ptr, rust_vec_len, data_len),
-        82 => wire__crate__api__core__Encore_play_mix_impl(ptr, rust_vec_len, data_len),
-        83 => wire__crate__api__core__Encore_play_next_impl(ptr, rust_vec_len, data_len),
-        84 => wire__crate__api__core__Encore_playback_ended_impl(ptr, rust_vec_len, data_len),
-        85 => wire__crate__api__core__Encore_playback_interrupted_impl(ptr, rust_vec_len, data_len),
-        86 => wire__crate__api__core__Encore_playback_paused_impl(ptr, rust_vec_len, data_len),
-        87 => wire__crate__api__core__Encore_playback_progress_impl(ptr, rust_vec_len, data_len),
-        88 => wire__crate__api__core__Encore_playback_resumed_impl(ptr, rust_vec_len, data_len),
-        89 => wire__crate__api__core__Encore_playback_seeked_impl(ptr, rust_vec_len, data_len),
-        90 => wire__crate__api__core__Encore_playback_started_impl(ptr, rust_vec_len, data_len),
-        91 => wire__crate__api__core__Encore_playlist_impl(ptr, rust_vec_len, data_len),
-        93 => wire__crate__api__core__Encore_playlists_impl(ptr, rust_vec_len, data_len),
-        94 => wire__crate__api__core__Encore_previous_impl(ptr, rust_vec_len, data_len),
-        95 => wire__crate__api__core__Encore_previous_target_impl(ptr, rust_vec_len, data_len),
-        96 => wire__crate__api__core__Encore_profiles_impl(ptr, rust_vec_len, data_len),
-        98 => wire__crate__api__core__Encore_queue_impl(ptr, rust_vec_len, data_len),
-        100 => {
+        89 => wire__crate__api__core__Encore_pin_mix_impl(ptr, rust_vec_len, data_len),
+        90 => wire__crate__api__core__Encore_play_impl(ptr, rust_vec_len, data_len),
+        91 => wire__crate__api__core__Encore_play_mix_impl(ptr, rust_vec_len, data_len),
+        92 => wire__crate__api__core__Encore_play_next_impl(ptr, rust_vec_len, data_len),
+        93 => wire__crate__api__core__Encore_playback_ended_impl(ptr, rust_vec_len, data_len),
+        94 => wire__crate__api__core__Encore_playback_interrupted_impl(ptr, rust_vec_len, data_len),
+        95 => wire__crate__api__core__Encore_playback_paused_impl(ptr, rust_vec_len, data_len),
+        96 => wire__crate__api__core__Encore_playback_progress_impl(ptr, rust_vec_len, data_len),
+        97 => wire__crate__api__core__Encore_playback_resumed_impl(ptr, rust_vec_len, data_len),
+        98 => wire__crate__api__core__Encore_playback_seeked_impl(ptr, rust_vec_len, data_len),
+        99 => wire__crate__api__core__Encore_playback_started_impl(ptr, rust_vec_len, data_len),
+        100 => wire__crate__api__core__Encore_playlist_impl(ptr, rust_vec_len, data_len),
+        102 => wire__crate__api__core__Encore_playlists_impl(ptr, rust_vec_len, data_len),
+        103 => wire__crate__api__core__Encore_previous_impl(ptr, rust_vec_len, data_len),
+        104 => wire__crate__api__core__Encore_previous_target_impl(ptr, rust_vec_len, data_len),
+        105 => wire__crate__api__core__Encore_profiles_impl(ptr, rust_vec_len, data_len),
+        107 => wire__crate__api__core__Encore_queue_impl(ptr, rust_vec_len, data_len),
+        109 => {
             wire__crate__api__core__Encore_quick_connect_cancel_impl(ptr, rust_vec_len, data_len)
         }
-        104 => wire__crate__api__core__Encore_recap_progress_impl(ptr, rust_vec_len, data_len),
-        105 => wire__crate__api__core__Encore_recap_songs_impl(ptr, rust_vec_len, data_len),
-        106 => wire__crate__api__core__Encore_recap_years_impl(ptr, rust_vec_len, data_len),
-        107 => wire__crate__api__core__Encore_recent_searches_impl(ptr, rust_vec_len, data_len),
-        108 => wire__crate__api__core__Encore_refresh_autoplay_impl(ptr, rust_vec_len, data_len),
-        109 => {
+        114 => wire__crate__api__core__Encore_recap_progress_impl(ptr, rust_vec_len, data_len),
+        115 => wire__crate__api__core__Encore_recap_songs_impl(ptr, rust_vec_len, data_len),
+        116 => wire__crate__api__core__Encore_recap_years_impl(ptr, rust_vec_len, data_len),
+        117 => wire__crate__api__core__Encore_recent_searches_impl(ptr, rust_vec_len, data_len),
+        118 => wire__crate__api__core__Encore_record_connection_impl(ptr, rust_vec_len, data_len),
+        119 => wire__crate__api__core__Encore_refresh_autoplay_impl(ptr, rust_vec_len, data_len),
+        120 => wire__crate__api__core__Encore_refresh_mix_impl(ptr, rust_vec_len, data_len),
+        121 => {
             wire__crate__api__core__Encore_refresh_smart_downloads_impl(ptr, rust_vec_len, data_len)
         }
-        113 => {
+        125 => {
             wire__crate__api__core__Encore_remove_all_downloads_impl(ptr, rust_vec_len, data_len)
         }
-        114 => wire__crate__api__core__Encore_remove_download_impl(ptr, rust_vec_len, data_len),
-        115 => {
+        126 => wire__crate__api__core__Encore_remove_download_impl(ptr, rust_vec_len, data_len),
+        127 => wire__crate__api__core__Encore_remove_from_library_impl(ptr, rust_vec_len, data_len),
+        128 => {
             wire__crate__api__core__Encore_remove_from_playlist_impl(ptr, rust_vec_len, data_len)
         }
-        116 => wire__crate__api__core__Encore_remove_from_queue_impl(ptr, rust_vec_len, data_len),
-        117 => {
+        129 => wire__crate__api__core__Encore_remove_from_queue_impl(ptr, rust_vec_len, data_len),
+        130 => {
             wire__crate__api__core__Encore_remove_not_interested_impl(ptr, rust_vec_len, data_len)
         }
-        119 => wire__crate__api__core__Encore_remove_profile_pin_impl(ptr, rust_vec_len, data_len),
-        120 => {
+        132 => wire__crate__api__core__Encore_remove_profile_pin_impl(ptr, rust_vec_len, data_len),
+        133 => {
             wire__crate__api__core__Encore_remove_recent_search_impl(ptr, rust_vec_len, data_len)
         }
-        121 => wire__crate__api__core__Encore_remove_server_impl(ptr, rust_vec_len, data_len),
-        122 => wire__crate__api__core__Encore_remove_unplayed_downloads_impl(
+        134 => wire__crate__api__core__Encore_remove_server_impl(ptr, rust_vec_len, data_len),
+        135 => wire__crate__api__core__Encore_remove_unplayed_downloads_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        124 => wire__crate__api__core__Encore_rename_playlist_impl(ptr, rust_vec_len, data_len),
-        125 => wire__crate__api__core__Encore_rename_profile_impl(ptr, rust_vec_len, data_len),
-        126 => wire__crate__api__core__Encore_reorder_profiles_impl(ptr, rust_vec_len, data_len),
-        127 => wire__crate__api__core__Encore_replay_from_history_impl(ptr, rust_vec_len, data_len),
-        128 => wire__crate__api__core__Encore_reset_suggestions_impl(ptr, rust_vec_len, data_len),
-        130 => wire__crate__api__core__Encore_restore_sleep_timer_impl(ptr, rust_vec_len, data_len),
-        131 => {
+        136 => {
+            wire__crate__api__core__Encore_removed_from_library_impl(ptr, rust_vec_len, data_len)
+        }
+        138 => wire__crate__api__core__Encore_rename_mix_impl(ptr, rust_vec_len, data_len),
+        139 => wire__crate__api__core__Encore_rename_playlist_impl(ptr, rust_vec_len, data_len),
+        140 => wire__crate__api__core__Encore_rename_profile_impl(ptr, rust_vec_len, data_len),
+        141 => wire__crate__api__core__Encore_rename_server_impl(ptr, rust_vec_len, data_len),
+        142 => wire__crate__api__core__Encore_reorder_profiles_impl(ptr, rust_vec_len, data_len),
+        143 => wire__crate__api__core__Encore_replay_from_history_impl(ptr, rust_vec_len, data_len),
+        144 => wire__crate__api__core__Encore_reset_suggestions_impl(ptr, rust_vec_len, data_len),
+        146 => wire__crate__api__core__Encore_restore_sleep_timer_impl(ptr, rust_vec_len, data_len),
+        147 => wire__crate__api__core__Encore_restore_to_library_impl(ptr, rust_vec_len, data_len),
+        148 => {
             wire__crate__api__core__Encore_retry_failed_downloads_impl(ptr, rust_vec_len, data_len)
         }
-        132 => {
+        149 => {
             wire__crate__api__core__Encore_retry_unreadable_sounds_impl(ptr, rust_vec_len, data_len)
         }
-        136 => {
+        153 => {
             wire__crate__api__core__Encore_save_mix_as_playlist_impl(ptr, rust_vec_len, data_len)
         }
-        137 => wire__crate__api__core__Encore_search_impl(ptr, rust_vec_len, data_len),
-        138 => wire__crate__api__core__Encore_search_downloaded_impl(ptr, rust_vec_len, data_len),
-        140 => wire__crate__api__core__Encore_servers_impl(ptr, rust_vec_len, data_len),
-        141 => wire__crate__api__core__Encore_set_adventurousness_impl(ptr, rust_vec_len, data_len),
-        142 => wire__crate__api__core__Encore_set_autoplay_impl(ptr, rust_vec_len, data_len),
-        143 => wire__crate__api__core__Encore_set_connectivity_impl(ptr, rust_vec_len, data_len),
-        144 => {
+        154 => wire__crate__api__core__Encore_search_impl(ptr, rust_vec_len, data_len),
+        155 => wire__crate__api__core__Encore_search_downloaded_impl(ptr, rust_vec_len, data_len),
+        157 => wire__crate__api__core__Encore_server_problems_impl(ptr, rust_vec_len, data_len),
+        158 => wire__crate__api__core__Encore_servers_impl(ptr, rust_vec_len, data_len),
+        159 => wire__crate__api__core__Encore_set_adventurousness_impl(ptr, rust_vec_len, data_len),
+        160 => wire__crate__api__core__Encore_set_autoplay_impl(ptr, rust_vec_len, data_len),
+        161 => wire__crate__api__core__Encore_set_connectivity_impl(ptr, rust_vec_len, data_len),
+        162 => {
             wire__crate__api__core__Encore_set_download_settings_impl(ptr, rust_vec_len, data_len)
         }
-        145 => wire__crate__api__core__Encore_set_hide_explicit_impl(ptr, rust_vec_len, data_len),
-        146 => wire__crate__api__core__Encore_set_learning_impl(ptr, rust_vec_len, data_len),
-        147 => wire__crate__api__core__Encore_set_listening_mode_impl(ptr, rust_vec_len, data_len),
-        148 => wire__crate__api__core__Encore_set_online_lyrics_impl(ptr, rust_vec_len, data_len),
-        149 => wire__crate__api__core__Encore_set_playback_capabilities_impl(
+        163 => wire__crate__api__core__Encore_set_hide_explicit_impl(ptr, rust_vec_len, data_len),
+        165 => {
+            wire__crate__api__core__Encore_set_included_libraries_impl(ptr, rust_vec_len, data_len)
+        }
+        166 => wire__crate__api__core__Encore_set_learning_impl(ptr, rust_vec_len, data_len),
+        167 => wire__crate__api__core__Encore_set_listening_mode_impl(ptr, rust_vec_len, data_len),
+        168 => wire__crate__api__core__Encore_set_online_lyrics_impl(ptr, rust_vec_len, data_len),
+        169 => wire__crate__api__core__Encore_set_playback_capabilities_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        150 => {
+        170 => {
             wire__crate__api__core__Encore_set_private_listening_impl(ptr, rust_vec_len, data_len)
         }
-        151 => wire__crate__api__core__Encore_set_profile_pin_impl(ptr, rust_vec_len, data_len),
-        152 => wire__crate__api__core__Encore_set_recap_progress_impl(ptr, rust_vec_len, data_len),
-        153 => wire__crate__api__core__Encore_set_repeat_impl(ptr, rust_vec_len, data_len),
-        154 => wire__crate__api__core__Encore_set_shuffle_impl(ptr, rust_vec_len, data_len),
-        155 => wire__crate__api__core__Encore_set_sleep_timer_impl(ptr, rust_vec_len, data_len),
-        156 => {
+        171 => wire__crate__api__core__Encore_set_profile_avatar_impl(ptr, rust_vec_len, data_len),
+        172 => wire__crate__api__core__Encore_set_profile_pin_impl(ptr, rust_vec_len, data_len),
+        173 => wire__crate__api__core__Encore_set_recap_progress_impl(ptr, rust_vec_len, data_len),
+        174 => wire__crate__api__core__Encore_set_repeat_impl(ptr, rust_vec_len, data_len),
+        175 => wire__crate__api__core__Encore_set_shuffle_impl(ptr, rust_vec_len, data_len),
+        176 => wire__crate__api__core__Encore_set_sleep_timer_impl(ptr, rust_vec_len, data_len),
+        177 => {
             wire__crate__api__core__Encore_set_sleep_timer_seconds_impl(ptr, rust_vec_len, data_len)
         }
-        157 => wire__crate__api__core__Encore_set_sound_model_impl(ptr, rust_vec_len, data_len),
-        158 => wire__crate__api__core__Encore_set_sound_settings_impl(ptr, rust_vec_len, data_len),
-        159 => wire__crate__api__core__Encore_set_stream_quality_impl(ptr, rust_vec_len, data_len),
-        160 => wire__crate__api__core__Encore_set_volume_level_impl(ptr, rust_vec_len, data_len),
-        163 => wire__crate__api__core__Encore_skip_next_impl(ptr, rust_vec_len, data_len),
-        164 => wire__crate__api__core__Encore_skip_previous_impl(ptr, rust_vec_len, data_len),
-        165 => wire__crate__api__core__Encore_sleep_fade_plan_impl(ptr, rust_vec_len, data_len),
-        166 => wire__crate__api__core__Encore_sleep_timer_impl(ptr, rust_vec_len, data_len),
-        167 => wire__crate__api__core__Encore_sleep_timer_ended_impl(ptr, rust_vec_len, data_len),
-        168 => wire__crate__api__core__Encore_smart_shuffle_impl(ptr, rust_vec_len, data_len),
-        169 => wire__crate__api__core__Encore_song_impl(ptr, rust_vec_len, data_len),
-        170 => wire__crate__api__core__Encore_song_origins_impl(ptr, rust_vec_len, data_len),
-        171 => wire__crate__api__core__Encore_songs_impl(ptr, rust_vec_len, data_len),
-        172 => wire__crate__api__core__Encore_songs_from_server_impl(ptr, rust_vec_len, data_len),
-        173 => wire__crate__api__core__Encore_sound_settings_impl(ptr, rust_vec_len, data_len),
-        174 => wire__crate__api__core__Encore_sound_status_impl(ptr, rust_vec_len, data_len),
-        175 => wire__crate__api__core__Encore_start_guest_impl(ptr, rust_vec_len, data_len),
-        176 => wire__crate__api__core__Encore_start_radio_impl(ptr, rust_vec_len, data_len),
-        177 => wire__crate__api__core__Encore_stop_downloads_impl(ptr, rust_vec_len, data_len),
-        178 => wire__crate__api__core__Encore_stop_events_impl(ptr, rust_vec_len, data_len),
-        179 => wire__crate__api__core__Encore_stop_remote_control_impl(ptr, rust_vec_len, data_len),
-        180 => wire__crate__api__core__Encore_stop_sound_analysis_impl(ptr, rust_vec_len, data_len),
-        181 => wire__crate__api__core__Encore_stream_for_impl(ptr, rust_vec_len, data_len),
-        182 => wire__crate__api__core__Encore_stream_quality_impl(ptr, rust_vec_len, data_len),
-        183 => wire__crate__api__core__Encore_suggestion_stats_impl(ptr, rust_vec_len, data_len),
-        187 => wire__crate__api__core__Encore_sync_status_impl(ptr, rust_vec_len, data_len),
-        188 => wire__crate__api__core__Encore_take_over_queue_impl(ptr, rust_vec_len, data_len),
-        190 => wire__crate__api__core__Encore_trust_certificate_impl(ptr, rust_vec_len, data_len),
-        191 => wire__crate__api__core__Encore_undo_impl(ptr, rust_vec_len, data_len),
-        192 => wire__crate__api__core__Encore_undo_queue_impl(ptr, rust_vec_len, data_len),
-        193 => wire__crate__api__core__Encore_unlike_impl(ptr, rust_vec_len, data_len),
-        194 => wire__crate__api__core__Encore_unlock_profile_impl(ptr, rust_vec_len, data_len),
-        195 => wire__crate__api__core__Encore_why_this_song_impl(ptr, rust_vec_len, data_len),
-        196 => wire__crate__api__core__Encore_widget_snapshot_impl(ptr, rust_vec_len, data_len),
-        197 => wire__crate__api__hello__app_name_impl(ptr, rust_vec_len, data_len),
-        198 => wire__crate__api__hello__core_version_impl(ptr, rust_vec_len, data_len),
-        199 => wire__crate__api__hello__hello_impl(ptr, rust_vec_len, data_len),
+        178 => wire__crate__api__core__Encore_set_sound_model_impl(ptr, rust_vec_len, data_len),
+        179 => wire__crate__api__core__Encore_set_sound_settings_impl(ptr, rust_vec_len, data_len),
+        180 => wire__crate__api__core__Encore_set_stream_quality_impl(ptr, rust_vec_len, data_len),
+        181 => wire__crate__api__core__Encore_set_sync_listening_impl(ptr, rust_vec_len, data_len),
+        182 => wire__crate__api__core__Encore_set_volume_level_impl(ptr, rust_vec_len, data_len),
+        186 => wire__crate__api__core__Encore_similar_artists_impl(ptr, rust_vec_len, data_len),
+        187 => wire__crate__api__core__Encore_skip_next_impl(ptr, rust_vec_len, data_len),
+        188 => wire__crate__api__core__Encore_skip_previous_impl(ptr, rust_vec_len, data_len),
+        189 => wire__crate__api__core__Encore_sleep_fade_plan_impl(ptr, rust_vec_len, data_len),
+        190 => wire__crate__api__core__Encore_sleep_timer_impl(ptr, rust_vec_len, data_len),
+        191 => wire__crate__api__core__Encore_sleep_timer_ended_impl(ptr, rust_vec_len, data_len),
+        192 => wire__crate__api__core__Encore_smart_shuffle_impl(ptr, rust_vec_len, data_len),
+        193 => {
+            wire__crate__api__core__Encore_smart_shuffle_up_next_impl(ptr, rust_vec_len, data_len)
+        }
+        194 => wire__crate__api__core__Encore_song_impl(ptr, rust_vec_len, data_len),
+        195 => wire__crate__api__core__Encore_song_origins_impl(ptr, rust_vec_len, data_len),
+        196 => wire__crate__api__core__Encore_songs_impl(ptr, rust_vec_len, data_len),
+        197 => wire__crate__api__core__Encore_songs_from_server_impl(ptr, rust_vec_len, data_len),
+        198 => wire__crate__api__core__Encore_sound_settings_impl(ptr, rust_vec_len, data_len),
+        199 => wire__crate__api__core__Encore_sound_status_impl(ptr, rust_vec_len, data_len),
+        200 => wire__crate__api__core__Encore_start_guest_impl(ptr, rust_vec_len, data_len),
+        201 => wire__crate__api__core__Encore_start_radio_impl(ptr, rust_vec_len, data_len),
+        202 => wire__crate__api__core__Encore_stop_downloads_impl(ptr, rust_vec_len, data_len),
+        203 => wire__crate__api__core__Encore_stop_events_impl(ptr, rust_vec_len, data_len),
+        204 => wire__crate__api__core__Encore_stop_remote_control_impl(ptr, rust_vec_len, data_len),
+        205 => wire__crate__api__core__Encore_stop_sound_analysis_impl(ptr, rust_vec_len, data_len),
+        206 => wire__crate__api__core__Encore_stream_fallbacks_impl(ptr, rust_vec_len, data_len),
+        207 => wire__crate__api__core__Encore_stream_for_impl(ptr, rust_vec_len, data_len),
+        208 => wire__crate__api__core__Encore_stream_quality_impl(ptr, rust_vec_len, data_len),
+        209 => wire__crate__api__core__Encore_suggestion_stats_impl(ptr, rust_vec_len, data_len),
+        212 => wire__crate__api__core__Encore_sync_listening_impl(ptr, rust_vec_len, data_len),
+        214 => wire__crate__api__core__Encore_sync_status_impl(ptr, rust_vec_len, data_len),
+        215 => wire__crate__api__core__Encore_take_over_queue_impl(ptr, rust_vec_len, data_len),
+        216 => wire__crate__api__core__Encore_time_capsules_impl(ptr, rust_vec_len, data_len),
+        218 => wire__crate__api__core__Encore_trust_certificate_impl(ptr, rust_vec_len, data_len),
+        219 => wire__crate__api__core__Encore_undo_impl(ptr, rust_vec_len, data_len),
+        220 => wire__crate__api__core__Encore_undo_queue_impl(ptr, rust_vec_len, data_len),
+        221 => wire__crate__api__core__Encore_unlike_impl(ptr, rust_vec_len, data_len),
+        222 => wire__crate__api__core__Encore_unlock_profile_impl(ptr, rust_vec_len, data_len),
+        223 => wire__crate__api__core__Encore_why_this_song_impl(ptr, rust_vec_len, data_len),
+        224 => wire__crate__api__core__Encore_widget_snapshot_impl(ptr, rust_vec_len, data_len),
+        225 => wire__crate__api__hello__app_name_impl(ptr, rust_vec_len, data_len),
+        226 => wire__crate__api__hello__core_version_impl(ptr, rust_vec_len, data_len),
+        227 => wire__crate__api__hello__hello_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -14696,6 +16537,8 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::core::AlbumSort> {
             crate::api::core::AlbumSort::Artist => 1.into_dart(),
             crate::api::core::AlbumSort::Year => 2.into_dart(),
             crate::api::core::AlbumSort::RecentlyAdded => 3.into_dart(),
+            crate::api::core::AlbumSort::MostPlayed => 4.into_dart(),
+            crate::api::core::AlbumSort::FewestSkips => 5.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -14914,6 +16757,28 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::core::CompanionDev
     for crate::api::core::CompanionDevice
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::core::CompanionDevice> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::core::ContactedAddress> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.address.into_into_dart().into_dart(),
+            self.0.count.into_into_dart().into_dart(),
+            self.0.last_utc_ms.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::core::ContactedAddress>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::core::ContactedAddress>>
+    for crate::api::core::ContactedAddress
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::core::ContactedAddress> {
         self.into()
     }
 }
@@ -15575,6 +17440,28 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::core::ExportSummar
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::core::FoundCompanion> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.url.into_into_dart().into_dart(),
+            self.0.name.into_into_dart().into_dart(),
+            self.0.version.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::core::FoundCompanion>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::core::FoundCompanion>>
+    for crate::api::core::FoundCompanion
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::core::FoundCompanion> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::core::GenreSummary> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -15666,6 +17553,29 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::core::Home>>
     for crate::api::core::Home
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::core::Home> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::core::HouseholdLearning> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.available.into_into_dart().into_dart(),
+            self.0.enabled.into_into_dart().into_dart(),
+            self.0.others.into_into_dart().into_dart(),
+            self.0.privacy.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::core::HouseholdLearning>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::core::HouseholdLearning>>
+    for crate::api::core::HouseholdLearning
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::core::HouseholdLearning> {
         self.into()
     }
 }
@@ -15975,6 +17885,29 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::core::LyricsSync>>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::core::MediaLibrary> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.id.into_into_dart().into_dart(),
+            self.0.name.into_into_dart().into_dart(),
+            self.0.song_count.into_into_dart().into_dart(),
+            self.0.included.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::core::MediaLibrary>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::core::MediaLibrary>>
+    for crate::api::core::MediaLibrary
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::core::MediaLibrary> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::core::MixKind> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self.0 {
@@ -15986,6 +17919,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::core::MixKind> {
             crate::api::core::MixKind::Family => 5.into_dart(),
             crate::api::core::MixKind::Starter => 6.into_dart(),
             crate::api::core::MixKind::Mood => 7.into_dart(),
+            crate::api::core::MixKind::Capsule => 8.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -16963,6 +18897,30 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::core::RemoteSong>>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::core::RemovedSong> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.song_key.into_into_dart().into_dart(),
+            self.0.title.into_into_dart().into_dart(),
+            self.0.artist.into_into_dart().into_dart(),
+            self.0.album.into_into_dart().into_dart(),
+            self.0.removed_utc_ms.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::core::RemovedSong>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::core::RemovedSong>>
+    for crate::api::core::RemovedSong
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::core::RemovedSong> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::core::RepeatMode> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self.0 {
@@ -17083,6 +19041,30 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::core::ServerCheck>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::core::ServerHealth> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.source_id.into_into_dart().into_dart(),
+            self.0.ok.into_into_dart().into_dart(),
+            self.0.kind.into_into_dart().into_dart(),
+            self.0.reason.into_into_dart().into_dart(),
+            self.0.checked_utc_ms.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::core::ServerHealth>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::core::ServerHealth>>
+    for crate::api::core::ServerHealth
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::core::ServerHealth> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::core::ServerKind> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self.0 {
@@ -17102,6 +19084,29 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::core::ServerKind>>
     for crate::api::core::ServerKind
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::core::ServerKind> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::core::ServerProblem> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.source_id.into_into_dart().into_dart(),
+            self.0.kind.into_into_dart().into_dart(),
+            self.0.reason.into_into_dart().into_dart(),
+            self.0.at_utc_ms.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::core::ServerProblem>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::core::ServerProblem>>
+    for crate::api::core::ServerProblem
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::core::ServerProblem> {
         self.into()
     }
 }
@@ -17477,6 +19482,8 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::core::SongSort> {
             crate::api::core::SongSort::Artist => 1.into_dart(),
             crate::api::core::SongSort::Album => 2.into_dart(),
             crate::api::core::SongSort::RecentlyAdded => 3.into_dart(),
+            crate::api::core::SongSort::MostPlayed => 4.into_dart(),
+            crate::api::core::SongSort::FewestSkips => 5.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -17973,6 +19980,32 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::core::WidgetPrivac
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::core::WidgetRecap> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.year.into_into_dart().into_dart(),
+            self.0.ready.into_into_dart().into_dart(),
+            self.0.top_artist.into_into_dart().into_dart(),
+            self.0.minutes.into_into_dart().into_dart(),
+            self.0.plays.into_into_dart().into_dart(),
+            self.0.pack.into_into_dart().into_dart(),
+            self.0.colors.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::core::WidgetRecap>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::core::WidgetRecap>>
+    for crate::api::core::WidgetRecap
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::core::WidgetRecap> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::core::WidgetSnapshot> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -17986,6 +20019,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::core::WidgetSnapsh
             self.0.pinned_mixes.into_into_dart().into_dart(),
             self.0.next_up.into_into_dart().into_dart(),
             self.0.recent_albums.into_into_dart().into_dart(),
+            self.0.recap.into_into_dart().into_dart(),
             self.0.reachable.into_into_dart().into_dart(),
             self.0.written_at_utc_ms.into_into_dart().into_dart(),
         ]
@@ -18105,6 +20139,8 @@ impl SseEncode for crate::api::core::AlbumSort {
                 crate::api::core::AlbumSort::Artist => 1,
                 crate::api::core::AlbumSort::Year => 2,
                 crate::api::core::AlbumSort::RecentlyAdded => 3,
+                crate::api::core::AlbumSort::MostPlayed => 4,
+                crate::api::core::AlbumSort::FewestSkips => 5,
                 _ => {
                     unimplemented!("");
                 }
@@ -18228,6 +20264,15 @@ impl SseEncode for crate::api::core::CompanionDevice {
         <i64>::sse_encode(self.last_seen_utc_ms, serializer);
         <bool>::sse_encode(self.signed_out, serializer);
         <bool>::sse_encode(self.this_device, serializer);
+    }
+}
+
+impl SseEncode for crate::api::core::ContactedAddress {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.address, serializer);
+        <i64>::sse_encode(self.count, serializer);
+        <i64>::sse_encode(self.last_utc_ms, serializer);
     }
 }
 
@@ -18639,6 +20684,15 @@ impl SseEncode for f64 {
     }
 }
 
+impl SseEncode for crate::api::core::FoundCompanion {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.url, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <String>::sse_encode(self.version, serializer);
+    }
+}
+
 impl SseEncode for crate::api::core::GenreSummary {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -18679,6 +20733,16 @@ impl SseEncode for crate::api::core::Home {
         <Vec<crate::api::core::Song>>::sse_encode(self.deep_cuts, serializer);
         <Vec<crate::api::core::Song>>::sse_encode(self.recently_added, serializer);
         <Vec<crate::api::core::Song>>::sse_encode(self.most_played, serializer);
+    }
+}
+
+impl SseEncode for crate::api::core::HouseholdLearning {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.available, serializer);
+        <bool>::sse_encode(self.enabled, serializer);
+        <u32>::sse_encode(self.others, serializer);
+        <String>::sse_encode(self.privacy, serializer);
     }
 }
 
@@ -18772,6 +20836,16 @@ impl SseEncode for Vec<crate::api::core::CompanionDevice> {
     }
 }
 
+impl SseEncode for Vec<crate::api::core::ContactedAddress> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::core::ContactedAddress>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::core::CredentialKey> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -18798,6 +20872,16 @@ impl SseEncode for Vec<crate::api::core::ExplicitSource> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::core::ExplicitSource>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::core::FoundCompanion> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::core::FoundCompanion>::sse_encode(item, serializer);
         }
     }
 }
@@ -18868,6 +20952,16 @@ impl SseEncode for Vec<crate::api::core::LyricWord> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::core::LyricWord>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::core::MediaLibrary> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::core::MediaLibrary>::sse_encode(item, serializer);
         }
     }
 }
@@ -19052,6 +21146,26 @@ impl SseEncode for Vec<crate::api::core::RemoteQueueItem> {
     }
 }
 
+impl SseEncode for Vec<crate::api::core::RemovedSong> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::core::RemovedSong>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::core::ServerProblem> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::core::ServerProblem>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::core::ServerRow> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -19108,6 +21222,16 @@ impl SseEncode for Vec<crate::api::core::SourceToken> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::core::SourceToken>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::core::StreamInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::core::StreamInfo>::sse_encode(item, serializer);
         }
     }
 }
@@ -19297,6 +21421,16 @@ impl SseEncode for crate::api::core::LyricsSync {
     }
 }
 
+impl SseEncode for crate::api::core::MediaLibrary {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <Option<u32>>::sse_encode(self.song_count, serializer);
+        <bool>::sse_encode(self.included, serializer);
+    }
+}
+
 impl SseEncode for crate::api::core::MixKind {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -19310,6 +21444,7 @@ impl SseEncode for crate::api::core::MixKind {
                 crate::api::core::MixKind::Family => 5,
                 crate::api::core::MixKind::Starter => 6,
                 crate::api::core::MixKind::Mood => 7,
+                crate::api::core::MixKind::Capsule => 8,
                 _ => {
                     unimplemented!("");
                 }
@@ -19551,6 +21686,16 @@ impl SseEncode for Option<crate::api::core::DropRefusal> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::core::DropRefusal>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::core::ErrorKind> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::core::ErrorKind>::sse_encode(value, serializer);
         }
     }
 }
@@ -19871,6 +22016,16 @@ impl SseEncode for Option<crate::api::core::WidgetPalette> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::core::WidgetPalette>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::core::WidgetRecap> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::core::WidgetRecap>::sse_encode(value, serializer);
         }
     }
 }
@@ -20243,6 +22398,17 @@ impl SseEncode for crate::api::core::RemoteSong {
     }
 }
 
+impl SseEncode for crate::api::core::RemovedSong {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.song_key, serializer);
+        <String>::sse_encode(self.title, serializer);
+        <String>::sse_encode(self.artist, serializer);
+        <Option<String>>::sse_encode(self.album, serializer);
+        <i64>::sse_encode(self.removed_utc_ms, serializer);
+    }
+}
+
 impl SseEncode for crate::api::core::RepeatMode {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -20311,6 +22477,17 @@ impl SseEncode for crate::api::core::ServerCheck {
     }
 }
 
+impl SseEncode for crate::api::core::ServerHealth {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i64>::sse_encode(self.source_id, serializer);
+        <bool>::sse_encode(self.ok, serializer);
+        <Option<crate::api::core::ErrorKind>>::sse_encode(self.kind, serializer);
+        <Option<String>>::sse_encode(self.reason, serializer);
+        <i64>::sse_encode(self.checked_utc_ms, serializer);
+    }
+}
+
 impl SseEncode for crate::api::core::ServerKind {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -20326,6 +22503,16 @@ impl SseEncode for crate::api::core::ServerKind {
             },
             serializer,
         );
+    }
+}
+
+impl SseEncode for crate::api::core::ServerProblem {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i64>::sse_encode(self.source_id, serializer);
+        <crate::api::core::ErrorKind>::sse_encode(self.kind, serializer);
+        <String>::sse_encode(self.reason, serializer);
+        <i64>::sse_encode(self.at_utc_ms, serializer);
     }
 }
 
@@ -20539,6 +22726,8 @@ impl SseEncode for crate::api::core::SongSort {
                 crate::api::core::SongSort::Artist => 1,
                 crate::api::core::SongSort::Album => 2,
                 crate::api::core::SongSort::RecentlyAdded => 3,
+                crate::api::core::SongSort::MostPlayed => 4,
+                crate::api::core::SongSort::FewestSkips => 5,
                 _ => {
                     unimplemented!("");
                 }
@@ -20867,6 +23056,19 @@ impl SseEncode for crate::api::core::WidgetPrivacy {
     }
 }
 
+impl SseEncode for crate::api::core::WidgetRecap {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.year, serializer);
+        <bool>::sse_encode(self.ready, serializer);
+        <Option<String>>::sse_encode(self.top_artist, serializer);
+        <i64>::sse_encode(self.minutes, serializer);
+        <i64>::sse_encode(self.plays, serializer);
+        <Option<String>>::sse_encode(self.pack, serializer);
+        <Vec<String>>::sse_encode(self.colors, serializer);
+    }
+}
+
 impl SseEncode for crate::api::core::WidgetSnapshot {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -20880,6 +23082,7 @@ impl SseEncode for crate::api::core::WidgetSnapshot {
         <Vec<crate::api::core::WidgetMix>>::sse_encode(self.pinned_mixes, serializer);
         <Option<crate::api::core::WidgetMix>>::sse_encode(self.next_up, serializer);
         <Vec<crate::api::core::WidgetAlbum>>::sse_encode(self.recent_albums, serializer);
+        <Option<crate::api::core::WidgetRecap>>::sse_encode(self.recap, serializer);
         <bool>::sse_encode(self.reachable, serializer);
         <i64>::sse_encode(self.written_at_utc_ms, serializer);
     }

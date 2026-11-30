@@ -27,6 +27,10 @@ templates! {
     MINUTES_PLAIN = "minutes.plain": ["That is {days} days and {hours} hours of music.", "Minute by minute, it added up."];
     MINUTES_SHORT = "minutes.short": ["A short year so far. Your top song was {title}.", "Just getting started. Your top song was {title}."];
     MINUTES_SHORT_FINAL = "minutes.shortFinal": ["A short year. Your top song was {title}.", "A small year, with one clear favourite: {title}."];
+    MINUTES_MONTH = "minutes.month": ["A month of music. Your top song was {title}.", "One song led the month: {title}."];
+    TOP_SONG_MONTH = "topSong.month": ["You played it {plays} times.", "{plays} plays. The song of the month."];
+    TOP_ARTIST_MONTH = "topArtist.month": ["{plays} plays, {hours} hours.", "{plays} plays this month."];
+    HOUSEHOLD = "householdDeepCut": ["{title}: {plays} plays, and almost nobody else at home plays it.", "A deep cut of your own: {title}, {plays} plays."];
     PEAK_LATE = "peak.lateNight": ["Most of it after 10 pm.", "Most of it late at night."];
     PEAK_MORNING = "peak.morning": ["Most of it in the morning.", "Mornings did most of the work."];
     PEAK_AFTERNOON = "peak.afternoon": ["Most of it in the afternoon.", "Afternoons were your time."];

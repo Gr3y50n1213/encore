@@ -13,7 +13,7 @@ pub mod sync;
 pub use client::{
     API_VERSION, SubsonicClient, SubsonicCredentials, SubsonicInfo, SubsonicUser, server_id_for,
 };
-pub use sync::{cursor_last_modified, library_changed, sync_library};
+pub use sync::{cursor_last_modified, libraries, library_changed, sync_library, sync_selected};
 
 use crate::model::Capabilities;
 

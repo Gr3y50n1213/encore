@@ -116,6 +116,7 @@ impl Inner {
         let _ = self.collect_download_garbage();
         // Phase 9, WP2: and its widget snapshot.
         self.remove_widgets(&profile_id);
+        self.contacts.forget(&profile_id);
         self.forget_explicit_setting(&profile_id);
         {
             let r = lock(&self.registry)?;

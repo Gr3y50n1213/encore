@@ -569,6 +569,22 @@ impl Db {
         Ok(())
     }
 
+    /// The other profiles of this one's media server whose `key` is "1", oldest first;
+    /// none unless this profile's is too.
+    pub(crate) fn household_others(&self, profile_id: i64, key: &str) -> Result<Vec<i64>> {
+        let c = self.conn();
+        let mut st = c.prepare(
+            "SELECT p.id FROM profiles me
+             JOIN profile_state mine ON mine.profile_id = me.id AND mine.key = ?2
+                 AND mine.value = '1'
+             JOIN profiles p ON p.media_server_id = me.media_server_id AND p.id <> me.id
+             JOIN profile_state s ON s.profile_id = p.id AND s.key = ?2 AND s.value = '1'
+             WHERE me.id = ?1 ORDER BY p.id",
+        )?;
+        st.query_map(params![profile_id, key], |r| r.get(0))?
+            .collect()
+    }
+
     /// The profiles with this value set.
     pub(crate) fn profiles_with(&self, key: &str) -> Result<Vec<i64>> {
         let c = self.conn();
@@ -1153,6 +1169,57 @@ impl Db {
         )
     }
 
+    /// Every profile's ID and user name, for the status page.
+    pub(crate) fn profile_names(&self) -> Result<Vec<(i64, String)>> {
+        let c = self.conn();
+        let mut st = c.prepare("SELECT id, user_name FROM profiles ORDER BY id")?;
+        st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect()
+    }
+
+    /// The profile a device belongs to.
+    pub(crate) fn profile_of_device(&self, device_id: &str) -> Result<Option<i64>> {
+        self.conn()
+            .query_row(
+                "SELECT profile_id FROM devices WHERE id = ?1",
+                [device_id],
+                |r| r.get(0),
+            )
+            .optional()
+    }
+
+    /// What the server keeps: shared sound analyses, cached lyrics, and per profile its
+    /// events, song list and recaps.
+    pub(crate) fn storage(&self) -> Result<(i64, i64, Vec<crate::admin::ProfileStorage>)> {
+        let c = self.conn();
+        let (sounds, lyrics) = c.query_row(
+            "SELECT (SELECT count(*) FROM sounds), (SELECT count(*) FROM lyrics_cache)",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        let mut st = c.prepare(
+            "SELECT p.user_name,
+                    (SELECT count(*) FROM events e WHERE e.profile_id = p.id),
+                    (SELECT coalesce(sum(length(CAST(e.payload AS BLOB))), 0) FROM events e
+                     WHERE e.profile_id = p.id),
+                    (SELECT coalesce(sum(length(CAST(k.songs AS BLOB))), 0) FROM catalogs k
+                     WHERE k.profile_id = p.id),
+                    (SELECT count(*) FROM recap_archive r WHERE r.profile_id = p.id)
+             FROM profiles p ORDER BY p.id",
+        )?;
+        let profiles = st
+            .query_map([], |r| {
+                Ok(crate::admin::ProfileStorage {
+                    user_name: r.get(0)?,
+                    events: r.get(1)?,
+                    event_bytes: r.get(2)?,
+                    song_list_bytes: r.get(3)?,
+                    recaps: r.get(4)?,
+                })
+            })?
+            .collect::<Result<_>>()?;
+        Ok((sounds, lyrics, profiles))
+    }
+
     pub(crate) fn status(&self) -> Result<Status> {
         self.conn().query_row(
             "SELECT (SELECT count(*) FROM profiles), (SELECT count(*) FROM devices
@@ -1240,6 +1307,66 @@ mod tests {
             version,
             payload: serde_json::json!({"songKey": "k"}),
             created_utc_ms: 5,
+        }
+    }
+
+    /// Asked for by an earlier review: a database made by the first release, holding a
+    /// profile, a device, its token and events, comes forward to today's schema with all
+    /// of it, and what was added since works on it.
+    #[test]
+    fn a_version_1_database_with_data_migrates_forward() {
+        let file =
+            std::env::temp_dir().join(format!("encore-server-v1-{}.sqlite", std::process::id()));
+        let _ = std::fs::remove_file(&file);
+        let access = "eat_from-version-1";
+        {
+            let c = Connection::open(&file).unwrap();
+            c.execute_batch(V1).unwrap();
+            c.pragma_update(None, "user_version", 1).unwrap();
+            c.execute_batch(
+                "INSERT INTO profiles VALUES (1, 'srv', 'user-1', 'Sam', 10);
+                 INSERT INTO devices VALUES ('dev-1', 1, 'phone', 'Phone', 'ios', 10, 20, NULL);
+                 INSERT INTO events (profile_id, id, device_id, kind, hlc, version, payload,
+                     created_utc_ms, received_utc_ms)
+                 VALUES (1, 'e1', 'dev-1', 'like', '0000000000001-0000', 0,
+                         '{\"songKey\":\"k\"}', 5, 6),
+                        (1, 'e2', 'dev-1', 'play', '0000000000002-0000', 1,
+                         '{\"songKey\":\"k\"}', 7, 8);",
+            )
+            .unwrap();
+            c.execute(
+                "INSERT INTO access_tokens VALUES (?1, 'dev-1', 1000000)",
+                [hash(access)],
+            )
+            .unwrap();
+        }
+        let db = Db::open(&file).unwrap();
+        let version: u32 = db
+            .conn()
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(version as usize, MIGRATIONS.len());
+        let authed = db.authed(access, 100).unwrap().expect("still signed in");
+        assert_eq!(authed.profile_id, 1);
+        let events = db.all_events(1).unwrap();
+        assert_eq!(
+            events.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(),
+            ["e1", "e2"]
+        );
+        assert_eq!(events[0].payload["songKey"], "k");
+        assert_eq!(db.play_watermark(1).unwrap(), 2);
+        // The tables added since version 1.
+        db.set_profile_value(1, "householdLearning", "1").unwrap();
+        assert!(db.catalog(1).unwrap().is_none());
+        assert!(db.recap(1, 2025).unwrap().is_none());
+        let (sounds, lyrics, profiles) = db.storage().unwrap();
+        assert_eq!((sounds, lyrics, profiles.len()), (0, 0, 1));
+        assert_eq!(profiles[0].events, 2);
+        drop(db);
+        // Opening again changes nothing.
+        assert_eq!(Db::open(&file).unwrap().status().unwrap().events, 2);
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", file.display()));
         }
     }
 

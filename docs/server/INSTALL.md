@@ -20,6 +20,9 @@ Everything is set with environment variables.
 | `ENCORE_MEDIA_URLS` | Your media server's address as this machine reaches it, for example `http://127.0.0.1:8096` (Jellyfin or Emby), `http://127.0.0.1:4533` (Navidrome) or `http://127.0.0.1:32400` (Plex). Several, comma-separated, of any kind. Required (the older name `ENCORE_JELLYFIN_URLS` still works). Devices can only sign in with an account on one of these. | none |
 | `ENCORE_SERVER_BIND` | Where it listens. | `127.0.0.1:8097` (this machine only) |
 | `ENCORE_DATA_DIR` | The database folder. Back this up. | Windows `C:\ProgramData\Encore Server`, macOS `~/Library/Application Support/Encore Server`, Linux `/var/lib/encore-server`, Docker `/data` |
+| `ENCORE_DISCOVERY` | Apps on the home network can search for this server (UDP port 8097) when it listens beyond its own machine or has an address to announce. `off` keeps it quiet. In Docker publish `8097:8097/udp` as well. | on |
+| `ENCORE_ANNOUNCE_URL` | An `https://` address to give apps that search, such as your Tailscale address. Without it they get `http://<this machine>:<port>`. | none |
+| `ENCORE_SERVER_NAME` | The name a search shows. | `Encore server` |
 | `ENCORE_ONLINE_LYRICS` | `off` stops this server looking lyrics up on LRCLIB for devices that turned "Find lyrics online" on (it is off on every profile until someone turns it on). When on, the server sends LRCLIB only a song's title, artist, album and length, as `Encore/<version>`, one request at a time, and keeps the answers. | on |
 
 Listening on `127.0.0.1` is the safe start: nothing on the network can reach it until you put Tailscale, a tunnel or a LAN address in front of it (step 4).
@@ -69,7 +72,7 @@ The app accepts `https://` anywhere, and plain `http://` only on the home networ
 
 ## 5. Connect each device
 
-Settings › Servers and sources › Companion server address, then Connect. Each device signs in with its own media-server sign-in, so there is no new password. The Devices list there shows every device and can sign one out.
+On the home network the app can find the server by itself (allow UDP port 8097 in the firewall for the private network only); check the address it shows before connecting. Otherwise type it: Settings › Servers and sources › Companion server address, then Connect. Each device signs in with its own media-server sign-in, so there is no new password. The Devices list there shows every device and can sign one out.
 
 **A lost phone:** sign it out in the Devices list on another device, and sign it out on your media server too (Jellyfin and Emby: Dashboard › Devices; Navidrome: change the password; Plex: Settings › Authorized Devices). The companion trusts a sign-in the media server still accepts, so a phone still signed in there could sign in to the companion again.
 
@@ -87,6 +90,17 @@ From any other signed-in device: Settings > Devices > Sign out. On this machine,
 
 Also sign it out of your media server, which the companion can't do for you.
 
-## 8. The year recap
+## 8. The status page
+
+Open `http://<this machine>:8097/admin` (or `http://127.0.0.1:8097/admin` on the machine itself) for the background jobs, every profile's devices with Sign out and Forget, and what the server stores. It answers only on this machine and the home network, never through a proxy or tunnel, and it asks for the admin key:
+
+```
+encore-server admin-key
+docker compose -f server/compose.yaml exec encore-server encore-server admin-key
+```
+
+(the first on a normal install, with the same `ENCORE_DATA_DIR` as the service; the second in Docker). The key is kept in `admin.key` in the data folder; delete that file and restart for a new one. It crosses the home network unencrypted unless the connection itself is, so don't open the page on a network you don't trust.
+
+## 9. The year recap
 
 From 1 December the server builds each profile's recap "so far" once a day, runs the final build from 1 January (again whenever a device syncs plays it missed), and locks it on 8 January. Every year is kept in the database (and so in its backups).

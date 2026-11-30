@@ -7,7 +7,7 @@
 use std::sync::Mutex;
 
 use encore_sources::jellyfin::SyncProgress;
-use encore_sources::{Cursor, MediaSource, SourceError};
+use encore_sources::{Cursor, MediaSource, SourceError, SourceKind};
 use encore_store::{ApplyStats, Store, StoreError};
 
 #[derive(Debug, thiserror::Error)]
@@ -30,19 +30,28 @@ pub async fn sync_source(
     now_utc_ms: i64,
     progress: &(dyn Fn(SyncProgress) + Send + Sync),
 ) -> Result<ApplyStats, SyncError> {
-    let (cursor, known) = {
+    let (cursor, known, excluded) = {
         let s = store.lock().map_err(|_| SyncError::Poisoned)?;
         let record = s.source(source_id)?;
         (
             record.sync_cursor.map(Cursor),
             s.mirrored_item_ids(source_id)?,
+            s.excluded_libraries(source_id)?,
         )
     };
     let delta = source
-        .sync_library(cursor.as_ref(), &known, page_size, progress)
+        .sync_selected(cursor.as_ref(), &known, page_size, &excluded, progress)
         .await?;
     let s = store.lock().map_err(|_| SyncError::Poisoned)?;
-    let stats = s.apply_delta(source_id, &delta)?;
+    // The listener changed the choice while this ran: what it fetched is out of date.
+    if s.excluded_libraries(source_id)? != excluded {
+        return Ok(ApplyStats::default());
+    }
+    let mut stats = s.apply_delta(source_id, &delta)?;
+    if !excluded.is_empty() && matches!(source.kind(), SourceKind::Jellyfin | SourceKind::Emby) {
+        let gone = s.drop_uncredited_artists(source_id)?;
+        stats.artists = stats.artists.saturating_sub(gone);
+    }
     s.set_sync_state(
         source_id,
         delta.cursor.as_ref().map(|c| c.0.as_str()),
