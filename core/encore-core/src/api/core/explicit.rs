@@ -103,7 +103,7 @@ impl Inner {
 
     /// A tap on one song of a list: refused when that song is hidden.
     pub(super) fn refuse_hidden(&self, p: &Profile, song_id: i64) -> Result<(), EncoreError> {
-        if is_hidden(&lock(&p.store)?, song_id) {
+        if is_hidden(&*lock(&p.store)?, song_id) {
             return Err(hidden_error());
         }
         Ok(())
