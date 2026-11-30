@@ -18,7 +18,7 @@ use crate::tokens::tokens;
 
 pub(super) const SESSION_ENDED_KEY: &str = "media.session_ended";
 const LAST_ACTIVE: &str = "last_active";
-const GUEST_STARTED: &str = "guest.started";
+pub(super) const GUEST_STARTED: &str = "guest.started";
 const GUEST_ACTIVITY: &str = "guest.activity";
 const GUEST_PREVIOUS_MODE: &str = "guest.previous_mode";
 
@@ -184,6 +184,9 @@ impl Inner {
         // (ADR core-0026).
         if let Ok(p) = self.profile() {
             self.apply_explicit(&p)?;
+            // Learn from my listening and Private listening are the profile's, whatever the
+            // app re-applies (core-side, so no opening misses them).
+            self.apply_listening(&p)?;
         }
         // This profile's widget snapshot catches up (Phase 9).
         self.widgets_soon();
@@ -246,6 +249,9 @@ impl Inner {
                 pb.log.set_mode(&store, mode, listened, now_ms())?;
                 pb.queue = pb.queue.emptied(now_ms() as u64);
             }
+            // Back to the profile's own choice (and Private, if it is still on here).
+            self.apply_listening(&p)?;
+            self.emit_listening(&p);
             self.restore_queue()?;
             // Guest is over: the profile's widgets show it again (Phase 9).
             self.widgets_soon();
@@ -514,6 +520,9 @@ impl EncoreCore {
         }
         // The widgets show the neutral "Open Encore" card at once (Phase 9).
         self.inner.widgets_now();
+        if let Ok(p) = self.inner.profile() {
+            self.inner.emit_listening(&p);
+        }
         self.queue()
     }
 

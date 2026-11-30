@@ -1622,6 +1622,24 @@ pub struct MixRef {
     pub mix_id: Option<String>,
 }
 
+// ---------------------------------------------------------------- what is recorded (API 15)
+
+/// What is recorded now: the profile's own choice (Learn from my listening) and the
+/// sessions on top of it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct ListeningState {
+    /// The mode in force (Guest, then Private, then the profile's choice).
+    pub mode: ListeningMode,
+    /// Learn from my listening, as the profile chose it (kept while Private or Guest).
+    pub learning: bool,
+    /// Private listening is on (show the badge).
+    pub private_listening: bool,
+    /// When Private listening ends unless a song starts first.
+    pub private_ends_if_idle_utc_ms: Option<i64>,
+    pub guest: bool,
+}
+
 // ---------------------------------------------------------------- explicit filter (ADR core-0026)
 
 /// Settings > "Hide explicit songs", for the open profile on this device.
@@ -1804,6 +1822,9 @@ pub enum EventKind {
     // Phase 10 (sound analysis).
     /// `sound` is set: sound analysis made progress, started, stopped, or its settings changed.
     SoundAnalysisChanged,
+    /// `listening` is set: what is recorded changed (Learn from my listening, Private
+    /// listening on, off or run out, Guest, a profile opening). API 15.
+    ListeningChanged,
 }
 
 /// One event. Only the fields its `kind` names are set.
@@ -1831,6 +1852,8 @@ pub struct CoreEvent {
     pub sleep_timer: Option<SleepTimer>,
     /// Phase 10: `SoundAnalysisChanged`'s status.
     pub sound: Option<SoundStatus>,
+    /// API 15: for `ListeningChanged`.
+    pub listening: Option<ListeningState>,
 }
 
 impl CoreEvent {
@@ -1854,6 +1877,7 @@ impl CoreEvent {
             widget_profile_id: None,
             sleep_timer: None,
             sound: None,
+            listening: None,
         }
     }
 }

@@ -202,6 +202,8 @@ struct Inner {
     widgets: widgets::Widgets,
     /// Phase 10: the sound model and the analysis run in progress, if any.
     sound: Mutex<analysis::SoundState>,
+    /// A timer that ends Private listening is running (listening.rs).
+    private_watch: AtomicBool,
 }
 
 /// The Encore core. Create one per app.
@@ -1351,6 +1353,7 @@ impl EncoreCore {
                 transfers: Mutex::new(Default::default()),
                 widgets: Default::default(),
                 sound: Mutex::new(Default::default()),
+                private_watch: AtomicBool::new(false),
             }),
         });
         // Phase 9, WP2: the debounced widget snapshot writer.
@@ -1740,6 +1743,8 @@ impl EncoreCore {
         if let Some(t) = companion.into_iter().find(|t| !t.token.is_empty()) {
             self.resume_companion(t.token)?;
         }
+        // Private listening kept from before a restart still ends on time.
+        self.watch_private();
         Ok(())
     }
 
@@ -2901,21 +2906,14 @@ impl EncoreCore {
         // as ended by the system first, so this start can't make it a skip.
         self.inner.sleep_before_start();
         let p = self.inner.profile()?;
+        // Private listening ends after 2 hours of silence (board 38): this play is
+        // recorded again (under the profile's own choice) if it started after that;
+        // otherwise its clock starts again.
+        let now = now_ms();
+        self.inner.expire_private(&p)?;
+        self.inner.private_activity(&p, now)?;
         let mut pb = lock(&p.playback)?;
         let store = lock(&p.store)?;
-        // Private listening ends after 2 hours of silence (board 38): this play is
-        // recorded again if it started after that.
-        let now = now_ms();
-        if let Some(last) = pb.private_last_activity_utc_ms {
-            if now - last > tokens().private_ends_after_ms {
-                let listened = pb.last_listened_ms;
-                pb.log
-                    .set_mode(&store, crate::playlog::ListeningMode::Normal, listened, now)?;
-                pb.private_last_activity_utc_ms = None;
-            } else {
-                pb.private_last_activity_utc_ms = Some(now);
-            }
-        }
         let item = pb
             .queue
             .current()
@@ -3073,20 +3071,12 @@ impl EncoreCore {
 
     /// Private listening, Guest and Learn-from-my-listening-off record nothing.
     pub fn set_listening_mode(&self, mode: ListeningMode) -> Result<(), EncoreError> {
-        let p = self.inner.profile()?;
-        let mut pb = lock(&p.playback)?;
-        let store = lock(&p.store)?;
-        let listened = pb.last_listened_ms;
-        pb.log.set_mode(&store, mode.into(), listened, now_ms())?;
-        pb.private_last_activity_utc_ms = (mode == ListeningMode::Private).then(now_ms);
-        drop(store);
-        drop(pb);
-        // Phase 9, WP2: Guest empties the widgets at once; Private and Learning
-        // off stop updating now playing and last played.
-        if mode == ListeningMode::Guest {
-            self.inner.widgets_now();
-        } else {
-            self.inner.widgets_soon();
+        // listening.rs: the profile's choice and Private are kept apart, and nothing
+        // starts recording during Guest. Phase 9, WP2: Guest empties the widgets at
+        // once; Private and Learning off stop updating now playing and last played.
+        self.change_listening_mode(mode)?;
+        if mode == ListeningMode::Private {
+            self.watch_private();
         }
         Ok(())
     }
@@ -3666,6 +3656,8 @@ mod analysis;
 mod downloads;
 // ADR core-0026: hide explicit songs.
 mod explicit;
+// What is recorded: learning, Private listening, Guest.
+mod listening;
 mod live;
 mod local;
 mod profiles;
