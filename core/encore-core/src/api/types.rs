@@ -1622,6 +1622,49 @@ pub struct MixRef {
     pub mix_id: Option<String>,
 }
 
+// ---------------------------------------------------------------- a delete that waits (API 15)
+
+/// Where a waiting delete stands (board 19).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+pub enum PendingDeleteState {
+    /// "Waiting to finish on server": it finishes once the server can be reached.
+    Waiting,
+    /// The server no longer takes this device's sign-in: connect the account to it again
+    /// (which finishes it), or delete the profile from another device.
+    SignInNeeded,
+}
+
+/// A profile deleted here whose data on the companion server is still to go.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct PendingDelete {
+    pub profile_id: String,
+    /// The name for the row.
+    pub display_name: String,
+    pub server_url: String,
+    /// Where the app keeps the companion token: keep it until the delete finishes.
+    pub credential_key: String,
+    pub queued_utc_ms: i64,
+    pub last_try_utc_ms: Option<i64>,
+    /// Why it hasn't finished yet.
+    pub reason: Option<String>,
+    pub state: PendingDeleteState,
+}
+
+/// What a delete everywhere did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct ProfileDeletion {
+    /// Done on the server and here: delete every keychain entry of the profile.
+    pub finished: bool,
+    /// Gone here, waiting for the server: keep `credential_key`, delete the rest.
+    pub waiting: Option<PendingDelete>,
+    /// `finish_profile_delete` only: the companion token rotated; store it under
+    /// `credential_key` in place of the old one.
+    pub token: Option<String>,
+}
+
 // ---------------------------------------------------------------- what is recorded (API 15)
 
 /// What is recorded now: the profile's own choice (Learn from my listening) and the

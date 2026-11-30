@@ -552,6 +552,62 @@ fn a_profile_reopened_with_its_kept_token_syncs_again() {
     let _ = mac_events;
 }
 
+/// Board 19: deleting while the companion is away. The profile goes from this device at
+/// once and its server part waits ("Waiting to finish on server"); handed the kept token
+/// once the server is back, it finishes, and every other device is signed out.
+#[test]
+fn a_delete_while_the_server_is_away_finishes_when_it_is_back() {
+    use encore_core::api::PendingDeleteState;
+    let server_dir = temp_dir("server-queued-delete");
+    let (addr, server) = start_server(&server_dir);
+    let url = format!("http://127.0.0.1:{}", addr.port());
+    let (pd, phone, phone_events, profile) = device("phone", addr);
+    let (_md, mac, mac_events, _) = device("mac", addr);
+    block(phone.connect_companion(url.clone())).unwrap();
+    block(mac.connect_companion(url)).unwrap();
+    let name = phone.profiles().unwrap()[0].display_name.clone();
+    drop(server);
+
+    let done = block(phone.delete_profile_everywhere_or_queue(profile.clone(), name)).unwrap();
+    assert!(!done.finished);
+    let waiting = done.waiting.expect("the server part waits");
+    assert_eq!(waiting.state, PendingDeleteState::Waiting);
+    assert!(waiting.reason.is_some());
+    assert!(phone.current_profile().is_none());
+    assert!(!pd.0.join("profiles").join(&profile).exists());
+    assert_ne!(
+        phone_events.latest_token().as_deref(),
+        Some(""),
+        "the companion token is kept to finish"
+    );
+    assert_eq!(
+        phone.pending_profile_deletes().unwrap(),
+        vec![waiting.clone()]
+    );
+    let token = phone_events.latest_token().unwrap();
+
+    // Still away: it keeps waiting.
+    let again = block(phone.finish_profile_delete(profile.clone(), token.clone())).unwrap();
+    assert!(!again.finished);
+    assert_eq!(phone.pending_profile_deletes().unwrap().len(), 1);
+
+    let (_addr, _server) = start_server_at(&server_dir, addr.port());
+    let done = block(phone.finish_profile_delete(profile.clone(), token)).unwrap();
+    assert!(done.finished, "{done:?}");
+    assert!(phone.pending_profile_deletes().unwrap().is_empty());
+    // The Mac is signed out by the server.
+    let _ = block(mac.sync_now());
+    assert!(
+        mac_events
+            .wait_for(Duration::from_secs(15), |e| e
+                .sync_status
+                .as_ref()
+                .is_some_and(|s| s.state == SyncState::SignedOut))
+            .is_some(),
+        "the other device is signed out once it finishes"
+    );
+}
+
 #[test]
 fn deleting_the_profile_everywhere_signs_every_device_out_and_clears_this_one() {
     let server_dir = temp_dir("server-delete");

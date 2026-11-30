@@ -36,7 +36,9 @@ pub use mirror::{ApplyStats, LOCAL_ITEM_PREFIX};
 pub use playlog::*;
 pub use recap::{ArtistBeforeRow, RecapPlayRow};
 pub use recs::{FeedbackRow, NotInterestedRow, RecsPlayRow, RecsSongRow};
-pub use registry::{DownloadFileRecord, PinRecord, Registry, RegistryProfile, SleepTimerRecord};
+pub use registry::{
+    DownloadFileRecord, PendingDeleteRecord, PinRecord, Registry, RegistryProfile, SleepTimerRecord,
+};
 pub use search::{LyricHit, SearchLimits, SearchResults, TopResult, fold_for_search};
 pub use sound::{PendingSound, SoundCounts, SoundRow};
 pub use sync::{

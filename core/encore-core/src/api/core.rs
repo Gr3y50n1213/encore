@@ -1860,16 +1860,26 @@ impl EncoreCore {
             };
             let client = crate::companion::Client::new(base.clone(), inner.transport_for(None)?);
             client.health().await.map_err(sync_loop::into_error)?;
-            let (device, tokens) = client
-                .exchange(
+            let exchange = || {
+                client.exchange(
                     &server_id,
                     &media_token,
                     &inner.config.device_id,
                     &inner.config.device_name,
                     &inner.config.platform,
                 )
-                .await
-                .map_err(sync_loop::into_error)?;
+            };
+            let (mut device, mut tokens) = exchange().await.map_err(sync_loop::into_error)?;
+            // This account's delete was waiting for this server (board 19): its old data
+            // there goes first, then the profile starts afresh on it.
+            if inner.pending_delete_for(&p.id, base.as_str())?.is_some() {
+                client
+                    .delete_profile(&tokens.access)
+                    .await
+                    .map_err(sync_loop::into_error)?;
+                lock(&inner.registry)?.remove_pending_delete(&p.id)?;
+                (device, tokens) = exchange().await.map_err(sync_loop::into_error)?;
+            }
             {
                 let st = lock(&p.store)?;
                 st.set_setting(sync_loop::URL_KEY, base.as_str())?;
@@ -1937,56 +1947,10 @@ impl EncoreCore {
         checked_profile_id(&profile_id)?;
         let inner = self.inner.clone();
         self.spawn(async move {
-            let p = inner.profile()?;
-            if p.id != profile_id {
-                return Err(EncoreError::NotAllowed {
-                    reason: "Open the profile first, then delete it".into(),
-                });
-            }
-            let name = lock(&p.store)?
-                .sources()?
-                .first()
-                .map(|s| s.user_name.clone())
-                .unwrap_or_else(|| profile_id.clone());
-            if typed_name.trim() != name {
-                return Err(EncoreError::NotAllowed {
-                    reason: format!("Type the profile's name, {name}, to delete it"),
-                });
-            }
-            let session = lock(&p.companion)?.clone();
-            if let Some(s) = session {
-                match sync_loop::signed(&inner, &s, |a| {
-                    let s = &s;
-                    async move { s.client.delete_profile(&a).await }
-                })
+            inner
+                .delete_everywhere(profile_id, typed_name, false)
                 .await
-                {
-                    // Signed out there already: nothing of this device left to delete.
-                    Ok(()) | Err(crate::companion::CompanionError::SignedOut(_)) => {}
-                    Err(e) => return Err(sync_loop::into_error(e)),
-                }
-            }
-            drop(p);
-            let old = inner.take_profile()?;
-            if let Some(p) = old {
-                for _ in 0..100 {
-                    if Arc::strong_count(&p) == 1 {
-                        break;
-                    }
-                    tokio::time::sleep(Duration::from_millis(50)).await;
-                }
-            }
-            let dir = inner.profiles_dir().join(&profile_id);
-            std::fs::remove_dir_all(&dir).map_err(|e| EncoreError::Storage {
-                reason: format!("couldn't delete this device's copy ({e})"),
-            })?;
-            // Files only this profile held go too.
-            let _ = inner.collect_download_garbage();
-            // Phase 9, WP2: and its widget snapshot.
-            inner.remove_widgets(&profile_id);
-            inner.forget_explicit_setting(&profile_id);
-            sync_loop::credential(&inner, String::new());
-            Ok(())
+                .map(drop)
         })
         .await
     }
@@ -3682,8 +3646,10 @@ mod downloads;
 mod explicit;
 // What is recorded: learning, Private listening, Guest.
 mod listening;
+// Board 19: a delete that waits for the companion server.
 mod live;
 mod local;
+mod pending_delete;
 mod profiles;
 mod recap;
 mod recs;
