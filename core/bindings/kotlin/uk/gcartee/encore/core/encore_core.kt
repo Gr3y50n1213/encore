@@ -960,6 +960,10 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_set_hide_explicit(
     ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_media_libraries(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_set_included_libraries(
+    ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_listening_state(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_set_learning(
@@ -1409,6 +1413,10 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_set_hide_explicit(`ptr`: Long,`hide`: Byte,`pin`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_media_libraries(`ptr`: Long,`sourceId`: Long,
+    ): Long
+    external fun uniffi_encore_core_fn_method_encorecore_set_included_libraries(`ptr`: Long,`sourceId`: Long,`ids`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     external fun uniffi_encore_core_fn_method_encorecore_listening_state(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_set_learning(`ptr`: Long,`on`: Byte,uniffi_out_err: UniffiRustCallStatus, 
@@ -2092,6 +2100,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_set_hide_explicit() and 0xFFFF) != 6664) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_media_libraries() and 0xFFFF) != 49845) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_set_included_libraries() and 0xFFFF) != 4087) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_listening_state() and 0xFFFF) != 35912) {
@@ -3892,6 +3906,19 @@ public interface EncoreCoreInterface {
      * `unlock_profile` does): `NotAllowed` otherwise. Guest can't change it.
      */
     fun `setHideExplicit`(`hide`: kotlin.Boolean, `pin`: kotlin.String?): ExplicitFilter
+    
+    /**
+     * The server's music libraries, each with whether this profile includes it. Empty
+     * for a source with nothing to choose between (the device's own music). Async.
+     */
+    suspend fun `mediaLibraries`(`sourceId`: kotlin.Long): List<MediaLibrary>
+    
+    /**
+     * Include exactly these libraries of a server, from the list `media_libraries` gave
+     * last. The next `sync_library` mirrors only them and removes the rest from this
+     * device (history stays); nothing changes on the server.
+     */
+    fun `setIncludedLibraries`(`sourceId`: kotlin.Long, `ids`: List<kotlin.String>)
     
     /**
      * What is recorded now, for Settings ("Learn from my listening") and the Private
@@ -7009,6 +7036,52 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
     }
     )
     }
+    
+
+    
+    /**
+     * The server's music libraries, each with whether this profile includes it. Empty
+     * for a source with nothing to choose between (the device's own music). Async.
+     */
+    @Throws(EncoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `mediaLibraries`(`sourceId`: kotlin.Long) : List<MediaLibrary> {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_encore_core_fn_method_encorecore_media_libraries(
+                uniffiHandle,
+                
+        FfiConverterLong.lower(`sourceId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_encore_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_encore_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_encore_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceTypeMediaLibrary.lift(it) },
+        // Error FFI converter
+        EncoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Include exactly these libraries of a server, from the list `media_libraries` gave
+     * last. The next `sync_library` mirrors only them and removes the rest from this
+     * device (history stays); nothing changes on the server.
+     */
+    @Throws(EncoreException::class)override fun `setIncludedLibraries`(`sourceId`: kotlin.Long, `ids`: List<kotlin.String>)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_set_included_libraries(
+        it,
+        
+        FfiConverterLong.lower(`sourceId`),
+        FfiConverterSequenceString.lower(`ids`),_status)
+}
+    }
+    
     
 
     
@@ -11143,6 +11216,63 @@ public object FfiConverterTypeLyricWord: FfiConverterRustBuffer<LyricWord> {
 
 
 
+/**
+ * One of a server's music libraries (board 21's "Choose what to include").
+ */
+data class MediaLibrary (
+    /**
+     * The server's own ID for it.
+     */
+    var `id`: kotlin.String
+    , 
+    var `name`: kotlin.String
+    , 
+    /**
+     * None when the server doesn't say.
+     */
+    var `songCount`: kotlin.UInt?
+    , 
+    var `included`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMediaLibrary: FfiConverterRustBuffer<MediaLibrary> {
+    override fun read(buf: ByteBuffer): MediaLibrary {
+        return MediaLibrary(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MediaLibrary) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterOptionalUInt.allocationSize(value.`songCount`) +
+            FfiConverterBoolean.allocationSize(value.`included`)
+    )
+
+    override fun write(value: MediaLibrary, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterOptionalUInt.write(value.`songCount`, buf)
+            FfiConverterBoolean.write(value.`included`, buf)
+    }
+}
+
+
+
 data class MixPage (
     var `summary`: MixSummary
     , 
@@ -14871,7 +15001,15 @@ enum class AlbumSort {
     TITLE,
     ARTIST,
     YEAR,
-    RECENTLY_ADDED;
+    RECENTLY_ADDED,
+    /**
+     * Most plays in this profile's history first; ties by title.
+     */
+    MOST_PLAYED,
+    /**
+     * Fewest skips in this profile's history first; ties by title.
+     */
+    FEWEST_SKIPS;
 
     
 
@@ -17111,7 +17249,15 @@ enum class SongSort {
     TITLE,
     ARTIST,
     ALBUM,
-    RECENTLY_ADDED;
+    RECENTLY_ADDED,
+    /**
+     * Most plays in this profile's history first; ties by title.
+     */
+    MOST_PLAYED,
+    /**
+     * Fewest skips in this profile's history first; ties by title.
+     */
+    FEWEST_SKIPS;
 
     
 
@@ -19285,6 +19431,34 @@ public object FfiConverterSequenceTypeLyricWord: FfiConverterRustBuffer<List<Lyr
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeLyricWord.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeMediaLibrary: FfiConverterRustBuffer<List<MediaLibrary>> {
+    override fun read(buf: ByteBuffer): List<MediaLibrary> {
+        val len = buf.getInt()
+        return List<MediaLibrary>(len) {
+            FfiConverterTypeMediaLibrary.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<MediaLibrary>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeMediaLibrary.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<MediaLibrary>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeMediaLibrary.write(it, buf)
         }
     }
 }

@@ -1520,6 +1520,19 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
     func setHideExplicit(hide: Bool, pin: String?) throws  -> ExplicitFilter
     
     /**
+     * The server's music libraries, each with whether this profile includes it. Empty
+     * for a source with nothing to choose between (the device's own music). Async.
+     */
+    func mediaLibraries(sourceId: Int64) async throws  -> [MediaLibrary]
+    
+    /**
+     * Include exactly these libraries of a server, from the list `media_libraries` gave
+     * last. The next `sync_library` mirrors only them and removes the rest from this
+     * device (history stays); nothing changes on the server.
+     */
+    func setIncludedLibraries(sourceId: Int64, ids: [String]) throws 
+    
+    /**
      * What is recorded now, for Settings ("Learn from my listening") and the Private
      * listening badge. `ListeningChanged` brings each change, Private's end included.
      */
@@ -3940,6 +3953,41 @@ open func setHideExplicit(hide: Bool, pin: String?)throws  -> ExplicitFilter  {
         FfiConverterOptionString.lower(pin),uniffiCallStatus
     )
 })
+}
+    
+    /**
+     * The server's music libraries, each with whether this profile includes it. Empty
+     * for a source with nothing to choose between (the device's own music). Async.
+     */
+open func mediaLibraries(sourceId: Int64)async throws  -> [MediaLibrary]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_media_libraries(
+                        self.uniffiCloneHandle(),FfiConverterInt64.lower(sourceId)
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_rust_buffer,
+            completeFunc: ffi_encore_core_rust_future_complete_rust_buffer,
+            freeFunc: ffi_encore_core_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceTypeMediaLibrary.lift,
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
+}
+    
+    /**
+     * Include exactly these libraries of a server, from the list `media_libraries` gave
+     * last. The next `sync_library` mirrors only them and removes the rest from this
+     * device (history stays); nothing changes on the server.
+     */
+open func setIncludedLibraries(sourceId: Int64, ids: [String])throws   {try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_set_included_libraries(
+            self.uniffiCloneHandle(),
+        FfiConverterInt64.lower(sourceId),
+        FfiConverterSequenceString.lower(ids),uniffiCallStatus
+    )
+}
 }
     
     /**
@@ -8322,6 +8370,83 @@ public func FfiConverterTypeLyricWord_lift(_ buf: RustBuffer) throws -> LyricWor
 #endif
 public func FfiConverterTypeLyricWord_lower(_ value: LyricWord) -> RustBuffer {
     return FfiConverterTypeLyricWord.lower(value)
+}
+
+
+/**
+ * One of a server's music libraries (board 21's "Choose what to include").
+ */
+public struct MediaLibrary: Equatable, Hashable {
+    /**
+     * The server's own ID for it.
+     */
+    public var id: String
+    public var name: String
+    /**
+     * None when the server doesn't say.
+     */
+    public var songCount: UInt32?
+    public var included: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * The server's own ID for it.
+         */id: String, name: String, 
+        /**
+         * None when the server doesn't say.
+         */songCount: UInt32?, included: Bool) {
+        self.id = id
+        self.name = name
+        self.songCount = songCount
+        self.included = included
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension MediaLibrary: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeMediaLibrary: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> MediaLibrary {
+        return
+            try MediaLibrary(
+                id: FfiConverterString.read(from: &buf), 
+                name: FfiConverterString.read(from: &buf), 
+                songCount: FfiConverterOptionUInt32.read(from: &buf), 
+                included: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: MediaLibrary, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.id, into: &buf)
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterOptionUInt32.write(value.songCount, into: &buf)
+        FfiConverterBool.write(value.included, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeMediaLibrary_lift(_ buf: RustBuffer) throws -> MediaLibrary {
+    return try FfiConverterTypeMediaLibrary.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeMediaLibrary_lower(_ value: MediaLibrary) -> RustBuffer {
+    return FfiConverterTypeMediaLibrary.lower(value)
 }
 
 
@@ -13233,6 +13358,14 @@ public enum AlbumSort: Equatable, Hashable {
     case artist
     case year
     case recentlyAdded
+    /**
+     * Most plays in this profile's history first; ties by title.
+     */
+    case mostPlayed
+    /**
+     * Fewest skips in this profile's history first; ties by title.
+     */
+    case fewestSkips
 
 
 
@@ -13262,6 +13395,10 @@ public struct FfiConverterTypeAlbumSort: FfiConverterRustBuffer {
         
         case 4: return .recentlyAdded
         
+        case 5: return .mostPlayed
+        
+        case 6: return .fewestSkips
+        
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -13284,6 +13421,14 @@ public struct FfiConverterTypeAlbumSort: FfiConverterRustBuffer {
         
         case .recentlyAdded:
             writeInt(&buf, Int32(4))
+        
+        
+        case .mostPlayed:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .fewestSkips:
+            writeInt(&buf, Int32(6))
         
         }
     }
@@ -17231,6 +17376,14 @@ public enum SongSort: Equatable, Hashable {
     case artist
     case album
     case recentlyAdded
+    /**
+     * Most plays in this profile's history first; ties by title.
+     */
+    case mostPlayed
+    /**
+     * Fewest skips in this profile's history first; ties by title.
+     */
+    case fewestSkips
 
 
 
@@ -17260,6 +17413,10 @@ public struct FfiConverterTypeSongSort: FfiConverterRustBuffer {
         
         case 4: return .recentlyAdded
         
+        case 5: return .mostPlayed
+        
+        case 6: return .fewestSkips
+        
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -17282,6 +17439,14 @@ public struct FfiConverterTypeSongSort: FfiConverterRustBuffer {
         
         case .recentlyAdded:
             writeInt(&buf, Int32(4))
+        
+        
+        case .mostPlayed:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .fewestSkips:
+            writeInt(&buf, Int32(6))
         
         }
     }
@@ -19470,6 +19635,31 @@ fileprivate struct FfiConverterSequenceTypeLyricWord: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeMediaLibrary: FfiConverterRustBuffer {
+    typealias SwiftType = [MediaLibrary]
+
+    public static func write(_ value: [MediaLibrary], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeMediaLibrary.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [MediaLibrary] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [MediaLibrary]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeMediaLibrary.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeMixSong: FfiConverterRustBuffer {
     typealias SwiftType = [MixSong]
 
@@ -20547,6 +20737,12 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_set_hide_explicit() != 6664) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_media_libraries() != 49845) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_set_included_libraries() != 4087) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_listening_state() != 35912) {

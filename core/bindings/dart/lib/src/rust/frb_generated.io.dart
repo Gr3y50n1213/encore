@@ -258,6 +258,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected List<LyricWord> dco_decode_list_lyric_word(dynamic raw);
 
+@protected List<MediaLibrary> dco_decode_list_media_library(dynamic raw);
+
 @protected List<MixSong> dco_decode_list_mix_song(dynamic raw);
 
 @protected List<MixSummary> dco_decode_list_mix_summary(dynamic raw);
@@ -335,6 +337,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected LyricsOrigin dco_decode_lyrics_origin(dynamic raw);
 
 @protected LyricsSync dco_decode_lyrics_sync(dynamic raw);
+
+@protected MediaLibrary dco_decode_media_library(dynamic raw);
 
 @protected MixKind dco_decode_mix_kind(dynamic raw);
 
@@ -832,6 +836,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected List<LyricWord> sse_decode_list_lyric_word(SseDeserializer deserializer);
 
+@protected List<MediaLibrary> sse_decode_list_media_library(SseDeserializer deserializer);
+
 @protected List<MixSong> sse_decode_list_mix_song(SseDeserializer deserializer);
 
 @protected List<MixSummary> sse_decode_list_mix_summary(SseDeserializer deserializer);
@@ -909,6 +915,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected LyricsOrigin sse_decode_lyrics_origin(SseDeserializer deserializer);
 
 @protected LyricsSync sse_decode_lyrics_sync(SseDeserializer deserializer);
+
+@protected MediaLibrary sse_decode_media_library(SseDeserializer deserializer);
 
 @protected MixKind sse_decode_mix_kind(SseDeserializer deserializer);
 
@@ -1406,6 +1414,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected void sse_encode_list_lyric_word(List<LyricWord> self, SseSerializer serializer);
 
+@protected void sse_encode_list_media_library(List<MediaLibrary> self, SseSerializer serializer);
+
 @protected void sse_encode_list_mix_song(List<MixSong> self, SseSerializer serializer);
 
 @protected void sse_encode_list_mix_summary(List<MixSummary> self, SseSerializer serializer);
@@ -1483,6 +1493,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected void sse_encode_lyrics_origin(LyricsOrigin self, SseSerializer serializer);
 
 @protected void sse_encode_lyrics_sync(LyricsSync self, SseSerializer serializer);
+
+@protected void sse_encode_media_library(MediaLibrary self, SseSerializer serializer);
 
 @protected void sse_encode_mix_kind(MixKind self, SseSerializer serializer);
 

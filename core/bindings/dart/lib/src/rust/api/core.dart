@@ -205,6 +205,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  Future<String?>  lyricsRaw({required PlatformInt64 songId });
 
 
+ Future<List<MediaLibrary>>  mediaLibraries({required PlatformInt64 sourceId });
+
+
  MixPage  mix({required String mixId });
 
 
@@ -455,6 +458,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  ExplicitFilter  setHideExplicit({required bool hide_ , String? pin });
 
 
+ void  setIncludedLibraries({required PlatformInt64 sourceId , required List<String> ids });
+
+
  ListeningState  setLearning({required bool on_ });
 
 
@@ -653,6 +659,8 @@ enum AlbumSort {
 artist,
 year,
 recentlyAdded,
+mostPlayed,
+fewestSkips,
                     ;
                     
                 }
@@ -1784,6 +1792,32 @@ unsynced,
                     ;
                     
                 }
+
+class MediaLibrary  {
+                final String id;
+final String name;
+final int? songCount;
+final bool included;
+
+                const MediaLibrary({required this.id ,required this.name ,this.songCount ,required this.included ,});
+
+
+
+
+
+        @override
+        int get hashCode => id.hashCode^name.hashCode^songCount.hashCode^included.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is MediaLibrary &&
+                runtimeType == other.runtimeType
+                && id == other.id&& name == other.name&& songCount == other.songCount&& included == other.included;
+
+            }
 
 enum MixKind {
                     strongest,
@@ -3131,6 +3165,8 @@ enum SongSort {
 artist,
 album,
 recentlyAdded,
+mostPlayed,
+fewestSkips,
                     ;
                     
                 }
