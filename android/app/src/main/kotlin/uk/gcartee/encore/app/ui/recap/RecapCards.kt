@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,14 +42,21 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -59,6 +68,7 @@ import uk.gcartee.encore.app.recap.BeatData
 import uk.gcartee.encore.app.recap.GroundKind
 import uk.gcartee.encore.app.recap.PackId
 import uk.gcartee.encore.app.recap.Recap
+import uk.gcartee.encore.app.recap.RecapFit
 import uk.gcartee.encore.app.recap.RecapFormat
 import uk.gcartee.encore.app.recap.RecapText
 import uk.gcartee.encore.tokens.EncoreTokens.Recap.Motion as RecapMotion
@@ -166,17 +176,69 @@ private fun Label(env: CardEnv, text: String, modifier: Modifier = Modifier, col
 }
 
 @Composable
-private fun Body(env: CardEnv, text: String, modifier: Modifier = Modifier, size: TextUnit = TextUnit.Unspecified, alpha: Float = 1f) {
+private fun Body(env: CardEnv, text: String, modifier: Modifier = Modifier, size: TextUnit = TextUnit.Unspecified, alpha: Float = 1f, maxLines: Int = Int.MAX_VALUE) {
     if (text.isBlank()) return
     val style = if (size == TextUnit.Unspecified) env.theme.type.body else env.theme.type.body.copy(fontSize = size)
-    Text(text, style = style, color = env.ground.fg.copy(alpha = alpha), modifier = modifier)
+    Text(text, style = style, color = env.ground.fg.copy(alpha = alpha), modifier = modifier, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable
 private fun Display(env: CardEnv, text: String, size: TextUnit, modifier: Modifier = Modifier, color: Color = env.ground.fg, italic: Boolean = false, maxLines: Int = 3, lineHeight: Float? = null) {
     val base = if (italic) env.theme.type.italic else env.theme.type.display
     val style = if (lineHeight != null) base.copy(fontSize = size, lineHeight = lineHeight.em) else base.copy(fontSize = size)
-    Text(text, style = style, color = color, modifier = modifier, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier) {
+        val bounded = constraints.hasBoundedWidth
+        val width = constraints.maxWidth
+        val fitted = remember(text, style, bounded, width, maxLines, measurer) {
+            var scale = 1f
+            var tried = style
+            while (bounded) {
+                val laid = measurer.measure(text, tried, constraints = Constraints(maxWidth = width))
+                val split = RecapFit.breaksAWord(text, List(laid.lineCount) { laid.getLineEnd(it) })
+                val over = laid.lineCount > maxLines
+                if (!(split && scale > RecapFit.SMALLEST_FOR_A_WORD) && !(over && scale > RecapFit.SMALLEST_FOR_LINES)) break
+                scale *= RecapFit.STEP
+                tried = style.copy(fontSize = size * scale)
+            }
+            tried
+        }
+        Text(text, style = fitted, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * A card whose picture gives way: [picture] gets what [words] and [foot] leave of the card,
+ * between [min] and [max], so a long name never pushes the list or the closing line out.
+ * [words] follow the picture and [foot] sits at the bottom.
+ */
+@Composable
+private fun ColumnScope.PictureGivesWay(
+    min: Dp,
+    max: Dp,
+    picture: @Composable (Dp) -> Unit,
+    words: @Composable ColumnScope.() -> Unit = {},
+    foot: @Composable ColumnScope.() -> Unit,
+) {
+    Layout(
+        contents = listOf<@Composable () -> Unit>(
+            { BoxWithConstraints(Modifier.fillMaxWidth()) { picture(maxHeight) } },
+            { Column(Modifier.fillMaxWidth(), content = words) },
+            { Column(Modifier.fillMaxWidth(), content = foot) },
+        ),
+        modifier = Modifier.weight(1f).fillMaxWidth(),
+    ) { (pictures, middles, feet), constraints ->
+        val loose = Constraints(minWidth = constraints.maxWidth, maxWidth = constraints.maxWidth)
+        val middle = middles.first().measure(loose)
+        val bottom = feet.first().measure(loose)
+        val height = (constraints.maxHeight - middle.height - bottom.height).coerceIn(min.roundToPx(), max.roundToPx())
+        val top = pictures.first().measure(Constraints.fixed(constraints.maxWidth, height))
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            top.place(0, 0)
+            middle.place(0, height)
+            bottom.place(0, maxOf(constraints.maxHeight - bottom.height, height + middle.height))
+        }
+    }
 }
 
 /** A name's size by its length, so a long name still fits its card. */
@@ -323,6 +385,7 @@ private fun ColumnScope.MinutesBody(env: CardEnv, d: BeatData.Minutes, enter: Fl
 private fun ColumnScope.TopSongBody(env: CardEnv, d: BeatData.TopSong) {
     val g = env.ground
     val one = d.top.first()
+    val rest = d.top.drop(1).map { Triple(it.rank, it.title, it.plays) }
     if (env.theme.pack == PackId.EDITORIAL) {
         Row(verticalAlignment = Alignment.Top) {
             CoverFrame(env.theme, g, env.motif(0), 100.dp)
@@ -333,16 +396,25 @@ private fun ColumnScope.TopSongBody(env: CardEnv, d: BeatData.TopSong) {
                 Body(env, env.n(one.artist), Modifier.padding(top = 6.dp), size = 11.sp, alpha = 0.8f)
             }
         }
+        Spacer(Modifier.height(22.dp))
+        TopRows(env, rest)
+        Spacer(Modifier.weight(1f))
+        Body(env, env.say(env.beat.text))
     } else {
-        Centered { CoverFrame(env.theme, g, env.motif(0), 124.dp) }
-        Spacer(Modifier.height(20.dp))
-        Display(env, env.n(one.title), nameSize(one.title, 40f), maxLines = 2)
-        Body(env, "${env.n(one.artist)} · ${RecapFormat.count(one.plays)} plays", Modifier.padding(top = 6.dp), alpha = 0.85f)
+        PictureGivesWay(
+            min = 64.dp,
+            max = 124.dp,
+            picture = { size -> Centered { CoverFrame(env.theme, g, env.motif(0), size) } },
+            words = {
+                Spacer(Modifier.height(20.dp))
+                Display(env, env.n(one.title), nameSize(one.title, 40f), maxLines = 2)
+                Body(env, "${env.n(one.artist)} · ${RecapFormat.count(one.plays)} plays", Modifier.padding(top = 6.dp), alpha = 0.85f)
+                Spacer(Modifier.height(18.dp))
+                TopRows(env, rest)
+            },
+            foot = { Body(env, env.say(env.beat.text), Modifier.padding(top = 8.dp)) },
+        )
     }
-    Spacer(Modifier.height(22.dp))
-    TopRows(env, d.top.drop(1).map { Triple(it.rank, it.title, it.plays) })
-    Spacer(Modifier.weight(1f))
-    Body(env, env.say(env.beat.text))
 }
 
 @Composable
@@ -359,16 +431,24 @@ private fun ColumnScope.TopArtistBody(env: CardEnv, d: BeatData.TopArtist) {
             Spacer(Modifier.height(10.dp))
             TopRows(env, rest)
         }
-        PackId.GLASS -> {
-            Box(Modifier.fillMaxWidth().height(250.dp)) {
-                GlassBubble(env, "", 170f, Modifier.offset(6.dp, 6.dp), cover = true)
-                val spots = listOf(Offset(146f, 86f), Offset(8f, 178f), Offset(82f, 184f), Offset(154f, 176f))
-                d.top.drop(1).take(4).forEachIndexed { i, a ->
-                    val s = (70f * sqrt(a.plays.toFloat() / one.plays.coerceAtLeast(1L))).coerceIn(34f, 70f)
-                    GlassBubble(env, env.n(a.name.substringBefore(' ')), s, Modifier.offset(spots[i].x.dp, spots[i].y.dp))
+        PackId.GLASS -> PictureGivesWay(
+            min = 150.dp,
+            max = 250.dp,
+            // The bubbles shrink together when the panel needs the room.
+            picture = { height ->
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density * (height / 250.dp), density.fontScale)) {
+                    Box(Modifier.fillMaxWidth().height(250.dp)) {
+                        GlassBubble(env, "", 170f, Modifier.offset(6.dp, 6.dp), cover = true)
+                        val spots = listOf(Offset(146f, 86f), Offset(8f, 178f), Offset(82f, 184f), Offset(154f, 176f))
+                        d.top.drop(1).take(4).forEachIndexed { i, a ->
+                            val s = (70f * sqrt(a.plays.toFloat() / one.plays.coerceAtLeast(1L))).coerceIn(34f, 70f)
+                            GlassBubble(env, env.n(a.name.substringBefore(' ')), s, Modifier.offset(spots[i].x.dp, spots[i].y.dp))
+                        }
+                    }
                 }
-            }
-            Spacer(Modifier.weight(1f))
+            },
+        ) {
             Panel(env.theme, Modifier.fillMaxWidth()) {
                 Column {
                     Label(env, "Top artist", alpha = 0.8f)
@@ -377,9 +457,12 @@ private fun ColumnScope.TopArtistBody(env: CardEnv, d: BeatData.TopArtist) {
                 }
             }
         }
-        else -> {
-            Centered { CoverFrame(env.theme, g, env.motif(0), if (env.theme.pack == PackId.BLOOM) 150.dp else 124.dp) }
-            Spacer(Modifier.weight(1f))
+        else -> PictureGivesWay(
+            min = 64.dp,
+            max = if (env.theme.pack == PackId.BLOOM) 150.dp else 124.dp,
+            picture = { size -> Centered { CoverFrame(env.theme, g, env.motif(0), size) } },
+        ) {
+            Spacer(Modifier.height(8.dp))
             Display(env, env.n(one.name), nameSize(one.name, 46f), maxLines = 2)
             Body(env, stats, Modifier.padding(top = 6.dp), alpha = 0.85f)
             Spacer(Modifier.height(12.dp))
@@ -408,27 +491,41 @@ private fun GlassBubble(env: CardEnv, label: String, sizeDp: Float, modifier: Mo
 private fun ColumnScope.TopAlbumBody(env: CardEnv, d: BeatData.TopAlbum, enter: Float) {
     val g = env.ground
     val one = d.top.first()
-    if (env.theme.pack == PackId.EDITORIAL) CoverFrame(env.theme, g, env.motif(1), 120.dp) else Centered { CoverFrame(env.theme, g, env.motif(1), 132.dp) }
-    Spacer(Modifier.height(18.dp))
-    Display(env, env.n(one.name), nameSize(one.name, 36f), maxLines = 2)
-    Body(env, env.n(one.artist), Modifier.padding(top = 6.dp), size = 11.sp)
-    Spacer(Modifier.height(14.dp))
+    val editorial = env.theme.pack == PackId.EDITORIAL
     val through = d.playThroughs ?: 0L
-    if (through > 0) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            DotLedger(through, if (g.kind == GroundKind.SPOT) g.fg else g.accentShape, round = env.theme.pack != PackId.EDITORIAL, enter = enter, modifier = Modifier.width(130.dp).height(32.dp), cell = 12.dp, cap = 40)
-            Spacer(Modifier.width(12.dp))
-            Body(env, "Played start to finish ${RecapFormat.count(through)} ${if (through == 1L) "time" else "times"}.", Modifier.weight(1f), size = 11.sp)
-        }
-    } else {
-        Label(env, "${RecapFormat.count(one.plays)} plays · ${RecapFormat.hours(one.listenedMs)} hours")
-    }
-    Spacer(Modifier.weight(1f))
-    TopRows(env, d.top.drop(1).map { Triple(it.rank, it.name, it.plays) })
+    PictureGivesWay(
+        min = 64.dp,
+        max = 132.dp,
+        // Editorial's block behind the cover takes a tenth more than the cover.
+        picture = { size ->
+            if (editorial) CoverFrame(env.theme, g, env.motif(1), size / 1.1f) else Centered { CoverFrame(env.theme, g, env.motif(1), size) }
+        },
+        words = {
+            Spacer(Modifier.height(18.dp))
+            Display(env, env.n(one.name), nameSize(one.name, 36f), maxLines = 2)
+            Body(env, env.n(one.artist), Modifier.padding(top = 6.dp), size = 11.sp, maxLines = 3)
+            Spacer(Modifier.height(14.dp))
+            if (through > 0) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    DotLedger(through, if (g.kind == GroundKind.SPOT) g.fg else g.accentShape, round = !editorial, enter = enter, modifier = Modifier.width(130.dp).height(32.dp), cell = 12.dp, cap = 40)
+                    Spacer(Modifier.width(12.dp))
+                    Body(env, "Played start to finish ${RecapFormat.count(through)} ${if (through == 1L) "time" else "times"}.", Modifier.weight(1f), size = 11.sp)
+                }
+            } else {
+                Label(env, "${RecapFormat.count(one.plays)} plays · ${RecapFormat.hours(one.listenedMs)} hours")
+            }
+        },
+        foot = {
+            Spacer(Modifier.height(8.dp))
+            TopRows(env, d.top.drop(1).map { Triple(it.rank, it.name, it.plays) })
+        },
+    )
 }
 
 private fun streamColours(env: CardEnv): List<Color> {
     val g = env.ground
+    // Glass's shapes are its background glows: the chart draws them lifted off the dark.
+    if (env.theme.pack == PackId.GLASS) return g.shapes.map { Color(env.theme.colours.chartColour(it.toArgb())) }.ifEmpty { listOf(g.fg) }
     if (env.theme.pack != PackId.EDITORIAL) return (g.shapes + g.accentShape).ifEmpty { listOf(g.fg) }
     val second = if (g.kind == GroundKind.SPOT) Color(env.theme.colours.paper) else g.accentShape
     return listOf(g.fg, second, lerp(g.top, g.fg, 0.55f), lerp(g.top, g.fg, 0.3f))
@@ -509,7 +606,7 @@ private fun ColumnScope.ComebackBody(env: CardEnv, d: BeatData.Comeback, enter: 
     // Before, the time away, and this year: two solid runs with a dashed gap between.
     val line = g.fg
     val accent = if (g.kind == GroundKind.SPOT) g.fg else g.accentShape
-    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(28.dp)) {
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(28.dp).mirroredInRtl()) {
         val y = size.height / 2f
         val third = size.width / 3f
         val stroke = 6.dp.toPx()
@@ -567,7 +664,7 @@ private fun ColumnScope.SeasonsBody(env: CardEnv, d: BeatData.SongOfEachSeason) 
                     Column(Modifier.weight(1f)) {
                         Label(env, RecapFormat.seasonName(s.id), alpha = 0.75f)
                         Display(env, env.n(s.song.title), 16.sp, maxLines = 1)
-                        Body(env, env.n(s.song.artist), size = 10.5.sp, alpha = 0.8f)
+                        Body(env, env.n(s.song.artist), size = 10.5.sp, alpha = 0.8f, maxLines = 1)
                     }
                 }
             }
@@ -587,7 +684,7 @@ private fun ColumnScope.ReplayedDayBody(env: CardEnv, d: BeatData.MostReplayedDa
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Display(env, env.n(d.song.title), nameSize(d.song.title, 24f), maxLines = 3)
-            Body(env, env.n(d.song.artist), Modifier.padding(top = 4.dp), alpha = 0.8f)
+            Body(env, env.n(d.song.artist), Modifier.padding(top = 4.dp), alpha = 0.8f, maxLines = 3)
         }
     }
     Spacer(Modifier.height(16.dp))
@@ -605,7 +702,7 @@ private fun ColumnScope.DeepCutBody(env: CardEnv, d: BeatData.HouseholdDeepCut) 
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Display(env, env.n(d.song.title), nameSize(d.song.title, 24f), maxLines = 3)
-            Body(env, env.n(d.song.artist), Modifier.padding(top = 4.dp), alpha = 0.8f)
+            Body(env, env.n(d.song.artist), Modifier.padding(top = 4.dp), alpha = 0.8f, maxLines = 3)
         }
     }
     Spacer(Modifier.height(16.dp))
@@ -620,7 +717,7 @@ private fun ColumnScope.MoodBody(env: CardEnv, d: BeatData.MoodArc, enter: Float
     val energy = (1..12).map { m -> d.months.firstOrNull { it.month == m }?.energy }
     val valence = (1..12).map { m -> d.months.firstOrNull { it.month == m }?.valence }
     val accent = if (g.kind == GroundKind.SPOT) g.fg else g.accentShape
-    val second = g.fg.copy(alpha = 0.45f)
+    val second = g.fg.copy(alpha = if (env.theme.pack == PackId.GLASS) 0.75f else 0.45f)
     LineChart(energy, valence, accent, second, enter, Modifier.fillMaxWidth().height(130.dp))
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         RecapFormat.MONTH_LETTERS.forEach { l -> Text(l, style = env.theme.type.row.copy(fontSize = 7.5.sp, textAlign = TextAlign.Center), color = g.fg.copy(alpha = 0.7f), modifier = Modifier.weight(1f)) }

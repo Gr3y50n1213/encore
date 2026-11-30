@@ -158,15 +158,22 @@ class RecapSnapshotTest {
             Triple(name, parseRecap(json), false)
         }
         val heavy = asset("recap/heavy.expected.json")!!
-        fun made(name: String, rtl: Boolean = false, change: (String, Any) -> Any) =
-            Triple(name, parseRecap(walk(JSONObject(heavy), "", change).toString()), rtl)
-        fun names(name: String, rtl: Boolean = false, other: (String) -> String) =
-            made(name, rtl) { key, value -> if (key in NAME_KEYS && value is String) other(value) else value }
+        // The card kinds no golden history picks, in the heavy history's pack and colours.
+        val rotating = JSONObject(heavy).put("beats", JSONArray(requireNotNull(asset("recap-rotating.json")))).toString()
+        fun made(name: String, rtl: Boolean = false, base: String = heavy, change: (String, Any) -> Any) =
+            Triple(name, parseRecap(walk(JSONObject(base), "", change).toString()), rtl)
+        fun names(name: String, rtl: Boolean = false, base: String = heavy, other: (String) -> String) =
+            made(name, rtl, base) { key, value -> if (key in NAME_KEYS && value is String) other(value) else value }
+        val long = " and the Exceedingly Long Name That Goes On Past Every Edge of the Card Without Stopping"
+        val arabic = "أغنية الليل الطويلة שיר ארוך מאוד"
         return golden + listOf(
-            names("long-names") { "$it and the Exceedingly Long Name That Goes On Past Every Edge of the Card Without Stopping" },
+            names("long-names") { it + long },
             names("one-artist") { "Only One" },
             names("non-latin") { "夜に駆ける・ただ君に晴れ เพลงรัก संगीत 한국어" },
-            names("rtl-names", rtl = true) { "أغنية الليل الطويلة שיר ארוך מאוד" },
+            names("rtl-names", rtl = true) { arabic },
+            names("rotating", base = rotating) { it },
+            names("rotating-long-names", base = rotating) { it + long },
+            names("rotating-rtl", rtl = true, base = rotating) { arabic },
             made("huge") { key, value ->
                 when {
                     key == "plays" && value is Number -> 100_000
