@@ -5,10 +5,18 @@
 
 use std::collections::BTreeMap;
 
-use rusqlite::params;
+use rusqlite::{OptionalExtension, params};
 
 use crate::playlog::IN_PROGRESS;
 use crate::{Result, Store};
+
+/// This year so far, for the Recap widget.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RecapHeadline {
+    pub top_artist: Option<String>,
+    pub plays: i64,
+    pub listened_ms: i64,
+}
 
 /// One finished play, as the recap engine counts it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -166,6 +174,45 @@ impl Store {
     }
 
     /// How many songs the library has on an album ("played start to finish").
+    /// This year so far for the Recap widget: the most played artist, the plays and the
+    /// listened time of the plays whose own local time falls in `from..to` (milliseconds
+    /// as if local time were UTC), counted as the recap counts them (2 s or more).
+    /// Songs hidden as explicit are left out.
+    pub fn recap_headline(&self, from_local_ms: i64, to_local_ms: i64) -> Result<RecapHeadline> {
+        let clean = if self.hides_explicit() {
+            " AND NOT EXISTS (SELECT 1 FROM tracks t
+               WHERE t.song_key = e.song_key AND t.explicit = 1)"
+        } else {
+            ""
+        };
+        let counted = format!(
+            "FROM play_events e WHERE e.listened_ms >= 2000 AND e.end_reason <> 'inProgress'
+             AND e.started_utc_ms + e.utc_offset_minutes * 60000 >= ?1
+             AND e.started_utc_ms + e.utc_offset_minutes * 60000 < ?2{clean}"
+        );
+        let (plays, listened_ms): (i64, i64) = self.conn.query_row(
+            &format!("SELECT count(*), coalesce(sum(e.listened_ms), 0) {counted}"),
+            params![from_local_ms, to_local_ms],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        let top_artist = self
+            .conn
+            .query_row(
+                &format!(
+                    "SELECT e.artist {counted} GROUP BY e.artist COLLATE NOCASE
+                     ORDER BY count(*) DESC, sum(e.listened_ms) DESC, e.artist LIMIT 1"
+                ),
+                params![from_local_ms, to_local_ms],
+                |r| r.get(0),
+            )
+            .optional()?;
+        Ok(RecapHeadline {
+            top_artist,
+            plays,
+            listened_ms,
+        })
+    }
+
     pub fn album_song_count(&self, album_id: i64) -> Result<u32> {
         Ok(self.conn.query_row(
             "SELECT count(*) FROM tracks WHERE album_id = ?1",

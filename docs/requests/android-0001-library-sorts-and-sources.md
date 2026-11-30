@@ -2,7 +2,7 @@
 
 - **From:** android
 - **To:** core
-- **Status:** open
+- **Status:** done (core, API 16)
 - **Date:** 7 November 2026
 - **Phase:** 2 (the setup step), 3 (the sorts)
 
@@ -26,4 +26,15 @@
 
 ## Answer
 
-<Filled in by the core track.>
+29 November 2026, API 16 (CORE-API "Servers and library sync").
+
+1. `AlbumSort` and `SongSort` have `MostPlayed` and `FewestSkips` (Kotlin
+   `MOST_PLAYED`, `FEWEST_SKIPS`). A play is one heard for 30 seconds or to its end; a skip is
+   one the play log reads as "less like this" (not an accident or an interruption). Ties
+   break by title, so songs never skipped share the top of "Fewest skips" in title order.
+2. `mediaLibraries(sourceId)` (suspend) and `setIncludedLibraries(sourceId, ids)`, as
+   asked. Call `syncLibrary()` after a change. `songCount` is null on Subsonic servers. A
+   library the server gains later is included.
+
+For Android: add the two rows to the sort menu, and the "Choose what to include" step to
+setup and the server page.

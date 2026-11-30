@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::input::{Hemisphere, Play, RecapInput};
 use crate::songs::group_keys;
-use crate::time::{day_of, days_from_civil, hour_of, local_ms, weekday};
+use crate::time::{day_of, hour_of, local_ms, weekday};
 
 /// `recap.counting.minListenedSeconds`: plays under 2 s are not counted.
 pub(crate) const MIN_LISTENED_MS: u64 = 2_000;
@@ -240,9 +240,12 @@ pub(crate) struct Filtered<'a> {
     pub earlier: Vec<&'a Play>,
 }
 
-pub(crate) fn filter<'a>(input: &'a RecapInput, clear_day: Option<i64>) -> Filtered<'a> {
-    let first = days_from_civil(i64::from(input.year), 1, 1);
-    let last = days_from_civil(i64::from(input.year), 12, 31);
+pub(crate) fn filter<'a>(
+    input: &'a RecapInput,
+    clear_day: Option<i64>,
+    first: i64,
+    last: i64,
+) -> Filtered<'a> {
     let mut sorted: Vec<&Play> = input.plays.iter().collect();
     sorted.sort_by(|a, b| canonical_cmp(a, b));
     let mut out = Filtered {

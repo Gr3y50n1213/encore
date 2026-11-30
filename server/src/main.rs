@@ -7,6 +7,7 @@
 //!   while the server runs.
 //! - `encore-server health` asks the running server's `/health` (the container's
 //!   health check; the image has no curl).
+//! - `encore-server admin-key` shows the key for the status page (`/admin`).
 //! - `encore-server devices` lists every profile's devices; `revoke-device <id>` signs
 //!   one out (a lost phone) and `forget-device <id>` lets a signed-out one sign in again.
 //!   On the server's own machine only: they read the data folder, with no sign-in.
@@ -97,6 +98,18 @@ async fn main() -> ExitCode {
                 }
             };
         }
+        Some("admin-key") => {
+            return match encore_server::admin_key(&config.data_dir) {
+                Ok(key) => {
+                    println!("{key}");
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("encore-server: {e}");
+                    ExitCode::FAILURE
+                }
+            };
+        }
         Some("devices" | "revoke-device" | "forget-device") => {
             return match encore_server::devices_command(&config.data_dir, &args) {
                 Ok(lines) => {
@@ -113,8 +126,8 @@ async fn main() -> ExitCode {
         }
         Some(other) => {
             eprintln!(
-                "encore-server: unknown command {other:?} (serve, health, backup, devices, \
-                 revoke-device or forget-device)"
+                "encore-server: unknown command {other:?} (serve, health, backup, admin-key, \
+                 devices, revoke-device or forget-device)"
             );
             return ExitCode::from(2);
         }
@@ -132,6 +145,8 @@ async fn main() -> ExitCode {
         transport.clone(),
     ));
     let bind = config.bind;
+    // Apps on the home network find a server that listens there (ADR core-0032).
+    let announce = config.clone();
     let state = match AppState::open(config, check) {
         Ok(s) => Arc::new(s.with_lyrics(transport, encore_server::LRCLIB_URL)),
         Err(e) => {
@@ -152,6 +167,7 @@ async fn main() -> ExitCode {
         "encore-server {} listening on http://{bind}",
         env!("CARGO_PKG_VERSION")
     );
+    encore_server::start_discovery(&announce);
     let shutdown = async {
         #[cfg(unix)]
         {

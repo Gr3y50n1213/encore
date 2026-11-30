@@ -365,6 +365,108 @@ async fn approving_another_devices_code() {
     assert!(!sent.url.as_str().contains("my-token"));
 }
 
+/// Asked for by the Phase 10 review: Jellyfin answers a delete the user may not make with
+/// 401, like an ended sign-in. While the sign-in still works the write is refused (so it
+/// isn't retried for ever); when it doesn't, the sign-in has ended.
+#[tokio::test]
+async fn a_401_on_deleting_a_playlist_is_refused_unless_the_sign_in_ended() {
+    let delete = crate::model::ServerEdit::DeletePlaylist {
+        playlist_id: "pl1".into(),
+    };
+    let answers = |me: u16| {
+        Arc::new(FixtureTransport::new(vec![
+            status(x("DELETE", "/Items/pl1", &[], json!(null)), 401),
+            status(
+                x(
+                    "GET",
+                    "/Users/Me",
+                    &[],
+                    json!({"Id": "user-1", "Name": "u"}),
+                ),
+                me,
+            ),
+        ]))
+    };
+    let t = answers(200);
+    let c = client(t.clone()).signed_in("my-token".into(), "user-1".into());
+    assert!(matches!(
+        c.edit(&delete).await.unwrap_err(),
+        SourceError::Server { status: 403, .. }
+    ));
+    assert_eq!(t.sent().len(), 2);
+    let c = client(answers(401)).signed_in("my-token".into(), "user-1".into());
+    assert_eq!(
+        c.edit(&delete).await.unwrap_err(),
+        SourceError::SessionExpired
+    );
+}
+
+/// Board 21's "Choose what to include": the music views are listed, and a sync that leaves
+/// one out asks for albums and songs under the others only.
+#[tokio::test]
+async fn a_sync_can_leave_libraries_out() {
+    let empty = json!({"Items": [], "TotalRecordCount": 0});
+    let t = Arc::new(FixtureTransport::new(vec![
+        x(
+            "GET",
+            "/UserViews",
+            &[("userId", "user-1")],
+            json!({"Items": [
+                {"Id": "lib-music", "Name": "Music", "CollectionType": "music"},
+                {"Id": "lib-films", "Name": "Films", "CollectionType": "movies"},
+                {"Id": "lib-spoken", "Name": "Spoken", "CollectionType": "music"}
+            ]}),
+        ),
+        x("GET", "/Items", &[], empty),
+    ]));
+    let c = client(t.clone()).signed_in("my-token".into(), "user-1".into());
+    let found = crate::jellyfin::libraries(&c).await.unwrap();
+    assert_eq!(
+        found.iter().map(|l| l.id.as_str()).collect::<Vec<_>>(),
+        ["lib-music", "lib-spoken"]
+    );
+    assert_eq!(found[0].song_count, Some(0));
+    let before = t.sent().len();
+    let delta = crate::jellyfin::sync_selected(
+        &c,
+        None,
+        &Default::default(),
+        50,
+        &std::collections::HashSet::from(["lib-spoken".to_owned()]),
+        &|_| {},
+    )
+    .await
+    .unwrap();
+    assert!(delta.full);
+    let asked: Vec<(Option<String>, Option<String>)> = t.sent()[before..]
+        .iter()
+        .map(|r| {
+            let value = |k: &str| {
+                r.url
+                    .query_pairs()
+                    .find(|(q, _)| q == k)
+                    .map(|(_, v)| v.into_owned())
+            };
+            (value("includeItemTypes"), value("parentId"))
+        })
+        .collect();
+    for (kind, parent) in &asked {
+        match kind.as_deref() {
+            Some("MusicAlbum" | "Audio") if parent.is_some() => {
+                assert_eq!(parent.as_deref(), Some("lib-music"));
+            }
+            _ => {}
+        }
+    }
+    let under = |k: &str| {
+        asked
+            .iter()
+            .any(|(kind, p)| kind.as_deref() == Some(k) && p.is_some())
+    };
+    assert!(under("MusicAlbum") && under("Audio"), "{asked:?}");
+    assert!(!under("MusicArtist") && !under("Playlist"), "{asked:?}");
+}
+
 fn track_json(id: &str, name: &str, n: i64, saved: &str) -> serde_json::Value {
     json!({"Id": id, "Name": name, "SortName": name, "Type": "Audio", "Album": "Golden Hour Static", "AlbumId": "al1",
            "AlbumArtist": "Ember Cove", "AlbumArtists": [{"Name": "Ember Cove", "Id": "ar1"}],

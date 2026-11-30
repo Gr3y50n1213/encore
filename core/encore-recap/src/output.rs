@@ -13,6 +13,9 @@ pub struct RecapData {
     /// The engine's rules version: a different engine may give different bytes.
     pub engine: u32,
     pub year: i32,
+    /// A monthly recap's month, 1 to 12; absent for a year's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub month: Option<u32>,
     pub kind: Kind,
     /// Why there is no recap (`kind` = none).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -380,6 +383,15 @@ pub enum BeatData {
         line_index: u32,
         line_start_ms: u64,
         jumps: u64,
+    },
+    /// A song this profile loved that almost nobody else in the household plays
+    /// (opt-in household learning).
+    #[serde(rename_all = "camelCase")]
+    HouseholdDeepCut {
+        song: SongEntry,
+        /// The other opted-in profiles, and how many of them played it.
+        others: u32,
+        listeners: u32,
     },
 }
 

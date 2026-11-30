@@ -196,6 +196,22 @@ pub(crate) struct IndexDto {
     pub(crate) artist: Vec<ArtistDto>,
 }
 
+/// `getMusicFolders`: `musicFolders.musicFolder[]`.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct MusicFoldersDto {
+    #[serde(default, deserialize_with = "many")]
+    pub(crate) music_folder: Vec<MusicFolderDto>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub(crate) struct MusicFolderDto {
+    #[serde(default, deserialize_with = "text")]
+    pub(crate) id: Option<String>,
+    #[serde(default, deserialize_with = "text")]
+    pub(crate) name: Option<String>,
+}
+
 /// `getIndexes`: only `lastModified` is read (milliseconds since 1970).
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]

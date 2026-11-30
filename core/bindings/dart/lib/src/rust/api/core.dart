@@ -19,6 +19,15 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
                      void  addRecentSearch({required String query });
 
 
+ Future<SignedIn>  addServer({required String baseUrl , required String username , required String password });
+
+
+ Future<SignedIn>  addServerPlex({required String serverId });
+
+
+ Future<SignedIn>  addServerQuickConnectWait();
+
+
  EditResult  addTo({required DropTarget target , required Int64List songIds , int? position , required bool allowDuplicates });
 
 
@@ -46,6 +55,9 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
  List<Song>  artistSongs({required PlatformInt64 artistId , required int offset , required int limit });
 
 
+ List<Song>  artistTopSongs({required PlatformInt64 artistId , required int limit });
+
+
  List<ArtistSummary>  artists({required int offset , required int limit });
 
 
@@ -65,6 +77,9 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 
  Future<ServerCheck>  checkAddress({required String address });
+
+
+ Future<ServerHealth>  checkServer({required PlatformInt64 sourceId });
 
 
  int  clearListeningHistory();
@@ -88,6 +103,9 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
  Future<SyncStatus>  connectCompanion({required String url });
 
 
+ List<ContactedAddress>  connections();
+
+
  OutputDevice?  controlOnly({required String deviceId });
 
 
@@ -108,6 +126,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  Future<void>  disconnectCompanion();
+
+
+ Future<List<FoundCompanion>>  discoverCompanions({required int timeoutMs });
 
 
  void  dismissContinue({required String deviceId });
@@ -181,6 +202,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  Future<Home>  home();
 
 
+ Future<HouseholdLearning>  householdLearning();
+
+
  QueueState  jumpTo({required PlatformInt64 uid });
 
 
@@ -203,6 +227,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  Future<String?>  lyricsRaw({required PlatformInt64 songId });
+
+
+ Future<List<MediaLibrary>>  mediaLibraries({required PlatformInt64 sourceId });
 
 
  MixPage  mix({required String mixId });
@@ -329,6 +356,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  Future<String>  recap({required int year , required List<String> packs , required bool southern , required int utcOffsetMinutes });
 
 
+ Future<String>  recapMonth({required int year , required int month , required List<String> packs , required bool southern , required int utcOffsetMinutes });
+
+
  RecapProgress?  recapProgress({required int year });
 
 
@@ -341,7 +371,13 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  List<String>  recentSearches();
 
 
+ void  recordConnection({required String url });
+
+
  QueueState  refreshAutoplay();
+
+
+ MixPage  refreshMix({required String mixId });
 
 
  int  refreshSmartDownloads();
@@ -360,6 +396,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  void  removeDownload({required DownloadTarget target });
+
+
+ int  removeFromLibrary({required Int64List songIds });
 
 
  EditResult  removeFromPlaylist({required PlatformInt64 playlistId , required List<int> positions });
@@ -386,13 +425,22 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  int  removeUnplayedDownloads();
 
 
+ List<RemovedSong>  removedFromLibrary();
+
+
  Future<void>  renameDevice({required String deviceId , required String name });
+
+
+ void  renameMix({required String mixId , required String title });
 
 
  EditResult  renamePlaylist({required PlatformInt64 playlistId , required String name });
 
 
  void  renameProfile({required String profileId , String? name });
+
+
+ void  renameServer({required PlatformInt64 sourceId , String? name });
 
 
  void  reorderProfiles({required List<String> profileIds });
@@ -408,6 +456,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  SleepTimer  restoreSleepTimer({required SleepTimer timer });
+
+
+ int  restoreToLibrary({required List<String> songKeys });
 
 
  int  retryFailedDownloads();
@@ -437,6 +488,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  Future<SentEdits>  sendEdits();
 
 
+ List<ServerProblem>  serverProblems();
+
+
  List<ServerRow>  servers();
 
 
@@ -455,6 +509,12 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  ExplicitFilter  setHideExplicit({required bool hide_ , String? pin });
 
 
+ Future<HouseholdLearning>  setHouseholdLearning({required bool on_ });
+
+
+ void  setIncludedLibraries({required PlatformInt64 sourceId , required List<String> ids });
+
+
  ListeningState  setLearning({required bool on_ });
 
 
@@ -468,6 +528,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  ListeningState  setPrivateListening({required bool on_ });
+
+
+ void  setProfileAvatar({required String profileId , String? imagePath });
 
 
  void  setProfilePin({required String profileId , required String pin });
@@ -498,6 +561,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  void  setStreamQuality({required Network network , required StreamQuality quality });
 
 
+ void  setSyncListening({required bool on_ });
+
+
  void  setVolumeLevel({required double level });
 
 
@@ -505,6 +571,12 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  Future<void>  signOut({required PlatformInt64 sourceId });
+
+
+ Future<bool>  signOutProfile({required String profileId , required List<SourceToken> tokens });
+
+
+ List<ArtistSummary>  similarArtists({required PlatformInt64 artistId , required int limit });
 
 
  QueueState  skipNext({required SkipOrigin origin });
@@ -523,6 +595,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  QueueState  smartShuffle({required Int64List songIds , required StartedFrom startedFrom , String? contextId });
+
+
+ QueueState  smartShuffleUpNext();
 
 
  Song  song({required PlatformInt64 songId });
@@ -563,6 +638,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  void  stopSoundAnalysis();
 
 
+ List<StreamInfo>  streamFallbacks({required PlatformInt64 songId , required Network network });
+
+
  StreamInfo  streamFor({required PlatformInt64 songId , required Network network });
 
 
@@ -578,6 +656,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  Future<List<SyncResult>>  syncLibrary();
 
 
+ bool  syncListening();
+
+
  Future<SyncStatus>  syncNow();
 
 
@@ -585,6 +666,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  QueueState  takeOverQueue({required String serverId , required List<String> itemIds , required int current , required bool shuffle });
+
+
+ List<MixSummary>  timeCapsules({required bool southern });
 
 
  Future<bool>  trainRankerIfDue();
@@ -653,6 +737,8 @@ enum AlbumSort {
 artist,
 year,
 recentlyAdded,
+mostPlayed,
+fewestSkips,
                     ;
                     
                 }
@@ -860,6 +946,31 @@ final bool thisDevice;
             other is CompanionDevice &&
                 runtimeType == other.runtimeType
                 && deviceId == other.deviceId&& name == other.name&& platform == other.platform&& addedUtcMs == other.addedUtcMs&& lastSeenUtcMs == other.lastSeenUtcMs&& signedOut == other.signedOut&& thisDevice == other.thisDevice;
+
+            }
+
+class ContactedAddress  {
+                final String address;
+final PlatformInt64 count;
+final PlatformInt64 lastUtcMs;
+
+                const ContactedAddress({required this.address ,required this.count ,required this.lastUtcMs ,});
+
+
+
+
+
+        @override
+        int get hashCode => address.hashCode^count.hashCode^lastUtcMs.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is ContactedAddress &&
+                runtimeType == other.runtimeType
+                && address == other.address&& count == other.count&& lastUtcMs == other.lastUtcMs;
 
             }
 
@@ -1439,6 +1550,31 @@ final BigInt bytes;
 
             }
 
+class FoundCompanion  {
+                final String url;
+final String name;
+final String version;
+
+                const FoundCompanion({required this.url ,required this.name ,required this.version ,});
+
+
+
+
+
+        @override
+        int get hashCode => url.hashCode^name.hashCode^version.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is FoundCompanion &&
+                runtimeType == other.runtimeType
+                && url == other.url&& name == other.name&& version == other.version;
+
+            }
+
 class GenreSummary  {
                 final String name;
 final int songCount;
@@ -1543,6 +1679,32 @@ final List<Song> mostPlayed;
             other is Home &&
                 runtimeType == other.runtimeType
                 && madeForYou == other.madeForYou&& rediscover == other.rediscover&& recentlyPlayed == other.recentlyPlayed&& deepCuts == other.deepCuts&& recentlyAdded == other.recentlyAdded&& mostPlayed == other.mostPlayed;
+
+            }
+
+class HouseholdLearning  {
+                final bool available;
+final bool enabled;
+final int others;
+final String privacy;
+
+                const HouseholdLearning({required this.available ,required this.enabled ,required this.others ,required this.privacy ,});
+
+
+
+
+
+        @override
+        int get hashCode => available.hashCode^enabled.hashCode^others.hashCode^privacy.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is HouseholdLearning &&
+                runtimeType == other.runtimeType
+                && available == other.available&& enabled == other.enabled&& others == other.others&& privacy == other.privacy;
 
             }
 
@@ -1785,6 +1947,32 @@ unsynced,
                     
                 }
 
+class MediaLibrary  {
+                final String id;
+final String name;
+final int? songCount;
+final bool included;
+
+                const MediaLibrary({required this.id ,required this.name ,this.songCount ,required this.included ,});
+
+
+
+
+
+        @override
+        int get hashCode => id.hashCode^name.hashCode^songCount.hashCode^included.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is MediaLibrary &&
+                runtimeType == other.runtimeType
+                && id == other.id&& name == other.name&& songCount == other.songCount&& included == other.included;
+
+            }
+
 enum MixKind {
                     strongest,
 second,
@@ -1794,6 +1982,7 @@ stretch,
 family,
 starter,
 mood,
+capsule,
                     ;
                     
                 }
@@ -2678,6 +2867,33 @@ final PlatformInt64? songId;
 
             }
 
+class RemovedSong  {
+                final String songKey;
+final String title;
+final String artist;
+final String? album;
+final PlatformInt64 removedUtcMs;
+
+                const RemovedSong({required this.songKey ,required this.title ,required this.artist ,this.album ,required this.removedUtcMs ,});
+
+
+
+
+
+        @override
+        int get hashCode => songKey.hashCode^title.hashCode^artist.hashCode^album.hashCode^removedUtcMs.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is RemovedSong &&
+                runtimeType == other.runtimeType
+                && songKey == other.songKey&& title == other.title&& artist == other.artist&& album == other.album&& removedUtcMs == other.removedUtcMs;
+
+            }
+
 enum RepeatMode {
                     off,
 all,
@@ -2776,6 +2992,33 @@ final bool plainHttpOnLocalNetwork;
 
             }
 
+class ServerHealth  {
+                final PlatformInt64 sourceId;
+final bool ok;
+final ErrorKind? kind;
+final String? reason;
+final PlatformInt64 checkedUtcMs;
+
+                const ServerHealth({required this.sourceId ,required this.ok ,this.kind ,this.reason ,required this.checkedUtcMs ,});
+
+
+
+
+
+        @override
+        int get hashCode => sourceId.hashCode^ok.hashCode^kind.hashCode^reason.hashCode^checkedUtcMs.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is ServerHealth &&
+                runtimeType == other.runtimeType
+                && sourceId == other.sourceId&& ok == other.ok&& kind == other.kind&& reason == other.reason&& checkedUtcMs == other.checkedUtcMs;
+
+            }
+
 enum ServerKind {
                     jellyfin,
 subsonic,
@@ -2784,6 +3027,32 @@ plex,
                     ;
                     
                 }
+
+class ServerProblem  {
+                final PlatformInt64 sourceId;
+final ErrorKind kind;
+final String reason;
+final PlatformInt64 atUtcMs;
+
+                const ServerProblem({required this.sourceId ,required this.kind ,required this.reason ,required this.atUtcMs ,});
+
+
+
+
+
+        @override
+        int get hashCode => sourceId.hashCode^kind.hashCode^reason.hashCode^atUtcMs.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is ServerProblem &&
+                runtimeType == other.runtimeType
+                && sourceId == other.sourceId&& kind == other.kind&& reason == other.reason&& atUtcMs == other.atUtcMs;
+
+            }
 
 class ServerRow  {
                 final PlatformInt64 sourceId;
@@ -3131,6 +3400,8 @@ enum SongSort {
 artist,
 album,
 recentlyAdded,
+mostPlayed,
+fewestSkips,
                     ;
                     
                 }
@@ -3556,6 +3827,35 @@ guest,
                     
                 }
 
+class WidgetRecap  {
+                final int year;
+final bool ready;
+final String? topArtist;
+final PlatformInt64 minutes;
+final PlatformInt64 plays;
+final String? pack;
+final List<String> colors;
+
+                const WidgetRecap({required this.year ,required this.ready ,this.topArtist ,required this.minutes ,required this.plays ,this.pack ,required this.colors ,});
+
+
+
+
+
+        @override
+        int get hashCode => year.hashCode^ready.hashCode^topArtist.hashCode^minutes.hashCode^plays.hashCode^pack.hashCode^colors.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is WidgetRecap &&
+                runtimeType == other.runtimeType
+                && year == other.year&& ready == other.ready&& topArtist == other.topArtist&& minutes == other.minutes&& plays == other.plays&& pack == other.pack&& colors == other.colors;
+
+            }
+
 class WidgetSnapshot  {
                 final int schema;
 final String profileId;
@@ -3567,17 +3867,18 @@ final PlatformInt64 positionAtUtcMs;
 final List<WidgetMix> pinnedMixes;
 final WidgetMix? nextUp;
 final List<WidgetAlbum> recentAlbums;
+final WidgetRecap? recap;
 final bool reachable;
 final PlatformInt64 writtenAtUtcMs;
 
-                const WidgetSnapshot({required this.schema ,required this.profileId ,required this.privacy ,this.song ,required this.isPlaying ,required this.positionMs ,required this.positionAtUtcMs ,required this.pinnedMixes ,this.nextUp ,required this.recentAlbums ,required this.reachable ,required this.writtenAtUtcMs ,});
+                const WidgetSnapshot({required this.schema ,required this.profileId ,required this.privacy ,this.song ,required this.isPlaying ,required this.positionMs ,required this.positionAtUtcMs ,required this.pinnedMixes ,this.nextUp ,required this.recentAlbums ,this.recap ,required this.reachable ,required this.writtenAtUtcMs ,});
 
 
 
 
 
         @override
-        int get hashCode => schema.hashCode^profileId.hashCode^privacy.hashCode^song.hashCode^isPlaying.hashCode^positionMs.hashCode^positionAtUtcMs.hashCode^pinnedMixes.hashCode^nextUp.hashCode^recentAlbums.hashCode^reachable.hashCode^writtenAtUtcMs.hashCode;
+        int get hashCode => schema.hashCode^profileId.hashCode^privacy.hashCode^song.hashCode^isPlaying.hashCode^positionMs.hashCode^positionAtUtcMs.hashCode^pinnedMixes.hashCode^nextUp.hashCode^recentAlbums.hashCode^recap.hashCode^reachable.hashCode^writtenAtUtcMs.hashCode;
 
 
 
@@ -3586,7 +3887,7 @@ final PlatformInt64 writtenAtUtcMs;
             identical(this, other) ||
             other is WidgetSnapshot &&
                 runtimeType == other.runtimeType
-                && schema == other.schema&& profileId == other.profileId&& privacy == other.privacy&& song == other.song&& isPlaying == other.isPlaying&& positionMs == other.positionMs&& positionAtUtcMs == other.positionAtUtcMs&& pinnedMixes == other.pinnedMixes&& nextUp == other.nextUp&& recentAlbums == other.recentAlbums&& reachable == other.reachable&& writtenAtUtcMs == other.writtenAtUtcMs;
+                && schema == other.schema&& profileId == other.profileId&& privacy == other.privacy&& song == other.song&& isPlaying == other.isPlaying&& positionMs == other.positionMs&& positionAtUtcMs == other.positionAtUtcMs&& pinnedMixes == other.pinnedMixes&& nextUp == other.nextUp&& recentAlbums == other.recentAlbums&& recap == other.recap&& reachable == other.reachable&& writtenAtUtcMs == other.writtenAtUtcMs;
 
             }
 

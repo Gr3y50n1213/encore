@@ -9,7 +9,7 @@ pub mod sync;
 pub mod tv;
 
 pub use client::{PlexClient, PlexCredentials, PlexInfo};
-pub use sync::{library_changed, sync_library};
+pub use sync::{libraries, library_changed, sync_library, sync_selected};
 pub use tv::{
     AccountToken, PlexAccount, PlexConnection, PlexIdentity, PlexPin, PlexServerResource, PlexTv,
     client_identifier,

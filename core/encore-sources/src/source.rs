@@ -14,6 +14,7 @@ use crate::jellyfin::{
 };
 use crate::model::{
     Capabilities, Cursor, EditOutcome, LibraryDelta, PlaylistEntry, ServerEdit, SourceKind,
+    SourceLibrary,
 };
 use crate::plex::{self, PlexClient};
 use crate::subsonic::{self, SubsonicClient};
@@ -31,6 +32,24 @@ pub trait MediaSource: Send + Sync + fmt::Debug {
         page_size: u32,
         progress: &'a (dyn Fn(SyncProgress) + Send + Sync),
     ) -> BoxFuture<'a, Result<LibraryDelta>>;
+    /// The server's music libraries, for choosing which to include. Empty for a source
+    /// that has none to choose between (the device's own music).
+    fn libraries<'a>(&'a self) -> BoxFuture<'a, Result<Vec<SourceLibrary>>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+    /// [`MediaSource::sync_library`] leaving out the libraries in `excluded` (their IDs;
+    /// empty: everything, with the same requests as `sync_library`).
+    fn sync_selected<'a>(
+        &'a self,
+        since: Option<&'a Cursor>,
+        known_ids: &'a HashSet<String>,
+        page_size: u32,
+        excluded: &'a HashSet<String>,
+        progress: &'a (dyn Fn(SyncProgress) + Send + Sync),
+    ) -> BoxFuture<'a, Result<LibraryDelta>> {
+        let _ = excluded;
+        self.sync_library(since, known_ids, page_size, progress)
+    }
     fn stream_info(&self, item_id: &str, req: &StreamRequest) -> Result<StreamInfo>;
     fn artwork(&self, item_id: &str, size_px: u32) -> Result<ArtworkInfo>;
     fn lyrics<'a>(&'a self, item_id: &'a str) -> BoxFuture<'a, Result<Option<RawLyrics>>>;
@@ -102,6 +121,28 @@ impl MediaSource for JellyfinSource {
             since,
             known_ids,
             page_size,
+            progress,
+        ))
+    }
+
+    fn libraries<'a>(&'a self) -> BoxFuture<'a, Result<Vec<SourceLibrary>>> {
+        Box::pin(jellyfin::libraries(&self.client))
+    }
+
+    fn sync_selected<'a>(
+        &'a self,
+        since: Option<&'a Cursor>,
+        known_ids: &'a HashSet<String>,
+        page_size: u32,
+        excluded: &'a HashSet<String>,
+        progress: &'a (dyn Fn(SyncProgress) + Send + Sync),
+    ) -> BoxFuture<'a, Result<LibraryDelta>> {
+        Box::pin(jellyfin::sync_selected(
+            &self.client,
+            since,
+            known_ids,
+            page_size,
+            excluded,
             progress,
         ))
     }
@@ -213,6 +254,28 @@ impl MediaSource for SubsonicSource {
         ))
     }
 
+    fn libraries<'a>(&'a self) -> BoxFuture<'a, Result<Vec<SourceLibrary>>> {
+        Box::pin(subsonic::libraries(&self.client))
+    }
+
+    fn sync_selected<'a>(
+        &'a self,
+        since: Option<&'a Cursor>,
+        known_ids: &'a HashSet<String>,
+        page_size: u32,
+        excluded: &'a HashSet<String>,
+        progress: &'a (dyn Fn(SyncProgress) + Send + Sync),
+    ) -> BoxFuture<'a, Result<LibraryDelta>> {
+        Box::pin(subsonic::sync_selected(
+            &self.client,
+            since,
+            known_ids,
+            page_size,
+            excluded,
+            progress,
+        ))
+    }
+
     fn stream_info(&self, item_id: &str, req: &StreamRequest) -> Result<StreamInfo> {
         self.client.stream(item_id, req)
     }
@@ -303,6 +366,28 @@ impl MediaSource for PlexSource {
             since,
             known_ids,
             page_size,
+            progress,
+        ))
+    }
+
+    fn libraries<'a>(&'a self) -> BoxFuture<'a, Result<Vec<SourceLibrary>>> {
+        Box::pin(plex::libraries(&self.client))
+    }
+
+    fn sync_selected<'a>(
+        &'a self,
+        since: Option<&'a Cursor>,
+        known_ids: &'a HashSet<String>,
+        page_size: u32,
+        excluded: &'a HashSet<String>,
+        progress: &'a (dyn Fn(SyncProgress) + Send + Sync),
+    ) -> BoxFuture<'a, Result<LibraryDelta>> {
+        Box::pin(plex::sync_selected(
+            &self.client,
+            since,
+            known_ids,
+            page_size,
+            excluded,
             progress,
         ))
     }

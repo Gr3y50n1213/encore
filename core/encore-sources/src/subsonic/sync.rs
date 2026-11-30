@@ -20,11 +20,11 @@
 use std::collections::HashSet;
 
 use super::client::SubsonicClient;
-use super::dto::{AlbumDto, AlbumListDto, ArtistsDto, Child, Starred2Dto};
+use super::dto::{AlbumDto, AlbumListDto, ArtistsDto, Child, MusicFoldersDto, Starred2Dto};
 use super::map;
 use crate::error::Result;
 use crate::jellyfin::SyncProgress;
-use crate::model::{Cursor, LibraryDelta, Playlist};
+use crate::model::{Cursor, LibraryDelta, Playlist, SourceLibrary};
 
 /// `getAlbumList2`'s largest page (opensubsonic.github.io/docs/endpoints/getalbumlist2).
 pub const MAX_ALBUM_PAGE: u32 = 500;
@@ -84,12 +84,70 @@ pub async fn sync_library(
     sync_library_at(client, since, known_ids, page_size, progress, now_ms()).await
 }
 
+/// The server's music folders (`getMusicFolders`). It doesn't count their songs.
+pub async fn libraries(client: &SubsonicClient) -> Result<Vec<SourceLibrary>> {
+    let list: MusicFoldersDto = client.fetch("getMusicFolders", &[], "musicFolders").await?;
+    Ok(list
+        .music_folder
+        .into_iter()
+        .filter_map(|f| {
+            Some(SourceLibrary {
+                id: f.id.filter(|id| !id.is_empty())?,
+                name: f.name.unwrap_or_else(|| "Music".to_owned()),
+                song_count: None,
+            })
+        })
+        .collect())
+}
+
+/// [`sync_library`] leaving out the music folders in `excluded`.
+pub async fn sync_selected(
+    client: &SubsonicClient,
+    since: Option<&Cursor>,
+    known_ids: &HashSet<String>,
+    page_size: u32,
+    excluded: &HashSet<String>,
+    progress: &(dyn Fn(SyncProgress) + Send + Sync),
+) -> Result<LibraryDelta> {
+    sync_at(
+        client,
+        since,
+        known_ids,
+        page_size,
+        excluded,
+        progress,
+        now_ms(),
+    )
+    .await
+}
+
 /// [`sync_library`] at a given time, for the tests.
 pub(crate) async fn sync_library_at(
     client: &SubsonicClient,
     since: Option<&Cursor>,
     known_ids: &HashSet<String>,
     page_size: u32,
+    progress: &(dyn Fn(SyncProgress) + Send + Sync),
+    now: i64,
+) -> Result<LibraryDelta> {
+    sync_at(
+        client,
+        since,
+        known_ids,
+        page_size,
+        &HashSet::new(),
+        progress,
+        now,
+    )
+    .await
+}
+
+async fn sync_at(
+    client: &SubsonicClient,
+    since: Option<&Cursor>,
+    known_ids: &HashSet<String>,
+    page_size: u32,
+    excluded: &HashSet<String>,
     progress: &(dyn Fn(SyncProgress) + Send + Sync),
     now: i64,
 ) -> Result<LibraryDelta> {
@@ -113,13 +171,36 @@ pub(crate) async fn sync_library_at(
         })
     };
 
-    let index: ArtistsDto = client.fetch("getArtists", &[], "artists").await?;
-    let artists: Vec<_> = index
-        .index
-        .iter()
-        .flat_map(|i| i.artist.iter())
-        .filter_map(map::to_artist)
-        .collect();
+    // With nothing left out, one pass over the whole server (no folder named); else one
+    // pass for each folder kept.
+    let folders: Vec<Option<String>> = if excluded.is_empty() {
+        vec![None]
+    } else {
+        libraries(client)
+            .await?
+            .into_iter()
+            .filter(|f| !excluded.contains(&f.id))
+            .map(|f| Some(f.id))
+            .collect()
+    };
+
+    let mut artists = Vec::new();
+    let mut artist_ids: HashSet<String> = HashSet::new();
+    for folder in &folders {
+        let q: Vec<(&str, &str)> = folder
+            .iter()
+            .map(|f| ("musicFolderId", f.as_str()))
+            .collect();
+        let index: ArtistsDto = client.fetch("getArtists", &q, "artists").await?;
+        artists.extend(
+            index
+                .index
+                .iter()
+                .flat_map(|i| i.artist.iter())
+                .filter_map(map::to_artist)
+                .filter(|a| artist_ids.insert(a.source_item_id.clone())),
+        );
+    }
     done += artists.len() as u64;
     total += artists.len() as u64;
     report(done, total);
@@ -130,36 +211,40 @@ pub(crate) async fn sync_library_at(
     let size_s = size.to_string();
     let mut album_dtos: Vec<AlbumDto> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
-    let mut offset: u64 = 0;
-    loop {
-        let offset_s = offset.to_string();
-        let page: AlbumListDto = client
-            .fetch(
-                "getAlbumList2",
-                &[
-                    ("type", "alphabeticalByName"),
-                    ("size", size_s.as_str()),
-                    ("offset", offset_s.as_str()),
-                ],
-                "albumList2",
-            )
-            .await?;
-        let n = page.album.len() as u64;
-        let mut fresh = 0u64;
-        for a in page.album {
-            if let Some(id) = a.id.clone()
-                && seen.insert(id)
-            {
-                total += 1 + a.song_count.unwrap_or(0).max(0) as u64;
-                album_dtos.push(a);
-                fresh += 1;
+    for folder in &folders {
+        // What this folder's pages showed: a repeated page ends it.
+        let mut in_folder: HashSet<String> = HashSet::new();
+        let mut offset: u64 = 0;
+        loop {
+            let offset_s = offset.to_string();
+            let mut q: Vec<(&str, &str)> = vec![
+                ("type", "alphabeticalByName"),
+                ("size", size_s.as_str()),
+                ("offset", offset_s.as_str()),
+            ];
+            if let Some(f) = folder {
+                q.push(("musicFolderId", f.as_str()));
             }
-        }
-        done += fresh;
-        report(done, total);
-        offset += n;
-        if n < u64::from(size) || fresh == 0 {
-            break;
+            let page: AlbumListDto = client.fetch("getAlbumList2", &q, "albumList2").await?;
+            let n = page.album.len() as u64;
+            let (mut turned, mut fresh) = (0u64, 0u64);
+            for a in page.album {
+                let Some(id) = a.id.clone() else { continue };
+                if in_folder.insert(id.clone()) {
+                    turned += 1;
+                    if seen.insert(id) {
+                        total += 1 + a.song_count.unwrap_or(0).max(0) as u64;
+                        album_dtos.push(a);
+                        fresh += 1;
+                    }
+                }
+            }
+            done += fresh;
+            report(done, total);
+            offset += n;
+            if n < u64::from(size) || turned == 0 {
+                break;
+            }
         }
     }
 

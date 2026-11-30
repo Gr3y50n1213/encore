@@ -14,6 +14,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod capsules;
 pub mod det;
 pub mod learn;
 pub mod mixes;
@@ -30,10 +31,12 @@ pub mod titles;
 
 use serde::{Deserialize, Serialize};
 
+pub use capsules::time_capsules;
 pub use mixes::{
-    Mix, MixSet, MixSlot, Previous, Shelves, build_mixes, build_mood_mix, build_shelves,
+    Mix, MixSet, MixSlot, Previous, Shelves, build_mixes, build_mood_mix, build_shelves, remix,
+    subtitle_of,
 };
-pub use model::Model;
+pub use model::{Model, co_listens, similar_artists};
 pub use rank::{Context, Pick, Reason, autoplay, radio, score_of, smart_shuffle, sounds_like, why};
 pub use sound::Sound;
 pub use stats::{ShelfStats, Stats, stats};
@@ -243,6 +246,17 @@ pub struct Feedback {
     pub bucket: u8,
 }
 
+/// A play started from a mix: what decides whether its mood comes back
+/// (PLAN-PRODUCT 7.1, "Using skips").
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MixPlay {
+    pub mix_id: String,
+    pub song_key: String,
+    pub started_utc_ms: i64,
+    pub listened_ms: u64,
+    pub outcome: Option<Outcome>,
+}
+
 /// Everything the engine learns from, already filtered by the core: nothing from
 /// Private listening, Guest or Learn-from-my-listening-off is in it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -255,6 +269,13 @@ pub struct History {
     pub added: Vec<(String, i64)>,
     pub feedback: Vec<Feedback>,
     pub not_interested: Vec<NotInterested>,
+    /// The plays among `plays` that were started from a mix.
+    #[serde(default)]
+    pub mix_plays: Vec<MixPlay>,
+    /// Household learning (opt-in): songs other profiles heard in one session, as
+    /// (song key, song key, sessions). Empty unless this profile opted in.
+    #[serde(default)]
+    pub household: Vec<(String, String, u32)>,
     /// Reset suggestions starts a new learning epoch: plays and feedback before
     /// this are not learned from (likes, playlists and Not interested still count).
     pub epoch_start_utc_ms: i64,

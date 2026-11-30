@@ -36,6 +36,8 @@ pub struct RecsPlayRow {
     pub signal: Option<String>,
     pub chosen_by: String,
     pub started_from: String,
+    /// The album, playlist or mix it came from, if any.
+    pub context_id: Option<String>,
 }
 
 /// A Not interested item (song key or artist name).
@@ -72,7 +74,8 @@ impl Store {
                     t.duration_ms, t.date_added_utc_ms, t.server_play_count,
                     t.server_last_played_utc_ms, t.favorite, t.artist_display, t.explicit
              FROM tracks t
-             WHERE t.id = (SELECT min(id) FROM tracks u WHERE u.song_key = t.song_key)
+             WHERE t.removed = 0 AND t.id = (SELECT min(id) FROM tracks u
+                           WHERE u.song_key = t.song_key AND u.twin_of IS NULL)
              ORDER BY t.song_key",
         )?;
         let mut rows: Vec<RecsSongRow> = st
@@ -150,7 +153,7 @@ impl Store {
     pub fn recs_plays(&self) -> Result<Vec<RecsPlayRow>> {
         let mut st = self.conn.prepare(
             "SELECT song_key, started_utc_ms, utc_offset_minutes, listened_ms, signal, chosen_by,
-                    started_from
+                    started_from, context_id
              FROM play_events WHERE end_reason <> 'handedOff' ORDER BY started_utc_ms, id",
         )?;
         let rows = st.query_map([], |r| {
@@ -162,6 +165,7 @@ impl Store {
                 signal: r.get(4)?,
                 chosen_by: r.get(5)?,
                 started_from: r.get(6)?,
+                context_id: r.get(7)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)

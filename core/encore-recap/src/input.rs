@@ -62,6 +62,26 @@ pub struct RecapInput {
     /// The play log: this year's plays, and any earlier ones the caller has (they
     /// only feed "new to you" and the comeback). Order does not matter.
     pub plays: Vec<Play>,
+    /// 1 to 12: a monthly recap of that month of `year`, always the short form.
+    /// None: the year.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub month: Option<u32>,
+    /// What the household's other opted-in profiles played, for the household deep
+    /// cut. None unless this profile opted in and someone else did too.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub household: Option<Household>,
+}
+
+/// Anonymous counts from the other profiles of the same media server who opted in to
+/// household learning (plan section 25): how many there are, and how many of them
+/// played each song. Never who.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Household {
+    pub others: u32,
+    /// Song key to the number of those others who played it; absent: none did.
+    #[serde(default)]
+    pub listeners: BTreeMap<String, u32>,
 }
 
 /// One play event, as the store keeps it (plan section 5).

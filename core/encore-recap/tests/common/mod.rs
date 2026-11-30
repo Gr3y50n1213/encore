@@ -407,6 +407,8 @@ pub fn input(s: &Spec) -> RecapInput {
             .unwrap_or(first_day_after_year + 2 * DAY_MS),
         cleared_since: s.cleared_since.clone(),
         joined_day: None,
+        month: None,
+        household: None,
         packs: s
             .packs
             .iter()

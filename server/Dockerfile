@@ -71,5 +71,6 @@ ENV ENCORE_SERVER_BIND=0.0.0.0:8097 \
     ENCORE_DATA_DIR=/data
 VOLUME /data
 EXPOSE 8097
+EXPOSE 8097/udp
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD ["encore-server", "health"]
 ENTRYPOINT ["encore-server"]

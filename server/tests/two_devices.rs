@@ -48,6 +48,37 @@ struct Split {
     http: encore_sources::http::HttpTransport,
     recording: FixtureTransport,
     audio_requests: Arc<std::sync::atomic::AtomicUsize>,
+    /// With `Some`, one song serves real audio: the first one asked for, kept here.
+    real: Option<Mutex<Option<String>>>,
+}
+
+/// A 9.5 s mono WAV at 16 kHz: a tone and a click every half second.
+fn tone_wav() -> Vec<u8> {
+    let rate = 16_000u32;
+    let n = (9.5 * rate as f32) as usize;
+    let data: Vec<u8> = (0..n)
+        .flat_map(|i| {
+            let t = i as f32 / rate as f32;
+            let click = if (i % 8_000) < 300 { 0.5 } else { 0.0 };
+            let v = 0.2 * (2.0 * std::f32::consts::PI * 440.0 * t).sin() + click;
+            ((v.clamp(-1.0, 1.0) * 32_000.0) as i16).to_le_bytes()
+        })
+        .collect();
+    let mut out = Vec::new();
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&(36 + data.len() as u32).to_le_bytes());
+    out.extend_from_slice(b"WAVEfmt ");
+    out.extend_from_slice(&16u32.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&rate.to_le_bytes());
+    out.extend_from_slice(&(rate * 2).to_le_bytes());
+    out.extend_from_slice(&2u16.to_le_bytes());
+    out.extend_from_slice(&16u16.to_le_bytes());
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    out.extend_from_slice(&data);
+    out
 }
 
 impl Transport for Split {
@@ -60,10 +91,15 @@ impl Transport for Split {
         } else if audio {
             self.audio_requests
                 .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let real = self.real.as_ref().is_some_and(|chosen| {
+                let path = req.url.path().to_owned();
+                *chosen.lock().unwrap().get_or_insert_with(|| path.clone()) == path
+            });
             Box::pin(async move {
                 Ok(Response {
+                    // The whole file whatever range is asked, as some servers answer.
                     status: 200,
-                    body: vec![0x42; 3_000],
+                    body: if real { tone_wav() } else { vec![0x42; 3_000] },
                     server_date_utc_ms: None,
                     content_range_total: None,
                     retry_after_s: None,
@@ -226,6 +262,11 @@ type CountedDevice = (
 
 /// A device, and how many audio requests it made.
 fn device_counting_audio(name: &str, companion: SocketAddr) -> CountedDevice {
+    device_with_audio(name, companion, false)
+}
+
+/// [`device_counting_audio`]; with `one_real`, the first song asked for is real audio.
+fn device_with_audio(name: &str, companion: SocketAddr, one_real: bool) -> CountedDevice {
     let dir = temp_dir(name);
     let audio_requests = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let transport = Arc::new(Split {
@@ -233,6 +274,7 @@ fn device_counting_audio(name: &str, companion: SocketAddr) -> CountedDevice {
         http: encore_sources::http::HttpTransport::new(None, Duration::from_secs(5)).unwrap(),
         recording: FixtureTransport::from_json(RECORDED).unwrap(),
         audio_requests: audio_requests.clone(),
+        real: one_real.then(|| Mutex::new(None)),
     });
     let core = EncoreCore::with_transport_for_tests(
         CoreConfig {
@@ -977,6 +1019,62 @@ fn sound_analysis_is_done_once_and_shared_through_the_server() {
     );
     let status = mac.sound_status().unwrap();
     assert_eq!(status.unavailable, songs, "{status:?}");
+}
+
+/// Asked for by the Phase 10 review: a real analysis, with its embedding, is made on one
+/// device, kept by the server and arrives on the other, which never reads the audio.
+#[test]
+fn a_real_sound_embedding_reaches_the_other_device() {
+    use encore_core::api::{Network, PowerState, SoundSettings, SoundStop};
+    const MODEL: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../core/encore-analysis/model/yamnet-v1.bin"
+    );
+    let server_dir = temp_dir("server-embedding");
+    let (addr, _server) = start_server(&server_dir);
+    let url = format!("http://127.0.0.1:{}", addr.port());
+    let (_pd, phone, _pe, profile, _) = device_with_audio("phone", addr, true);
+    let (md, mac, _me, _, mac_audio) = device_counting_audio("mac", addr);
+    let on = SoundSettings {
+        enabled: true,
+        wifi_only: true,
+        charging_only: true,
+    };
+    let power = PowerState {
+        charging: true,
+        battery_saver: false,
+        hot: false,
+    };
+    for core in [&phone, &mac] {
+        block(core.connect_companion(url.clone())).unwrap();
+        core.set_sound_model(MODEL.into()).unwrap();
+        core.set_sound_settings(on).unwrap();
+    }
+    let run = block(phone.run_sound_analysis(Network::Wifi, power)).unwrap();
+    assert_eq!(run.stop, SoundStop::Done, "{run:?}");
+    assert_eq!(run.analysed, 1, "{run:?}");
+
+    let run = block(mac.run_sound_analysis(Network::Wifi, power)).unwrap();
+    assert_eq!(run.stop, SoundStop::Done, "{run:?}");
+    assert_eq!(mac_audio.load(std::sync::atomic::Ordering::SeqCst), 0);
+    assert_eq!(mac.sound_status().unwrap().analysed, 1);
+    // The embedding itself is in the Mac's database, byte for byte as the phone made it.
+    let embedding = |core: &EncoreCore, to: std::path::PathBuf| -> (String, Vec<u8>) {
+        core.backup_profile(profile.clone(), to.to_string_lossy().into_owned())
+            .unwrap();
+        rusqlite::Connection::open(&to)
+            .unwrap()
+            .query_row(
+                "SELECT song_key, embedding FROM sound_profiles WHERE embedding IS NOT NULL",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap()
+    };
+    let made = embedding(&phone, md.0.join("phone.sqlite"));
+    let got = embedding(&mac, md.0.join("mac.sqlite"));
+    assert!(made.1.len() > 1_000, "{} bytes", made.1.len());
+    assert_eq!(made, got);
 }
 
 /// Phase 7's "done when", core part: phone-to-desktop transfer starts in under 1
