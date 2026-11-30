@@ -105,14 +105,14 @@ class ShowcaseTest {
         }
     }
 
-    private fun play(activity: ActivityScenario<MainActivity>, host: CoreHost, ids: List<String>) {
+    private fun play(activity: ActivityScenario<MainActivity>, host: CoreHost, ids: List<Long>) {
         host.core.play(ids, 0u, StartedFrom.ALBUM, null)
         activity.onActivity { PlaybackHub.playCurrent(it) }
         rule.waitUntil(TIMEOUT) { host.core.queue().current?.song?.id == ids[0] }
         SystemClock.sleep(1_500)
     }
 
-    private fun fromTheTop(activity: ActivityScenario<MainActivity>, host: CoreHost, ids: List<String>) {
+    private fun fromTheTop(activity: ActivityScenario<MainActivity>, host: CoreHost, ids: List<Long>) {
         if (host.core.queue().current?.song?.id != ids[0]) play(activity, host, ids)
         activity.onActivity { PlaybackHub.seekTo(it, SEEK_MS) }
     }
