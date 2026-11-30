@@ -89,7 +89,7 @@ fun RecapDetailPage(recap: Recap, onClose: () -> Unit) {
     Surface(Modifier.fillMaxSize().blockTouches(), color = scheme.surface) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = (Grid.base * 2).dp, end = Grid.base.dp, top = Grid.base.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Your ${recap.year}", style = type.pageTitle, color = scheme.onSurface, modifier = Modifier.weight(1f).semantics { heading() })
+                Text("Your ${recap.label}", style = type.pageTitle, color = scheme.onSurface, modifier = Modifier.weight(1f).semantics { heading() })
                 IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) { Icon(Icons.close(), contentDescription = "Close details") }
             }
             val since = recap.since?.let { " · Since ${RecapFormat.day(it.day)}" }.orEmpty()

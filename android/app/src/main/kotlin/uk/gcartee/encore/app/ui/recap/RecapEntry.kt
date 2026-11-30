@@ -45,6 +45,7 @@ import uk.gcartee.encore.app.recap.Recap
 import uk.gcartee.encore.app.recap.RecapColour
 import uk.gcartee.encore.app.recap.RecapFormat
 import uk.gcartee.encore.app.recap.RecapKind
+import uk.gcartee.encore.app.recap.RecapPeriod
 import uk.gcartee.encore.app.recap.RecapRules
 import uk.gcartee.encore.app.recap.RecapSeen
 import uk.gcartee.encore.app.recap.RecapStore
@@ -154,39 +155,57 @@ fun RecapYearsSection(host: CoreHost, modifier: Modifier = Modifier) {
     val open = LocalOpenRecap.current
     val today = remember { LocalDate.now(ZoneId.systemDefault()) }
     var years by remember { mutableStateOf<List<Int>>(emptyList()) }
+    // The monthly recaps: the month running and the one before.
+    var months by remember { mutableStateOf<List<Int>>(emptyList()) }
     LaunchedEffect(Unit) {
         if (RecapStore.isGuest(host)) return@LaunchedEffect
         val kept = RecapStore.pastYears(host)
-        val season = RecapRules.seasonYear(today)?.takeIf { y ->
-            RecapStore.load(host, y).getOrNull()?.let { it.kind != RecapKind.NONE && it.story.isNotEmpty() } == true
-        }
-        years = (listOfNotNull(season) + kept).distinct().sortedDescending()
+        suspend fun has(code: Int) =
+            RecapStore.load(host, code).getOrNull()?.let { it.kind != RecapKind.NONE && it.story.isNotEmpty() } == true
+        val season = RecapRules.seasonYear(today)?.takeIf { has(it) }
+        // This year's is offered in its season only, whatever a server keeps meanwhile.
+        years = (listOfNotNull(season) + kept.filter { it < today.year }).distinct().sortedDescending()
+        months = RecapPeriod.recentMonths(today).filter { has(it) }
     }
-    if (years.isEmpty()) return
+    if (years.isEmpty() && months.isEmpty()) return
     val type = LocalEncoreType.current
     val scheme = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth()) {
         Text("Your recap", style = type.sectionHeader, color = scheme.onSurface, modifier = Modifier.padding(vertical = Grid.base.dp).semantics { heading() })
-        years.forEach { y ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 64.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .clickable(role = Role.Button, onClickLabel = "Open your $y") { open(y) }
-                    .padding(vertical = Grid.base.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(48.dp).background(scheme.primaryContainer, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                    Text("${y % 100}".padStart(2, '0'), style = type.sectionHeader, color = scheme.onPrimaryContainer)
-                }
-                Spacer(Modifier.width((Grid.base * 2).dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Your $y", style = type.listRowTitle, color = scheme.onSurface)
-                    Text(if (y == RecapRules.seasonYear(today) && today.year == y) "So far" else "Your year in music", style = type.caption, color = scheme.onSurfaceVariant)
-                }
-                Icon(Icons.chevron(), contentDescription = null, tint = scheme.onSurfaceVariant)
-            }
+        months.forEach { code ->
+            val name = RecapPeriod.label(code)
+            val running = RecapPeriod.monthOf(code) == today.monthValue
+            RecapRow(name.take(3), "Your $name", if (running) "So far" else "Your month in music") { open(code) }
         }
+        years.forEach { y ->
+            val soFar = y == RecapRules.seasonYear(today) && today.year == y
+            RecapRow("${y % 100}".padStart(2, '0'), "Your $y", if (soFar) "So far" else "Your year in music") { open(y) }
+        }
+    }
+}
+
+/** One recap to open: a short mark, its name and what it is. */
+@Composable
+private fun RecapRow(mark: String, title: String, line: String, onOpen: () -> Unit) {
+    val type = LocalEncoreType.current
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(role = Role.Button, onClickLabel = "Open ${title.replaceFirstChar { it.lowercase() }}", onClick = onOpen)
+            .padding(vertical = Grid.base.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(48.dp).background(scheme.primaryContainer, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+            Text(mark, style = type.sectionHeader, color = scheme.onPrimaryContainer)
+        }
+        Spacer(Modifier.width((Grid.base * 2).dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = type.listRowTitle, color = scheme.onSurface)
+            Text(line, style = type.caption, color = scheme.onSurfaceVariant)
+        }
+        Icon(Icons.chevron(), contentDescription = null, tint = scheme.onSurfaceVariant)
     }
 }

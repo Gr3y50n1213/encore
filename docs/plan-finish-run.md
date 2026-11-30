@@ -44,11 +44,11 @@ An audit compared the plans with the code. Each item is checked again before it 
 - [x] Liked Songs page; playlist reordering; Genres; "How suggestions are doing"; Smart shuffle; full "Why this song" and Not interested; radio from albums, artists and playlists; the mix page's menu; the artist page; Share; library sorts and fast scroll. (passes CI, 17ee802; the parts below wait for core calls)
 - [x] The core calls the library screens needed: rename and refresh one mix, sorts by plays and skips, artist top songs and similar artists, Remove from Library, smart shuffle of Up Next (CORE-API 16).
 - [x] The Android screens for them, time capsules, several servers in a profile, finding the companion by itself and household learning (ADR android-0013).
-- [ ] The recap's household card and monthly recap; a song moving over to its copy on another server when one fails; swipe to remove a server.
+- [x] The recap's household card and monthly recap; a song moving over to its copy on another server when one fails; swipe to remove a server. (ADR android-0016)
 - [x] Volume normalisation; the playback and lyrics settings; sharing a lyric and full-screen lyrics; like on the notification and in the car (ADR android-0012, passes CI, 60e317d). The crossfade test that failed now and then is fixed.
-- [ ] Needs core work first: turn Made for you mixes off, set when mixes refresh, loudness for music on the device, search for lyrics again.
+- [x] Core and screens (CORE-API 17, ADRs core-0034 and android-0016): turn Made for you mixes off, set when mixes refresh, loudness for music on the device, search for lyrics again.
 - [x] Recap: past years, card position, song snippets, square sharing, turning it off on one device; the recap widget. A demo library and "Choose what to include" (ADR android-0015, passes CI, 992a8d5).
-- [ ] Needs core work first: delete past recaps, a synced "recap off" the server keeps to, the years the server keeps; tags in WAV files (found by the demo library's test).
+- [x] Core and screens (CORE-API 17, ADRs core-0034 and android-0016): delete past recaps, a synced "recap off" the server keeps to, the years the server keeps; tags in WAV files (found by the demo library's test).
 - [x] Android TV: Sleep mode after a while untouched (off until chosen, on Playback and quality).
 
 **Core and server** (after the current core work)

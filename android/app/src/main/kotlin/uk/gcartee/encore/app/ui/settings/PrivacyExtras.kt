@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.settings
 
+import uk.gcartee.encore.app.recap.RecapStore
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -212,27 +213,61 @@ internal fun ExplicitSongs(host: CoreHost) {
  * "Find lyrics online" (CORE-API `online_lyrics`): off by default, looked up by the
  * companion server on LRCLIB. The sentence under it is the core's.
  */
-/** Board 41, "Recap off": a switch per profile (RecapSwitch). */
+/** Board 41, "Recap off", and deleting the past years' recaps; both for every device of the profile. */
 @Composable
 internal fun RecapSetting(host: CoreHost) {
-    val context = LocalContext.current
     val haptics = rememberHaptics()
+    val actions = LocalAppActions.current
+    val scope = rememberCoroutineScope()
     val profile = remember { runCatching { host.core.currentProfile() }.getOrNull() } ?: return
-    var on by remember(profile) { mutableStateOf(RecapSwitch.on(context, profile)) }
+    val changes by host.remoteChanges.collectAsState()
+    var on by remember(profile, changes) { mutableStateOf(RecapSwitch.on(host.context, profile)) }
+    LaunchedEffect(profile, changes) { on = withContext(Dispatchers.IO) { RecapSwitch.refresh(host) } }
+    var confirm by remember { mutableStateOf(false) }
     val toggle: @Composable () -> Unit = {
         CheckSwitch(on) { now ->
-            RecapSwitch.set(context, profile, now)
-            WidgetSync.request(host)
-            on = now
-            haptics.perform(if (now) Haptic.ToggleOn else Haptic.ToggleOff)
+            RecapSwitch.set(host, now)
+                .onSuccess {
+                    on = now
+                    WidgetSync.request(host)
+                    haptics.perform(if (now) Haptic.ToggleOn else Haptic.ToggleOff)
+                }
+                .onFailure { actions.toaster.show(it.userMessage()) }
         }
     }
     Column {
         SectionLabel("Year recap")
-        SettingRows(listOf(Row0("Year recap", "Your year in music, on Home, Mixes and the widget", trailing = toggle)))
+        SettingRows(
+            listOf(
+                Row0("Year recap", "Your year in music, on Home, Mixes and the widget", trailing = toggle),
+                Row0("Delete past recaps", "Every year before this one", { Icons.delete() }, destructive = true) { confirm = true },
+            ),
+        )
         Body(
-            "Off hides the recap on this device, and this device builds none. Your listening history stays, " +
-                "and so does any recap a companion server has already made.",
+            "Off hides the recap on every device of this profile, and neither this ${deviceNoun()} nor your companion server " +
+                "builds one. Your listening history and recaps already made stay.",
+        )
+    }
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("Delete past recaps?") },
+            text = { Text("The recaps of every year before this one go, here, on the companion server and on every device, and they aren't made again. Your listening history stays. There is no undo.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = false
+                    scope.launch {
+                        runCatching { withContext(Dispatchers.IO) { host.core.deletePastRecaps() } }
+                            .onSuccess {
+                                RecapStore.forget()
+                                haptics.perform(Haptic.Confirm)
+                                actions.toaster.show("Past recaps deleted")
+                            }
+                            .onFailure { actions.toaster.show(it.userMessage()) }
+                    }
+                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
         )
     }
 }

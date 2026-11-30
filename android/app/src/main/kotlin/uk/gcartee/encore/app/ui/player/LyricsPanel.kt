@@ -1,5 +1,8 @@
 package uk.gcartee.encore.app.ui.player
 
+import uk.gcartee.encore.app.core.userMessage
+import uk.gcartee.encore.core.OnlineLyricsState
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -128,6 +131,8 @@ fun LyricsPanel(
     val clock = rememberFramePosition(positionMs, playing, durationMs)
     val position: () -> Long = { scrubbing() ?: clock.value }
     var load by remember(song.id) { mutableStateOf<LyricsLoad>(LyricsLoad.Loading) }
+    val scope = rememberCoroutineScope()
+    val actions = LocalAppActions.current
     LaunchedEffect(song.id) {
         load = runCatching { host.core.lyrics(song.id) }.getOrNull()?.let { LyricsLoad.Ready(it) } ?: LyricsLoad.None
     }
@@ -139,8 +144,24 @@ fun LyricsPanel(
                     Box(Modifier.padding(vertical = 10.dp).fillMaxWidth(if (i % 2 == 0) 0.9f else 0.65f).height(22.dp).background(colour.copy(alpha = 0.12f), RoundedCornerShape(8.dp)))
                 }
             }
-            LyricsLoad.None -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            LyricsLoad.None -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("No lyrics for this song", style = type.sectionHeader, color = colour.copy(alpha = 0.72f))
+                // Board 10: a search button, only with an online provider on.
+                val online = remember(song.id) { runCatching { host.core.onlineLyrics().state == OnlineLyricsState.READY }.getOrDefault(false) }
+                if (online) {
+                    TextButton(
+                        onClick = {
+                            load = LyricsLoad.Loading
+                            scope.launch {
+                                val found = runCatching { host.core.refreshLyrics(song.id) }
+                                found.onFailure { actions.toaster.show(it.userMessage()) }
+                                found.onSuccess { if (it == null) actions.toaster.show("Still no lyrics found") }
+                                load = found.getOrNull()?.let { LyricsLoad.Ready(it) } ?: LyricsLoad.None
+                            }
+                        },
+                        modifier = Modifier.padding(top = Grid.base.dp).heightIn(min = 48.dp),
+                    ) { Text("Search again", color = colour) }
+                }
             }
             is LyricsLoad.Ready -> Lines(host, song, l.lyrics, position, colour, onSeek, { emptyTap() }, Modifier.fillMaxSize())
         }

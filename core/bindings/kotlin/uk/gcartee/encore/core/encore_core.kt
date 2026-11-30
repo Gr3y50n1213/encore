@@ -838,6 +838,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_recent_searches(
     ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_refresh_lyrics(
+    ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_remove_from_playlist(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_remove_from_queue(
@@ -943,6 +945,18 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_encore_core_checksum_method_encorecore_sound_status(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_stop_sound_analysis(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_delete_past_recaps(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_mix_settings(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_recap_enabled(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_recap_kept_years(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_set_mix_settings(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_set_recap_enabled(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_discover_companions(
     ): Int
@@ -1343,6 +1357,8 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_encore_core_fn_method_encorecore_recent_searches(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_refresh_lyrics(`ptr`: Long,`songId`: Long,
+    ): Long
     external fun uniffi_encore_core_fn_method_encorecore_remove_from_playlist(`ptr`: Long,`playlistId`: Long,`positions`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_remove_from_queue(`ptr`: Long,`uid`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -1448,6 +1464,18 @@ internal object UniffiLib {
     external fun uniffi_encore_core_fn_method_encorecore_sound_status(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_stop_sound_analysis(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_encore_core_fn_method_encorecore_delete_past_recaps(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_encore_core_fn_method_encorecore_mix_settings(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_recap_enabled(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    external fun uniffi_encore_core_fn_method_encorecore_recap_kept_years(`ptr`: Long,
+    ): Long
+    external fun uniffi_encore_core_fn_method_encorecore_set_mix_settings(`ptr`: Long,`enabled`: Byte,`refreshHour`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_set_recap_enabled(`ptr`: Long,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_encore_core_fn_method_encorecore_discover_companions(`ptr`: Long,`timeoutMs`: Int,
     ): Long
@@ -2023,6 +2051,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_encore_core_checksum_method_encorecore_recent_searches() and 0xFFFF) != 18607) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_refresh_lyrics() and 0xFFFF) != 63294) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_remove_from_playlist() and 0xFFFF) != 24666) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2180,6 +2211,24 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_stop_sound_analysis() and 0xFFFF) != 32107) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_delete_past_recaps() and 0xFFFF) != 3935) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_mix_settings() and 0xFFFF) != 16985) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_recap_enabled() and 0xFFFF) != 49505) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_recap_kept_years() and 0xFFFF) != 28095) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_set_mix_settings() and 0xFFFF) != 22736) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_set_recap_enabled() and 0xFFFF) != 64933) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_discover_companions() and 0xFFFF) != 38302) {
@@ -3760,6 +3809,14 @@ public interface EncoreCoreInterface {
     fun `recentSearches`(): List<kotlin.String>
     
     /**
+     * Look for a song's lyrics again, now ("Search again" on "No lyrics"): the media
+     * server is asked even if it said it had none, and, when "Find lyrics online" is
+     * ready, the provider too, even if the companion server remembers finding nothing.
+     * Lyrics kept before stay when nothing new is found. Async.
+     */
+    suspend fun `refreshLyrics`(`songId`: kotlin.Long): SongLyrics?
+    
+    /**
      * Remove rows from one of your playlists (a row swipe; Undo for 5 s).
      */
     fun `removeFromPlaylist`(`playlistId`: kotlin.Long, `positions`: List<kotlin.UInt>): EditResult
@@ -4046,6 +4103,50 @@ public interface EncoreCoreInterface {
      * End the run in progress after the song it is on.
      */
     fun `stopSoundAnalysis`()
+    
+    /**
+     * Delete past recaps: every year before this one goes, on this device, the
+     * companion server and every device of the profile, and is never built again
+     * (`recap` of it fails with `NotFound`). The "Delete past recaps" tick of Clear
+     * listening history calls this after `clear_listening_history`. `NotAllowed` in
+     * Guest.
+     */
+    fun `deletePastRecaps`()
+    
+    /**
+     * Made for you for the open profile: on or off, and when it refreshes.
+     */
+    fun `mixSettings`(): MixSettings
+    
+    /**
+     * Whether the open profile has a yearly recap (Settings; on unless turned off).
+     */
+    fun `recapEnabled`(): kotlin.Boolean
+    
+    /**
+     * The years there is a recap to open, newest first: the ones locked on this device
+     * (`recap_years`) and, when the companion server answers, the ones it keeps.
+     * Async.
+     */
+    suspend fun `recapKeptYears`(): List<kotlin.Int>
+    
+    /**
+     * Set Made for you, on every device and the companion server. While off, `home`'s
+     * shelf holds only the pinned mixes (the app asks `mix_settings` to hide it),
+     * nothing is built, and a TV gets no mixes. `refresh_hour` (0 to 23, local): a new day's set is made at the
+     * first request from that hour; 25 or more new plays and Regenerate still make one.
+     * `NotAllowed` for another hour and in Guest.
+     */
+    fun `setMixSettings`(`enabled`: kotlin.Boolean, `refreshHour`: kotlin.UInt): MixSettings
+    
+    /**
+     * Recap on or off, on every device and the companion server. While off, `recap`
+     * and `recap_month` give a document of kind `none` (`noneReason` `off`) without
+     * counting or asking anything, `recap_years` and `recap_kept_years` are empty, the
+     * widget file has no `recap`, and the server builds none. Recaps kept before stay
+     * (see `delete_past_recaps`). `NotAllowed` in Guest.
+     */
+    fun `setRecapEnabled`(`enabled`: kotlin.Boolean)
     
     /**
      * The companion servers that answer on this network, within `timeout_ms` (500 to
@@ -6240,6 +6341,34 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
 
     
     /**
+     * Look for a song's lyrics again, now ("Search again" on "No lyrics"): the media
+     * server is asked even if it said it had none, and, when "Find lyrics online" is
+     * ready, the provider too, even if the companion server remembers finding nothing.
+     * Lyrics kept before stay when nothing new is found. Async.
+     */
+    @Throws(EncoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `refreshLyrics`(`songId`: kotlin.Long) : SongLyrics? {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_encore_core_fn_method_encorecore_refresh_lyrics(
+                uniffiHandle,
+                
+        FfiConverterLong.lower(`songId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_encore_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_encore_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_encore_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterOptionalTypeSongLyrics.lift(it) },
+        // Error FFI converter
+        EncoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * Remove rows from one of your playlists (a row swipe; Undo for 5 s).
      */
     @Throws(EncoreException::class)override fun `removeFromPlaylist`(`playlistId`: kotlin.Long, `positions`: List<kotlin.UInt>): EditResult {
@@ -7263,6 +7392,130 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
     UniffiLib.uniffi_encore_core_fn_method_encorecore_stop_sound_analysis(
         it,
         _status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Delete past recaps: every year before this one goes, on this device, the
+     * companion server and every device of the profile, and is never built again
+     * (`recap` of it fails with `NotFound`). The "Delete past recaps" tick of Clear
+     * listening history calls this after `clear_listening_history`. `NotAllowed` in
+     * Guest.
+     */
+    @Throws(EncoreException::class)override fun `deletePastRecaps`()
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_delete_past_recaps(
+        it,
+        _status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Made for you for the open profile: on or off, and when it refreshes.
+     */
+    @Throws(EncoreException::class)override fun `mixSettings`(): MixSettings {
+            return FfiConverterTypeMixSettings.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_mix_settings(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Whether the open profile has a yearly recap (Settings; on unless turned off).
+     */
+    @Throws(EncoreException::class)override fun `recapEnabled`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_recap_enabled(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The years there is a recap to open, newest first: the ones locked on this device
+     * (`recap_years`) and, when the companion server answers, the ones it keeps.
+     * Async.
+     */
+    @Throws(EncoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `recapKeptYears`() : List<kotlin.Int> {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_encore_core_fn_method_encorecore_recap_kept_years(
+                uniffiHandle,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_encore_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_encore_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_encore_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceInt.lift(it) },
+        // Error FFI converter
+        EncoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Set Made for you, on every device and the companion server. While off, `home`'s
+     * shelf holds only the pinned mixes (the app asks `mix_settings` to hide it),
+     * nothing is built, and a TV gets no mixes. `refresh_hour` (0 to 23, local): a new day's set is made at the
+     * first request from that hour; 25 or more new plays and Regenerate still make one.
+     * `NotAllowed` for another hour and in Guest.
+     */
+    @Throws(EncoreException::class)override fun `setMixSettings`(`enabled`: kotlin.Boolean, `refreshHour`: kotlin.UInt): MixSettings {
+            return FfiConverterTypeMixSettings.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_set_mix_settings(
+        it,
+        
+        FfiConverterBoolean.lower(`enabled`),
+        FfiConverterUInt.lower(`refreshHour`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Recap on or off, on every device and the companion server. While off, `recap`
+     * and `recap_month` give a document of kind `none` (`noneReason` `off`) without
+     * counting or asking anything, `recap_years` and `recap_kept_years` are empty, the
+     * widget file has no `recap`, and the server builds none. Recaps kept before stay
+     * (see `delete_past_recaps`). `NotAllowed` in Guest.
+     */
+    @Throws(EncoreException::class)override fun `setRecapEnabled`(`enabled`: kotlin.Boolean)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_set_recap_enabled(
+        it,
+        
+        FfiConverterBoolean.lower(`enabled`),_status)
 }
     }
     
@@ -12448,6 +12701,50 @@ public object FfiConverterTypeMixRef: FfiConverterRustBuffer<MixRef> {
     override fun write(value: MixRef, buf: ByteBuffer) {
             FfiConverterTypeMixRefKind.write(value.`kind`, buf)
             FfiConverterOptionalString.write(value.`mixId`, buf)
+    }
+}
+
+
+
+/**
+ * Made for you, the profile's own synced choice (Settings > Mixes and suggestions).
+ */
+data class MixSettings (
+    var `enabled`: kotlin.Boolean
+    , 
+    /**
+     * The local hour (0 to 23) from which each day's new set is made.
+     */
+    var `refreshHour`: kotlin.UInt
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMixSettings: FfiConverterRustBuffer<MixSettings> {
+    override fun read(buf: ByteBuffer): MixSettings {
+        return MixSettings(
+            FfiConverterBoolean.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MixSettings) = (
+            FfiConverterBoolean.allocationSize(value.`enabled`) +
+            FfiConverterUInt.allocationSize(value.`refreshHour`)
+    )
+
+    override fun write(value: MixSettings, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`enabled`, buf)
+            FfiConverterUInt.write(value.`refreshHour`, buf)
     }
 }
 
