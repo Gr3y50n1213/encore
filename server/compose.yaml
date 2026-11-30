@@ -1,11 +1,12 @@
 # An example: the Encore companion server next to an existing Jellyfin container.
 #
-#   docker compose -f server/compose.yaml up -d --build
+#   docker compose -f server/compose.yaml up -d
 #
-# Run it from the repository root (the image is built from source; no image is
-# published yet). Then, in the app, connect to http://<this machine>:8097 on your
-# home network. For access away from home, use your own reverse proxy, Tailscale or
-# WireGuard with https; the app refuses plain http outside the home network.
+# This uses the published image (amd64 and arm64). To build it from this source instead,
+# swap the "image" line below for the lines under it and add --build, running from the
+# repository root. Then, in the app, connect to http://<this machine>:8097 on your home
+# network. For access away from home, use your own reverse proxy, Tailscale or WireGuard
+# with https; the app refuses plain http outside the home network.
 #
 # The data is in the encore-data volume (a named volume, so the server's own user
 # can write it). A backup, while it runs:
@@ -14,17 +15,19 @@
 
 services:
   encore-server:
-    build:
-      context: ..
-      dockerfile: server/Dockerfile
-    image: encore-server:local
+    image: ghcr.io/gr3y50n1213/encore-server:latest
+    # To build from source, use these instead of the line above:
+    # image: encore-server:local
+    # build:
+    #   context: ..
+    #   dockerfile: server/Dockerfile
     restart: unless-stopped
     environment:
-      # The Jellyfin servers this companion trusts, comma-separated. A device can
-      # only sign in with an account on one of these. Use the address this
-      # container reaches Jellyfin at: its container name on a shared network, or
-      # the host's address.
-      ENCORE_JELLYFIN_URLS: "http://jellyfin:8096"
+      # The media servers this companion trusts (Jellyfin, Emby, Navidrome or Plex),
+      # comma-separated. A device can only sign in with an account on one of these. Use
+      # the address this container reaches the server at: its container name on a shared
+      # network, or the host's address.
+      ENCORE_MEDIA_URLS: "http://jellyfin:8096"
     ports:
       - "8097:8097"
       # Lets apps on the home network find this server by themselves.
