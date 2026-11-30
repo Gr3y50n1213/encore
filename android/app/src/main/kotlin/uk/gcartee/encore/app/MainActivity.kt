@@ -68,9 +68,26 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) window.navigationBarDividerColor = android.graphics.Color.TRANSPARENT
     }
 
-    /** Keys nothing on screen took: the app's shortcuts (board 29). */
-    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean =
-        Shortcuts.handle(keyCode, event) || super.onKeyDown(keyCode, event)
+    /**
+     * The app's shortcuts (board 29), before the screen's focus can take the keys: Space
+     * plays or pauses even with a button focused (Enter presses it). While text is being
+     * typed every key is the field's.
+     */
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val typing = currentFocus?.onCheckIsTextEditor() == true
+        if (!typing) {
+            if (event.action == android.view.KeyEvent.ACTION_DOWN && Shortcuts.handle(event.keyCode, event)) {
+                takenKeys.add(event.keyCode)
+                onUserInteraction()
+                return true
+            }
+            // Its release too, or a focused button would act on it.
+            if (event.action == android.view.KeyEvent.ACTION_UP && takenKeys.remove(event.keyCode)) return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private val takenKeys = HashSet<Int>()
 
     /** Meta+/ lists them. */
     override fun onProvideKeyboardShortcuts(data: MutableList<android.view.KeyboardShortcutGroup>, menu: android.view.Menu?, deviceId: Int) {

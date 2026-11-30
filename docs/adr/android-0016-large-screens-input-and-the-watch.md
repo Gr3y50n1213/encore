@@ -14,7 +14,7 @@ The boards ask the Android app for drag and drop, foldable postures, keyboard an
 
 **Foldables** (`ui/fold/`): Jetpack WindowManager 1.5.0 (Apache-2.0; already in the APK through Material 3) reports the fold. Tabletop: Now Playing's artwork and lyrics above the hinge, controls below. Book: Now Playing in two sides, and Library's list and detail either side of the hinge.
 
-**Keyboard and mouse:** Space, Ctrl+F, Ctrl+Left and Right, Ctrl+A and Ctrl+Z, listed by the system's shortcut helper. Keys a focused control takes are its own. Ctrl and Shift click pick rows, right click opens the long-press menu, tiles show hover, and scrolling over a device's or TV's volume changes it. Escape is Android's own Back.
+**Keyboard and mouse:** Space, Ctrl+F, Ctrl+Left and Right, Ctrl+A and Ctrl+Z, listed by the system's shortcut helper. While text is being typed every key is the field's; otherwise the shortcuts come first, so Space plays or pauses even with a button focused (Enter presses it). As everywhere on Android, a first key after touching may only show the focus. Ctrl and Shift click pick rows, right click opens the long-press menu, tiles show hover, and scrolling over a device's or TV's volume changes it. Escape is Android's own Back.
 
 **Predictive back:** pages shrink under the gesture, and Now Playing starts to close.
 

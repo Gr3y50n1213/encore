@@ -447,7 +447,8 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
     // Board 29, "Input": the keyboard's shortcuts.
     DisposableEffect(nav, selection, drops) {
         val handler: (Shortcut) -> Boolean = { shortcut ->
-            when (shortcut) {
+            // The recap story and Sleep mode cover the app and read keys themselves.
+            if (recapYear != 0 || sleepMode) false else when (shortcut) {
                 Shortcut.PlayPause -> (PlaybackHub.isConnected.value != null || uk.gcartee.encore.app.playback.RemoteControl.active)
                     .also { if (it) PlaybackHub.togglePlay(context) }
                 Shortcut.Next -> { PlaybackHub.next(context); true }

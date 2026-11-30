@@ -28,8 +28,8 @@ fun shortcutFor(keyCode: Int, ctrl: Boolean, alt: Boolean, shift: Boolean, repea
 }
 
 /**
- * Where key presses go: the app's root sets [handler] while a profile is open. A focused
- * text field or button takes its keys first (the activity sees only what is left over).
+ * Where key presses go: the app's root sets [handler] while a profile is open. The activity
+ * offers them here first, except while text is being typed.
  */
 object Shortcuts {
     var handler: ((Shortcut) -> Boolean)? = null

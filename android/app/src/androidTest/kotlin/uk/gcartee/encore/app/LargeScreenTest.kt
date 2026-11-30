@@ -58,6 +58,8 @@ class LargeScreenTest {
         rule.runOnUiThread { PlaybackHub.playCurrent(rule.activity) }
         step("the first song plays") { playing() }
         try {
+            // A first key after touching only leaves touch mode (Android's own rule).
+            InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
             // Space pauses and plays.
             press(KeyEvent.KEYCODE_SPACE)
             step("Space pauses") { !playing() }
@@ -89,23 +91,32 @@ class LargeScreenTest {
         assumeTrue("needs the Jellyfin replay (replayUrl)", replayUrl != null)
         val host = CoreHost.get(rule.activity)
         step("the profile is open") { host.profileOpen.value }
-        val album = host.core.albums(AlbumSort.TITLE, 0u, 200u).first { it.songCount >= 2u }
-        val songs = host.core.album(album.id).songs
+        // Three different songs: a drop counts a song once, however many files it has.
+        val songs = host.core.songs(uk.gcartee.encore.core.SongSort.TITLE, 0u, 200u).distinctBy { it.title }.take(3)
+        assertEquals(3, songs.size)
         val before = host.core.playlists(0u, 500u).map { it.id }.toSet()
         val actions = AppActions(host, Toaster(SnackbarHostState(), MainScope()), rule.activity, open = {}, openNowPlaying = {})
         val runner = DropRunner(actions)
         fun made() = host.core.playlists(0u, 500u).firstOrNull { it.id !in before }
+        // An album dropped anywhere stands for its songs, in order.
+        val album = host.core.albums(AlbumSort.TITLE, 0u, 200u).first { it.songCount >= 2u }
+        assertEquals(
+            host.core.album(album.id).songs.map { it.id },
+            runner.songsOf(DragPayload.Album(album.id, album.title, album.artist)).map { it.id },
+        )
         try {
-            // An album dropped on New playlist becomes its songs.
-            rule.runOnUiThread { runner.drop(DragPayload.Album(album.id, album.title, album.artist), DropPlace.NewPlaylist) }
+            rule.runOnUiThread { runner.drop(DragPayload.Songs(songs), DropPlace.NewPlaylist) }
             step("a playlist is made") { made() != null }
             val id = made()!!.id
-            step("it holds the album") { host.core.playlist(id).entries.size == songs.size }
+            fun entries() = host.core.playlist(id).entries
+            rule.waitForIdle()
+            val count = entries().size
+            assertEquals("the new playlist's songs: ${entries()}", songs.size, count)
             // The same songs again: already there, nothing added.
             rule.runOnUiThread { runner.drop(DragPayload.Songs(songs), DropPlace.Playlist(id, "it")) }
             rule.waitForIdle()
             Thread.sleep(SETTLE_MS)
-            assertEquals(songs.size, host.core.playlist(id).entries.size)
+            assertEquals(count, entries().size)
             // A row dragged within its playlist moves.
             val firstSong = host.core.playlist(id).entries[0].song!!
             rule.runOnUiThread {
