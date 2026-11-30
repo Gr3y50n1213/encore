@@ -182,6 +182,8 @@ class Artwork extends ConsumerWidget {
             width: size,
             height: size,
             fit: BoxFit.cover,
+            // Never decoded larger than the size it was asked for.
+            cacheWidth: px,
             gaplessPlayback: true,
             excludeFromSemantics: true,
             errorBuilder: (_, _, _) => placeholder,

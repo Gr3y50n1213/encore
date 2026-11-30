@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:encore_core/encore_core.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
-import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/app_controller.dart';
@@ -10,6 +9,7 @@ import '../player/player_controller.dart';
 import '../theme/encore_theme.dart';
 import 'components.dart';
 import 'material.dart';
+import 'seen.dart';
 
 /// A song's lyrics (`lyrics`), kept by the core, so offline once fetched.
 final lyricsProvider = FutureProvider.autoDispose.family<SongLyrics?, int>(
@@ -291,7 +291,7 @@ class _Synced extends StatefulWidget {
   State<_Synced> createState() => _SyncedState();
 }
 
-class _SyncedState extends State<_Synced> with SingleTickerProviderStateMixin {
+class _SyncedState extends State<_Synced> with Seen {
   /// Scrolling by hand pauses the following this long (board 30, item 7).
   static const _byHand = Duration(seconds: 4);
 
@@ -301,7 +301,13 @@ class _SyncedState extends State<_Synced> with SingleTickerProviderStateMixin {
   /// The sung line sits this far down the view.
   static const _from = 0.3;
 
-  late final Ticker _ticker = createTicker((_) => _tick());
+  /// While a word or a gap's dots fill, about 30 times a second; between them only
+  /// often enough to catch the next line. Only what listens is drawn again.
+  static const _filling = Duration(milliseconds: 33);
+  static const _waiting = Duration(milliseconds: 100);
+
+  Timer? _clock;
+  Duration? _every;
   late final ValueNotifier<int> _position = ValueNotifier(widget.player.smoothPositionMs);
   late final List<GlobalKey> _keys = [for (final _ in widget.lyrics.lines) GlobalKey()];
   final _scroll = ScrollController();
@@ -321,14 +327,23 @@ class _SyncedState extends State<_Synced> with SingleTickerProviderStateMixin {
     WidgetsBinding.instance.addPostFrameCallback((_) => _follow(jump: true));
   }
 
-  /// Frames only while the song moves.
+  /// A clock only while the song moves and the lyrics can be seen.
   void _run() {
-    final moving = widget.player.state.value.playing;
-    if (moving && !_ticker.isActive) {
-      _ticker.start();
-    } else if (!moving && _ticker.isActive) {
-      _ticker.stop();
-    }
+    final moving = seen && widget.player.state.value.playing;
+    final line = _current < 0 || _current >= widget.lyrics.lines.length ? null : widget.lyrics.lines[_current];
+    final fills = _gap != null || (line != null && (line.words.isNotEmpty || line.background.isNotEmpty));
+    final every = !moving ? null : (fills ? _filling : _waiting);
+    if (every == _every) return;
+    _every = every;
+    _clock?.cancel();
+    _clock = every == null ? null : Timer.periodic(every, (_) => _tick());
+  }
+
+  @override
+  void seenChanged() {
+    _run();
+    // Back on screen: where the song is now.
+    if (seen) WidgetsBinding.instance.addPostFrameCallback((_) => _tick());
   }
 
   void _changed() {
@@ -348,6 +363,7 @@ class _SyncedState extends State<_Synced> with SingleTickerProviderStateMixin {
       _current = line;
       _gap = gap;
     });
+    _run();
     if (moved) WidgetsBinding.instance.addPostFrameCallback((_) => _follow());
   }
 
@@ -390,7 +406,7 @@ class _SyncedState extends State<_Synced> with SingleTickerProviderStateMixin {
   @override
   void dispose() {
     widget.player.state.removeListener(_changed);
-    _ticker.dispose();
+    _clock?.cancel();
     _handTimer?.cancel();
     _backTimer?.cancel();
     _position.dispose();

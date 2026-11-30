@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../core/app_controller.dart';
 import '../theme/encore_theme.dart';
 import 'material.dart';
+import 'seen.dart';
 import 'settings/settings_pages.dart' show addLicences;
 
 /// Board 22. Dark in both themes by design; the field and the shape are decorative
@@ -19,7 +20,7 @@ class WelcomeScreen extends ConsumerStatefulWidget {
   ConsumerState<WelcomeScreen> createState() => _WelcomeScreenState();
 }
 
-class _WelcomeScreenState extends ConsumerState<WelcomeScreen> with TickerProviderStateMixin {
+class _WelcomeScreenState extends ConsumerState<WelcomeScreen> with TickerProviderStateMixin, Seen {
   // Board 22's own numbers.
   static const _guard = Duration(milliseconds: 300);
   static const _fadeUp = Duration(milliseconds: 500);
@@ -28,11 +29,14 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> with TickerProvid
   static const _buttonHeight = 56.0;
   static const _column = 420.0;
 
-  late final AnimationController _drift = AnimationController(
-    vsync: this,
-    duration: Duration(seconds: EncoreTokens.motion.timing.gradientBlobLoopSeconds.min),
-  );
-  late final AnimationController _shape = AnimationController(vsync: this, duration: const Duration(seconds: 40));
+  /// The field and the shape move slowly, so 30 steps a second are plenty.
+  static const _frame = Duration(milliseconds: 33);
+  static const _shapeLoop = Duration(seconds: 40);
+
+  final _drift = ValueNotifier<double>(0);
+  final _shape = ValueNotifier<double>(0);
+  Timer? _moving;
+  bool _still = false;
   late final AnimationController _name = AnimationController(vsync: this, duration: _fadeUp);
   late final AnimationController _line = AnimationController(vsync: this, duration: _fadeUp);
   bool _armed = false;
@@ -50,14 +54,12 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> with TickerProvid
   void didChangeDependencies() {
     super.didChangeDependencies();
     final still = MediaQuery.disableAnimationsOf(context);
+    _still = still;
+    _run();
     if (still) {
-      _drift.stop();
-      _shape.stop();
       _name.value = 1;
       _line.value = 1;
     } else {
-      if (!_drift.isAnimating) unawaited(_drift.repeat());
-      if (!_shape.isAnimating) unawaited(_shape.repeat());
       // Item 1: the name and the line fade up over 500 ms, staggered by 120 ms.
       if (_name.value == 0) unawaited(_name.forward());
       _staggerTimer ??= Timer(_stagger, () {
@@ -67,7 +69,25 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> with TickerProvid
   }
 
   @override
+  void seenChanged() => _run();
+
+  /// Only while the screen can be seen and animations are on.
+  void _run() {
+    if (_still || !seen) {
+      _moving?.cancel();
+      _moving = null;
+      return;
+    }
+    _moving ??= Timer.periodic(_frame, (_) {
+      final drift = Duration(seconds: EncoreTokens.motion.timing.gradientBlobLoopSeconds.min);
+      _drift.value = (_drift.value + _frame.inMicroseconds / drift.inMicroseconds) % 1;
+      _shape.value = (_shape.value + _frame.inMicroseconds / _shapeLoop.inMicroseconds) % 1;
+    });
+  }
+
+  @override
   void dispose() {
+    _moving?.cancel();
     _armTimer?.cancel();
     _staggerTimer?.cancel();
     _drift.dispose();
@@ -95,7 +115,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> with TickerProvid
       body: Stack(
         fit: StackFit.expand,
         children: [
-          ExcludeSemantics(child: CustomPaint(painter: _DriftingField(_drift))),
+          ExcludeSemantics(child: RepaintBoundary(child: CustomPaint(painter: _DriftingField(_drift)))),
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: _column),
@@ -109,7 +129,9 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> with TickerProvid
                       child: ExcludeSemantics(
                         child: SizedBox.square(
                           dimension: _shapeSize,
-                          child: CustomPaint(painter: _WelcomeShape(_shape, white.withValues(alpha: 0.92))),
+                          child: RepaintBoundary(
+                            child: CustomPaint(painter: _WelcomeShape(_shape, white.withValues(alpha: 0.92))),
+                          ),
                         ),
                       ),
                     ),
@@ -245,7 +267,7 @@ class _FadeUp extends AnimatedWidget {
 class _WelcomeShape extends CustomPainter {
   _WelcomeShape(this.turn, this.colour) : super(repaint: turn);
 
-  final Animation<double> turn;
+  final ValueNotifier<double> turn;
   final Color colour;
 
   @override
@@ -280,7 +302,7 @@ class _WelcomeShape extends CustomPainter {
 class _DriftingField extends CustomPainter {
   _DriftingField(this.phase) : super(repaint: phase);
 
-  final Animation<double> phase;
+  final ValueNotifier<double> phase;
 
   @override
   void paint(Canvas canvas, Size size) {
