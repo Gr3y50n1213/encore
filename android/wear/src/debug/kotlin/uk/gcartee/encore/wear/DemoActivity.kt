@@ -1,5 +1,6 @@
 package uk.gcartee.encore.wear
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
 import android.content.SharedPreferences
@@ -23,6 +24,8 @@ import java.io.File
  * a fresh process (after a force-stop): WatchStore reads the saved values once.
  */
 class DemoActivity : Activity() {
+    // A small cover written on the main thread, before the app reads it: debug builds only.
+    @SuppressLint("WrongThread")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val now = NowPlaying(
