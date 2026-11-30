@@ -1,18 +1,33 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!-- Settings, kept on the TV. OK changes the row. `action`: "rail", "changed",
-     "signout", "encore" (the Encore server's row, whose words are in `encore`). -->
+     "signout", "encore" (the Encore server's row, whose words are in `encore`) and
+     "encoreaddress" (an address typed here for that server, in `address`). `encore`:
+     {value, about, linked, suggest (the address the keyboard starts with)}. -->
 <component name="Settings" extends="Group">
     <interface>
         <field id="active" type="boolean" onChange="onActive" />
         <field id="encore" type="assocarray" onChange="onEncore" />
+        <field id="address" type="string" />
         <field id="action" type="string" alwaysNotify="true" />
     </interface>
     <script type="text/brightscript" uri="pkg:/components/Server.brs" />
     <script type="text/brightscript" uri="pkg:/components/Settings.brs" />
     <children>
-        <Label translation="[320,80]" text="Settings" color="0xF6F3FDFF">
+        <Label translation="[320,64]" text="Settings" color="0xF6F3FDFF">
             <Font role="font" uri="pkg:/fonts/Inter-ExtraBold.ttf" size="62" />
         </Label>
-        <Group id="lines" translation="[320,200]" />
+        <Group id="lines" translation="[320,170]" />
+        <Group id="typing" translation="[320,200]" visible="false">
+            <Label color="0xC3BED6FF" text="Your Encore server's address, for example http://192.168.1.20:8097">
+                <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="26" />
+            </Label>
+            <Label id="typed" translation="[0,44]" width="1200" color="0xF6F3FDFF">
+                <Font role="font" uri="pkg:/fonts/Inter-ExtraBold.ttf" size="40" />
+            </Label>
+            <EncoreKeyboard id="keyboard" mode="address" translation="[0,116]" />
+            <Label translation="[0,520]" color="0xC3BED6FF" text="Choose done to look for the server there. Back leaves this.">
+                <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="24" />
+            </Label>
+        </Group>
     </children>
 </component>

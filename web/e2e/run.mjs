@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, firefox } from "playwright";
 import { focused, holdOk, KEYS, press, remote, shots, until, watched } from "./lib.mjs";
-import { companion, files, mediaServer } from "./standin.mjs";
+import { companion, files, LONG_NAME, mediaServer } from "./standin.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, "..", "dist", "shots");
@@ -444,6 +444,151 @@ async function television(browser, shot, target, viewport) {
   await w.done();
 }
 
+/** How Now Playing looks: the wavy bar early and late, long names, volume, the cover's
+ *  colours, and a playlist's name and order. */
+async function look(browser, shot, name, options) {
+  const w = await watched(browser, { name, allowed, ...options });
+  const { page } = w;
+  await signedIn(page.context());
+  const tv = name.startsWith("tv");
+  const still = options.reducedMotion === "reduce";
+  await page.goto(`${APP}/${tv ? "webos" : "web"}/`);
+  await page.getByRole("heading", { name: "Recently added" }).waitFor({ timeout: 20000 });
+  await page.locator('.tab[data-section="library"]').click();
+  await page.getByRole("button", { name: /Harbor Songs/ }).click();
+  await page.locator(".collection .song", { hasText: LONG_NAME }).click();
+  await playing(page);
+  await page.locator(".np-left .title", { hasText: LONG_NAME }).waitFor();
+
+  const seek = async (part) => {
+    const box = await page.locator(".scrub").boundingBox();
+    await page.locator(".scrub").click({ position: { x: Math.max(1, box.width * part), y: box.height / 2 } });
+    await page.waitForTimeout(350);
+  };
+  const amplitude = () => page.locator(".wave-played").getAttribute("data-amplitude").then(Number);
+  const shift = () => page.locator(".np-left .title > span").evaluate((el) => el.style.transform);
+  const top = async () => (await page.locator(".controls").boundingBox()).y;
+  const height = await page.locator(".np-left .title").evaluate((el) => el.clientHeight);
+  const controls = await top();
+
+  await seek(0);
+  await shot(page, "start");
+  await seek(0.06);
+  assert.equal(await amplitude(), 0, "flat in the first moments");
+  await shot(page, "early");
+  await seek(0.15);
+  await shot(page, "rising");
+  await seek(0.45);
+  if (still) assert.equal(await amplitude(), 0, "flat with reduced motion");
+  else await until(async () => (await amplitude()) > 2.9, "the wave up");
+  await shot(page, "middle");
+
+  if (still) {
+    await page.locator(".np-left .title.still").waitFor();
+    await page.waitForTimeout(3000);
+    assert.equal(await shift(), "translate(0px, 0px)");
+    assert.equal(await page.locator(".np-left .title").evaluate((el) => getComputedStyle(el).textOverflow), "ellipsis");
+  } else {
+    await until(async () => /translate\(-\d/.test(await shift()), "the long name gliding", 8000);
+    await page.waitForTimeout(2500);
+    await shot(page, "gliding");
+  }
+  await seek(0.86);
+  await shot(page, "late");
+  await seek(0.93);
+  await shot(page, "end");
+  await page.locator(".controls .play").click();
+  await page.waitForTimeout(700);
+  assert.equal(await amplitude(), 0, "flat when paused");
+  await shot(page, "paused");
+
+  // A short name: nothing below it moves.
+  await page.locator(".controls .next").click();
+  await until(async () => (await page.locator(".np-left .title").textContent()) !== LONG_NAME, "the next song");
+  await seek(0.5);
+  assert.equal(await page.locator(".np-left .title").evaluate((el) => el.clientHeight), height);
+  assert.ok(Math.abs((await top()) - controls) < 1, "the buttons stay where they were");
+  await page.locator(".backdrop.on").waitFor({ state: "attached" });
+  await shot(page, "short-name");
+
+  const volume = page.locator(".np-left .volume");
+  if (tv) {
+    assert.equal(await page.locator(".volume").count(), 0, "a TV has its own volume");
+  } else if (name === "computer-look") {
+    await volume.getByLabel("Volume").fill("40");
+    await until(async () => (await kept(page)).includes('\\"level\\":0.4'), "the volume kept");
+    await volume.getByRole("button", { name: "Mute" }).click();
+    await volume.getByRole("button", { name: "Unmute" }).waitFor();
+    assert.equal(await volume.getByLabel("Volume").inputValue(), "0");
+    await volume.getByRole("button", { name: "Unmute" }).click();
+    assert.equal(await volume.getByLabel("Volume").inputValue(), "40");
+    await shot(page, "volume");
+
+    await page.locator('.tab[data-section="library"]').click();
+    await shot(page, "mini-volume");
+    await page.getByRole("tab", { name: "Playlists" }).click();
+    await page.getByRole("button", { name: /Long Drive/ }).click();
+    await page.locator(".collection .song").first().waitFor();
+    await page.getByRole("button", { name: "Rename" }).click();
+    await shot(page, "rename");
+    await page.getByLabel("Playlist name").fill("Longer Drive");
+    await page.keyboard.press("Enter");
+    await page.getByRole("heading", { name: "Longer Drive" }).waitFor();
+    assert.equal(asked("/Playlists/pl1", "POST").find((r) => r.path === "/Playlists/pl1").body.Name, "Longer Drive");
+    const titles = () => page.locator(".collection .row .song .title").allTextContents();
+    const before = await titles();
+    await page.getByRole("button", { name: "Change order" }).click();
+    await page.locator(".collection .row .down").first().click();
+    await until(async () => (await titles())[1] === before[0], "the song moved down");
+    assert.equal(asked("/Playlists/pl1/Items/entry0/Move/1", "POST").length, 1);
+    await shot(page, "reorder");
+    await page.getByRole("button", { name: "Done" }).click();
+    assert.equal(await page.locator(".collection .row .down").count(), 0);
+    // The library behind has the new name too.
+    await page.goBack();
+    await page.getByRole("button", { name: /Longer Drive/ }).waitFor();
+  }
+  if (!still) {
+    await page.locator('.tab[data-section="playing"]').click();
+    await page.locator(".sleep-button").click();
+    await page.locator(".sleep").waitFor();
+    await shot(page, "sleep-long-or-short");
+  }
+  await w.done();
+}
+
+/** A playlist on a TV: renamed with its keyboard, reordered from a song's menu. */
+async function tvPlaylist(browser, shot) {
+  const w = await watched(browser, { name: "tv-playlist", allowed, viewport: { width: 1920, height: 1080 } });
+  const { page } = w;
+  await signedIn(page.context());
+  await page.goto(`${APP}/webos/`);
+  await page.getByRole("heading", { name: "Recently added" }).waitFor({ timeout: 20000 });
+  await page.locator('.tab[data-section="library"]').click();
+  await page.getByRole("tab", { name: "Playlists" }).click();
+  // computer-look has already given it another name on this stand-in.
+  await page.getByRole("button", { name: /Long(er)? Drive/ }).click();
+  await page.locator(".collection .song").first().waitFor();
+  await page.locator(".rename").focus();
+  await page.keyboard.press("Enter");
+  await page.getByLabel("Playlist name").waitFor();
+  await shot(page, "rename");
+  await page.keyboard.press("Control+A");
+  await page.keyboard.type("Evening Drive");
+  await page.keyboard.press("Enter");
+  await page.getByRole("heading", { name: "Evening Drive" }).waitFor();
+  const titles = () => page.locator(".collection .row .song .title").allTextContents();
+  const before = await titles();
+  await page.locator(".collection .song").first().focus();
+  await holdOk(page);
+  await page.getByRole("button", { name: "Move down" }).waitFor();
+  await shot(page, "song-menu");
+  await page.getByRole("button", { name: "Move down" }).click();
+  await until(async () => (await titles())[1] === before[0], "the song moved down");
+  await shot(page, "moved");
+  await w.done();
+}
+
 const failed = [];
 const chrome = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
 const fox = await firefox.launch({ firefoxUserPrefs: { "media.autoplay.default": 0 } });
@@ -455,6 +600,12 @@ const scenarios = [
   ["firefox", (s) => narrow(fox, s, "firefox", { width: 1000, height: 700 })],
   ["webos", (s) => television(chrome, s, "webos", { width: 1920, height: 1080 })],
   ["tizen", (s) => television(chrome, s, "tizen", { width: 1280, height: 720 })],
+  ["computer-look", (s) => look(chrome, s, "computer-look", { viewport: { width: 1280, height: 800 }, colorScheme: "light" })],
+  ["dark-look", (s) => look(chrome, s, "dark-look", { viewport: { width: 1100, height: 720 }, colorScheme: "dark" })],
+  ["phone-look", (s) => look(chrome, s, "phone-look", { viewport: { width: 390, height: 844 } })],
+  ["still-look", (s) => look(chrome, s, "still-look", { viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" })],
+  ["tv-look", (s) => look(chrome, s, "tv-look", { viewport: { width: 1920, height: 1080 } })],
+  ["tv-playlist", (s) => tvPlaylist(chrome, s)],
 ];
 for (const [name, run] of scenarios) {
   log.length = 0;

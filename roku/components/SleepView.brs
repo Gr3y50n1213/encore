@@ -34,6 +34,14 @@ sub onActive()
         m.made = ""
         m.step = ""
     end if
+    Gliding()
+end sub
+
+' Long names move only while they can be seen.
+sub Gliding()
+    seen = m.top.active and m.plainNode.visible
+    m.nowNode.active = seen
+    m.nearNode.active = seen
 end sub
 
 ' The song or its words changed: the old ones fade away and the new ones in.
@@ -114,6 +122,7 @@ sub Fill()
         m.nowNode.text = Words(m.top.song, "title")
         m.nearNode.text = Words(m.top.song, "artist")
     end if
+    Gliding()
 end sub
 
 sub onPosition()

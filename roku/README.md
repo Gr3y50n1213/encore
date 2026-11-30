@@ -25,7 +25,7 @@ The TV keeps its own sign-in. On a home network it talks to Jellyfin over plain 
 
 ## History and mixes (with an Encore companion server)
 
-If you run the Encore companion server, choose Settings, **Listening history and mixes** on the TV. It looks for the server on your network; press OK again to connect to the one it names. From then on, what the TV plays on its own joins your Encore history (so mixes and the year recap see it), and your mixes show on Home under **Made for you**.
+If you run the Encore companion server, choose Settings, **Listening history and mixes** on the TV. It looks for the server on your network; press OK again to connect to the one it names. If the search finds nothing, choose **Type the Encore server's address** (it starts with your music server's computer and port 8097); once a server answers there, press OK on the row above to connect. From then on, what the TV plays on its own joins your Encore history (so mixes and the year recap see it), and your mixes show on Home under **Made for you**.
 
 - The server and the phone app must be this version or newer. Open the phone app once after updating it: the TV waits to hear your privacy choices, and keeps up to 20 plays meanwhile.
 - With Learn from my listening off, Private listening on or "Sync listening to my server" off on a phone, the TV's plays aren't kept and no mixes show.
@@ -44,6 +44,8 @@ Without a companion server nothing changes.
 While a Roku plays, Now Playing has **Bring it back to this phone** (also "This phone" in Play on) and **TV sleep mode**. A song chosen on the phone plays on the TV. Starting something on the TV itself hands the phone's session back, paused.
 
 **On the TV.** The menu on the left goes to Home, Library, Search, Playing and Settings. The * button opens a menu for the selected song or album (Play next, Add to queue, Add to playlist, favourites, Go to album, Go to artist, Play similar songs). In the queue, * moves a coming song up or down, or removes it. During a phone's session, Play next and Add to queue go to the phone's queue.
+
+A song or artist name too long for Now Playing or Sleep mode waits two seconds, glides to its end, waits and glides back. The progress bar lies flat in a song's first moments and rises into its wave as the song goes on.
 
 **The mode button** on Now Playing goes through: in order, **Shuffle**, **Repeat this song** and **Autoplay**. On the TV's own music, Autoplay mixes songs like what you're playing (the server's instant mix, the same artist) and songs you like into the queue, two of yours then one pick, never the same artist twice running when there's a choice, and carries on as it runs low; the picks are marked in the queue. During a phone's session the button sets the phone's Shuffle, Repeat and Autoplay.
 

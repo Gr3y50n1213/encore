@@ -12,6 +12,26 @@ const emby: ServerInfo = { ...jellyfin, kind: "emby" };
 const session = (info: ServerInfo): Session => ({ ...info, token: "tok en", userId: "u1", userName: "Sam" });
 const cover = (id: string, width: number) => id + "@" + width;
 
+test("a playlist is renamed as each server wants it, and moved on Jellyfin only", async () => {
+  const fake = fakeHttp((call) => (call.method === "GET" ? [200, { Id: "pl1", Name: "Old", Overview: "kept" }] : [204]));
+  const one = new MediaServer(fake.http, session(jellyfin), device);
+  assert.equal(await one.renamePlaylist("pl1", "New"), "done");
+  assert.equal(await one.movePlaylistEntry("pl1", "entry2", 0), "done");
+  assert.ok(fake.calls[0]?.url.endsWith("/Playlists/pl1"));
+  assert.deepEqual(fake.calls[0]?.body, { Name: "New" });
+  assert.ok(fake.calls[1]?.url.endsWith("/Playlists/pl1/Items/entry2/Move/0"));
+  assert.equal(one.canReorder(), true);
+  fake.calls.length = 0;
+  const other = new MediaServer(fake.http, session(emby), device);
+  assert.equal(other.canReorder(), false);
+  assert.equal(await other.renamePlaylist("pl1", "New"), "done");
+  assert.ok(fake.calls[0]?.url.endsWith("/emby/Users/u1/Items/pl1"));
+  assert.ok(fake.calls[1]?.url.endsWith("/emby/Items/pl1"));
+  assert.deepEqual(fake.calls[1]?.body, { Id: "pl1", Name: "New", Overview: "kept" });
+  const refusing = new MediaServer(fakeHttp(() => [403]).http, session(jellyfin), device);
+  assert.equal(await refusing.renamePlaylist("pl1", "New"), "refused");
+});
+
 test("a song from what the server says, and nothing odd gets through", () => {
   const raw = {
     Id: "s1",

@@ -288,6 +288,8 @@ sub onSettingsAction()
         SignOut()
     else if a = "encore" then
         OnEncoreRow()
+    else if a = "encoreaddress" then
+        OnEncoreAddress(m.settingsNode.address)
     end if
 end sub
 

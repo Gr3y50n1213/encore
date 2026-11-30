@@ -43,6 +43,19 @@ function set(store: Store = memoryStore()) {
 
 const songs = [song("a"), song("b"), song("c")];
 
+test("the volume is kept, and moving it ends a mute", () => {
+  const store = memoryStore();
+  const first = set(store);
+  first.player.setVolume(0.4);
+  first.player.toggleMute();
+  const again = set(store);
+  assert.equal(again.sound.volume, 0.4);
+  assert.equal(again.sound.muted, true);
+  again.player.setVolume(2);
+  assert.equal(again.sound.volume, 1);
+  assert.equal(again.sound.muted, false);
+});
+
 test("a song is reported, recorded and followed by the next", async () => {
   const t = set();
   t.player.playList(songs, 0, source);
