@@ -1,6 +1,6 @@
 # Security
 
-Encore is a music player for your own media server, with an optional companion server you run yourself. It sends nothing anywhere else: there is no telemetry, no analytics and no account with the project.
+Encore is a music player for your own media server, with an optional companion server you run yourself. There is no telemetry, no analytics and no account with the project. The few other places it can connect to, such as an online lyrics service you turn on yourself, are listed in [PRIVACY.md](PRIVACY.md).
 
 ## Reporting a vulnerability
 

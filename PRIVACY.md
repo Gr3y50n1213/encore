@@ -8,32 +8,48 @@ Encore is a music player for your own music. The project runs no servers and col
   - your library's list of songs;
   - your listening history, likes and playlists;
   - what Encore has learned about your taste;
-  - downloads and settings.
+  - downloads and settings;
+  - the names of TVs you sent music to in the last seven days.
 
-  Each profile keeps its own. Android protects them with its file encryption. Sign-ins are kept in the Android Keystore, never in plain files or logs. Nothing is backed up to Google's cloud or copied to a new phone.
+  Each profile keeps its own history, likes and taste. Android protects them with its file encryption. Sign-ins are kept in the Android Keystore, never in plain files or logs. Nothing is backed up to Google's cloud or copied to a new phone.
 - **On your media server** (Jellyfin, Emby, Navidrome or another OpenSubsonic server, or Plex): what any player of that server sends, such as what is playing, play counts and likes. That server is yours.
-- **On your companion server**, if you run one: your profiles' history, likes, mixes, devices and sound analysis, so your devices can share them. That server is also yours. It never stores music or your media-server password.
+- **On your companion server**, if you run one: your profiles' history, likes, mixes, year recaps, devices and sound analysis, so your devices can share them. That server is also yours. It never stores music or your media-server password. You can see your devices there and sign one out.
 
 ## What Encore connects to
 
-- The media servers and the companion server you add. Lyrics and covers come from your media server or from the files themselves, never from an outside service.
+- The media servers and the companion server you add. Lyrics and covers come from your media server or from the files themselves.
+- **Online lyrics, only if you turn on "Find lyrics online"** (off until you do): when your server and the file have no lyrics, your companion server asks [LRCLIB](https://lrclib.net) for them, sending the song's title, artist, album and length. LRCLIB sees your server, not your devices, and gets nothing about you or your listening. Whoever runs the server can switch this off there.
 - **Plex only:** plex.tv, which Plex itself uses for signing in and for finding your server. A companion server checking a Plex sign-in also asks plex.tv which account it belongs to.
+- **TVs and speakers on your own network**, looked for only while "Play on" is open (see below).
 - Nothing else.
 
 Plain http is used only for addresses on your home network. Everywhere else it is https.
 
+## TVs and speakers
+
+- **From your phone** (Chromecast and Google TV, Roku, DLNA): the TV never gets your server sign-in. The phone passes the music on with a pass that works only for the songs in that queue and ends with the session. It travels over your home network.
+- **Google Cast** uses Google's Cast library in Google Play services, which has its own privacy terms. Encore removes the part of that library that would report usage to Google, and starts it only when "Play on" is opened.
+- **Encore on a TV that is signed in itself** (Android TV, Google TV, Roku): it connects to your media server like any other device. On Roku it keeps its own sign-in on the TV, and on a home network it talks to Jellyfin over plain http, with the sign-in's key in the song addresses. Sign out on the TV, or remove the device on your server, to end it.
+
+## Watches
+
+- **Wear OS:** your phone and watch talk through Google Play services' Wearable Data Layer, which only the two Encore apps can read from each other. A locked watch shows no titles, covers or lyrics. Guest, Private listening and profiles with a PIN send no mixes.
+- **Pebble:** the phone sends the song, artist, lyric line and Like state to the Pebble app on your phone, which passes them to the watch.
+
 ## Music on this phone
 
-Encore reads only the folders you choose, and never changes or deletes a file. Nothing from those folders leaves the phone. "Stop using" a folder removes its songs from Encore and gives back Encore's access to it.
+Encore reads only the folders you choose, and never changes or deletes a file. Nothing from those folders leaves the phone, except that "Find lyrics online", if on, can look up such a song's title, artist, album and length. "Stop using" a folder removes its songs from Encore and gives back Encore's access to it.
 
 ## Your choices
 
 - **Private listening and Guest mode** record nothing.
 - **"Learn from my listening"** can be turned off.
+- **"Hide explicit songs"** can be kept on with a PIN, for a child's profile.
 - **Settings › Privacy and data** lets you:
-  - export everything (history, likes, playlists) as a file;
+  - see what the app connects to;
+  - export your history, likes and playlists as a file;
   - clear your listening history on every device;
-  - delete a profile and all its data, here and on the companion server.
+  - delete a profile and all its data, here and on the companion server. If the server can't be reached, the app keeps trying and says it is waiting.
 
   Your media server's account and music are never touched.
 
