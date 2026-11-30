@@ -153,7 +153,8 @@ impl Inner {
         .ok()
     }
 
-    /// The card position as kept: (card, finished, hlc, device).
+    /// The card position as kept: (card, finished, hlc, device, when).
+    #[allow(clippy::type_complexity)]
     pub(super) fn kept_progress(
         store: &Store,
         year: i32,

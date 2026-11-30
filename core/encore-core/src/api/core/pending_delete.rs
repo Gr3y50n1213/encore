@@ -10,6 +10,7 @@
 //!   comes back, on "Try again"); or
 //! - the same account connects to that companion again from this device: the old data
 //!   there is deleted first, then the profile starts afresh.
+//!
 //! A server that no longer takes this device's sign-in leaves the row "sign-in needed":
 //! connect the account again, or delete it from another device or the server.
 
