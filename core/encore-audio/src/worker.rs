@@ -406,7 +406,12 @@ impl Worker {
     /// Puts a begun song back as the next one, from its start.
     fn requeue(&mut self, mut lane: Lane) {
         let start_ms = lane.item.start_ms.max(0);
-        let rewound = !lane.broken && lane.song.as_mut().is_some_and(|s| s.seek(start_ms));
+        // A reader a seek stopped can't be read again, even when its song seeks.
+        let rewound = !lane.broken
+            && lane
+                .song
+                .as_mut()
+                .is_some_and(|s| !s.ctl.is_cancelled() && s.seek(start_ms));
         if rewound {
             lane.finished = false;
             lane.closed = false;
