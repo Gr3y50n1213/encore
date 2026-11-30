@@ -582,13 +582,14 @@ impl Client {
         artist: &str,
         album: Option<&str>,
         duration_ms: u64,
+        again: bool,
     ) -> Result<Value, CompanionError> {
         self.send(
             Method::Post,
             "/lyrics/lookup",
             Some(access),
             Some(json!({ "title": title, "artist": artist, "album": album,
-                         "durationMs": duration_ms })),
+                         "durationMs": duration_ms, "again": again })),
             Duration::from_secs(40),
         )
         .await
@@ -662,6 +663,14 @@ impl Client {
             .as_str()
             .map(str::to_owned)
             .ok_or_else(|| bad("no recap document in the reply"))
+    }
+
+    /// `GET /recap`: the years the server keeps a recap of.
+    pub(crate) async fn recap_years(&self, access: &str) -> Result<Vec<i32>, CompanionError> {
+        let v = self
+            .send(Method::Get, "/recap", Some(access), None, Self::QUICK)
+            .await?;
+        serde_json::from_value(v["years"].clone()).map_err(|_| bad("no years in the reply"))
     }
 
     /// `DELETE /devices/{id}?forget=true`: a signed-out device may sign in again.

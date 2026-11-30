@@ -597,6 +597,13 @@ async fn lyrics_come_from_lrclib_once_with_only_the_songs_details() {
     )
     .await;
     assert_eq!(fake.0.lock().unwrap().len(), 2);
+    // "Search again" asks about a kept "none", never about words already found.
+    for (title, asked) in [("Quiet Field", 3), ("Slow Tide", 3)] {
+        let mut body = ask(title);
+        body["again"] = json!(true);
+        call(&app, "POST", "/lyrics/lookup", Some(t), Some(body)).await;
+        assert_eq!(fake.0.lock().unwrap().len(), asked);
+    }
     // A 429: told to wait, and nothing more is asked of LRCLIB meanwhile.
     let (_, later) = call(
         &app,
@@ -617,7 +624,7 @@ async fn lyrics_come_from_lrclib_once_with_only_the_songs_details() {
     )
     .await;
     assert_eq!(still["status"], "later");
-    assert_eq!(fake.0.lock().unwrap().len(), 3);
+    assert_eq!(fake.0.lock().unwrap().len(), 4);
 
     // Turned off on the server: refused.
     let mut off = config();
@@ -638,6 +645,63 @@ async fn lyrics_come_from_lrclib_once_with_only_the_songs_details() {
     )
     .await;
     assert_eq!(s, StatusCode::FORBIDDEN);
+}
+
+/// ADR core-0034: Recap off and Delete past recaps, as the devices sync them.
+#[tokio::test]
+async fn the_recap_keeps_to_the_profiles_choices() {
+    let (app, _state) = server();
+    let me = sign_in(&app, "good-sam", "phone").await;
+    let t = me["access_token"].as_str().unwrap();
+    // 1 June 2025.
+    let june = 1_748_736_000_000_i64;
+    let mut events: Vec<Value> = (0..12)
+        .map(|i| {
+            let mut e = play_event(i, "k", june + i as i64 * 300_000);
+            e["payload"]["title"] = json!("Slow Tide");
+            e["payload"]["artist"] = json!("Ember Cove");
+            e["payload"]["durationMs"] = json!(200_000);
+            e["payload"]["endReason"] = json!("finished");
+            e
+        })
+        .collect();
+    let choice = |id: &str, hlc: &str, on: bool| {
+        json!({ "id": id, "kind": "profileChoice", "hlc": hlc, "version": 0,
+                "created_utc_ms": june,
+                "payload": { "name": "recap", "value": { "enabled": on } } })
+    };
+    events.push(choice("c1", "0000000000002-0000", false));
+    let push = |events: Vec<Value>| Some(json!({ "events": events }));
+    let (s, v) = call(&app, "POST", "/sync/push", Some(t), push(events)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let context = json!({ "profileId": "p1", "packs": ["editorial"], "southern": false,
+                          "utcOffsetMinutes": 0 });
+    let (s, _) = call(&app, "PUT", "/recap/context", Some(t), Some(context)).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (s, _) = call(&app, "GET", "/recap/2025", Some(t), None).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+
+    // An older "on" changes nothing; a newer one does.
+    let older = vec![choice("c0", "0000000000001-0000", true)];
+    call(&app, "POST", "/sync/push", Some(t), push(older)).await;
+    let (s, _) = call(&app, "GET", "/recap/2025", Some(t), None).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let newer = vec![choice("c2", "0000000000003-0000", true)];
+    call(&app, "POST", "/sync/push", Some(t), push(newer)).await;
+    let (s, v) = call(&app, "GET", "/recap/2025", Some(t), None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (_, v) = call(&app, "GET", "/recap", Some(t), None).await;
+    assert_eq!(v, json!({ "years": [2025] }));
+
+    let delete = vec![
+        json!({ "id": "d1", "kind": "recapDelete", "hlc": "0000000000004-0000",
+        "version": 0, "created_utc_ms": june, "payload": { "throughYear": 2025 } }),
+    ];
+    call(&app, "POST", "/sync/push", Some(t), push(delete)).await;
+    let (_, v) = call(&app, "GET", "/recap", Some(t), None).await;
+    assert_eq!(v, json!({ "years": [] }));
+    let (s, _) = call(&app, "GET", "/recap/2025", Some(t), None).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]

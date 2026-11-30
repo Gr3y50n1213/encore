@@ -142,6 +142,7 @@ fun BeatCard(env: CardEnv, insets: PaddingValues, closer: CloserActions?, modifi
                 is BeatData.MostReplayedDay -> ReplayedDayBody(env, d)
                 is BeatData.MoodArc -> MoodBody(env, d, enter)
                 is BeatData.MostSungLine -> SungLineBody(env, d)
+                is BeatData.HouseholdDeepCut -> DeepCutBody(env, d)
                 is BeatData.Unknown -> Body(env, env.say(env.beat.text))
             }
         }
@@ -523,7 +524,7 @@ private fun ColumnScope.ComebackBody(env: CardEnv, d: BeatData.Comeback, enter: 
     Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         Label(env, "${RecapFormat.count(d.playsBefore)} plays before", Modifier.weight(1f))
         Label(env, "${RecapFormat.count(d.gapDays)} days away", Modifier.weight(1f))
-        Label(env, "${RecapFormat.count(d.artist.plays)} this year", Modifier.weight(1f))
+        Label(env, "${RecapFormat.count(d.artist.plays)} this ${env.recap.span}", Modifier.weight(1f))
     }
 }
 
@@ -579,6 +580,24 @@ private fun ColumnScope.ReplayedDayBody(env: CardEnv, d: BeatData.MostReplayedDa
     CountUp(d.plays, env.still, env.theme.type.display.copy(fontSize = 96.sp), g.accentText)
     Display(env, "times in one day.", 22.sp, italic = true, maxLines = 1)
     Label(env, RecapFormat.day(d.day), Modifier.padding(top = 8.dp), alpha = 0.8f)
+    Spacer(Modifier.weight(1f))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        CoverFrame(env.theme, g, env.motif(0), 80.dp)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Display(env, env.n(d.song.title), nameSize(d.song.title, 24f), maxLines = 3)
+            Body(env, env.n(d.song.artist), Modifier.padding(top = 4.dp), alpha = 0.8f)
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+    Body(env, env.say(env.beat.text))
+}
+
+@Composable
+private fun ColumnScope.DeepCutBody(env: CardEnv, d: BeatData.HouseholdDeepCut) {
+    val g = env.ground
+    CountUp(d.listeners, env.still, env.theme.type.display.copy(fontSize = 96.sp), g.accentText)
+    Display(env, "of ${RecapFormat.count(d.others)} others at home played it.", 22.sp, italic = true, maxLines = 2)
     Spacer(Modifier.weight(1f))
     Row(verticalAlignment = Alignment.CenterVertically) {
         CoverFrame(env.theme, g, env.motif(0), 80.dp)

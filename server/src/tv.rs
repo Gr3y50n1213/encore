@@ -379,6 +379,11 @@ pub(crate) async fn mixes(
     if let Some(why) = refusal(choices) {
         return no_mixes(why);
     }
+    let (on, refresh_hour) = crate::choices::mixes(&events);
+    if !on {
+        // Made for you is off: a TV has nothing to show.
+        return no_mixes("ok");
+    }
     let Some((_, songs)) = state.db.catalog(d.profile_id)? else {
         return no_mixes("noList");
     };
@@ -401,7 +406,7 @@ pub(crate) async fn mixes(
         .and_then(|j| serde_json::from_str(&j).ok());
     let local = now + i64::from(offset) * 60_000;
     let today = local.div_euclid(encore_recs::DAY_MS);
-    let early = local.rem_euclid(encore_recs::DAY_MS) < 6 * 3_600_000;
+    let early = local.rem_euclid(encore_recs::DAY_MS) < i64::from(refresh_hour) * 3_600_000;
     let set = match held {
         Some(s) if s.day >= today || (early && s.day == today - 1) => s,
         _ => {

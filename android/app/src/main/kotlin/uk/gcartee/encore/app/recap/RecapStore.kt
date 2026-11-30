@@ -35,17 +35,24 @@ object RecapStore {
 
     private fun profile(host: CoreHost): String = runCatching { host.core.currentProfile() }.getOrNull().orEmpty()
 
-    /** The open profile's recap of [year]; [fresh] builds it again even when one is cached. */
+    /** The open profile's recap of [year] (a year or a month, [RecapPeriod]); [fresh] builds it again even when one is cached. */
     suspend fun load(host: CoreHost, year: Int, fresh: Boolean = false): Result<Recap> = withContext(Dispatchers.IO) {
         val profile = profile(host)
-        if (!RecapSwitch.on(host.context, profile)) return@withContext Result.success(Recap.off(year))
+        if (!RecapSwitch.refresh(host)) return@withContext Result.success(Recap.off(year))
+        val month = RecapPeriod.monthOf(year)
         val key = "$profile:$year"
         val now = System.currentTimeMillis()
         if (!fresh) {
             synchronized(cache) { cache[key] }?.takeIf { now - it.first < CACHE_MS }?.let { return@withContext Result.success(it.second) }
         }
         runCatching {
-            parseRecap(host.core.recap(year, Variation.packsAtLaunch, southern(), utcOffsetMinutes(now)))
+            parseRecap(
+                if (month == null) {
+                    host.core.recap(year, Variation.packsAtLaunch, southern(), utcOffsetMinutes(now))
+                } else {
+                    host.core.recapMonth(RecapPeriod.yearOf(year), month.toUInt(), Variation.packsAtLaunch, southern(), utcOffsetMinutes(now))
+                },
+            )
         }.onSuccess { r -> synchronized(cache) { cache[key] = now to r } }
     }
 
@@ -71,10 +78,10 @@ object RecapStore {
         }
     }
 
-    /** The years with a kept (locked) recap on this device, newest first. */
+    /** The years with a recap kept on this device or by the companion server, newest first. */
     suspend fun pastYears(host: CoreHost): List<Int> = withContext(Dispatchers.IO) {
-        if (!RecapSwitch.on(host.context, profile(host))) return@withContext emptyList()
-        runCatching { host.core.recapYears() }.getOrDefault(emptyList())
+        if (!RecapSwitch.refresh(host)) return@withContext emptyList()
+        runCatching { host.core.recapKeptYears() }.getOrDefault(emptyList())
     }
 
     /** Guest has no recap (board 41, "Guest or Private"). */
@@ -140,7 +147,7 @@ object RecapStore {
      * Board 39, item 8: the card as a PNG made on this device and handed to the system share
      * sheet through the export folder (res/xml/export_paths.xml). Nothing is uploaded.
      */
-    suspend fun share(context: Context, bitmap: Bitmap, year: Int, card: Int): Result<Unit> = runCatching {
+    suspend fun share(context: Context, bitmap: Bitmap, year: Int, card: Int, label: String = year.toString()): Result<Unit> = runCatching {
         val file = withContext(Dispatchers.IO) {
             val dir = File(context.cacheDir, "exports").apply { mkdirs() }
             // One recap image at a time in the folder.
@@ -157,7 +164,7 @@ object RecapStore {
             clipData = ClipData.newRawUri("", uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(send, "Share your $year").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(Intent.createChooser(send, "Share your $label").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
 
@@ -181,17 +188,49 @@ class RecapSeen(context: Context, private val profile: String) {
 }
 
 /**
- * Board 41, "Recap off": nothing is shown on Home, in Mixes or on the widget, and this device
- * asks the core for no recap. Per profile, on this device (the core has no such setting yet).
+ * Board 41, "Recap off": nothing is shown on Home, in Mixes or on the widget, and no recap
+ * is built. The switch is the profile's, in the core (`set_recap_enabled`), so every device
+ * and the companion server keep to it. A copy is kept here for the widget, which never
+ * opens the core.
  */
 object RecapSwitch {
-    private fun prefs(context: Context) = context.getSharedPreferences("recap-switch", Context.MODE_PRIVATE)
+    private fun copy(context: Context) = context.getSharedPreferences("recap-enabled", Context.MODE_PRIVATE)
 
-    fun on(context: Context, profile: String): Boolean = !prefs(context).getBoolean(profile, false)
+    /** Where the switch was kept when it was this device's alone: true meant off. */
+    private fun old(context: Context) = context.getSharedPreferences("recap-switch", Context.MODE_PRIVATE)
 
-    fun set(context: Context, profile: String, on: Boolean) {
-        prefs(context).edit().putBoolean(profile, !on).apply()
-        if (!on) RecapStore.forget()
+    /** The last known answer for [profile]. */
+    fun on(context: Context, profile: String): Boolean =
+        !copy(context).getBoolean(profile, false) && !old(context).getBoolean(profile, false)
+
+    private fun keep(context: Context, profile: String, on: Boolean) {
+        copy(context).edit().putBoolean(profile, !on).apply()
+    }
+
+    /**
+     * Asks the core for the open profile's switch and copies it. One turned off before the
+     * core had the setting is moved into it (tried again later if it can't be, as in Guest).
+     * Call off the main thread.
+     */
+    fun refresh(host: CoreHost): Boolean {
+        val context = host.context
+        val profile = runCatching { host.core.currentProfile() }.getOrNull() ?: return true
+        if (old(context).getBoolean(profile, false) && runCatching { host.core.setRecapEnabled(false) }.isSuccess) {
+            old(context).edit().remove(profile).apply()
+        }
+        val enabled = runCatching { host.core.recapEnabled() }.getOrNull() ?: return on(context, profile)
+        val on = enabled && !old(context).getBoolean(profile, false)
+        keep(context, profile, on)
+        return on
+    }
+
+    /** Turns the open profile's recap on or off, everywhere. */
+    fun set(host: CoreHost, on: Boolean): Result<Unit> = runCatching {
+        val profile = host.core.currentProfile().orEmpty()
+        host.core.setRecapEnabled(on)
+        old(host.context).edit().remove(profile).apply()
+        keep(host.context, profile, on)
+        RecapStore.forget()
     }
 }
 

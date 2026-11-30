@@ -1190,6 +1190,14 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
     func recentSearches() throws  -> [String]
     
     /**
+     * Look for a song's lyrics again, now ("Search again" on "No lyrics"): the media
+     * server is asked even if it said it had none, and, when "Find lyrics online" is
+     * ready, the provider too, even if the companion server remembers finding nothing.
+     * Lyrics kept before stay when nothing new is found. Async.
+     */
+    func refreshLyrics(songId: Int64) async throws  -> SongLyrics?
+    
+    /**
      * Remove rows from one of your playlists (a row swipe; Undo for 5 s).
      */
     func removeFromPlaylist(playlistId: Int64, positions: [UInt32]) throws  -> EditResult
@@ -1476,6 +1484,50 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
      * End the run in progress after the song it is on.
      */
     func stopSoundAnalysis() 
+    
+    /**
+     * Delete past recaps: every year before this one goes, on this device, the
+     * companion server and every device of the profile, and is never built again
+     * (`recap` of it fails with `NotFound`). The "Delete past recaps" tick of Clear
+     * listening history calls this after `clear_listening_history`. `NotAllowed` in
+     * Guest.
+     */
+    func deletePastRecaps() throws 
+    
+    /**
+     * Made for you for the open profile: on or off, and when it refreshes.
+     */
+    func mixSettings() throws  -> MixSettings
+    
+    /**
+     * Whether the open profile has a yearly recap (Settings; on unless turned off).
+     */
+    func recapEnabled() throws  -> Bool
+    
+    /**
+     * The years there is a recap to open, newest first: the ones locked on this device
+     * (`recap_years`) and, when the companion server answers, the ones it keeps.
+     * Async.
+     */
+    func recapKeptYears() async throws  -> [Int32]
+    
+    /**
+     * Set Made for you, on every device and the companion server. While off, `home`'s
+     * shelf holds only the pinned mixes (the app asks `mix_settings` to hide it),
+     * nothing is built, and a TV gets no mixes. `refresh_hour` (0 to 23, local): a new day's set is made at the
+     * first request from that hour; 25 or more new plays and Regenerate still make one.
+     * `NotAllowed` for another hour and in Guest.
+     */
+    func setMixSettings(enabled: Bool, refreshHour: UInt32) throws  -> MixSettings
+    
+    /**
+     * Recap on or off, on every device and the companion server. While off, `recap`
+     * and `recap_month` give a document of kind `none` (`noneReason` `off`) without
+     * counting or asking anything, `recap_years` and `recap_kept_years` are empty, the
+     * widget file has no `recap`, and the server builds none. Recaps kept before stay
+     * (see `delete_past_recaps`). `NotAllowed` in Guest.
+     */
+    func setRecapEnabled(enabled: Bool) throws 
     
     /**
      * The companion servers that answer on this network, within `timeout_ms` (500 to
@@ -3286,6 +3338,28 @@ open func recentSearches()throws  -> [String]  {
 }
     
     /**
+     * Look for a song's lyrics again, now ("Search again" on "No lyrics"): the media
+     * server is asked even if it said it had none, and, when "Find lyrics online" is
+     * ready, the provider too, even if the companion server remembers finding nothing.
+     * Lyrics kept before stay when nothing new is found. Async.
+     */
+open func refreshLyrics(songId: Int64)async throws  -> SongLyrics?  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_refresh_lyrics(
+                        self.uniffiCloneHandle(),FfiConverterInt64.lower(songId)
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_rust_buffer,
+            completeFunc: ffi_encore_core_rust_future_complete_rust_buffer,
+            freeFunc: ffi_encore_core_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterOptionTypeSongLyrics.lift,
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
+}
+    
+    /**
      * Remove rows from one of your playlists (a row swipe; Undo for 5 s).
      */
 open func removeFromPlaylist(playlistId: Int64, positions: [UInt32])throws  -> EditResult  {
@@ -4038,6 +4112,100 @@ open func stopSoundAnalysis()  {try! rustCall() {
         uniffiCallStatus in
     uniffi_encore_core_fn_method_encorecore_stop_sound_analysis(
             self.uniffiCloneHandle(),uniffiCallStatus
+    )
+}
+}
+    
+    /**
+     * Delete past recaps: every year before this one goes, on this device, the
+     * companion server and every device of the profile, and is never built again
+     * (`recap` of it fails with `NotFound`). The "Delete past recaps" tick of Clear
+     * listening history calls this after `clear_listening_history`. `NotAllowed` in
+     * Guest.
+     */
+open func deletePastRecaps()throws   {try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_delete_past_recaps(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+}
+}
+    
+    /**
+     * Made for you for the open profile: on or off, and when it refreshes.
+     */
+open func mixSettings()throws  -> MixSettings  {
+    return try  FfiConverterTypeMixSettings_lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_mix_settings(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Whether the open profile has a yearly recap (Settings; on unless turned off).
+     */
+open func recapEnabled()throws  -> Bool  {
+    return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_recap_enabled(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The years there is a recap to open, newest first: the ones locked on this device
+     * (`recap_years`) and, when the companion server answers, the ones it keeps.
+     * Async.
+     */
+open func recapKeptYears()async throws  -> [Int32]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_recap_kept_years(
+                        self.uniffiCloneHandle()
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_rust_buffer,
+            completeFunc: ffi_encore_core_rust_future_complete_rust_buffer,
+            freeFunc: ffi_encore_core_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceInt32.lift,
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
+}
+    
+    /**
+     * Set Made for you, on every device and the companion server. While off, `home`'s
+     * shelf holds only the pinned mixes (the app asks `mix_settings` to hide it),
+     * nothing is built, and a TV gets no mixes. `refresh_hour` (0 to 23, local): a new day's set is made at the
+     * first request from that hour; 25 or more new plays and Regenerate still make one.
+     * `NotAllowed` for another hour and in Guest.
+     */
+open func setMixSettings(enabled: Bool, refreshHour: UInt32)throws  -> MixSettings  {
+    return try  FfiConverterTypeMixSettings_lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_set_mix_settings(
+            self.uniffiCloneHandle(),
+        FfiConverterBool.lower(enabled),
+        FfiConverterUInt32.lower(refreshHour),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Recap on or off, on every device and the companion server. While off, `recap`
+     * and `recap_month` give a document of kind `none` (`noneReason` `off`) without
+     * counting or asking anything, `recap_years` and `recap_kept_years` are empty, the
+     * widget file has no `recap`, and the server builds none. Recaps kept before stay
+     * (see `delete_past_recaps`). `NotAllowed` in Guest.
+     */
+open func setRecapEnabled(enabled: Bool)throws   {try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_set_recap_enabled(
+            self.uniffiCloneHandle(),
+        FfiConverterBool.lower(enabled),uniffiCallStatus
     )
 }
 }
@@ -9393,6 +9561,69 @@ public func FfiConverterTypeMixRef_lift(_ buf: RustBuffer) throws -> MixRef {
 #endif
 public func FfiConverterTypeMixRef_lower(_ value: MixRef) -> RustBuffer {
     return FfiConverterTypeMixRef.lower(value)
+}
+
+
+/**
+ * Made for you, the profile's own synced choice (Settings > Mixes and suggestions).
+ */
+public struct MixSettings: Equatable, Hashable {
+    public var enabled: Bool
+    /**
+     * The local hour (0 to 23) from which each day's new set is made.
+     */
+    public var refreshHour: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(enabled: Bool, 
+        /**
+         * The local hour (0 to 23) from which each day's new set is made.
+         */refreshHour: UInt32) {
+        self.enabled = enabled
+        self.refreshHour = refreshHour
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension MixSettings: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeMixSettings: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> MixSettings {
+        return
+            try MixSettings(
+                enabled: FfiConverterBool.read(from: &buf), 
+                refreshHour: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: MixSettings, into buf: inout [UInt8]) {
+        FfiConverterBool.write(value.enabled, into: &buf)
+        FfiConverterUInt32.write(value.refreshHour, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeMixSettings_lift(_ buf: RustBuffer) throws -> MixSettings {
+    return try FfiConverterTypeMixSettings.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeMixSettings_lower(_ value: MixSettings) -> RustBuffer {
+    return FfiConverterTypeMixSettings.lower(value)
 }
 
 
@@ -21903,6 +22134,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_encore_core_checksum_method_encorecore_recent_searches() != 18607) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_encore_core_checksum_method_encorecore_refresh_lyrics() != 63294) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_encore_core_checksum_method_encorecore_remove_from_playlist() != 24666) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -22060,6 +22294,24 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_stop_sound_analysis() != 32107) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_delete_past_recaps() != 3935) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_mix_settings() != 16985) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_recap_enabled() != 49505) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_recap_kept_years() != 28095) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_set_mix_settings() != 22736) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_set_recap_enabled() != 64933) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_discover_companions() != 38302) {
