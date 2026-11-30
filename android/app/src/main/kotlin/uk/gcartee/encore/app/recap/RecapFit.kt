@@ -8,8 +8,11 @@ object RecapFit {
     /** As small as a name goes so a long word stays whole. */
     const val SMALLEST_FOR_A_WORD = 0.35f
 
-    /** As small as a name goes to fit its lines, before it ends in an ellipsis. */
+    /** As small as words go to fit their lines, before they end in an ellipsis. */
     const val SMALLEST_FOR_LINES = 0.75f
+
+    /** A long name's size in design sp: smaller than this it is hard to read and ranks below its artist. */
+    const val SMALLEST_NAME_SP = 15f
 
     /** Scripts that may break between any two characters. */
     private val BREAKS_ANYWHERE = setOf(

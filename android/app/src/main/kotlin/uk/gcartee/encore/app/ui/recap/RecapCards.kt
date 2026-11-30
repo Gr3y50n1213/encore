@@ -196,14 +196,17 @@ private fun Display(env: CardEnv, text: String, size: TextUnit, modifier: Modifi
             while (bounded) {
                 val laid = measurer.measure(text, tried, constraints = Constraints(maxWidth = width))
                 val split = RecapFit.breaksAWord(text, List(laid.lineCount) { laid.getLineEnd(it) })
-                val over = laid.lineCount > maxLines
+                // Never below a long name's smallest size just to fit more of it.
+                val over = laid.lineCount > maxLines && size.value * scale * RecapFit.STEP >= RecapFit.SMALLEST_NAME_SP
                 if (!(split && scale > RecapFit.SMALLEST_FOR_A_WORD) && !(over && scale > RecapFit.SMALLEST_FOR_LINES)) break
                 scale *= RecapFit.STEP
                 tried = style.copy(fontSize = size * scale)
             }
             tried
         }
-        Text(text, style = fitted, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+        // One line does not wrap: right to left, Android may otherwise cut a line that fits.
+        val one = maxLines == 1
+        Text(text, style = fitted, color = color, maxLines = maxLines, softWrap = !one, overflow = if (one) TextOverflow.Visible else TextOverflow.Ellipsis)
     }
 }
 
@@ -251,7 +254,7 @@ private fun nameSize(name: String, big: Float): TextUnit {
         n <= 28 -> 0.48f
         else -> 0.38f
     }
-    return (big * f).sp
+    return maxOf(big * f, RecapFit.SMALLEST_NAME_SP).sp
 }
 
 /** Numbers count up over 600 ms (board 39, item 12); Reduce Motion shows the final number. */
@@ -557,7 +560,8 @@ private fun ColumnScope.YourSoundBody(env: CardEnv, d: BeatData.YourSound, enter
 @Composable
 private fun ColumnScope.ClockBody(env: CardEnv, d: BeatData.ListeningClock, enter: Float) {
     val g = env.ground
-    val hour = RecapFormat.hour(d.peakHour)
+    // The mark keeps "10 pm" in that order in a right-to-left layout.
+    val hour = "‎" + RecapFormat.hour(d.peakHour)
     if (env.theme.pack == PackId.EDITORIAL) {
         Display(env, hour, 66.sp, color = g.accentText, maxLines = 1)
         Display(env, env.say(env.beat.text), 19.sp, Modifier.padding(top = 4.dp), italic = true, maxLines = 4, lineHeight = 1.1f)
@@ -632,7 +636,7 @@ private fun ColumnScope.ObsessionBody(env: CardEnv, d: BeatData.ObsessionWeek, e
     Display(env, env.say(env.beat.text), 33.sp, maxLines = 5, lineHeight = 1f)
     Spacer(Modifier.weight(1f))
     val days = (0 until 7).map { d.days.getOrElse(it) { 0L } }
-    BarsChart(env.theme, g, days, RecapFormat.WEEKDAY_LETTERS, enter, 140.dp, highlight = days.indices.maxByOrNull { days[it] }, showValues = true)
+    BarsChart(env.theme, g, days, RecapFormat.WEEKDAY_LETTERS, enter, if (env.theme.pack == PackId.GLASS) 56.dp else 140.dp, highlight = days.indices.maxByOrNull { days[it] }, showValues = true)
     Spacer(Modifier.height(12.dp))
     Label(env, "${RecapFormat.count(d.weekPlays)} plays in seven days")
 }

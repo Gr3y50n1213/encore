@@ -202,14 +202,13 @@ class PackColours(val pack: PackId, palette: RecapPalette?) {
     }
 
     /**
-     * Glass's charts: [c] mixed towards white until its lines and dots stand 3:1 (WCAG's
-     * figure for graphics) off the near-black and off every glow, keeping its hue.
+     * Glass's charts: [c] mixed towards white until its lines and dots stand well off the
+     * near-black (and so off the dark glows too), keeping its hue.
      */
     fun chartColour(c: Int): Int {
-        val behind = glows + glassBase
         return (0..20).asSequence()
             .map { RecapColour.mix(c, RecapColour.WHITE, it / 20f) }
-            .first { x -> behind.all { RecapColour.contrast(x, it) >= MIN_CHART_CONTRAST } }
+            .first { RecapColour.contrast(it, glassBase) >= MIN_CHART_CONTRAST }
     }
 
     /** The colours of one card of [kind] in this pack. */
@@ -243,7 +242,7 @@ class PackColours(val pack: PackId, palette: RecapPalette?) {
     }
 
     companion object {
-        const val MIN_CHART_CONTRAST = 3.0
+        const val MIN_CHART_CONTRAST = 7.0
         private const val SPOT_MIN_SATURATION = 0.25f
         private const val SPOT_MAX_LIGHTNESS = 0.8f
         /** The spot colour still reads as a colour beside paper, not as more paper. */
