@@ -4,7 +4,8 @@
 # replay (integration_test/: sign in with the system's secret store, browse, play with no
 # sound device, the media controls, screenshots), the release app's window remembered,
 # then the release packages made, installed, started and uninstalled, and they and the
-# screenshots uploaded as artifacts. The engine's, the keyring's and MPRIS's own tests run
+# screenshots uploaded as artifacts. Windows runs twice, on x64 and on ARM, each building
+# for its own processor. The engine's, the keyring's and MPRIS's own tests run
 # in core.yml. Rust and the pinned Flutter come from .github/actions/desktop-setup, and
 # the packaging from desktop-package; release.yml uses both.
 #
@@ -70,11 +71,20 @@ jobs:
           - name: Linux
             os: ubuntu-24.04
             platform: linux
+            id: linux
+            arch: x64
           - name: Windows
             os: windows-latest
             platform: windows
+            id: windows
+            arch: x64
+          - name: Windows on ARM
+            os: windows-11-arm
+            platform: windows
+            id: windows-arm64
+            arch: arm64
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -99,8 +109,8 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: server/target
-          key: flutter-${{ matrix.platform }}-server-${{ hashFiles('server/Cargo.lock') }}
-          restore-keys: flutter-${{ matrix.platform }}-server-
+          key: flutter-${{ matrix.id }}-server-${{ hashFiles('server/Cargo.lock') }}
+          restore-keys: flutter-${{ matrix.id }}-server-
 
       - name: Build the companion server
         working-directory: server
@@ -147,12 +157,12 @@ jobs:
         if: ${{ matrix.platform == 'windows' }}
         shell: pwsh
         run: |
-          flutter/tool/window_check_windows.ps1 -App "$PWD/flutter/build/windows/x64/runner/Release/encore.exe" -Shots "$PWD/shots"
+          flutter/tool/window_check_windows.ps1 -App "$PWD/flutter/build/windows/${{ matrix.arch }}/runner/Release/encore.exe" -Shots "$PWD/shots"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: encore-desktop-screenshots-${{ matrix.platform }}
+          name: encore-desktop-screenshots-${{ matrix.id }}
           path: shots
           retention-days: 14
           if-no-files-found: warn
@@ -160,4 +170,4 @@ jobs:
       # The installer and the zip, or the tar.gz and the AppImage, each installed or run.
       - uses: ./.github/actions/desktop-package
         with:
-          artifact: encore-desktop-packages-${{ matrix.platform }}
+          artifact: encore-desktop-packages-${{ matrix.id }}

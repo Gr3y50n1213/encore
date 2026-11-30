@@ -83,7 +83,7 @@ Stages D1 to D6 of `plan-desktop.md`.
 - [ ] The player never moves with a song's name; long names scroll (hold, glide, hold), "…" with animations off.
 - [ ] The Windows app runs nicely on a slow PC.
 - [ ] Everything planned is implemented; what a platform can't do is listed with why.
-- [ ] Then: a Windows on ARM build.
+- [x] Then: a Windows on ARM build (ADR windows-0007, built, tested and packaged on GitHub's ARM runner, 5e09a2b and the runtime fix); not tried on a real ARM PC.
 - [ ] Later, after everything works elsewhere: Android with mouse and keyboard on a Googlebook.
 
 ## F4. Release

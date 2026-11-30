@@ -7,8 +7,8 @@
 #   pebble        the Pebble watchapp (.pbw), built as pebble.yml builds it
 #   web           the web player (zip), the LG webOS .ipk and the Samsung Tizen .wgt (signed
 #                 with a throwaway certificate), as web-build.yml makes them
-#   desktop       the Windows installer and portable zip, and the Linux tar.gz and
-#                 AppImage, packaged and checked as in flutter.yml
+#   desktop       the Windows installers and portable zips (x64 and arm64), and the Linux
+#                 tar.gz and AppImage, packaged and checked as in flutter.yml
 #   publish       a draft release with every file, their SHA-256 sums and the notes in
 #                 docs/releases/<tag>.md; the owner (or the lead) checks it, then publishes
 # The tag must match the version in android/app/build.gradle.kts, android/wear/build.gradle.kts,
@@ -247,16 +247,17 @@ jobs:
     uses: ./.github/workflows/web-build.yml
 
   desktop:
-    name: "Desktop app: ${{ matrix.platform }}"
+    name: "Desktop app: ${{ matrix.id }}"
     needs: version
     strategy:
       fail-fast: true
       matrix:
         include:
-          - { os: windows-latest, platform: windows }
-          - { os: ubuntu-24.04, platform: linux }
+          - { os: windows-latest, platform: windows, id: windows }
+          - { os: windows-11-arm, platform: windows, id: windows-arm64 }
+          - { os: ubuntu-24.04, platform: linux, id: linux }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -273,7 +274,7 @@ jobs:
 
       - uses: ./.github/actions/desktop-package
         with:
-          artifact: release-desktop-${{ matrix.platform }}
+          artifact: release-desktop-${{ matrix.id }}
 
   server-image:
     name: "Server image: amd64 and arm64, to GHCR"

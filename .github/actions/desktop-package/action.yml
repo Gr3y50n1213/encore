@@ -13,12 +13,12 @@ runs:
     - name: Windows installer and portable zip
       if: ${{ runner.os == 'Windows' }}
       shell: pwsh
-      run: tools/desktop/package_windows.ps1 -Out "$env:RUNNER_TEMP/packages" -Work "$env:RUNNER_TEMP/package-work"
+      run: tools/desktop/package_windows.ps1 -Out "$env:RUNNER_TEMP/packages" -Work "$env:RUNNER_TEMP/package-work" -Arch ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
 
     - name: Install, start and uninstall (Windows)
       if: ${{ runner.os == 'Windows' }}
       shell: pwsh
-      run: tools/desktop/check_windows.ps1 -Out "$env:RUNNER_TEMP/packages" -Work "$env:RUNNER_TEMP/package-check"
+      run: tools/desktop/check_windows.ps1 -Out "$env:RUNNER_TEMP/packages" -Work "$env:RUNNER_TEMP/package-check" -Arch ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
 
     - name: Linux tar.gz and AppImage
       if: ${{ runner.os == 'Linux' }}
