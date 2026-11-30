@@ -128,6 +128,11 @@ impl EncoreCore {
     /// Other songs for this one mix, in the same mood (Regenerate on a mix's page); the
     /// rest of the set stays. `NotAllowed` when the library has no other songs for it.
     pub fn refresh_mix(&self, mix_id: String) -> Result<MixPage, EncoreError> {
+        if mix_id.starts_with("capsule-") {
+            return Err(EncoreError::NotAllowed {
+                reason: "A time capsule keeps what you played then".into(),
+            });
+        }
         let p = self.inner.profile()?;
         let (model, catalog, _) = self.inner.recs_model(&p)?;
         let day = self.inner.local_day(&p, now_ms());

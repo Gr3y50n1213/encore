@@ -1167,6 +1167,8 @@ pub enum MixKind {
     Starter,
     /// Browse by mood: a mood from what songs sound like (Phase 10).
     Mood,
+    /// A time capsule: a past year or season (`time_capsules`).
+    Capsule,
 }
 
 /// A mix tile (Home's Made for you, the Mixes tab).

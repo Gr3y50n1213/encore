@@ -226,6 +226,7 @@ pub enum _MixKind {
     Family,
     Starter,
     Mood,
+    Capsule,
 }
 
 #[frb(mirror(MixSummary))]
@@ -1595,6 +1596,10 @@ impl Encore {
     #[frb(sync)]
     pub fn save_mix_as_playlist(&self, mix_id: String) -> Result<EditResult, ApiError> {
         Ok(self.core.save_mix_as_playlist(mix_id)?)
+    }
+    #[frb(sync)]
+    pub fn time_capsules(&self, southern: bool) -> Result<Vec<MixSummary>, ApiError> {
+        Ok(self.core.time_capsules(southern)?)
     }
     #[frb(sync)]
     pub fn rename_mix(&self, mix_id: String, title: String) -> Result<(), ApiError> {

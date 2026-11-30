@@ -5,6 +5,52 @@ use encore_store::PlayEventRecord;
 
 use super::*;
 
+/// A past year in the log becomes a capsule that opens like any mix.
+#[test]
+fn a_past_year_makes_a_time_capsule() {
+    let dir = temp_dir("capsules");
+    let (core, _) = core_on_recording(&dir);
+    signed_in(&core);
+    block(core.sync_library()).unwrap();
+    assert!(core.time_capsules(false).unwrap().is_empty());
+    let songs = core.songs(SongSort::Title, 0, 1000).unwrap();
+    listen(&core, &[songs[0].id], 1);
+    {
+        let p = core.inner.profile().unwrap();
+        let store = p.store.lock().unwrap();
+        let first = store.recent_play_events(1).unwrap().remove(0);
+        for (n, song) in songs.iter().take(60).enumerate() {
+            let track = store.track(song.id).unwrap();
+            store
+                .insert_play_event(&PlayEventRecord {
+                    id: format!("old-{n}"),
+                    hlc: format!("old-{n}"),
+                    song_key: track.song_key,
+                    source_item_id: track.source_item_id,
+                    started_utc_ms: first.started_utc_ms - 400 * 86_400_000 + n as i64 * 600_000,
+                    listened_ms: track.duration_ms,
+                    end_reason: "finished".into(),
+                    signal: Some("finished".into()),
+                    ..first.clone()
+                })
+                .unwrap();
+        }
+        *p.recs.lock().unwrap() = None;
+    }
+    let capsules = core.time_capsules(false).unwrap();
+    let year = capsules
+        .iter()
+        .find(|c| c.mix_id.starts_with("capsule-year-"))
+        .expect("a year capsule");
+    assert_eq!(year.kind, MixKind::Capsule);
+    let page = core.mix(year.mix_id.clone()).unwrap();
+    assert!(page.songs.len() >= 10);
+    assert!(matches!(
+        core.refresh_mix(year.mix_id.clone()),
+        Err(EncoreError::NotAllowed { .. })
+    ));
+}
+
 #[test]
 fn a_mix_can_be_renamed_and_refreshed_and_is_swapped_after_three_skips() {
     let dir = temp_dir("mix-actions");

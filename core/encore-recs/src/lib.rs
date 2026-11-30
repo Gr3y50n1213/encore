@@ -14,6 +14,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod capsules;
 pub mod det;
 pub mod learn;
 pub mod mixes;
@@ -30,6 +31,7 @@ pub mod titles;
 
 use serde::{Deserialize, Serialize};
 
+pub use capsules::time_capsules;
 pub use mixes::{
     Mix, MixSet, MixSlot, Previous, Shelves, build_mixes, build_mood_mix, build_shelves, remix,
     subtitle_of,

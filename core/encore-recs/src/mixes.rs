@@ -39,6 +39,8 @@ pub enum MixSlot {
     Starter,
     /// A mood from what songs sound like (Browse by mood; Phase 10).
     Mood,
+    /// A past year or season (`capsules.rs`).
+    Capsule,
 }
 
 impl MixSlot {
@@ -52,6 +54,7 @@ impl MixSlot {
             MixSlot::Family => "family",
             MixSlot::Starter => "starter",
             MixSlot::Mood => "mood",
+            MixSlot::Capsule => "capsule",
         }
     }
 }

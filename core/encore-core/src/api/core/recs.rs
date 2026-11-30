@@ -104,6 +104,7 @@ fn mix_kind(s: recs::MixSlot) -> MixKind {
         recs::MixSlot::Family => MixKind::Family,
         recs::MixSlot::Starter => MixKind::Starter,
         recs::MixSlot::Mood => MixKind::Mood,
+        recs::MixSlot::Capsule => MixKind::Capsule,
     }
 }
 
@@ -701,7 +702,8 @@ impl Inner {
         }
         // A mood's mix as last opened; else today's set, where a new listener's calm and lively
         // mixes are mood mixes too.
-        if mix_id.starts_with("mood-") {
+        // Time capsules are kept the same way, as last listed.
+        if mix_id.starts_with("mood-") || mix_id.starts_with("capsule-") {
             let kept: Vec<recs::Mix> = Self::stored(store, MOOD_MIXES_KEY).unwrap_or_default();
             if let Some(m) = kept.into_iter().find(|m| m.id == mix_id) {
                 return Some((m, false, 0));
@@ -1058,6 +1060,37 @@ impl EncoreCore {
                 mix_id: format!("mood-{}", m.id),
                 title: m.title.to_owned(),
                 song_count: u32::try_from(m.songs.len()).unwrap_or(u32::MAX),
+            })
+            .collect())
+    }
+
+    /// Time capsules (plan section 7: "Your 2023", "Summer favorites"): the last of each
+    /// season that is over, then each past year, with enough listening behind it.
+    /// `southern` turns the seasons round. Empty with learning off, in Guest, or while the
+    /// history is short. Open one with `mix(mix_id)`; it can be pinned, saved, renamed and
+    /// downloaded like any mix.
+    pub fn time_capsules(&self, southern: bool) -> Result<Vec<MixSummary>, EncoreError> {
+        let p = self.inner.profile()?;
+        if !self.inner.learns(&p)? {
+            return Ok(Vec::new());
+        }
+        let (model, catalog, ids) = self.inner.recs_model(&p)?;
+        let day = self.inner.local_day(&p, now_ms());
+        let store = lock(&p.store)?;
+        let (_, history, _) = inputs(&store, true)?;
+        let mut made = recs::time_capsules(&model, &history, &catalog, southern);
+        let mut kept: Vec<recs::Mix> = Inner::stored(&store, MOOD_MIXES_KEY).unwrap_or_default();
+        kept.retain(|m| !m.id.starts_with("capsule-"));
+        super::mix_edits::apply_edits(&store, day, &mut made);
+        kept.extend(made.iter().cloned());
+        Inner::store_json(&store, MOOD_MIXES_KEY, &kept)?;
+        let pinned = self.inner.pinned(&store);
+        Ok(made
+            .iter()
+            .map(|m| match pinned.iter().find(|p| p.id == m.id) {
+                // A pinned capsule shows as it was pinned.
+                Some(p) => self.inner.summary(&ids, &store, p, true, 0),
+                None => self.inner.summary(&ids, &store, m, false, 0),
             })
             .collect())
     }
