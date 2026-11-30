@@ -77,6 +77,7 @@ try {
   await keys(KEY.enter);
   await wait("var a = document.querySelector('.times .at'); return !!a && a.textContent !== '0:00';", "music");
   await wait("return !!document.querySelector('.lyrics .line.now');", "the words");
+  await wait("var p = document.querySelector('.wave-played'); return !!p && p.getAttribute('d').length > 6;", "the wavy bar");
   await shot("playing");
   assert.deepEqual(await run("return window.__errors;"), []);
   assert.ok(log.some((r) => r.path === "/Sessions/Playing"), "the server was told");

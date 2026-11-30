@@ -8,6 +8,7 @@ import { MediaServer } from "../media/server";
 import { Player } from "../player/player";
 import { add, button, cover, empty, Extras, fill, h, icon, iconButton, logo, setCover, toggleClass, within } from "./dom";
 import { Direction, ensureVisible, focus, focusables, moveFocus } from "./focus";
+import { volumeControl } from "./volume";
 
 export interface Settings {
   opens: "home" | "playing";
@@ -29,6 +30,8 @@ export interface Page {
   /** Which entry of the menu is marked. */
   section: Section;
   el: HTMLElement;
+  /** Drawn behind the whole screen while the page is on it. */
+  behind?: HTMLElement;
   /** Where the focus goes first. */
   first?: () => HTMLElement | null;
   shown?: () => void;
@@ -100,6 +103,7 @@ export class App {
   private leaveAsked = 0;
   private numbered = 0;
   private context: Context | null = null;
+  private behind: HTMLElement | undefined;
   private unsubscribe: () => void = () => undefined;
   /** The last time a key, the pointer or a finger was used. */
   usedAt = Date.now();
@@ -167,9 +171,18 @@ export class App {
     this.stack = [];
     this.context = null;
     this.pages = null;
+    this.setBehind(undefined);
     empty(this.rail);
     empty(this.mini);
     toggleClass(this.el, "has-mini", false);
+  }
+
+  /** A new name for what is shown on screens already made. */
+  renamed(id: string, title: string): void {
+    this.stack.forEach((p) => {
+      const found = p.el.querySelectorAll('[data-card="' + id + '"] .title');
+      for (let i = 0; i < found.length; i++) (found[i] as HTMLElement).textContent = title;
+    });
   }
 
   private page(): Page | undefined {
@@ -218,6 +231,7 @@ export class App {
     const page = this.page();
     if (!page) return;
     fill(this.main, [page.el]);
+    this.setBehind(page.behind);
     const tabs = this.rail.querySelectorAll(".tab");
     for (let i = 0; i < tabs.length; i++) {
       const tab = tabs[i] as HTMLElement;
@@ -228,6 +242,13 @@ export class App {
     toggleClass(this.el, "on-playing", page.section === "playing");
     if (page.shown) page.shown();
     if (this.tv || !this.context) this.focusPage();
+  }
+
+  private setBehind(next: HTMLElement | undefined): void {
+    if (this.behind === next) return;
+    if (this.behind) this.el.removeChild(this.behind);
+    this.behind = next;
+    if (next) this.el.insertBefore(next, this.el.firstChild);
   }
 
   focusPage(): void {
@@ -367,6 +388,7 @@ export class App {
         iconButton("skip_next_fill", "Next", () => player.next(), "round"),
       ]),
       time,
+      volumeControl(this.context as Context, "mini-volume").el,
     ]);
     let playing: boolean | null = null;
     return () => {

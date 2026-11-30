@@ -4,7 +4,8 @@
      side of the middle, 8 px thick with round ends, and travels toward the start, one
      wave every 1.33 s. It stops 4 px short of the handle; the faint track starts 4 px
      after it and ends in a dot. Pausing flattens the wave over half a second; playing
-     raises it again. 48 px tall, the line through the middle. -->
+     raises it again. It is flat in a song's first moments and rises as the played part
+     grows, and settles again before the end. 48 px tall, the line through the middle. -->
 <component name="WaveBar" extends="Group">
     <interface>
         <field id="barWidth" type="float" value="600" onChange="onShape" />
@@ -15,9 +16,8 @@
     </interface>
     <script type="text/brightscript" uri="pkg:/components/WaveBar.brs" />
     <children>
-        <Group id="clip">
-            <Poster id="wave" width="1120" height="24" blendColor="0xC3B2FFFF" visible="false" />
-        </Group>
+        <!-- The wave's pictures are added in code. -->
+        <Group id="clip" />
         <Rectangle id="flat" height="8" color="0xC3B2FFFF" />
         <Poster id="startCap" uri="pkg:/images/ui/dot.png" width="8" height="8" blendColor="0xC3B2FFFF" />
         <Poster id="endCap" uri="pkg:/images/ui/dot.png" width="8" height="8" blendColor="0xC3B2FFFF" />

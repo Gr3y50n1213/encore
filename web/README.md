@@ -1,6 +1,6 @@
 # Encore in a browser, on LG webOS and on Samsung Tizen
 
-One player, built three ways. It signs in to your Jellyfin or Emby server itself and plays: Home, Library, album, artist and playlist pages, Search, a queue, synced lyrics, likes, shuffle, repeat, Autoplay and a dim Sleep mode with a sleep timer. With an Encore companion server, what it plays joins your history and your mixes show on Home. The choices behind it are in `docs/plan-web.md` and `docs/adr/web-0001-web-and-tv-player.md`.
+One player, built three ways. It signs in to your Jellyfin or Emby server itself and plays: Home, Library, album, artist and playlist pages, Search, a queue, synced lyrics, likes, playlist renaming (and reordering on Jellyfin), shuffle, repeat, Autoplay, volume in a browser and a dim Sleep mode with a sleep timer. With an Encore companion server, what it plays joins your history and your mixes show on Home. The choices behind it are in `docs/plan-web.md` and `docs/adr/web-0001-web-and-tv-player.md`.
 
 **Not yet tried on a real TV.** The TV packages are built and tested in CI only.
 

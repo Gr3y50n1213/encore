@@ -21,6 +21,7 @@ export async function startCompanion(port, requests) {
       };
       const tokens = { device_id: "dev-tv", access_token: "eat_stand-in", access_expires_utc_ms: 4e12, refresh_token: "ert_stand-in" };
       const body = text ? JSON.parse(text) : {};
+      if (path === "/health") return send({ status: "ok", server_version: "1.1.0", core_version: "1.1.0" });
       if (path === "/auth/exchange") {
         const right = body.server_id === "fakeserver1" && body.media_token === "stand-in-token" && body.platform === "roku" && body.device_id;
         return right ? send(tokens) : send({}, 401);

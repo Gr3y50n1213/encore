@@ -210,7 +210,32 @@ async function player(browser, shot, media, base, kind) {
   await page.getByText("Added to Evenings").waitFor();
   const lists = await media.items("IncludeItemTypes=Playlist");
   const evenings = lists.Items.find((p) => p.Name === "Evenings");
-  await until(async () => (await media.call("GET", `/Playlists/${evenings.Id}/Items?userId=${media.userId}`, undefined, media.token)).Items.length === 1, "the song in the playlist");
+  const entries = async () => (await media.call("GET", `/Playlists/${evenings.Id}/Items?userId=${media.userId}`, undefined, media.token)).Items;
+  await until(async () => (await entries()).length === 1, "the song in the playlist");
+
+  // A second song, then the playlist's new name, and its order where it can be changed.
+  const hum = (await media.items("IncludeItemTypes=Audio")).Items.find((s) => s.Name === "Hum");
+  await media.call("POST", `/Playlists/${evenings.Id}/Items?${emby ? "Ids" : "ids"}=${hum.Id}&${emby ? "UserId" : "userId"}=${media.userId}`, undefined, media.token);
+  await until(async () => (await entries()).length === 2, "two songs in the playlist");
+  await page.locator('.tab[data-section="library"]').click();
+  await page.getByRole("tab", { name: "Playlists" }).click();
+  await page.getByRole("button", { name: /Evenings/ }).click();
+  await page.locator(".collection .song").nth(1).waitFor();
+  await page.getByRole("button", { name: "Rename" }).click();
+  await page.getByLabel("Playlist name").fill("Late evenings");
+  await page.keyboard.press("Enter");
+  await page.getByRole("heading", { name: "Late evenings" }).waitFor({ timeout: 20000 });
+  await until(async () => (await media.items("IncludeItemTypes=Playlist")).Items.some((p) => p.Name === "Late evenings"), "the new name on the server");
+  if (emby) {
+    assert.equal(await page.getByRole("button", { name: "Change order" }).count(), 0);
+  } else {
+    const before = (await entries()).map((s) => s.Name);
+    await page.getByRole("button", { name: "Change order" }).click();
+    await page.getByRole("button", { name: `Move ${before[0]} down` }).click();
+    await until(async () => (await entries()).map((s) => s.Name).join() === [before[1], before[0]].join(), "the new order on the server", 20000);
+    await shot(page, `${kind}-reordered`);
+  }
+  await page.locator('.tab[data-section="playing"]').click();
 
   // A file the browser can't play: the server converts it, and seeking asks again.
   await page.locator('.tab[data-section="search"]').click();

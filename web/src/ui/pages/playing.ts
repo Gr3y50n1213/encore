@@ -6,7 +6,11 @@ import { Change } from "../../player/player";
 import { Choice, Context, Page } from "../app";
 import { itemMenu, note, songRow } from "../components";
 import { button, cover, fill, h, icon, iconButton, setCover, setKeys, toggleClass, within } from "../dom";
+import { backdrop } from "../backdrop";
 import { ensureVisible } from "../focus";
+import { marquee } from "../marquee";
+import { volumeControl } from "../volume";
+import { waveBar } from "../wave";
 
 const MODE_ICONS: { [mode in Mode]: string } = { off: "repeat", shuffle: "shuffle", one: "repeat_one", autoplay: "autoplay" };
 
@@ -16,15 +20,21 @@ let panelChoice: "lyrics" | "queue" = "lyrics";
 export function playingPage(ctx: Context): Page {
   const player = ctx.player;
   const art = cover("", "big");
-  const title = h("h1", { class: "title" });
-  const artist = h("div", { class: "sub" });
-  const done = h("i");
+  const title = marquee("h1", "title");
+  const artist = marquee("div", "sub");
+  const behind = backdrop();
   const bar = h("div", {
     class: "scrub",
     label: "Position in the song",
     attrs: { role: "slider", tabindex: "0", "aria-valuemin": "0" },
   });
-  bar.appendChild(h("span", { class: "track" }, [done]));
+  const wave = waveBar(() => {
+    const whole = player.duration();
+    return { progress: whole > 0 ? player.position() / whole : 0, playing: player.wanted && !player.loading };
+  });
+  bar.appendChild(wave.el);
+  // A TV's own remote sets its volume.
+  const volume = ctx.app.tv ? null : volumeControl(ctx);
   const now = h("span", { class: "at" });
   const length = h("span", { class: "length" });
 
@@ -64,7 +74,16 @@ export function playingPage(ctx: Context): Page {
   ]);
   const panel = h("div", { class: "panel scroll" });
   const body = h("div", { class: "np" }, [
-    h("div", { class: "np-left" }, [art, title, artist, bar, h("div", { class: "times" }, [now, length]), controls, extras]),
+    h("div", { class: "np-left" }, [
+      art,
+      title.el,
+      artist.el,
+      bar,
+      h("div", { class: "times" }, [now, length]),
+      controls,
+      volume ? volume.el : null,
+      extras,
+    ]),
     h("div", { class: "np-right" }, [panel]),
   ]);
   const nothing = h("div", { class: "nothing" }, [
@@ -82,7 +101,7 @@ export function playingPage(ctx: Context): Page {
   const times = () => {
     const at = player.position();
     const whole = player.duration();
-    done.style.width = (whole > 0 ? Math.min(100, (at / whole) * 100) : 0) + "%";
+    wave.update();
     now.textContent = clockText(at);
     length.textContent = clockText(whole);
     bar.setAttribute("aria-valuemax", String(Math.floor(whole / 1000)));
@@ -206,6 +225,7 @@ export function playingPage(ctx: Context): Page {
       toggleClass(play, "on", shownPlaying);
     }
     toggleClass(play, "waiting", player.loading);
+    wave.update();
     const m = player.queue.mode;
     fill(mode, [icon(MODE_ICONS[m])]);
     mode.setAttribute("aria-label", "Mode: " + MODE_WORDS[m]);
@@ -222,12 +242,14 @@ export function playingPage(ctx: Context): Page {
     const current = player.current();
     if (!current) {
       if (nothing.parentNode !== el) fill(el, [nothing]);
+      behind.set("");
       return;
     }
     if (body.parentNode !== el) fill(el, [body]);
     setCover(art, current.art);
-    title.textContent = current.title;
-    artist.textContent = current.artist + (current.album ? " · " + current.album : "");
+    title.set(current.title);
+    artist.set(current.artist + (current.album ? " · " + current.album : ""));
+    behind.set(current.art);
     state();
     times();
   };
@@ -262,12 +284,19 @@ export function playingPage(ctx: Context): Page {
   const page: Page = {
     section: "playing",
     el: el,
+    behind: behind.el,
     first: () => (player.current() ? play : (nothing.querySelector("button") as HTMLElement)),
     shown: () => {
       song();
       drawPanel();
     },
-    destroy: stop,
+    destroy: () => {
+      stop();
+      wave.destroy();
+      title.destroy();
+      artist.destroy();
+      if (volume) volume.destroy();
+    },
   };
   return page;
 }
