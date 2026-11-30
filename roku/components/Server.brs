@@ -99,6 +99,16 @@ function ArtistOf(item as Object) as String
     return artist
 end function
 
+' The artist that names the song on every device: the first credited, else the album's.
+function KeyArtistOf(item as Object) as String
+    if item.DoesExist("Artists") then
+        if item.Artists <> invalid then
+            if item.Artists.Count() > 0 then return item.Artists[0]
+        end if
+    end if
+    return Field(item, "AlbumArtist")
+end function
+
 ' The item's first artist, to go to: {id, name}.
 function FirstArtist(item as Object) as Object
     for each key in ["AlbumArtists", "ArtistItems"]
@@ -129,7 +139,7 @@ function SongFrom(item as Object) as Object
         if item.Genres <> invalid and GetInterface(item.Genres, "ifArray") <> invalid then genres = item.Genres
     end if
     return {
-        kind: "song", genres: genres, id: id, title: Field(item, "Name"), subtitle: artist, artist: artist,
+        kind: "song", keyartist: KeyArtistOf(item), genres: genres, id: id, title: Field(item, "Name"), subtitle: artist, artist: artist,
         album: Field(item, "Album"), albumId: album, ms: ms, art: CoverUrl(artId, 600),
         favourite: Favourite(item), number: Field(item, "IndexNumber"),
         artistId: first.id, artistName: first.name

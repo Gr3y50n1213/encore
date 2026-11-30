@@ -19,6 +19,7 @@ mod sound;
 mod sync;
 #[cfg(test)]
 mod tests;
+mod tv;
 
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
@@ -371,6 +372,8 @@ pub fn app(state: Arc<AppState>) -> Router {
         .route("/admin/devices/{id}/sign-out", post(admin::sign_out_device))
         .route("/admin/devices/{id}/forget", post(admin::forget_device))
         .route("/recs/home", post(recs::home))
+        .route("/tv/plays", post(tv::plays))
+        .route("/tv/mixes", get(tv::mixes))
         .route("/recs/model", post(recs::model))
         .route("/sound/lookup", post(sound::lookup))
         .route("/sound/claim", post(sound::claim))

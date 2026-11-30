@@ -25,7 +25,7 @@ Builds and tests run in CI. Work lands on the branch `finish` and is merged into
 - [ ] Gaps found by the audit (below).
 - [ ] The companion on the owner's PC brought up to date.
 - [x] Dependabot alerts in the TV simulator's tools (b09f01b).
-- [x] The real Encore logo on the Roku tile, splash screen and waiting screen (3fdba58); on the TV only with the owner's OK.
+- [x] The real Encore logo on the Roku tile, splash screen and waiting screen (3fdba58); on the owner's TV since 29 November.
 
 ## Gaps the audit found (29 November)
 
@@ -54,7 +54,7 @@ An audit compared the plans with the code. Each item is checked again before it 
 - [x] Recaps in the export; several servers in one profile; time capsules; the server's status page for jobs, devices and storage; mix feedback and mid-mix refresh; mix rename and one-mix refresh; recap "since" day, monthly and household facts; finding the companion on the home network; household learning (opt-in); the tests reviews asked for (CORE-API 16, ADRs core-0029 to 0033 and server-0001; passes CI, b66fe8f). Not tried against real servers or devices.
 
 **Roku**
-- [ ] Plays made on the TV reach Encore's history; Encore's mixes on the TV.
+- [x] Plays made on the TV reach Encore's history; Encore's mixes on the TV (ADR android-0014, passes CI, e345b1a). Needs the new companion server and phone app; not yet tried end to end.
 
 **Tablets, foldables, watch** (after the above)
 - [ ] Drag and drop; fold postures; keyboard, mouse and large-window layout; predictive back; touches just after waking.

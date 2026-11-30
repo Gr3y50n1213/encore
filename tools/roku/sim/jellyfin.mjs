@@ -38,6 +38,7 @@ const songs = albums.flatMap((album, i) =>
     IndexNumber: n + 1, RunTimeTicks: 300_000_000,
     UserData: { IsFavorite: (i === 0 && n === 2) || (i + n) % 11 === 5 }, artist: album.artist,
     Genres: [["Indie", "Folk", "Dream pop", "Country", "Ambient"][album.artist]],
+    ProviderIds: i === 1 ? { MusicBrainzRecording: "00000000-0000-4000-8000-000000000001" } : {},
   })),
 );
 const playlists = ["Sunday Morning", "Long Drive", "Rain on Glass"].map((Name, i) => ({ Id: `pl${i}`, Name, Type: "Playlist", UserData: {} }));

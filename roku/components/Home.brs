@@ -2,7 +2,7 @@ sub init()
     for each id in ["page", "greeting", "jump", "jumpRing", "jumpArt", "jumpTitle", "jumpBy", "shelves", "empty", "glide", "glideStep"]
         m[id + "Node"] = m.top.FindNode(id)
     end for
-    m.names = ["Recently added", "Favourite albums", "Playlists"]
+    m.names = ["Made for you", "Recently added", "Favourite albums", "Playlists"]
     m.shelves = []
     for i = 0 to m.names.Count() - 1
         shelf = m.shelvesNode.CreateChild("Group")
@@ -27,6 +27,7 @@ sub init()
     m.loaded = false
     m.failed = false
     m.waiting = 0
+    onMixes()
     m.top.ObserveField("focusedChild", "onFocus")
 end sub
 
@@ -53,6 +54,26 @@ sub onStale()
         shelf.filled = false
         shelf.group.visible = false
     end for
+    onMixes()
+end sub
+
+' The profile's mixes, from the Encore server; none without one.
+sub onMixes()
+    if m.shelves = invalid then return
+    shelf = m.shelves[0]
+    mixes = m.top.mixes
+    shelf.filled = mixes <> invalid and mixes.Count() > 0
+    if shelf.filled then shelf.grid.items = mixes
+    if not m.loaded then
+        shelf.group.visible = false
+        return
+    end if
+    held = shelf.grid.IsInFocusChain()
+    Arrange()
+    if held and not shelf.filled then
+        shelf.grid.SetFocus(false)
+        Go(-1)
+    end if
 end sub
 
 sub Reload()
@@ -60,9 +81,9 @@ sub Reload()
     m.waiting = 4
     base = "/Items?" + Me() + "&Recursive=true"
     Ask(base + "&IncludeItemTypes=Audio&Filters=IsPlayed&SortBy=DatePlayed&SortOrder=Descending&Limit=1", "onResume")
-    Ask(base + "&IncludeItemTypes=MusicAlbum&SortBy=DateCreated%2CSortName&SortOrder=Descending&Limit=18", "onShelf", "0")
-    Ask(base + "&IncludeItemTypes=MusicAlbum&Filters=IsFavorite&SortBy=SortName&Limit=40", "onShelf", "1")
-    Ask(base + "&IncludeItemTypes=Playlist&SortBy=SortName&Limit=40", "onShelf", "2")
+    Ask(base + "&IncludeItemTypes=MusicAlbum&SortBy=DateCreated%2CSortName&SortOrder=Descending&Limit=18", "onShelf", "1")
+    Ask(base + "&IncludeItemTypes=MusicAlbum&Filters=IsFavorite&SortBy=SortName&Limit=40", "onShelf", "2")
+    Ask(base + "&IncludeItemTypes=Playlist&SortBy=SortName&Limit=40", "onShelf", "3")
 end sub
 
 sub onResume(event as Object)
@@ -130,11 +151,14 @@ sub Arrange()
     if m.resume <> invalid then top = 420
     shift = 0
     if m.at >= 0 then shift = positions[m.at]
-    if m.at > 0 then
+    ' The shelf above the one in use, if any.
+    above = -1
+    if m.at >= 0 then above = Following(m.at, -1)
+    if above >= 0 and above <> m.at then
         ' Deeper shelves take the whole screen.
         m.greetingNode.visible = false
         m.jumpNode.visible = false
-        Glide([320, 90 - shift + positions[m.at - 1]])
+        Glide([320, 90 - shift + positions[above]])
     else
         m.greetingNode.visible = true
         m.jumpNode.visible = m.resume <> invalid

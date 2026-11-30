@@ -42,7 +42,17 @@ fn trained_of(state: &AppState, profile_id: i64) -> Result<Option<recs::learn::T
 #[derive(Debug, Deserialize)]
 pub(crate) struct CatalogBody {
     hash: String,
-    songs: Vec<recs::Song>,
+    songs: Vec<CatalogSong>,
+}
+
+/// A song of the list, with its item on each Jellyfin server that has it (for a TV that
+/// plays on its own, `tv.rs`; older apps send none).
+#[derive(Debug, Deserialize, Serialize)]
+pub(crate) struct CatalogSong {
+    #[serde(flatten)]
+    song: recs::Song,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    items: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -97,8 +107,19 @@ pub(crate) struct HomeBody {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct HomeReply {
-    set: recs::MixSet,
+    pub(crate) set: recs::MixSet,
     built_now: bool,
+}
+
+impl HomeBody {
+    /// What a TV asks for: nothing hidden or playing that it knows of.
+    pub(crate) fn for_tv(utc_offset_minutes: i32, hide_explicit: bool) -> HomeBody {
+        HomeBody {
+            utc_offset_minutes,
+            hide_explicit,
+            ..HomeBody::default()
+        }
+    }
 }
 
 /// What a like, unlike or undo of one says (the same rule as the core's).
@@ -294,23 +315,31 @@ pub(crate) async fn home(
     Device(d): Device,
     Json(body): Json<HomeBody>,
 ) -> Result<Json<HomeReply>, ApiError> {
-    let Some((_, songs)) = state.db.catalog(d.profile_id)? else {
+    build_home(state, d.profile_id, body).await.map(Json)
+}
+
+/// The profile's mix set, built anew when it is due.
+pub(crate) async fn build_home(
+    state: Arc<AppState>,
+    profile: i64,
+    body: HomeBody,
+) -> Result<HomeReply, ApiError> {
+    let Some((_, songs)) = state.db.catalog(profile)? else {
         return Err(ApiError::NotFound(
             "No song list yet: a device sends one after its next library sync.".into(),
         ));
     };
     // Read before the history, so a clear that lands meanwhile is seen at the end.
-    let mark = state.db.cleared_mark(d.profile_id)?;
-    let events = state.db.all_events(d.profile_id)?;
+    let mark = state.db.cleared_mark(profile)?;
+    let events = state.db.all_events(profile)?;
     let old: Option<recs::MixSet> = state
         .db
-        .mix_set(d.profile_id)?
+        .mix_set(profile)?
         .and_then(|j| serde_json::from_str(&j).ok());
-    let trained = trained_of(&state, d.profile_id)?;
+    let trained = trained_of(&state, profile)?;
     // Household learning: none unless this profile opted in.
-    let household = crate::household::others_events(&state, d.profile_id)?;
+    let household = crate::household::others_events(&state, profile)?;
     let now = now_ms();
-    let profile = d.profile_id;
     let Some(job) = state.start_job(profile, "mixes") else {
         // A build for this profile is still running: the last good set, if any.
         return match state
@@ -318,10 +347,10 @@ pub(crate) async fn home(
             .mix_set(profile)?
             .and_then(|j| serde_json::from_str(&j).ok())
         {
-            Some(set) => Ok(Json(HomeReply {
+            Some(set) => Ok(HomeReply {
                 set,
                 built_now: false,
-            })),
+            }),
             None => Err(ApiError::Unavailable(
                 "The mixes are still being built. Try again in a moment.".into(),
             )),
@@ -379,10 +408,10 @@ pub(crate) async fn home(
                 .and_then(|j| serde_json::from_str(&j).ok())
             {
                 Some(set) => {
-                    return Ok(Json(HomeReply {
+                    return Ok(HomeReply {
                         set,
                         built_now: false,
-                    }));
+                    });
                 }
                 None => {
                     return Err(ApiError::Unavailable(
@@ -400,7 +429,7 @@ pub(crate) async fn home(
             ));
         }
     }
-    Ok(Json(HomeReply { set, built_now }))
+    Ok(HomeReply { set, built_now })
 }
 
 #[derive(Debug, Default, Deserialize)]

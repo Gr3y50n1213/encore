@@ -131,6 +131,17 @@ impl Store {
         Ok(rows)
     }
 
+    /// Every Jellyfin item of every song: (song key, server ID, item ID).
+    pub fn jellyfin_items(&self) -> Result<Vec<(String, String, String)>> {
+        let mut st = self.conn.prepare(
+            "SELECT t.song_key, s.server_id, t.source_item_id FROM tracks t
+             JOIN sources s ON s.id = t.source_id
+             WHERE t.removed = 0 AND s.kind = 'jellyfin' ORDER BY t.id",
+        )?;
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Changes whenever anything smart picks learns from changes (plays, likes,
     /// feedback, Not interested, the library, the epoch, play counts elsewhere).
     pub fn recs_fingerprint(&self) -> Result<String> {

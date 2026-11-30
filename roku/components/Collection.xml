@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- An album, a playlist or an artist (mock-up 51, album page): its cover, Play and
+<!-- An album, a playlist, a mix or an artist (mock-up 51, album page): its cover, Play and
      Shuffle, and its songs, or an artist's albums. `item` says which. `action`: "songs"
      (play `songs` from `index`), "shuffle", "menu" or "open" on `chosen`. -->
 <component name="Collection" extends="Group">

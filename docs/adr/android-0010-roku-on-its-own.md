@@ -18,12 +18,12 @@ The owner wants the TV app to look like Encore, to play over the home network wi
 - **One mode button** (29 November 2026): in order, shuffle, repeat the song, Autoplay. The TV's own Autoplay interleaves picks (instant mix, same artist, liked songs of the same genres first) with the remaining songs; a phone's session uses the phone's own switches, and the mode travels with the queue both ways.
 - The TV changes songs by fading (once the new cover and words are ready, or after 1.4 s), keeps the play button on what is wanted while a song loads, and times the bar and lyrics with its own stopwatch, corrected by the player's reports.
 - The TV never receives or sends a key: server and item numbers only, between two devices already signed in. A phone's address is accepted only on the home network, and server and item numbers only in their own shape. Roku's control port has no sign-in of its own, so anyone on the home network can drive the channel, as they can the Roku.
-- Jellyfin only. Other sources, Encore's own mixes and suggestions stay on the phone; plays made on the TV count on the server but don't yet reach Encore's history.
+- Jellyfin only. Other sources and suggestions stay on the phone. With a companion server, plays made on the TV reach Encore's history and its mixes show on the TV (android-0014).
 
 ## Consequences
 
 - On the home network the token travels in plain http, in a header and in song addresses (`ApiKey`; Roku's player sends no headers of ours). It is a separate sign-in that can be revoked on the server's Devices page. An https server address typed by hand is used as given.
 - The phone app approves the TV's code (Settings, Servers, Sign in a TV; core `quick_connect_authorize`).
 - While the TV plays its own copy, only the phone logs the play; the TV reports to the server once it is on its own.
-- After the TV has taken over, plays count on the server only until the library syncs; the phone's history doesn't learn them yet.
+- After the TV has taken over, plays reach Encore's history only through a companion server (android-0014).
 - Tested in CI in the BrightScript simulator (a beta, silent player) with stand-ins for the phone and the server, plus `tools/ci/check_roku.py` for Roku's own rules. A real Roku is still the last check.

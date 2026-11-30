@@ -264,12 +264,52 @@ where
     }
 }
 
+/// The setting holding the choices last told to the companion.
+const CHOICES_TOLD_KEY: &str = "listeningChoicesTold";
+
+/// Write a `listeningChoices` event when what is recorded has changed since the last one
+/// (or none was ever written): Learn from my listening, Private listening, "Sync listening
+/// to my server" and Hide explicit songs. A TV playing on its own follows them (ADR
+/// android-0014). A Guest session says nothing.
+fn note_choices(inner: &Inner, p: &Profile) -> Result<(), EncoreError> {
+    if inner.in_guest(p)? {
+        return Ok(());
+    }
+    let state = inner.listening_state_of(p)?;
+    let sync = inner.syncs_listening(p)?;
+    let now = now_ms();
+    let hlc = lock(&p.edits_clock)?.tick(now).to_string();
+    let store = lock(&p.store)?;
+    let payload = serde_json::json!({
+        "learning": state.learning,
+        "private": state.private_listening,
+        "sync": sync,
+        "hideExplicit": store.hides_explicit(),
+    })
+    .to_string();
+    if store.setting(CHOICES_TOLD_KEY)?.as_deref() == Some(payload.as_str()) {
+        return Ok(());
+    }
+    store.insert_event(&encore_store::EventRecord {
+        id: edits::new_id(),
+        device_id: inner.config.device_id.clone(),
+        hlc,
+        kind: "listeningChoices".into(),
+        payload: payload.clone(),
+        created_utc_ms: now,
+    })?;
+    store.set_setting(CHOICES_TOLD_KEY, &payload)?;
+    Ok(())
+}
+
 /// Send everything waiting. Returns how many went.
 pub(super) async fn push_all(
     inner: &Inner,
     p: &Profile,
     s: &Session,
 ) -> Result<u32, CompanionError> {
+    // The profile's listening choices go too, so a TV's plays are judged by them.
+    local(note_choices(inner, p).map_err(|e| e.to_string()))?;
     let mut sent = 0;
     loop {
         let batch: Vec<OutEvent> =
