@@ -319,6 +319,10 @@ private fun MadeForYou(home: Home, data: HomeData, onOpenMix: (String) -> Unit, 
             items(shelf.mixes, key = { it.mixId }) { m ->
                 val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 val pressed by press.collectIsPressedAsState()
+                // Board 05, item 2: a long press opens the mix's menu.
+                var menu by remember { mutableStateOf(false) }
+                if (menu) uk.gcartee.encore.app.ui.library.MixMenu(data, m) { menu = false }
+                val haptics = uk.gcartee.encore.app.ui.components.rememberHaptics()
                 val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) MIX_ROW_PRESSED_SCALE else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "press")
                 Column(
                     Modifier
@@ -327,7 +331,13 @@ private fun MadeForYou(home: Home, data: HomeData, onOpenMix: (String) -> Unit, 
                             scaleX = scale
                             scaleY = scale
                         }
-                        .clickable(interactionSource = press, indication = uk.gcartee.encore.app.ui.components.tvIndication()) { onOpenMix(m.mixId) },
+                        .combinedClickable(
+                            interactionSource = press,
+                            indication = uk.gcartee.encore.app.ui.components.tvIndication(),
+                            onLongClickLabel = "More options",
+                            onLongClick = { haptics.perform(uk.gcartee.encore.app.ui.components.Haptic.LongPress); menu = true },
+                            onClick = { onOpenMix(m.mixId) },
+                        ),
                 ) {
                     MosaicFill(m.coverSongIds, Modifier.size(tile).clip(MaterialTheme.shapes.extraLarge))
                     Spacer(Modifier.height(6.dp))
@@ -491,7 +501,7 @@ private fun QuickPicks(songs: List<Song>) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun MixTile(m: MixSummary, wide: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun MixTile(m: MixSummary, wide: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier, onHold: (() -> Unit)? = null) {
     val type = LocalEncoreType.current
     val w = if (wide) (TILE_ART_DP * 1.25f) else TILE_ART_DP * 0.9f
     // Board 05: offline, what isn't downloaded dims (it still opens: a mix plays the
@@ -499,7 +509,7 @@ fun MixTile(m: MixSummary, wide: Boolean, onOpen: () -> Unit, modifier: Modifier
     val downloads = uk.gcartee.encore.app.ui.components.LocalDownloads.current
     val dim = !downloads.online && downloads.mix(m.mixId) == null
     // 2xTAP does nothing, so nobody likes a playlist by accident.
-    Column(modifier.width(w.dp).graphicsLayer { alpha = if (dim) uk.gcartee.encore.app.ui.components.OFFLINE_DIM else 1f }.combinedClickable(onClick = onOpen)) {
+    Column(modifier.width(w.dp).graphicsLayer { alpha = if (dim) uk.gcartee.encore.app.ui.components.OFFLINE_DIM else 1f }.combinedClickable(onClick = onOpen, onLongClickLabel = onHold?.let { "More options" }, onLongClick = onHold)) {
         // Board 23: the mix's own Material shape with a tonal ring, the mosaic inside it.
         val shape = shapeFor(m.mixId)
         val ring = if (Math.floorMod(m.mixId.hashCode(), 2) == 0) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.tertiaryContainer
@@ -544,6 +554,8 @@ private fun SongAlbumTile(song: Song, tileDp: Int, onOpen: () -> Unit) {
     val haptics = rememberHaptics()
     val actions = LocalAppActions.current
     var menu by remember { mutableStateOf(false) }
+    var hiding by remember { mutableStateOf(false) }
+    if (hiding) uk.gcartee.encore.app.ui.components.NotInterestedSheet(song, song.artist) { hiding = false }
     val downloads = uk.gcartee.encore.app.ui.components.LocalDownloads.current
     val dim = !downloads.online && (song.albumId?.let(downloads::album) == null) && !downloads.canPlay(song.id)
     Box {
@@ -579,7 +591,7 @@ private fun SongAlbumTile(song: Song, tileDp: Int, onOpen: () -> Unit) {
                     },
                     uk.gcartee.encore.app.ui.components.SheetAction("Play next", next) { actions.playNext(listOf(song)) },
                 ),
-                groups = listOf(listOf(uk.gcartee.encore.app.ui.components.SheetAction("Not interested", block, destructive = true) { actions.notInterested(song) })),
+                groups = listOf(listOf(uk.gcartee.encore.app.ui.components.SheetAction("Not interested", block, destructive = true) { hiding = true })),
             )
         }
     }
@@ -636,11 +648,17 @@ fun MixesScreen(host: CoreHost, data: HomeData, onProfile: () -> Unit, contentPa
                     )
                     // Phase 10 (mock-up 44, board 5): how far sound analysis is, until it's done.
                     uk.gcartee.encore.app.ui.sound.SoundMixesLine(host, Modifier.padding(start = (Grid.base * 2).dp, end = (Grid.base * 2).dp, top = (Grid.base * 1.5f).dp))
+                    // PLAN-UX, Mixes: radio from anything.
+                    uk.gcartee.encore.app.ui.library.StartRadioButton(host, Modifier.padding(start = (Grid.base * 2).dp, end = (Grid.base * 2).dp, top = (Grid.base * 1.5f).dp))
                 }
             }
             items(shelf.mixes.sortedByDescending { it.pinned }, key = { it.mixId }) { m ->
+                // Item 2: a long press opens the mix's menu.
+                var menu by remember { mutableStateOf(false) }
+                if (menu) uk.gcartee.encore.app.ui.library.MixMenu(data, m) { menu = false }
+                val haptics = uk.gcartee.encore.app.ui.components.rememberHaptics()
                 Box {
-                    MixTile(m, wide = false, onOpen = { actions.open(Route.Mix(m.mixId)) }, modifier = Modifier.fillMaxWidth())
+                    MixTile(m, wide = false, onOpen = { actions.open(Route.Mix(m.mixId)) }, modifier = Modifier.fillMaxWidth(), onHold = { haptics.perform(uk.gcartee.encore.app.ui.components.Haptic.LongPress); menu = true })
                     // Item 3: play from the card.
                     FilledIconButton(
                         onClick = {
@@ -710,6 +728,7 @@ private fun MixesLearning(host: CoreHost, plays: Int, needed: Int, onProfile: ()
             Spacer(Modifier.width(Grid.base.dp))
             Text("Play something", style = type.sectionHeader.copy(fontSize = 16.sp))
         }
+        uk.gcartee.encore.app.ui.library.StartRadioButton(host, Modifier.padding(top = (Grid.base * 1.5f).dp))
     }
 }
 

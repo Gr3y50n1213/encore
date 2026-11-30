@@ -40,7 +40,8 @@ An audit compared the plans with the code. Each item is checked again before it 
 - [ ] What those screens still need from the core: rename a server, choose its library folders, a switch for syncing listening, counts under "What this app connects to", a profile picture, signing out a profile that isn't open, why a server can't be reached.
 
 **Android library and discovery** (next)
-- [ ] Liked Songs page; playlist reordering; Genres; "How suggestions are doing"; Smart shuffle; full "Why this song" and Not interested; radio from albums, artists and playlists; the mix page's menu; the artist page; Share; library sorts and fast scroll.
+- [x] Liked Songs page; playlist reordering; Genres; "How suggestions are doing"; Smart shuffle; full "Why this song" and Not interested; radio from albums, artists and playlists; the mix page's menu; the artist page; Share; library sorts and fast scroll. (passes CI, 17ee802; the parts below wait for core calls)
+- [ ] Waiting for the core: rename and refresh one mix; sorts by most played and fewest skips; an artist's top songs and similar artists; Remove from Library; smart shuffle of Up Next from Now Playing.
 - [ ] Volume normalisation; the missing playback, lyrics and mix settings; sharing a lyric and full-screen lyrics; like on the notification and in the car.
 - [ ] Recap: past years, square sharing, off and delete, monthly; the recap widget. A demo library and "Choose what to include" on Welcome.
 - [x] Android TV: Sleep mode after a while untouched (off until chosen, on Playback and quality).

@@ -93,6 +93,7 @@ import uk.gcartee.encore.app.ui.nav.Route
 import uk.gcartee.encore.app.ui.theme.LocalEncoreType
 import uk.gcartee.encore.core.ChosenBy
 import uk.gcartee.encore.core.PlaylistSummary
+import uk.gcartee.encore.core.RadioSeed
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -124,6 +125,22 @@ class AppActions(
 
     /** Board 35: a blocked action's haptic (EncoreRoot sets it); the toast says why. */
     var onRefused: () -> Unit = {}
+
+    /** For the core calls that think (radio, smart shuffle): they run off the main thread. */
+    private val work = kotlinx.coroutines.MainScope()
+
+    /** Bumped on every like and unlike made here, so the Liked Songs page reads again. */
+    var likes by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+
+    /** Work that outlives the menu that asked for it (a mix menu reloading the mixes). */
+    fun background(block: suspend () -> Unit) {
+        work.launch { block() }
+    }
+
+    fun likesChanged() {
+        likes++
+    }
 
     private fun refuse(e: Throwable) {
         if (e is uk.gcartee.encore.core.EncoreException.NotAllowed) onRefused()
@@ -348,16 +365,50 @@ class AppActions(
     fun setLiked(song: Song, liked: Boolean): Boolean = runCatching {
         if (liked) core.like(listOf(song.id)) else core.unlike(listOf(song.id))
     }.fold(
-        onSuccess = { true },
+        onSuccess = { likes++; true },
         onFailure = { toaster.show(it.userMessage()); false },
     )
 
-    /** Board 13, item 5: hides it from suggestions and trains the recommender; Undo for 5 s. */
-    fun notInterested(song: Song) {
-        runCatching { core.notInterestedSong(song.id, NotInterestedReason.NOT_MY_TASTE) }
-            .onSuccess { item -> toaster.show("You'll hear less like this") { runCatching { core.removeNotInterested(item) } } }
-            .onFailure { toaster.show(it.userMessage()) }
+    /** Board 38, note 2: one song, or its whole artist when [song] is null; Undo for 5 s. */
+    fun hide(song: Song?, artist: String, reason: NotInterestedReason) {
+        runCatching { if (song != null) core.notInterestedSong(song.id, reason) else core.notInterestedArtist(artist, reason) }
+            .onSuccess { item -> toaster.show("Won't suggest this again") { runCatching { core.removeNotInterested(item) } } }
+            .onFailure(::refuse)
     }
+
+    /** Board 38, note 1: More like this or Fewer like this, confirmed in one line. */
+    fun feedback(song: Song, more: Boolean): Boolean = runCatching {
+        if (more) core.moreLikeThis(song.id) else core.fewerLikeThis(song.id)
+    }.fold(
+        onSuccess = { toaster.show(if (more) "You'll hear more like this" else "You'll hear less like this"); true },
+        onFailure = { refuse(it); false },
+    )
+
+    /** PLAN-UX "Shuffle", held: the list shuffled with a suggestion after every few songs. */
+    fun smartShuffle(ids: List<Long>, from: StartedFrom, contextId: String?, label: String?) {
+        if (ids.isEmpty()) return
+        if (uk.gcartee.encore.app.playback.RemoteControl.device.value != null) {
+            toaster.show("Smart shuffle plays on this device. Stop controlling the other one first")
+            return
+        }
+        val hadQueue = host.queue.value?.current != null
+        work.launch {
+            withContext(Dispatchers.IO) { runCatching { core.smartShuffle(ids, from, contextId) } }
+                .onSuccess {
+                    host.playingFrom.value = label
+                    PlaybackHub.playCurrent(context)
+                    if (hadQueue) {
+                        toaster.show("Smart shuffle") { runCatching { core.undoQueue() }; PlaybackHub.playCurrent(context) }
+                    } else {
+                        toaster.show("Smart shuffle on")
+                    }
+                }
+                .onFailure(::refuse)
+        }
+    }
+
+    /** The quick Not interested: this song, not to my taste. */
+    fun notInterested(song: Song) = hide(song, song.artist, NotInterestedReason.NOT_MY_TASTE)
 
     fun goToAlbum(song: Song) {
         song.albumId?.let { open(Route.Album(it)) }
@@ -376,21 +427,26 @@ class AppActions(
      * from the song already playing it carries on where it is instead of starting again;
      * the player follows the core even when the picks fail; and a toast says what happened.
      */
-    fun startRadio(song: Song) {
-        val before = runCatching { core.queue() }.getOrNull()
-        val same = before?.current?.song?.id == song.id
-        if (before != null && !before.autoplayEnabled) runCatching { core.setAutoplay(true) }
-        val result = runCatching { core.startRadio(uk.gcartee.encore.core.RadioSeed.SONG, song.id) }
-        val now = runCatching { core.queue().current?.uid }.getOrNull()
-        if (now != null && now != before?.current?.uid) {
-            host.playingFrom.value = "${song.title} radio"
-            if (same) PlaybackHub.continueCurrent(context) else PlaybackHub.playCurrent(context)
-        }
-        result
-            .onSuccess { q ->
-                toaster.show(if (q.autoplay.isEmpty()) "Started ${song.title} radio. More picks come as you listen" else "Started ${song.title} radio")
+    fun startRadio(song: Song) = startRadio(RadioSeed.SONG, song.id, song.title)
+
+    /** Section 21: a radio from a song, album, artist or playlist, called [title]. */
+    fun startRadio(seed: RadioSeed, id: Long, title: String) {
+        work.launch {
+            val before = runCatching { core.queue() }.getOrNull()
+            val same = seed == RadioSeed.SONG && before?.current?.song?.id == id
+            if (before != null && !before.autoplayEnabled) runCatching { core.setAutoplay(true) }
+            val result = withContext(Dispatchers.IO) { runCatching { core.startRadio(seed, id) } }
+            val now = runCatching { core.queue().current?.uid }.getOrNull()
+            if (now != null && now != before?.current?.uid) {
+                host.playingFrom.value = "$title radio"
+                if (same) PlaybackHub.continueCurrent(context) else PlaybackHub.playCurrent(context)
             }
-            .onFailure { toaster.show(it.userMessage()) }
+            result
+                .onSuccess { q ->
+                    toaster.show(if (q.autoplay.isEmpty()) "Started $title radio. More picks come as you listen" else "Started $title radio")
+                }
+                .onFailure(::refuse)
+        }
     }
 }
 
@@ -419,6 +475,10 @@ fun SongMenu(song: Song, expanded: Boolean, onDismiss: () -> Unit, place: MenuPl
     val haptics = rememberHaptics()
     var playlistSheet by remember { mutableStateOf(false) }
     var why by remember { mutableStateOf(false) }
+    var hiding by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // A TV has nowhere to share to.
+    val tv = uk.gcartee.encore.app.ui.tv.isTv(context)
     if (expanded) {
         var liked by remember(song.id) { mutableStateOf(actions.isLiked(song)) }
         val next = Icons.playNext()
@@ -444,6 +504,7 @@ fun SongMenu(song: Song, expanded: Boolean, onDismiss: () -> Unit, place: MenuPl
             value = withContext(Dispatchers.IO) { actions.lastPlaylist() }
         }
         val selectIcon = Icons.check()
+        val shareIcon = Icons.share()
         ActionSheet(
             onDismiss = onDismiss,
             header = {
@@ -473,15 +534,17 @@ fun SongMenu(song: Song, expanded: Boolean, onDismiss: () -> Unit, place: MenuPl
                     SheetAction("Start radio", radio, reason = if (downloads.canPlay(song.id)) null else NOT_DOWNLOADED) { actions.startRadio(song) },
                     if (song.albumId != null && song.albumId != place.onAlbum) SheetAction("Go to album", album) { actions.goToAlbum(song) } else null,
                     if (!place.onArtist) SheetAction("Go to artist", artist) { actions.goToArtist(song) } else null,
+                    if (tv) null else SheetAction("Share", shareIcon) { shareText(context, shareSongText(song.title, song.artist, song.albumTitle)) },
                     if (place.chosenBy == ChosenBy.APP) SheetAction("Why this song", info) { why = true } else null,
                 ) + extras.filter { !it.third }.map { (e, icon, _) -> SheetAction(e.label, icon) { e.action() } },
                 extras.filter { it.third }.map { (e, icon, _) -> SheetAction(e.label, icon ?: remove, destructive = true) { e.action() } } +
-                    SheetAction("Not interested", block, destructive = true) { actions.notInterested(song) },
+                    SheetAction("Not interested", block, destructive = true) { hiding = true },
             ),
         )
     }
     if (playlistSheet) AddToPlaylistSheet(listOf(song)) { playlistSheet = false }
     if (why) WhyThisSongSheet(song) { why = false }
+    if (hiding) NotInterestedSheet(song, song.artist) { hiding = false }
 }
 
 /** The sheet's head: the cover, title and artist, and Like (its heart pops, board 35). */
@@ -885,7 +948,13 @@ private const val SHEET_ROW_RADIUS_DP = 16
 fun WhyThisSongSheet(song: Song, onDone: () -> Unit) {
     val actions = LocalAppActions.current
     val type = LocalEncoreType.current
-    val why = remember(song.id) { runCatching { actions.host.core.whyThisSong(song.id) }.getOrNull() }
+    val haptics = rememberHaptics()
+    // It reads the learned model: off the main thread, so the sheet opens at once.
+    val why by androidx.compose.runtime.produceState<uk.gcartee.encore.core.WhyThisSong?>(null, song.id) {
+        value = withContext(Dispatchers.IO) { runCatching { actions.host.core.whyThisSong(song.id) }.getOrNull() }
+    }
+    var hiding by remember { mutableStateOf(false) }
+    if (hiding) NotInterestedSheet(song, song.artist) { onDone() }
     val scheme = MaterialTheme.colorScheme
     val rowTitle = type.listRowTitle.copy(fontSize = 16.sp)
     // The app's sheet look (ActionSheet): each reason a row of one rounded tonal group with
@@ -922,6 +991,25 @@ fun WhyThisSongSheet(song: Song, onDone: () -> Unit) {
                         IconDisc(reasonIcon(r))
                         Spacer(Modifier.width((Grid.base * 2).dp))
                         Text(describe(r), style = rowTitle, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+            // Board 38, note 1: teach it from here. Neither one adds or removes a like.
+            Spacer(Modifier.height((Grid.base * 2.5f).dp))
+            val moreIcon = Icons.add()
+            val fewerIcon = Icons.remove()
+            val blockIcon = Icons.block()
+            val choices: List<Triple<String, Painter, () -> Unit>> = listOf(
+                Triple("More like this", moreIcon) { if (actions.feedback(song, more = true)) { haptics.perform(Haptic.Soft); onDone() } },
+                Triple("Fewer like this", fewerIcon) { if (actions.feedback(song, more = false)) { haptics.perform(Haptic.Soft); onDone() } },
+                Triple("Not interested", blockIcon) { hiding = true },
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(SHEET_ROW_GAP_DP.dp)) {
+                choices.forEachIndexed { i, (label, icon, run) ->
+                    GroupRow(first = i == 0, last = i == choices.lastIndex, onClick = run) {
+                        IconDisc(icon)
+                        Spacer(Modifier.width((Grid.base * 2).dp))
+                        Text(label, style = rowTitle, modifier = Modifier.weight(1f))
                     }
                 }
             }

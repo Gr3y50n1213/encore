@@ -1,5 +1,13 @@
 package uk.gcartee.encore.app.ui.components
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.runtime.State
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -43,6 +51,8 @@ class GroupButton(
     val enabled: Boolean = true,
     /** Drawn instead of [icon] (the Download button's ring); given the content colour. */
     val custom: (@Composable (Color) -> Unit)? = null,
+    /** A long press (Shuffle: the choice of Smart shuffle). The release then does not click. */
+    val onHold: (() -> Unit)? = null,
     val onClick: () -> Unit,
 )
 
@@ -73,6 +83,7 @@ fun ConnectedButtons(buttons: List<GroupButton>, height: Dp, modifier: Modifier 
             val facing = CornerSize(Radius.buttonGroupFacingCorner.dp)
             val start = if (i == 0) round else facing
             val end = if (i == buttons.lastIndex) round else facing
+            val hold = rememberUpdatedState(b.onHold)
             Button(
                 onClick = {
                     haptics.perform(Haptic.Soft)
@@ -90,7 +101,8 @@ fun ConnectedButtons(buttons: List<GroupButton>, height: Dp, modifier: Modifier 
                 modifier = Modifier
                     .weight(weight)
                     .height(height)
-                    .let { m -> if (b.custom != null && b.description != null) m.semantics { contentDescription = b.description } else m },
+                    .let { m -> if (b.custom != null && b.description != null) m.semantics { contentDescription = b.description } else m }
+                    .let { m -> if (b.enabled && b.onHold != null) m.holdable(hold) else m },
             ) {
                 b.custom?.invoke(b.content)
                 if (b.custom == null) b.icon?.let {
@@ -102,6 +114,25 @@ fun ConnectedButtons(buttons: List<GroupButton>, height: Dp, modifier: Modifier 
         }
     }
 }
+
+/** A long press on a button: taken before the button sees the release, so it never clicks too. */
+private fun Modifier.holdable(hold: State<(() -> Unit)?>): Modifier =
+    pointerInput(hold) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val ended = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                waitForUpOrCancellation(PointerEventPass.Initial)
+                true
+            }
+            if (ended == null) {
+                hold.value?.invoke()
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    event.changes.forEach { it.consume() }
+                } while (event.changes.any { it.pressed })
+            }
+        }
+    }.semantics { onLongClick("More choices") { hold.value?.invoke(); true } }
 
 private const val PRESSED_GROW = 1.15f
 private const val NEIGHBOUR_SQUEEZE = 0.93f
