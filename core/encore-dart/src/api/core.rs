@@ -2625,6 +2625,12 @@ impl Encore {
     pub fn rename_playlist(&self, playlist_id: i64, name: String) -> Result<EditResult, ApiError> {
         Ok(self.core.rename_playlist(playlist_id, name)?)
     }
+    /// Delete a playlist, here at once and on the server when it can be reached.
+    /// No Undo: ask first.
+    #[frb(sync)]
+    pub fn delete_playlist(&self, playlist_id: i64) -> Result<EditResult, ApiError> {
+        Ok(self.core.delete_playlist(playlist_id)?)
+    }
     #[frb(sync)]
     pub fn undo(&self, edit_id: String) -> Result<(), ApiError> {
         Ok(self.core.undo(edit_id)?)
