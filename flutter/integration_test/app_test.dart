@@ -374,7 +374,9 @@ void main() {
     var container = _container(data);
     await tester.pumpWidget(_app(container));
     await _see(tester, find.text('Get started'));
-    expect(find.text(appName()), findsOneWidget);
+    // On Windows the app's own title bar names it too (the runner says it may).
+    if (Platform.isWindows) await _see(tester, find.byKey(const Key('title-bar')));
+    expect(find.text(appName()), findsNWidgets(Platform.isWindows ? 2 : 1));
     await _shot(tester, '01-welcome');
 
     await _tap(tester, find.text('Get started'));
