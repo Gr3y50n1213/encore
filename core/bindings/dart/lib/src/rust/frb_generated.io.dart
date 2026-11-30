@@ -154,6 +154,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected WidgetPalette dco_decode_box_autoadd_widget_palette(dynamic raw);
 
+@protected WidgetRecap dco_decode_box_autoadd_widget_recap(dynamic raw);
+
 @protected WidgetSong dco_decode_box_autoadd_widget_song(dynamic raw);
 
 @protected ChosenBy dco_decode_chosen_by(dynamic raw);
@@ -219,6 +221,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected HandoffInfo dco_decode_handoff_info(dynamic raw);
 
 @protected Home dco_decode_home(dynamic raw);
+
+@protected HouseholdLearning dco_decode_household_learning(dynamic raw);
 
 @protected HttpHeader dco_decode_http_header(dynamic raw);
 
@@ -446,6 +450,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected WidgetPalette? dco_decode_opt_box_autoadd_widget_palette(dynamic raw);
 
+@protected WidgetRecap? dco_decode_opt_box_autoadd_widget_recap(dynamic raw);
+
 @protected WidgetSong? dco_decode_opt_box_autoadd_widget_song(dynamic raw);
 
 @protected OutputDevice dco_decode_output_device(dynamic raw);
@@ -600,6 +606,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected WidgetPrivacy dco_decode_widget_privacy(dynamic raw);
 
+@protected WidgetRecap dco_decode_widget_recap(dynamic raw);
+
 @protected WidgetSnapshot dco_decode_widget_snapshot(dynamic raw);
 
 @protected WidgetSong dco_decode_widget_song(dynamic raw);
@@ -732,6 +740,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected WidgetPalette sse_decode_box_autoadd_widget_palette(SseDeserializer deserializer);
 
+@protected WidgetRecap sse_decode_box_autoadd_widget_recap(SseDeserializer deserializer);
+
 @protected WidgetSong sse_decode_box_autoadd_widget_song(SseDeserializer deserializer);
 
 @protected ChosenBy sse_decode_chosen_by(SseDeserializer deserializer);
@@ -797,6 +807,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected HandoffInfo sse_decode_handoff_info(SseDeserializer deserializer);
 
 @protected Home sse_decode_home(SseDeserializer deserializer);
+
+@protected HouseholdLearning sse_decode_household_learning(SseDeserializer deserializer);
 
 @protected HttpHeader sse_decode_http_header(SseDeserializer deserializer);
 
@@ -1024,6 +1036,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected WidgetPalette? sse_decode_opt_box_autoadd_widget_palette(SseDeserializer deserializer);
 
+@protected WidgetRecap? sse_decode_opt_box_autoadd_widget_recap(SseDeserializer deserializer);
+
 @protected WidgetSong? sse_decode_opt_box_autoadd_widget_song(SseDeserializer deserializer);
 
 @protected OutputDevice sse_decode_output_device(SseDeserializer deserializer);
@@ -1178,6 +1192,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected WidgetPrivacy sse_decode_widget_privacy(SseDeserializer deserializer);
 
+@protected WidgetRecap sse_decode_widget_recap(SseDeserializer deserializer);
+
 @protected WidgetSnapshot sse_decode_widget_snapshot(SseDeserializer deserializer);
 
 @protected WidgetSong sse_decode_widget_song(SseDeserializer deserializer);
@@ -1310,6 +1326,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected void sse_encode_box_autoadd_widget_palette(WidgetPalette self, SseSerializer serializer);
 
+@protected void sse_encode_box_autoadd_widget_recap(WidgetRecap self, SseSerializer serializer);
+
 @protected void sse_encode_box_autoadd_widget_song(WidgetSong self, SseSerializer serializer);
 
 @protected void sse_encode_chosen_by(ChosenBy self, SseSerializer serializer);
@@ -1375,6 +1393,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected void sse_encode_handoff_info(HandoffInfo self, SseSerializer serializer);
 
 @protected void sse_encode_home(Home self, SseSerializer serializer);
+
+@protected void sse_encode_household_learning(HouseholdLearning self, SseSerializer serializer);
 
 @protected void sse_encode_http_header(HttpHeader self, SseSerializer serializer);
 
@@ -1602,6 +1622,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected void sse_encode_opt_box_autoadd_widget_palette(WidgetPalette? self, SseSerializer serializer);
 
+@protected void sse_encode_opt_box_autoadd_widget_recap(WidgetRecap? self, SseSerializer serializer);
+
 @protected void sse_encode_opt_box_autoadd_widget_song(WidgetSong? self, SseSerializer serializer);
 
 @protected void sse_encode_output_device(OutputDevice self, SseSerializer serializer);
@@ -1755,6 +1777,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected void sse_encode_widget_palette(WidgetPalette self, SseSerializer serializer);
 
 @protected void sse_encode_widget_privacy(WidgetPrivacy self, SseSerializer serializer);
+
+@protected void sse_encode_widget_recap(WidgetRecap self, SseSerializer serializer);
 
 @protected void sse_encode_widget_snapshot(WidgetSnapshot self, SseSerializer serializer);
 

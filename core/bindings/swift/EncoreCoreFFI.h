@@ -899,6 +899,16 @@ RustBuffer uniffi_encore_core_fn_method_encorecore_explicit_filter(uint64_t ptr,
 RustBuffer uniffi_encore_core_fn_method_encorecore_set_hide_explicit(uint64_t ptr, int8_t hide, RustBuffer pin, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_HOUSEHOLD_LEARNING
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_HOUSEHOLD_LEARNING
+uint64_t uniffi_encore_core_fn_method_encorecore_household_learning(uint64_t ptr
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_SET_HOUSEHOLD_LEARNING
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_SET_HOUSEHOLD_LEARNING
+uint64_t uniffi_encore_core_fn_method_encorecore_set_household_learning(uint64_t ptr, int8_t on
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_MEDIA_LIBRARIES
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_MEDIA_LIBRARIES
 uint64_t uniffi_encore_core_fn_method_encorecore_media_libraries(uint64_t ptr, int64_t source_id
@@ -1039,6 +1049,16 @@ uint64_t uniffi_encore_core_fn_method_encorecore_remove_local_folder(uint64_t pt
 void uniffi_encore_core_fn_method_encorecore_set_local_folder_available(uint64_t ptr, uint32_t folder_id, int8_t available, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_REFRESH_MIX
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_REFRESH_MIX
+RustBuffer uniffi_encore_core_fn_method_encorecore_refresh_mix(uint64_t ptr, RustBuffer mix_id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_RENAME_MIX
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_RENAME_MIX
+void uniffi_encore_core_fn_method_encorecore_rename_mix(uint64_t ptr, RustBuffer mix_id, RustBuffer title, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_ONLINE_LYRICS
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_ONLINE_LYRICS
 RustBuffer uniffi_encore_core_fn_method_encorecore_online_lyrics(uint64_t ptr, RustCallStatus *_Nonnull out_status
@@ -1132,6 +1152,11 @@ void uniffi_encore_core_fn_method_encorecore_unlock_profile(uint64_t ptr, RustBu
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_RECAP
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_RECAP
 uint64_t uniffi_encore_core_fn_method_encorecore_recap(uint64_t ptr, int32_t year, RustBuffer packs, int8_t southern, int32_t utc_offset_minutes
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_RECAP_MONTH
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_RECAP_MONTH
+uint64_t uniffi_encore_core_fn_method_encorecore_recap_month(uint64_t ptr, int32_t year, uint32_t month, RustBuffer packs, int8_t southern, int32_t utc_offset_minutes
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_RECAP_PROGRESS
@@ -1267,6 +1292,11 @@ RustBuffer uniffi_encore_core_fn_method_encorecore_start_radio(uint64_t ptr, Rus
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_SUGGESTION_STATS
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_SUGGESTION_STATS
 RustBuffer uniffi_encore_core_fn_method_encorecore_suggestion_stats(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_TIME_CAPSULES
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_TIME_CAPSULES
+RustBuffer uniffi_encore_core_fn_method_encorecore_time_capsules(uint64_t ptr, int8_t southern, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_TRAIN_RANKER_IF_DUE
@@ -2394,6 +2424,18 @@ uint16_t uniffi_encore_core_checksum_method_encorecore_set_hide_explicit(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_HOUSEHOLD_LEARNING
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_HOUSEHOLD_LEARNING
+uint16_t uniffi_encore_core_checksum_method_encorecore_household_learning(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_SET_HOUSEHOLD_LEARNING
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_SET_HOUSEHOLD_LEARNING
+uint16_t uniffi_encore_core_checksum_method_encorecore_set_household_learning(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_MEDIA_LIBRARIES
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_MEDIA_LIBRARIES
 uint16_t uniffi_encore_core_checksum_method_encorecore_media_libraries(void
@@ -2562,6 +2604,18 @@ uint16_t uniffi_encore_core_checksum_method_encorecore_set_local_folder_availabl
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_REFRESH_MIX
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_REFRESH_MIX
+uint16_t uniffi_encore_core_checksum_method_encorecore_refresh_mix(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_RENAME_MIX
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_RENAME_MIX
+uint16_t uniffi_encore_core_checksum_method_encorecore_rename_mix(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_ONLINE_LYRICS
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_ONLINE_LYRICS
 uint16_t uniffi_encore_core_checksum_method_encorecore_online_lyrics(void
@@ -2673,6 +2727,12 @@ uint16_t uniffi_encore_core_checksum_method_encorecore_unlock_profile(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_RECAP
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_RECAP
 uint16_t uniffi_encore_core_checksum_method_encorecore_recap(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_RECAP_MONTH
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_RECAP_MONTH
+uint16_t uniffi_encore_core_checksum_method_encorecore_recap_month(void
     
 );
 #endif
@@ -2835,6 +2895,12 @@ uint16_t uniffi_encore_core_checksum_method_encorecore_start_radio(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_SUGGESTION_STATS
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_SUGGESTION_STATS
 uint16_t uniffi_encore_core_checksum_method_encorecore_suggestion_stats(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_TIME_CAPSULES
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_TIME_CAPSULES
+uint16_t uniffi_encore_core_checksum_method_encorecore_time_capsules(void
     
 );
 #endif

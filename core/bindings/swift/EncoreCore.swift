@@ -1520,6 +1520,19 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
     func setHideExplicit(hide: Bool, pin: String?) throws  -> ExplicitFilter
     
     /**
+     * The profile's household learning switch, asked of the companion server when it
+     * answers (else as last known). Async.
+     */
+    func householdLearning() async throws  -> HouseholdLearning
+    
+    /**
+     * Turn household learning on or off for the profile, on every device. `NotAllowed`
+     * without a companion server and in Guest; `Unreachable` when it doesn't answer
+     * (nothing changes). Async.
+     */
+    func setHouseholdLearning(on: Bool) async throws  -> HouseholdLearning
+    
+    /**
      * The server's music libraries, each with whether this profile includes it. Empty
      * for a source with nothing to choose between (the device's own music). Async.
      */
@@ -1687,6 +1700,18 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
     func setLocalFolderAvailable(folderId: UInt32, available: Bool) throws 
     
     /**
+     * Other songs for this one mix, in the same mood (Regenerate on a mix's page); the
+     * rest of the set stays. `NotAllowed` when the library has no other songs for it.
+     */
+    func refreshMix(mixId: String) throws  -> MixPage
+    
+    /**
+     * Give a mix the listener's own name (up to 60 characters); an empty one brings back
+     * the name it had. The name is kept when the mix is pinned or saved as a playlist.
+     */
+    func renameMix(mixId: String, title: String) throws 
+    
+    /**
      * The open profile's "Find lyrics online" setting (Settings > Lyrics and Settings >
      * Privacy): LRCLIB, off by default; `state` says whether it works now (it needs a
      * companion server) and `privacy` what it sends. Synchronous.
@@ -1822,6 +1847,14 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
      * device's own locked copy gives way to the server's once it answers). Async.
      */
     func recap(year: Int32, packs: [String], southern: Bool, utcOffsetMinutes: Int32) async throws  -> String
+    
+    /**
+     * The monthly recap (plan section 10) of `month` (1 to 12) in `year`: the same
+     * engine and document, kind `short` (minutes, top song, top artist, top album) with
+     * `month` set, or `none` under 10 plays. Built here from this device's copy of the
+     * log, never kept. Async.
+     */
+    func recapMonth(year: Int32, month: UInt32, packs: [String], southern: Bool, utcOffsetMinutes: Int32) async throws  -> String
     
     /**
      * Where the profile stopped in `year`'s story (board 41: "Open it on the Mac and it
@@ -1977,6 +2010,15 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
      * How suggestions are doing (board 38, note 7): local, the last 4 weeks.
      */
     func suggestionStats() throws  -> SuggestionStats
+    
+    /**
+     * Time capsules (plan section 7: "Your 2023", "Summer favorites"): the last of each
+     * season that is over, then each past year, with enough listening behind it.
+     * `southern` turns the seasons round. Empty with learning off, in Guest, or while the
+     * history is short. Open one with `mix(mix_id)`; it can be pinned, saved, renamed and
+     * downloaded like any mix.
+     */
+    func timeCapsules(southern: Bool) throws  -> [MixSummary]
     
     /**
      * Train this profile's learned ranker if it is due (docs/adr/core-0020): with a companion
@@ -3956,6 +3998,47 @@ open func setHideExplicit(hide: Bool, pin: String?)throws  -> ExplicitFilter  {
 }
     
     /**
+     * The profile's household learning switch, asked of the companion server when it
+     * answers (else as last known). Async.
+     */
+open func householdLearning()async throws  -> HouseholdLearning  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_household_learning(
+                        self.uniffiCloneHandle()
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_rust_buffer,
+            completeFunc: ffi_encore_core_rust_future_complete_rust_buffer,
+            freeFunc: ffi_encore_core_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeHouseholdLearning_lift,
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
+}
+    
+    /**
+     * Turn household learning on or off for the profile, on every device. `NotAllowed`
+     * without a companion server and in Guest; `Unreachable` when it doesn't answer
+     * (nothing changes). Async.
+     */
+open func setHouseholdLearning(on: Bool)async throws  -> HouseholdLearning  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_set_household_learning(
+                        self.uniffiCloneHandle(),FfiConverterBool.lower(on)
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_rust_buffer,
+            completeFunc: ffi_encore_core_rust_future_complete_rust_buffer,
+            freeFunc: ffi_encore_core_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeHouseholdLearning_lift,
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
+}
+    
+    /**
      * The server's music libraries, each with whether this profile includes it. Empty
      * for a source with nothing to choose between (the device's own music). Async.
      */
@@ -4393,6 +4476,34 @@ open func setLocalFolderAvailable(folderId: UInt32, available: Bool)throws   {tr
 }
     
     /**
+     * Other songs for this one mix, in the same mood (Regenerate on a mix's page); the
+     * rest of the set stays. `NotAllowed` when the library has no other songs for it.
+     */
+open func refreshMix(mixId: String)throws  -> MixPage  {
+    return try  FfiConverterTypeMixPage_lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_refresh_mix(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(mixId),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Give a mix the listener's own name (up to 60 characters); an empty one brings back
+     * the name it had. The name is kept when the mix is pinned or saved as a playlist.
+     */
+open func renameMix(mixId: String, title: String)throws   {try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_rename_mix(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(mixId),
+        FfiConverterString.lower(title),uniffiCallStatus
+    )
+}
+}
+    
+    /**
      * The open profile's "Find lyrics online" setting (Settings > Lyrics and Settings >
      * Privacy): LRCLIB, off by default; `state` says whether it works now (it needs a
      * companion server) and `privacy` what it sends. Synchronous.
@@ -4683,6 +4794,28 @@ open func recap(year: Int32, packs: [String], southern: Bool, utcOffsetMinutes: 
             rustFutureFunc: {
                 uniffi_encore_core_fn_method_encorecore_recap(
                         self.uniffiCloneHandle(),FfiConverterInt32.lower(year),FfiConverterSequenceString.lower(packs),FfiConverterBool.lower(southern),FfiConverterInt32.lower(utcOffsetMinutes)
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_rust_buffer,
+            completeFunc: ffi_encore_core_rust_future_complete_rust_buffer,
+            freeFunc: ffi_encore_core_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterString.lift,
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
+}
+    
+    /**
+     * The monthly recap (plan section 10) of `month` (1 to 12) in `year`: the same
+     * engine and document, kind `short` (minutes, top song, top artist, top album) with
+     * `month` set, or `none` under 10 plays. Built here from this device's copy of the
+     * log, never kept. Async.
+     */
+open func recapMonth(year: Int32, month: UInt32, packs: [String], southern: Bool, utcOffsetMinutes: Int32)async throws  -> String  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_recap_month(
+                        self.uniffiCloneHandle(),FfiConverterInt32.lower(year),FfiConverterUInt32.lower(month),FfiConverterSequenceString.lower(packs),FfiConverterBool.lower(southern),FfiConverterInt32.lower(utcOffsetMinutes)
                 )
             },
             pollFunc: ffi_encore_core_rust_future_poll_rust_buffer,
@@ -5063,6 +5196,23 @@ open func suggestionStats()throws  -> SuggestionStats  {
         uniffiCallStatus in
     uniffi_encore_core_fn_method_encorecore_suggestion_stats(
             self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Time capsules (plan section 7: "Your 2023", "Summer favorites"): the last of each
+     * season that is over, then each past year, with enough listening behind it.
+     * `southern` turns the seasons round. Empty with learning off, in Guest, or while the
+     * history is short. Open one with `mix(mix_id)`; it can be pinned, saved, renamed and
+     * downloaded like any mix.
+     */
+open func timeCapsules(southern: Bool)throws  -> [MixSummary]  {
+    return try  FfiConverterSequenceTypeMixSummary.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_time_capsules(
+            self.uniffiCloneHandle(),
+        FfiConverterBool.lower(southern),uniffiCallStatus
     )
 })
 }
@@ -7579,6 +7729,89 @@ public func FfiConverterTypeHome_lift(_ buf: RustBuffer) throws -> Home {
 #endif
 public func FfiConverterTypeHome_lower(_ value: Home) -> RustBuffer {
     return FfiConverterTypeHome.lower(value)
+}
+
+
+/**
+ * Household learning (opt-in): the profile's switch.
+ */
+public struct HouseholdLearning: Equatable, Hashable {
+    /**
+     * This profile has a companion server, which it needs.
+     */
+    public var available: Bool
+    public var enabled: Bool
+    /**
+     * Other profiles of the same media server that turned it on; 0 while this one is off.
+     */
+    public var others: UInt32
+    /**
+     * What to show beside the switch.
+     */
+    public var privacy: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * This profile has a companion server, which it needs.
+         */available: Bool, enabled: Bool, 
+        /**
+         * Other profiles of the same media server that turned it on; 0 while this one is off.
+         */others: UInt32, 
+        /**
+         * What to show beside the switch.
+         */privacy: String) {
+        self.available = available
+        self.enabled = enabled
+        self.others = others
+        self.privacy = privacy
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension HouseholdLearning: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeHouseholdLearning: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> HouseholdLearning {
+        return
+            try HouseholdLearning(
+                available: FfiConverterBool.read(from: &buf), 
+                enabled: FfiConverterBool.read(from: &buf), 
+                others: FfiConverterUInt32.read(from: &buf), 
+                privacy: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: HouseholdLearning, into buf: inout [UInt8]) {
+        FfiConverterBool.write(value.available, into: &buf)
+        FfiConverterBool.write(value.enabled, into: &buf)
+        FfiConverterUInt32.write(value.others, into: &buf)
+        FfiConverterString.write(value.privacy, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHouseholdLearning_lift(_ buf: RustBuffer) throws -> HouseholdLearning {
+    return try FfiConverterTypeHouseholdLearning.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHouseholdLearning_lower(_ value: HouseholdLearning) -> RustBuffer {
+    return FfiConverterTypeHouseholdLearning.lower(value)
 }
 
 
@@ -13013,6 +13246,104 @@ public func FfiConverterTypeWidgetPalette_lower(_ value: WidgetPalette) -> RustB
 
 
 /**
+ * The Recap widget (PLAN-UX section 20): the top artist and minutes of this year so far,
+ * in the year's design pack.
+ */
+public struct WidgetRecap: Equatable, Hashable {
+    public var year: Int32
+    /**
+     * Enough plays for a recap (10): otherwise show "Your recap builds as you listen".
+     */
+    public var ready: Bool
+    /**
+     * The most played artist this year; None before the first play of the year.
+     */
+    public var topArtist: String?
+    public var minutes: Int64
+    public var plays: Int64
+    /**
+     * The design pack and colors ("#rrggbb", the lead first) of this year's recap, as the
+     * app last opened it; None and empty before that.
+     */
+    public var pack: String?
+    public var colors: [String]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(year: Int32, 
+        /**
+         * Enough plays for a recap (10): otherwise show "Your recap builds as you listen".
+         */ready: Bool, 
+        /**
+         * The most played artist this year; None before the first play of the year.
+         */topArtist: String?, minutes: Int64, plays: Int64, 
+        /**
+         * The design pack and colors ("#rrggbb", the lead first) of this year's recap, as the
+         * app last opened it; None and empty before that.
+         */pack: String?, colors: [String]) {
+        self.year = year
+        self.ready = ready
+        self.topArtist = topArtist
+        self.minutes = minutes
+        self.plays = plays
+        self.pack = pack
+        self.colors = colors
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension WidgetRecap: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWidgetRecap: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WidgetRecap {
+        return
+            try WidgetRecap(
+                year: FfiConverterInt32.read(from: &buf), 
+                ready: FfiConverterBool.read(from: &buf), 
+                topArtist: FfiConverterOptionString.read(from: &buf), 
+                minutes: FfiConverterInt64.read(from: &buf), 
+                plays: FfiConverterInt64.read(from: &buf), 
+                pack: FfiConverterOptionString.read(from: &buf), 
+                colors: FfiConverterSequenceString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: WidgetRecap, into buf: inout [UInt8]) {
+        FfiConverterInt32.write(value.year, into: &buf)
+        FfiConverterBool.write(value.ready, into: &buf)
+        FfiConverterOptionString.write(value.topArtist, into: &buf)
+        FfiConverterInt64.write(value.minutes, into: &buf)
+        FfiConverterInt64.write(value.plays, into: &buf)
+        FfiConverterOptionString.write(value.pack, into: &buf)
+        FfiConverterSequenceString.write(value.colors, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWidgetRecap_lift(_ buf: RustBuffer) throws -> WidgetRecap {
+    return try FfiConverterTypeWidgetRecap.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWidgetRecap_lower(_ value: WidgetRecap) -> RustBuffer {
+    return FfiConverterTypeWidgetRecap.lower(value)
+}
+
+
+/**
  * One profile's widget snapshot: what `<data_dir>/widgets/<profile_id>/
  * snapshot.json` holds (schema 1; the file format is in CORE-API.md, Widgets).
  * Under `Locked` and `Guest` everything but the profile ID, `reachable` and the
@@ -13050,6 +13381,10 @@ public struct WidgetSnapshot: Equatable, Hashable {
      */
     public var recentAlbums: [WidgetAlbum]
     /**
+     * This year so far, for the Recap widget; None when locked or in Guest.
+     */
+    public var recap: WidgetRecap?
+    /**
      * The media server could be reached when this was written: false shows
      * "Saved mixes / Server not reachable".
      */
@@ -13080,6 +13415,9 @@ public struct WidgetSnapshot: Equatable, Hashable {
          * Up to 8, newest first, from this profile's play log.
          */recentAlbums: [WidgetAlbum], 
         /**
+         * This year so far, for the Recap widget; None when locked or in Guest.
+         */recap: WidgetRecap?, 
+        /**
          * The media server could be reached when this was written: false shows
          * "Saved mixes / Server not reachable".
          */reachable: Bool, writtenAtUtcMs: Int64) {
@@ -13093,6 +13431,7 @@ public struct WidgetSnapshot: Equatable, Hashable {
         self.pinnedMixes = pinnedMixes
         self.nextUp = nextUp
         self.recentAlbums = recentAlbums
+        self.recap = recap
         self.reachable = reachable
         self.writtenAtUtcMs = writtenAtUtcMs
     }
@@ -13123,6 +13462,7 @@ public struct FfiConverterTypeWidgetSnapshot: FfiConverterRustBuffer {
                 pinnedMixes: FfiConverterSequenceTypeWidgetMix.read(from: &buf), 
                 nextUp: FfiConverterOptionTypeWidgetMix.read(from: &buf), 
                 recentAlbums: FfiConverterSequenceTypeWidgetAlbum.read(from: &buf), 
+                recap: FfiConverterOptionTypeWidgetRecap.read(from: &buf), 
                 reachable: FfiConverterBool.read(from: &buf), 
                 writtenAtUtcMs: FfiConverterInt64.read(from: &buf)
         )
@@ -13139,6 +13479,7 @@ public struct FfiConverterTypeWidgetSnapshot: FfiConverterRustBuffer {
         FfiConverterSequenceTypeWidgetMix.write(value.pinnedMixes, into: &buf)
         FfiConverterOptionTypeWidgetMix.write(value.nextUp, into: &buf)
         FfiConverterSequenceTypeWidgetAlbum.write(value.recentAlbums, into: &buf)
+        FfiConverterOptionTypeWidgetRecap.write(value.recap, into: &buf)
         FfiConverterBool.write(value.reachable, into: &buf)
         FfiConverterInt64.write(value.writtenAtUtcMs, into: &buf)
     }
@@ -15572,6 +15913,10 @@ public enum MixKind: Equatable, Hashable {
      * Browse by mood: a mood from what songs sound like (Phase 10).
      */
     case mood
+    /**
+     * A time capsule: a past year or season (`time_capsules`).
+     */
+    case capsule
 
 
 
@@ -15608,6 +15953,8 @@ public struct FfiConverterTypeMixKind: FfiConverterRustBuffer {
         case 7: return .starter
         
         case 8: return .mood
+        
+        case 9: return .capsule
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -15647,6 +15994,10 @@ public struct FfiConverterTypeMixKind: FfiConverterRustBuffer {
         
         case .mood:
             writeInt(&buf, Int32(8))
+        
+        
+        case .capsule:
+            writeInt(&buf, Int32(9))
         
         }
     }
@@ -19015,6 +19366,30 @@ fileprivate struct FfiConverterOptionTypeWidgetPalette: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeWidgetRecap: FfiConverterRustBuffer {
+    typealias SwiftType = WidgetRecap?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeWidgetRecap.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeWidgetRecap.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeWidgetSong: FfiConverterRustBuffer {
     typealias SwiftType = WidgetSong?
 
@@ -20739,6 +21114,12 @@ private let initializationResult: InitializationResult = {
     if (uniffi_encore_core_checksum_method_encorecore_set_hide_explicit() != 6664) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_encore_core_checksum_method_encorecore_household_learning() != 58212) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_set_household_learning() != 14025) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_encore_core_checksum_method_encorecore_media_libraries() != 49845) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -20823,6 +21204,12 @@ private let initializationResult: InitializationResult = {
     if (uniffi_encore_core_checksum_method_encorecore_set_local_folder_available() != 45237) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_encore_core_checksum_method_encorecore_refresh_mix() != 22120) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_rename_mix() != 31479) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_encore_core_checksum_method_encorecore_online_lyrics() != 23736) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -20878,6 +21265,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_recap() != 16657) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_recap_month() != 2504) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_recap_progress() != 9081) {
@@ -20959,6 +21349,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_suggestion_stats() != 33503) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_time_capsules() != 31491) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_train_ranker_if_due() != 30378) {

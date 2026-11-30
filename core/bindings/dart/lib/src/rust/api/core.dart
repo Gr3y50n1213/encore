@@ -181,6 +181,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  Future<Home>  home();
 
 
+ Future<HouseholdLearning>  householdLearning();
+
+
  QueueState  jumpTo({required PlatformInt64 uid });
 
 
@@ -332,6 +335,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  Future<String>  recap({required int year , required List<String> packs , required bool southern , required int utcOffsetMinutes });
 
 
+ Future<String>  recapMonth({required int year , required int month , required List<String> packs , required bool southern , required int utcOffsetMinutes });
+
+
  RecapProgress?  recapProgress({required int year });
 
 
@@ -345,6 +351,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  QueueState  refreshAutoplay();
+
+
+ MixPage  refreshMix({required String mixId });
 
 
  int  refreshSmartDownloads();
@@ -390,6 +399,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  Future<void>  renameDevice({required String deviceId , required String name });
+
+
+ void  renameMix({required String mixId , required String title });
 
 
  EditResult  renamePlaylist({required PlatformInt64 playlistId , required String name });
@@ -456,6 +468,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  ExplicitFilter  setHideExplicit({required bool hide_ , String? pin });
+
+
+ Future<HouseholdLearning>  setHouseholdLearning({required bool on_ });
 
 
  void  setIncludedLibraries({required PlatformInt64 sourceId , required List<String> ids });
@@ -591,6 +606,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  QueueState  takeOverQueue({required String serverId , required List<String> itemIds , required int current , required bool shuffle });
+
+
+ List<MixSummary>  timeCapsules({required bool southern });
 
 
  Future<bool>  trainRankerIfDue();
@@ -1554,6 +1572,32 @@ final List<Song> mostPlayed;
 
             }
 
+class HouseholdLearning  {
+                final bool available;
+final bool enabled;
+final int others;
+final String privacy;
+
+                const HouseholdLearning({required this.available ,required this.enabled ,required this.others ,required this.privacy ,});
+
+
+
+
+
+        @override
+        int get hashCode => available.hashCode^enabled.hashCode^others.hashCode^privacy.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is HouseholdLearning &&
+                runtimeType == other.runtimeType
+                && available == other.available&& enabled == other.enabled&& others == other.others&& privacy == other.privacy;
+
+            }
+
 class HttpHeader  {
                 final String name;
 final String value;
@@ -1828,6 +1872,7 @@ stretch,
 family,
 starter,
 mood,
+capsule,
                     ;
                     
                 }
@@ -3592,6 +3637,35 @@ guest,
                     
                 }
 
+class WidgetRecap  {
+                final int year;
+final bool ready;
+final String? topArtist;
+final PlatformInt64 minutes;
+final PlatformInt64 plays;
+final String? pack;
+final List<String> colors;
+
+                const WidgetRecap({required this.year ,required this.ready ,this.topArtist ,required this.minutes ,required this.plays ,this.pack ,required this.colors ,});
+
+
+
+
+
+        @override
+        int get hashCode => year.hashCode^ready.hashCode^topArtist.hashCode^minutes.hashCode^plays.hashCode^pack.hashCode^colors.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is WidgetRecap &&
+                runtimeType == other.runtimeType
+                && year == other.year&& ready == other.ready&& topArtist == other.topArtist&& minutes == other.minutes&& plays == other.plays&& pack == other.pack&& colors == other.colors;
+
+            }
+
 class WidgetSnapshot  {
                 final int schema;
 final String profileId;
@@ -3603,17 +3677,18 @@ final PlatformInt64 positionAtUtcMs;
 final List<WidgetMix> pinnedMixes;
 final WidgetMix? nextUp;
 final List<WidgetAlbum> recentAlbums;
+final WidgetRecap? recap;
 final bool reachable;
 final PlatformInt64 writtenAtUtcMs;
 
-                const WidgetSnapshot({required this.schema ,required this.profileId ,required this.privacy ,this.song ,required this.isPlaying ,required this.positionMs ,required this.positionAtUtcMs ,required this.pinnedMixes ,this.nextUp ,required this.recentAlbums ,required this.reachable ,required this.writtenAtUtcMs ,});
+                const WidgetSnapshot({required this.schema ,required this.profileId ,required this.privacy ,this.song ,required this.isPlaying ,required this.positionMs ,required this.positionAtUtcMs ,required this.pinnedMixes ,this.nextUp ,required this.recentAlbums ,this.recap ,required this.reachable ,required this.writtenAtUtcMs ,});
 
 
 
 
 
         @override
-        int get hashCode => schema.hashCode^profileId.hashCode^privacy.hashCode^song.hashCode^isPlaying.hashCode^positionMs.hashCode^positionAtUtcMs.hashCode^pinnedMixes.hashCode^nextUp.hashCode^recentAlbums.hashCode^reachable.hashCode^writtenAtUtcMs.hashCode;
+        int get hashCode => schema.hashCode^profileId.hashCode^privacy.hashCode^song.hashCode^isPlaying.hashCode^positionMs.hashCode^positionAtUtcMs.hashCode^pinnedMixes.hashCode^nextUp.hashCode^recentAlbums.hashCode^recap.hashCode^reachable.hashCode^writtenAtUtcMs.hashCode;
 
 
 
@@ -3622,7 +3697,7 @@ final PlatformInt64 writtenAtUtcMs;
             identical(this, other) ||
             other is WidgetSnapshot &&
                 runtimeType == other.runtimeType
-                && schema == other.schema&& profileId == other.profileId&& privacy == other.privacy&& song == other.song&& isPlaying == other.isPlaying&& positionMs == other.positionMs&& positionAtUtcMs == other.positionAtUtcMs&& pinnedMixes == other.pinnedMixes&& nextUp == other.nextUp&& recentAlbums == other.recentAlbums&& reachable == other.reachable&& writtenAtUtcMs == other.writtenAtUtcMs;
+                && schema == other.schema&& profileId == other.profileId&& privacy == other.privacy&& song == other.song&& isPlaying == other.isPlaying&& positionMs == other.positionMs&& positionAtUtcMs == other.positionAtUtcMs&& pinnedMixes == other.pinnedMixes&& nextUp == other.nextUp&& recentAlbums == other.recentAlbums&& recap == other.recap&& reachable == other.reachable&& writtenAtUtcMs == other.writtenAtUtcMs;
 
             }
 

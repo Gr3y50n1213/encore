@@ -960,6 +960,10 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_set_hide_explicit(
     ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_household_learning(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_set_household_learning(
+    ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_media_libraries(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_set_included_libraries(
@@ -1016,6 +1020,10 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_set_local_folder_available(
     ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_refresh_mix(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_rename_mix(
+    ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_online_lyrics(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_set_online_lyrics(
@@ -1053,6 +1061,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_encore_core_checksum_method_encorecore_unlock_profile(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_recap(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_recap_month(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_recap_progress(
     ): Int
@@ -1107,6 +1117,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_encore_core_checksum_method_encorecore_start_radio(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_suggestion_stats(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_time_capsules(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_train_ranker_if_due(
     ): Int
@@ -1413,6 +1425,10 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_set_hide_explicit(`ptr`: Long,`hide`: Byte,`pin`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_household_learning(`ptr`: Long,
+    ): Long
+    external fun uniffi_encore_core_fn_method_encorecore_set_household_learning(`ptr`: Long,`on`: Byte,
+    ): Long
     external fun uniffi_encore_core_fn_method_encorecore_media_libraries(`ptr`: Long,`sourceId`: Long,
     ): Long
     external fun uniffi_encore_core_fn_method_encorecore_set_included_libraries(`ptr`: Long,`sourceId`: Long,`ids`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1469,6 +1485,10 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_encore_core_fn_method_encorecore_set_local_folder_available(`ptr`: Long,`folderId`: Int,`available`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    external fun uniffi_encore_core_fn_method_encorecore_refresh_mix(`ptr`: Long,`mixId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_rename_mix(`ptr`: Long,`mixId`: RustBuffer.ByValue,`title`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     external fun uniffi_encore_core_fn_method_encorecore_online_lyrics(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_set_online_lyrics(`ptr`: Long,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
@@ -1506,6 +1526,8 @@ internal object UniffiLib {
     external fun uniffi_encore_core_fn_method_encorecore_unlock_profile(`ptr`: Long,`profileId`: RustBuffer.ByValue,`pinIn`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_encore_core_fn_method_encorecore_recap(`ptr`: Long,`year`: Int,`packs`: RustBuffer.ByValue,`southern`: Byte,`utcOffsetMinutes`: Int,
+    ): Long
+    external fun uniffi_encore_core_fn_method_encorecore_recap_month(`ptr`: Long,`year`: Int,`month`: Int,`packs`: RustBuffer.ByValue,`southern`: Byte,`utcOffsetMinutes`: Int,
     ): Long
     external fun uniffi_encore_core_fn_method_encorecore_recap_progress(`ptr`: Long,`year`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1560,6 +1582,8 @@ internal object UniffiLib {
     external fun uniffi_encore_core_fn_method_encorecore_start_radio(`ptr`: Long,`seed`: RustBuffer.ByValue,`id`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_suggestion_stats(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_time_capsules(`ptr`: Long,`southern`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_train_ranker_if_due(`ptr`: Long,
     ): Long
@@ -2102,6 +2126,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_encore_core_checksum_method_encorecore_set_hide_explicit() and 0xFFFF) != 6664) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_household_learning() and 0xFFFF) != 58212) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_set_household_learning() and 0xFFFF) != 14025) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_media_libraries() and 0xFFFF) != 49845) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2186,6 +2216,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_encore_core_checksum_method_encorecore_set_local_folder_available() and 0xFFFF) != 45237) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_refresh_mix() and 0xFFFF) != 22120) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_rename_mix() and 0xFFFF) != 31479) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_online_lyrics() and 0xFFFF) != 23736) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2241,6 +2277,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_recap() and 0xFFFF) != 16657) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_recap_month() and 0xFFFF) != 2504) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_recap_progress() and 0xFFFF) != 9081) {
@@ -2322,6 +2361,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_suggestion_stats() and 0xFFFF) != 33503) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_time_capsules() and 0xFFFF) != 31491) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_train_ranker_if_due() and 0xFFFF) != 30378) {
@@ -3908,6 +3950,19 @@ public interface EncoreCoreInterface {
     fun `setHideExplicit`(`hide`: kotlin.Boolean, `pin`: kotlin.String?): ExplicitFilter
     
     /**
+     * The profile's household learning switch, asked of the companion server when it
+     * answers (else as last known). Async.
+     */
+    suspend fun `householdLearning`(): HouseholdLearning
+    
+    /**
+     * Turn household learning on or off for the profile, on every device. `NotAllowed`
+     * without a companion server and in Guest; `Unreachable` when it doesn't answer
+     * (nothing changes). Async.
+     */
+    suspend fun `setHouseholdLearning`(`on`: kotlin.Boolean): HouseholdLearning
+    
+    /**
      * The server's music libraries, each with whether this profile includes it. Empty
      * for a source with nothing to choose between (the device's own music). Async.
      */
@@ -4075,6 +4130,18 @@ public interface EncoreCoreInterface {
     fun `setLocalFolderAvailable`(`folderId`: kotlin.UInt, `available`: kotlin.Boolean)
     
     /**
+     * Other songs for this one mix, in the same mood (Regenerate on a mix's page); the
+     * rest of the set stays. `NotAllowed` when the library has no other songs for it.
+     */
+    fun `refreshMix`(`mixId`: kotlin.String): MixPage
+    
+    /**
+     * Give a mix the listener's own name (up to 60 characters); an empty one brings back
+     * the name it had. The name is kept when the mix is pinned or saved as a playlist.
+     */
+    fun `renameMix`(`mixId`: kotlin.String, `title`: kotlin.String)
+    
+    /**
      * The open profile's "Find lyrics online" setting (Settings > Lyrics and Settings >
      * Privacy): LRCLIB, off by default; `state` says whether it works now (it needs a
      * companion server) and `privacy` what it sends. Synchronous.
@@ -4210,6 +4277,14 @@ public interface EncoreCoreInterface {
      * device's own locked copy gives way to the server's once it answers). Async.
      */
     suspend fun `recap`(`year`: kotlin.Int, `packs`: List<kotlin.String>, `southern`: kotlin.Boolean, `utcOffsetMinutes`: kotlin.Int): kotlin.String
+    
+    /**
+     * The monthly recap (plan section 10) of `month` (1 to 12) in `year`: the same
+     * engine and document, kind `short` (minutes, top song, top artist, top album) with
+     * `month` set, or `none` under 10 plays. Built here from this device's copy of the
+     * log, never kept. Async.
+     */
+    suspend fun `recapMonth`(`year`: kotlin.Int, `month`: kotlin.UInt, `packs`: List<kotlin.String>, `southern`: kotlin.Boolean, `utcOffsetMinutes`: kotlin.Int): kotlin.String
     
     /**
      * Where the profile stopped in `year`'s story (board 41: "Open it on the Mac and it
@@ -4365,6 +4440,15 @@ public interface EncoreCoreInterface {
      * How suggestions are doing (board 38, note 7): local, the last 4 weeks.
      */
     fun `suggestionStats`(): SuggestionStats
+    
+    /**
+     * Time capsules (plan section 7: "Your 2023", "Summer favorites"): the last of each
+     * season that is over, then each past year, with enough listening behind it.
+     * `southern` turns the seasons round. Empty with learning off, in Guest, or while the
+     * history is short. Open one with `mix(mix_id)`; it can be pinned, saved, renamed and
+     * downloaded like any mix.
+     */
+    fun `timeCapsules`(`southern`: kotlin.Boolean): List<MixSummary>
     
     /**
      * Train this profile's learned ranker if it is due (docs/adr/core-0020): with a companion
@@ -7040,6 +7124,58 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
 
     
     /**
+     * The profile's household learning switch, asked of the companion server when it
+     * answers (else as last known). Async.
+     */
+    @Throws(EncoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `householdLearning`() : HouseholdLearning {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_encore_core_fn_method_encorecore_household_learning(
+                uniffiHandle,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_encore_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_encore_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_encore_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeHouseholdLearning.lift(it) },
+        // Error FFI converter
+        EncoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Turn household learning on or off for the profile, on every device. `NotAllowed`
+     * without a companion server and in Guest; `Unreachable` when it doesn't answer
+     * (nothing changes). Async.
+     */
+    @Throws(EncoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `setHouseholdLearning`(`on`: kotlin.Boolean) : HouseholdLearning {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_encore_core_fn_method_encorecore_set_household_learning(
+                uniffiHandle,
+                
+        FfiConverterBoolean.lower(`on`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_encore_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_encore_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_encore_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeHouseholdLearning.lift(it) },
+        // Error FFI converter
+        EncoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * The server's music libraries, each with whether this profile includes it. Empty
      * for a source with nothing to choose between (the device's own music). Async.
      */
@@ -7633,6 +7769,44 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
 
     
     /**
+     * Other songs for this one mix, in the same mood (Regenerate on a mix's page); the
+     * rest of the set stays. `NotAllowed` when the library has no other songs for it.
+     */
+    @Throws(EncoreException::class)override fun `refreshMix`(`mixId`: kotlin.String): MixPage {
+            return FfiConverterTypeMixPage.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_refresh_mix(
+        it,
+        
+        FfiConverterString.lower(`mixId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Give a mix the listener's own name (up to 60 characters); an empty one brings back
+     * the name it had. The name is kept when the mix is pinned or saved as a playlist.
+     */
+    @Throws(EncoreException::class)override fun `renameMix`(`mixId`: kotlin.String, `title`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_rename_mix(
+        it,
+        
+        FfiConverterString.lower(`mixId`),
+        FfiConverterString.lower(`title`),_status)
+}
+    }
+    
+    
+
+    
+    /**
      * The open profile's "Find lyrics online" setting (Settings > Lyrics and Settings >
      * Privacy): LRCLIB, off by default; `state` says whether it works now (it needs a
      * companion server) and `privacy` what it sends. Synchronous.
@@ -8023,6 +8197,38 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
                 uniffiHandle,
                 
         FfiConverterInt.lower(`year`),
+        FfiConverterSequenceString.lower(`packs`),
+        FfiConverterBoolean.lower(`southern`),
+        FfiConverterInt.lower(`utcOffsetMinutes`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_encore_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_encore_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_encore_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterString.lift(it) },
+        // Error FFI converter
+        EncoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * The monthly recap (plan section 10) of `month` (1 to 12) in `year`: the same
+     * engine and document, kind `short` (minutes, top song, top artist, top album) with
+     * `month` set, or `none` under 10 plays. Built here from this device's copy of the
+     * log, never kept. Async.
+     */
+    @Throws(EncoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `recapMonth`(`year`: kotlin.Int, `month`: kotlin.UInt, `packs`: List<kotlin.String>, `southern`: kotlin.Boolean, `utcOffsetMinutes`: kotlin.Int) : kotlin.String {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_encore_core_fn_method_encorecore_recap_month(
+                uniffiHandle,
+                
+        FfiConverterInt.lower(`year`),
+        FfiConverterUInt.lower(`month`),
         FfiConverterSequenceString.lower(`packs`),
         FfiConverterBoolean.lower(`southern`),
         FfiConverterInt.lower(`utcOffsetMinutes`),
@@ -8541,6 +8747,28 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
     UniffiLib.uniffi_encore_core_fn_method_encorecore_suggestion_stats(
         it,
         _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Time capsules (plan section 7: "Your 2023", "Summer favorites"): the last of each
+     * season that is over, then each past year, with enough listening behind it.
+     * `southern` turns the seasons round. Empty with learning off, in Guest, or while the
+     * history is short. Open one with `mix(mix_id)`; it can be pinned, saved, renamed and
+     * downloaded like any mix.
+     */
+    @Throws(EncoreException::class)override fun `timeCapsules`(`southern`: kotlin.Boolean): List<MixSummary> {
+            return FfiConverterSequenceTypeMixSummary.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_time_capsules(
+        it,
+        
+        FfiConverterBoolean.lower(`southern`),_status)
 }
     }
     )
@@ -10601,6 +10829,66 @@ public object FfiConverterTypeHome: FfiConverterRustBuffer<Home> {
             FfiConverterSequenceTypeSong.write(value.`deepCuts`, buf)
             FfiConverterSequenceTypeSong.write(value.`recentlyAdded`, buf)
             FfiConverterSequenceTypeSong.write(value.`mostPlayed`, buf)
+    }
+}
+
+
+
+/**
+ * Household learning (opt-in): the profile's switch.
+ */
+data class HouseholdLearning (
+    /**
+     * This profile has a companion server, which it needs.
+     */
+    var `available`: kotlin.Boolean
+    , 
+    var `enabled`: kotlin.Boolean
+    , 
+    /**
+     * Other profiles of the same media server that turned it on; 0 while this one is off.
+     */
+    var `others`: kotlin.UInt
+    , 
+    /**
+     * What to show beside the switch.
+     */
+    var `privacy`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeHouseholdLearning: FfiConverterRustBuffer<HouseholdLearning> {
+    override fun read(buf: ByteBuffer): HouseholdLearning {
+        return HouseholdLearning(
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: HouseholdLearning) = (
+            FfiConverterBoolean.allocationSize(value.`available`) +
+            FfiConverterBoolean.allocationSize(value.`enabled`) +
+            FfiConverterUInt.allocationSize(value.`others`) +
+            FfiConverterString.allocationSize(value.`privacy`)
+    )
+
+    override fun write(value: HouseholdLearning, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`available`, buf)
+            FfiConverterBoolean.write(value.`enabled`, buf)
+            FfiConverterUInt.write(value.`others`, buf)
+            FfiConverterString.write(value.`privacy`, buf)
     }
 }
 
@@ -14748,6 +15036,83 @@ public object FfiConverterTypeWidgetPalette: FfiConverterRustBuffer<WidgetPalett
 
 
 /**
+ * The Recap widget (PLAN-UX section 20): the top artist and minutes of this year so far,
+ * in the year's design pack.
+ */
+data class WidgetRecap (
+    var `year`: kotlin.Int
+    , 
+    /**
+     * Enough plays for a recap (10): otherwise show "Your recap builds as you listen".
+     */
+    var `ready`: kotlin.Boolean
+    , 
+    /**
+     * The most played artist this year; None before the first play of the year.
+     */
+    var `topArtist`: kotlin.String?
+    , 
+    var `minutes`: kotlin.Long
+    , 
+    var `plays`: kotlin.Long
+    , 
+    /**
+     * The design pack and colors ("#rrggbb", the lead first) of this year's recap, as the
+     * app last opened it; None and empty before that.
+     */
+    var `pack`: kotlin.String?
+    , 
+    var `colors`: List<kotlin.String>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWidgetRecap: FfiConverterRustBuffer<WidgetRecap> {
+    override fun read(buf: ByteBuffer): WidgetRecap {
+        return WidgetRecap(
+            FfiConverterInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WidgetRecap) = (
+            FfiConverterInt.allocationSize(value.`year`) +
+            FfiConverterBoolean.allocationSize(value.`ready`) +
+            FfiConverterOptionalString.allocationSize(value.`topArtist`) +
+            FfiConverterLong.allocationSize(value.`minutes`) +
+            FfiConverterLong.allocationSize(value.`plays`) +
+            FfiConverterOptionalString.allocationSize(value.`pack`) +
+            FfiConverterSequenceString.allocationSize(value.`colors`)
+    )
+
+    override fun write(value: WidgetRecap, buf: ByteBuffer) {
+            FfiConverterInt.write(value.`year`, buf)
+            FfiConverterBoolean.write(value.`ready`, buf)
+            FfiConverterOptionalString.write(value.`topArtist`, buf)
+            FfiConverterLong.write(value.`minutes`, buf)
+            FfiConverterLong.write(value.`plays`, buf)
+            FfiConverterOptionalString.write(value.`pack`, buf)
+            FfiConverterSequenceString.write(value.`colors`, buf)
+    }
+}
+
+
+
+/**
  * One profile's widget snapshot: what `<data_dir>/widgets/<profile_id>/
  * snapshot.json` holds (schema 1; the file format is in CORE-API.md, Widgets).
  * Under `Locked` and `Guest` everything but the profile ID, `reachable` and the
@@ -14795,6 +15160,11 @@ data class WidgetSnapshot (
     var `recentAlbums`: List<WidgetAlbum>
     , 
     /**
+     * This year so far, for the Recap widget; None when locked or in Guest.
+     */
+    var `recap`: WidgetRecap?
+    , 
+    /**
      * The media server could be reached when this was written: false shows
      * "Saved mixes / Server not reachable".
      */
@@ -14827,6 +15197,7 @@ public object FfiConverterTypeWidgetSnapshot: FfiConverterRustBuffer<WidgetSnaps
             FfiConverterSequenceTypeWidgetMix.read(buf),
             FfiConverterOptionalTypeWidgetMix.read(buf),
             FfiConverterSequenceTypeWidgetAlbum.read(buf),
+            FfiConverterOptionalTypeWidgetRecap.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterLong.read(buf),
         )
@@ -14843,6 +15214,7 @@ public object FfiConverterTypeWidgetSnapshot: FfiConverterRustBuffer<WidgetSnaps
             FfiConverterSequenceTypeWidgetMix.allocationSize(value.`pinnedMixes`) +
             FfiConverterOptionalTypeWidgetMix.allocationSize(value.`nextUp`) +
             FfiConverterSequenceTypeWidgetAlbum.allocationSize(value.`recentAlbums`) +
+            FfiConverterOptionalTypeWidgetRecap.allocationSize(value.`recap`) +
             FfiConverterBoolean.allocationSize(value.`reachable`) +
             FfiConverterLong.allocationSize(value.`writtenAtUtcMs`)
     )
@@ -14858,6 +15230,7 @@ public object FfiConverterTypeWidgetSnapshot: FfiConverterRustBuffer<WidgetSnaps
             FfiConverterSequenceTypeWidgetMix.write(value.`pinnedMixes`, buf)
             FfiConverterOptionalTypeWidgetMix.write(value.`nextUp`, buf)
             FfiConverterSequenceTypeWidgetAlbum.write(value.`recentAlbums`, buf)
+            FfiConverterOptionalTypeWidgetRecap.write(value.`recap`, buf)
             FfiConverterBoolean.write(value.`reachable`, buf)
             FfiConverterLong.write(value.`writtenAtUtcMs`, buf)
     }
@@ -16355,7 +16728,11 @@ enum class MixKind {
     /**
      * Browse by mood: a mood from what songs sound like (Phase 10).
      */
-    MOOD;
+    MOOD,
+    /**
+     * A time capsule: a past year or season (`time_capsules`).
+     */
+    CAPSULE;
 
     
 
@@ -18711,6 +19088,38 @@ public object FfiConverterOptionalTypeWidgetPalette: FfiConverterRustBuffer<Widg
         } else {
             buf.put(1)
             FfiConverterTypeWidgetPalette.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeWidgetRecap: FfiConverterRustBuffer<WidgetRecap?> {
+    override fun read(buf: ByteBuffer): WidgetRecap? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeWidgetRecap.read(buf)
+    }
+
+    override fun allocationSize(value: WidgetRecap?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeWidgetRecap.allocationSize(value)
+        }
+    }
+
+    override fun write(value: WidgetRecap?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeWidgetRecap.write(value, buf)
         }
     }
 }
