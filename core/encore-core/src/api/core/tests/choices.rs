@@ -86,6 +86,15 @@ fn made_for_you_can_be_turned_off_and_keeps_pins() {
     ));
     let first = block(core.regenerate_mixes()).unwrap().made_for_you.mixes[0].clone();
     core.pin_mix(first.mix_id.clone(), true).unwrap();
+    let shown = |core: &EncoreCore| -> Vec<String> {
+        let home = block(core.home()).unwrap();
+        home.made_for_you
+            .mixes
+            .into_iter()
+            .map(|m| m.mix_id)
+            .collect()
+    };
+    let before = shown(&core);
 
     let off = core.set_mix_settings(false, 21).unwrap();
     assert!(!off.enabled && off.refresh_hour == 21);
@@ -99,5 +108,6 @@ fn made_for_you_can_be_turned_off_and_keeps_pins() {
         assert!(!home.most_played.is_empty());
     }
     core.set_mix_settings(true, 21).unwrap();
-    assert!(block(core.home()).unwrap().made_for_you.mixes.len() > 1);
+    // Back on, the same day's set shows again.
+    assert_eq!(shown(&core), before);
 }
