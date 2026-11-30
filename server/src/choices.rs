@@ -12,7 +12,7 @@ fn latest(events: &[Event], name: &str) -> Value {
     events
         .iter()
         .filter(|e| e.kind == "profileChoice" && e.payload["name"] == name)
-        .max_by_key(|e| (&e.hlc, &e.device_id))
+        .max_by(|a, b| (&a.hlc, &a.device_id).cmp(&(&b.hlc, &b.device_id)))
         .map(|e| e.payload["value"].clone())
         .unwrap_or_default()
 }

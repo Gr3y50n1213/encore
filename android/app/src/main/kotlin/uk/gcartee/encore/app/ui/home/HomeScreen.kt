@@ -118,8 +118,6 @@ class HomeData(private val host: CoreHost) {
         private set
     /** The `remoteChanges` count Mixes last loaded under. */
     var madeAtChange = 0
-    /** The `remoteChanges` count the loaded Home was made under. */
-    var madeAtChange = 0
 
     suspend fun load(regenerate: Boolean = false) {
         if (loading) return

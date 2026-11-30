@@ -411,6 +411,7 @@ mod tests {
 
     #[test]
     fn choices_keep_the_latest_and_deleted_recaps_stay_deleted() {
+        use super::{MIXES_CHOICE, RECAP_CHOICE};
         let (store, _) = crate::test_support::store_with_source();
         assert!(store.recap_enabled().unwrap());
         assert_eq!(store.mix_choice().unwrap(), (true, 6));
