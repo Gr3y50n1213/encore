@@ -11,8 +11,8 @@ import java.nio.ByteBuffer
 import kotlin.math.roundToInt
 
 /**
- * The app's own step in ExoPlayer's audio path (ADR android-0011): the equalizer, then the
- * crossfade's volume curves, on every sample this device plays. Every player the app makes for
+ * The app's own step in ExoPlayer's audio path (ADR android-0011): loudness normalisation and
+ * the equalizer, then the crossfade's volume curves, on every sample this device plays. Every player the app makes for
  * this device has one (PlaybackService); a TV or a Cast receiver plays its own audio and never
  * goes through it.
  *
@@ -23,7 +23,11 @@ import kotlin.math.roundToInt
  *   position), so a fade is applied by position in that song, to the sample.
  */
 @OptIn(UnstableApi::class)
-class EncoreAudioProcessor(private val settings: () -> EqSettings = { AudioEffects.eqNow }) : BaseAudioProcessor() {
+class EncoreAudioProcessor(
+    private val settings: () -> EqSettings = { AudioEffects.eqNow },
+    /** The loudness normalisation gain for a song (media id), dB (ADR android-0012). */
+    private val songGainDb: (String) -> Float = SongGains::dbFor,
+) : BaseAudioProcessor() {
     /** The crossfade's curves for this player's songs (Crossfader writes them). */
     val fades = FadeBook()
 
@@ -83,7 +87,8 @@ class EncoreAudioProcessor(private val settings: () -> EqSettings = { AudioEffec
         } else {
             val id = streamMediaId
             val book = fades
-            e.process(inputBuffer, out, settings(), id?.let { book.envelopes[it] }, book.version)
+            val wanted = Loudness.with(settings(), id?.let(songGainDb) ?: 0f)
+            e.process(inputBuffer, out, wanted, id?.let { book.envelopes[it] }, book.version)
             processedUs = e.positionUs
         }
         out.flip()

@@ -9,6 +9,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.TransformOrigin
@@ -59,6 +60,28 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.launch
+import uk.gcartee.encore.app.ui.components.Haptic
+import uk.gcartee.encore.app.ui.components.LocalAppActions
+import uk.gcartee.encore.app.ui.components.rememberHaptics
+import uk.gcartee.encore.app.ui.components.shareText
 import kotlinx.coroutines.delay
 import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.app.ui.components.formatDuration
@@ -94,8 +117,13 @@ fun LyricsPanel(
     colour: Color,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    // A tap that hit no line: Now Playing brings its faded controls back (item 8).
+    onEmptyTap: () -> Unit = {},
 ) {
     val type = LocalEncoreType.current
+    val context = LocalContext.current
+    remember { LyricsPrefs.load(context) }
+    val emptyTap by rememberUpdatedState(onEmptyTap)
     // Every frame while the lyrics show (rememberFramePosition); a held scrubber leads.
     val clock = rememberFramePosition(positionMs, playing, durationMs)
     val position: () -> Long = { scrubbing() ?: clock.value }
@@ -103,23 +131,45 @@ fun LyricsPanel(
     LaunchedEffect(song.id) {
         load = runCatching { host.core.lyrics(song.id) }.getOrNull()?.let { LyricsLoad.Ready(it) } ?: LyricsLoad.None
     }
-    when (val l = load) {
-        LyricsLoad.Loading -> Column(modifier.padding((Grid.base * 2).dp)) {
-            // Five shimmer lines.
-            repeat(5) { i ->
-                Box(Modifier.padding(vertical = 10.dp).fillMaxWidth(if (i % 2 == 0) 0.9f else 0.65f).height(22.dp).background(colour.copy(alpha = 0.12f), RoundedCornerShape(8.dp)))
+    Box(modifier.testTag(LYRICS_TAG).pointerInput(Unit) { detectTapGestures { emptyTap() } }) {
+        when (val l = load) {
+            LyricsLoad.Loading -> Column(Modifier.fillMaxSize().padding((Grid.base * 2).dp)) {
+                // Five shimmer lines.
+                repeat(5) { i ->
+                    Box(Modifier.padding(vertical = 10.dp).fillMaxWidth(if (i % 2 == 0) 0.9f else 0.65f).height(22.dp).background(colour.copy(alpha = 0.12f), RoundedCornerShape(8.dp)))
+                }
             }
+            LyricsLoad.None -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("No lyrics for this song", style = type.sectionHeader, color = colour.copy(alpha = 0.72f))
+            }
+            is LyricsLoad.Ready -> Lines(host, song, l.lyrics, position, colour, onSeek, { emptyTap() }, Modifier.fillMaxSize())
         }
-        LyricsLoad.None -> Box(modifier, contentAlignment = Alignment.Center) {
-            Text("No lyrics for this song", style = type.sectionHeader, color = colour.copy(alpha = 0.72f))
-        }
-        is LyricsLoad.Ready -> Lines(host, l.lyrics, position, colour, onSeek, modifier)
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Lines(host: CoreHost, lyrics: SongLyrics, position: () -> Long, colour: Color, onSeek: (Long) -> Unit, modifier: Modifier) {
+private fun Lines(
+    host: CoreHost,
+    song: Song,
+    lyrics: SongLyrics,
+    position: () -> Long,
+    colour: Color,
+    onSeek: (Long) -> Unit,
+    onEmptyTap: () -> Unit,
+    modifier: Modifier,
+) {
     val type = LocalEncoreType.current
+    val context = LocalContext.current
+    val haptics = rememberHaptics()
+    val actions = LocalAppActions.current
+    val scope = rememberCoroutineScope()
+    val view by LyricsPrefs.choice.collectAsState()
+    val lyricStyle = type.lyricLine.copy(fontSize = type.lyricLine.fontSize * view.size.scale, lineHeight = type.lyricLine.lineHeight * view.size.scale)
+    // Item 7: lines held and tapped to share, by index.
+    var picked by remember(lyrics) { mutableStateOf(listOf<Int>()) }
+    val picking = picked.isNotEmpty()
+    BackHandler(picking) { picked = emptyList() }
     val still = reduceMotion()
     val synced = lyrics.syncLevel != LyricsSync.UNSYNCED
     // After a tap the highlight moves at once; the player's position catches up a moment
@@ -160,8 +210,9 @@ private fun Lines(host: CoreHost, lyrics: SongLyrics, position: () -> Long, colo
         }
     }
     var placed by remember { mutableStateOf(false) }
-    LaunchedEffect(current) {
-        if (current < 0 || dragging) return@LaunchedEffect
+    LaunchedEffect(current, picking) {
+        // Lines being picked stay where they are.
+        if (current < 0 || dragging || picking) return@LaunchedEffect
         if (lastTouchEnd != 0L && System.currentTimeMillis() - lastTouchEnd < Timing.lyricAutoScrollResumeMs) return@LaunchedEffect
         // Item 3: the active line sits about 30 % from the top of what is visible. The
         // list's top padding counts, and the first placement waits for the list's size.
@@ -210,19 +261,51 @@ private fun Lines(host: CoreHost, lyrics: SongLyrics, position: () -> Long, colo
                 val scale by animateFloatAsState(if (active || !synced) 1f else IDLE_SCALE, tween(LINE_FADE_MS, easing = FastOutSlowInEasing), label = "scale")
                 val gap = remember(i) { lyrics.gaps.firstOrNull { g -> (g.afterLine?.toInt() ?: -1) == i - 1 } }
                 val inGap by remember(i) { derivedStateOf { gap != null && position() in gap.startMs until gap.endMs } }
+                val words = remember(line) {
+                    if (line.words.isEmpty()) line.text else line.words.joinToString("") { w -> w.text + if (w.spaceAfter) " " else "" }
+                }
+                val chosen = i in picked
+                fun pick() {
+                    val next = togglePicked(picked, i)
+                    haptics.perform(if (next == picked) Haptic.Reject else Haptic.Tick)
+                    picked = next
+                }
+                fun hold() {
+                    if (picking) {
+                        pick()
+                        return
+                    }
+                    picked = listOf(i)
+                }
+                Box(
+                    Modifier.fillMaxWidth().padding(horizontal = Grid.base.dp),
+                    contentAlignment = if (line.side == LyricSide.OPPOSITE) Alignment.TopEnd else Alignment.TopStart,
+                ) {
                 Column(
                     Modifier
-                        .fillMaxWidth()
                         .clip(RoundedCornerShape(LINE_RADIUS_DP.dp))
-                        .clickable(enabled = synced && line.startMs != null) {
-                            val start = line.startMs ?: return@clickable
-                            // Item 7: tap plays from the line and offers the way back.
-                            back = position()
-                            pending = start
-                            onSeek(start)
-                            runCatching { host.core.lyricLineTapped(i.toUInt(), start) }
+                        .background(if (chosen) colour.copy(alpha = PICKED_ALPHA) else Color.Transparent)
+                        .combinedClickable(
+                            enabled = words.isNotBlank(),
+                            onLongClickLabel = "Select lines to share",
+                            // Item 7: a hold starts picking lines (the press gives its own haptic).
+                            onLongClick = { hold() },
+                        ) {
+                            val start = line.startMs
+                            when {
+                                picking -> pick()
+                                !synced || start == null -> onEmptyTap()
+                                else -> {
+                                    // Item 7: tap plays from the line and offers the way back.
+                                    back = position()
+                                    pending = start
+                                    onSeek(start)
+                                    runCatching { host.core.lyricLineTapped(i.toUInt(), start) }
+                                }
+                            }
                         }
-                        .padding(horizontal = (Grid.base * 2).dp, vertical = 10.dp),
+                        .semantics { if (picking) selected = chosen }
+                        .padding(horizontal = Grid.base.dp, vertical = 10.dp),
                     horizontalAlignment = if (line.side == LyricSide.OPPOSITE) Alignment.End else Alignment.Start,
                 ) {
                     // Item 6: the dots open and close smoothly instead of popping in, so the
@@ -240,10 +323,7 @@ private fun Lines(host: CoreHost, lyrics: SongLyrics, position: () -> Long, colo
                     // never reflows it; its words fill as they are sung (drawSung). One text
                     // a line, not two a word each in its own layer: the list drew hundreds of
                     // layers and dropped frames on the Tab A7 Lite (25 November 2026).
-                    val timed = synced && line.words.isNotEmpty()
-                    val text = remember(line) {
-                        if (line.words.isEmpty()) line.text else line.words.joinToString("") { w -> w.text + if (w.spaceAfter) " " else "" }
-                    }
+                    val timed = synced && view.wordByWord && line.words.isNotEmpty()
                     val starts = remember(line) {
                         var at = 0
                         IntArray(line.words.size) { k ->
@@ -255,8 +335,8 @@ private fun Lines(host: CoreHost, lyrics: SongLyrics, position: () -> Long, colo
                     }
                     val laid = remember(line) { arrayOfNulls<TextLayoutResult>(1) }
                     Text(
-                        text,
-                        style = type.lyricLine,
+                        words,
+                        style = lyricStyle,
                         color = colour,
                         textAlign = if (opposite) TextAlign.End else TextAlign.Start,
                         onTextLayout = { laid[0] = it },
@@ -286,11 +366,13 @@ private fun Lines(host: CoreHost, lyrics: SongLyrics, position: () -> Long, colo
                     )
                     // Item 5: background vocals, smaller and dimmer, while sung.
                     if (active) line.background.forEach { bg ->
-                        Text(bg.text, style = type.lyricLine.copy(fontSize = type.lyricLine.fontSize * 0.65f), color = colour.copy(alpha = 0.6f))
+                        Text(bg.text, style = lyricStyle.copy(fontSize = lyricStyle.fontSize * 0.65f), color = colour.copy(alpha = 0.6f))
                     }
-                    line.translation?.let {
-                        Text(it, style = type.lyricLine.copy(fontSize = type.lyricLine.fontSize * 0.6f), color = colour.copy(alpha = 0.6f * lineAlpha))
+                    // Romanization, then translation, where the source has them (States).
+                    listOfNotNull(line.pronunciation.takeIf { view.romanization }, line.translation.takeIf { view.translation }).forEach {
+                        Text(it, style = lyricStyle.copy(fontSize = lyricStyle.fontSize * 0.6f), color = colour.copy(alpha = 0.6f * lineAlpha))
                     }
+                }
                 }
             }
             // CORE-API `online_lyrics`: lyrics found online say where from.
@@ -300,7 +382,31 @@ private fun Lines(host: CoreHost, lyrics: SongLyrics, position: () -> Long, colo
                 }
             }
         }
-        AnimatedVisibility(back != null, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = (Grid.base * 2).dp)) {
+        if (picking) {
+            ShareBar(
+                count = picked.size,
+                onCancel = { picked = emptyList() },
+                onText = {
+                    val lines = picked.mapNotNull { lyrics.lines.getOrNull(it)?.text }
+                    if (!shareText(context, shareLyricText(lines, song.title, song.artist))) actions.toaster.show("Nothing on this device can share it")
+                    picked = emptyList()
+                },
+                onImage = {
+                    val lines = picked.mapNotNull { lyrics.lines.getOrNull(it)?.text }
+                    // The field's own text colour on its opposite, with no album palette.
+                    val light = colour.luminance() > 0.5f
+                    val fallback = CardColours((if (light) Color.Black else Color.White).toArgb(), emptyList(), colour.toArgb())
+                    val app = context
+                    scope.launch {
+                        shareLyricImage(app, host, song, lines, fallback)
+                            .onFailure { actions.toaster.show("Couldn't make the image") }
+                        picked = emptyList()
+                    }
+                },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(start = 8.dp, end = 8.dp, bottom = SHARE_BAR_BOTTOM_DP.dp),
+            )
+        }
+        AnimatedVisibility(back != null && !picking, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = (Grid.base * 2).dp)) {
             val to = back ?: 0L
             Surface(shape = CircleShape, color = colour.copy(alpha = 0.18f), modifier = Modifier.clickable {
                 pending = to
@@ -308,6 +414,24 @@ private fun Lines(host: CoreHost, lyrics: SongLyrics, position: () -> Long, colo
                 back = null
             }) {
                 Text("Back to ${formatDuration(to)}", style = type.buttonLabelSelected, color = colour, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+            }
+        }
+    }
+}
+
+/** Item 7: what to do with the picked lines. */
+@Composable
+private fun ShareBar(count: Int, onCancel: () -> Unit, onText: () -> Unit, onImage: () -> Unit, modifier: Modifier) {
+    val type = LocalEncoreType.current
+    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("$count of $SHARE_LINES_MAX lines", style = type.buttonLabelSelected, modifier = Modifier.weight(1f))
+                TextButton(onClick = onCancel) { Text("Cancel") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = onText, modifier = Modifier.weight(1f)) { Text("Share text", maxLines = 1) }
+                Button(onClick = onImage, modifier = Modifier.weight(1f)) { Text("Share image", maxLines = 1) }
             }
         }
     }
@@ -373,6 +497,11 @@ private fun BreathingDots(colour: Color, progress: () -> Float) {
     }
 }
 
+/** The lyrics view, for tests. */
+internal const val LYRICS_TAG = "lyrics-panel"
+private const val PICKED_ALPHA = 0.18f
+/** Above the view's faded bottom edge. */
+private const val SHARE_BAR_BOTTOM_DP = 32
 private const val PAST_ALPHA = 0.4f
 private const val UPCOMING_ALPHA = 0.55f
 private const val LEAD_MS = 150L
