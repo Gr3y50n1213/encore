@@ -233,7 +233,11 @@ mod tests {
             parse_reply(&secure, home).unwrap().url,
             "https://music.example:8443"
         );
-        for bad in ["http://203.0.113.9", "https://a@evil.example", "ftp://x"] {
+        for bad in [
+            "http://203.0.113.9",
+            "https://a\u{40}evil.example",
+            "ftp://x",
+        ] {
             let r = reply("1", "n", 9000, Some(bad));
             assert_eq!(
                 parse_reply(&r, home).unwrap().url,
