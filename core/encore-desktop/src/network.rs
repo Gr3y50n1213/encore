@@ -57,16 +57,27 @@ mod tests {
     #[test]
     fn reads_the_host_of_an_address() {
         let host = |a| host_of(a);
-        assert_eq!(host("http://music.lan:8096/jellyfin").as_deref(), Some("music.lan"));
-        assert_eq!(host("https://example.test").as_deref(), Some("example.test"));
+        assert_eq!(
+            host("http://music.lan:8096/jellyfin").as_deref(),
+            Some("music.lan")
+        );
+        assert_eq!(
+            host("https://example.test").as_deref(),
+            Some("example.test")
+        );
         assert_eq!(host("http://[::1]:8096").as_deref(), Some("::1"));
-        assert_eq!(host("http://someone@127.0.0.1:4533/").as_deref(), Some("127.0.0.1"));
+        assert_eq!(
+            host("http://someone@127.0.0.1:4533/").as_deref(),
+            Some("127.0.0.1")
+        );
         assert_eq!(host("local"), None);
         assert_eq!(host("file:///music"), None);
     }
 
     #[test]
     fn this_computer_is_always_reachable() {
-        assert!(super::network_reachable(&["http://127.0.0.1:8096".to_owned()]));
+        assert!(super::network_reachable(&[
+            "http://127.0.0.1:8096".to_owned()
+        ]));
     }
 }
