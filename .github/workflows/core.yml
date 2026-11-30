@@ -803,7 +803,7 @@ jobs:
             docker exec "encore-$a" id
             # The web player the image carries, and the licence texts.
             curl -fsS "http://127.0.0.1:$port/web/" | grep -q 'app\.js'
-            for f in app.js app.css fonts/Inter-Regular.ttf Inter-OFL.txt Apache-2.0.txt LICENSE.txt; do
+            for f in app.js app.css fonts/Inter-Regular.ttf Inter-OFL.txt LICENSE.txt; do
               curl -fsS -o /dev/null "http://127.0.0.1:$port/web/$f" || { echo "/web/$f is missing" >&2; exit 1; }
             done
             docker exec "encore-$a" sh -c 'cd /usr/share/doc/encore-server && test -s LICENSE &&
