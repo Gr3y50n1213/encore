@@ -2282,6 +2282,8 @@ impl EncoreCore {
             AlbumSort::Artist => encore_store::AlbumSort::Artist,
             AlbumSort::Year => encore_store::AlbumSort::Year,
             AlbumSort::RecentlyAdded => encore_store::AlbumSort::RecentlyAdded,
+            AlbumSort::MostPlayed => encore_store::AlbumSort::MostPlayed,
+            AlbumSort::FewestSkips => encore_store::AlbumSort::FewestSkips,
         };
         Ok(lock(&p.store)?
             .albums(sort, Page { offset, limit })?
@@ -2310,6 +2312,8 @@ impl EncoreCore {
             SongSort::Artist => encore_store::TrackSort::Artist,
             SongSort::Album => encore_store::TrackSort::Album,
             SongSort::RecentlyAdded => encore_store::TrackSort::RecentlyAdded,
+            SongSort::MostPlayed => encore_store::TrackSort::MostPlayed,
+            SongSort::FewestSkips => encore_store::TrackSort::FewestSkips,
         };
         Ok(lock(&p.store)?
             .tracks(sort, Page { offset, limit })?
@@ -3681,6 +3685,7 @@ mod downloads;
 // ADR core-0026: hide explicit songs.
 mod explicit;
 // What is recorded: learning, Private listening, Guest.
+mod libraries;
 mod listening;
 // Board 19: a delete that waits for the companion server.
 mod live;

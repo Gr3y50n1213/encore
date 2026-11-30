@@ -357,6 +357,10 @@ pub enum AlbumSort {
     Artist,
     Year,
     RecentlyAdded,
+    /// Most plays in this profile's history first; ties by title.
+    MostPlayed,
+    /// Fewest skips in this profile's history first; ties by title.
+    FewestSkips,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -366,6 +370,22 @@ pub enum SongSort {
     Artist,
     Album,
     RecentlyAdded,
+    /// Most plays in this profile's history first; ties by title.
+    MostPlayed,
+    /// Fewest skips in this profile's history first; ties by title.
+    FewestSkips,
+}
+
+/// One of a server's music libraries (board 21's "Choose what to include").
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct MediaLibrary {
+    /// The server's own ID for it.
+    pub id: String,
+    pub name: String,
+    /// None when the server doesn't say.
+    pub song_count: Option<u32>,
+    pub included: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

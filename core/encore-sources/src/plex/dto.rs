@@ -41,6 +41,8 @@ pub(crate) struct Directory {
     pub(crate) key: Option<String>,
     #[serde(default, rename = "type", deserialize_with = "text")]
     pub(crate) kind: Option<String>,
+    #[serde(default, deserialize_with = "text")]
+    pub(crate) title: Option<String>,
     /// A counter the server moves whenever the section's content changes.
     #[serde(default, deserialize_with = "int")]
     pub(crate) content_changed_at: Option<i64>,

@@ -6,6 +6,7 @@
 
 #![forbid(unsafe_code)]
 
+use std::collections::HashSet;
 use std::path::Path;
 
 use rusqlite::{Connection, OptionalExtension, params};
@@ -235,6 +236,10 @@ impl Store {
             [id],
         )?;
         tx.execute("DELETE FROM sources WHERE id = ?1", [id])?;
+        tx.execute(
+            "DELETE FROM settings WHERE key IN (?1, ?2)",
+            params![libraries_key(id), excluded_key(id)],
+        )?;
         // Its marks went with it: another source's copy of a song it marked is no longer
         // explicit unless something else marks it (ADR core-0026).
         self.refresh_explicit()?;
@@ -252,6 +257,43 @@ impl Store {
             "UPDATE sources SET sync_cursor = ?2, last_sync_utc_ms = ?3 WHERE id = ?1",
             params![id, cursor, last_sync_utc_ms],
         )?;
+        Ok(())
+    }
+
+    // ------------------------------------------------------------- libraries
+
+    /// The libraries the server listed last for this source (their IDs).
+    pub fn known_libraries(&self, source_id: i64) -> Result<Vec<String>> {
+        Ok(ids_of(self.setting(&libraries_key(source_id))?))
+    }
+
+    pub fn set_known_libraries(&self, source_id: i64, ids: &[String]) -> Result<()> {
+        self.set_setting(&libraries_key(source_id), &ids.join("\n"))
+    }
+
+    /// The libraries left out of this source's sync. Everything else is included, a
+    /// library added on the server later too.
+    pub fn excluded_libraries(&self, source_id: i64) -> Result<HashSet<String>> {
+        Ok(ids_of(self.setting(&excluded_key(source_id))?)
+            .into_iter()
+            .collect())
+    }
+
+    /// Change what is left out. When it differs from before, the next sync is a full
+    /// one, so what came back is fetched and what left goes.
+    pub fn set_excluded_libraries(&self, source_id: i64, ids: &[String]) -> Result<()> {
+        let before = self.excluded_libraries(source_id)?;
+        let after: HashSet<String> = ids.iter().cloned().collect();
+        if before == after {
+            return Ok(());
+        }
+        let tx = self.conn.unchecked_transaction()?;
+        self.set_setting(&excluded_key(source_id), &ids.join("\n"))?;
+        self.conn.execute(
+            "UPDATE sources SET sync_cursor = NULL WHERE id = ?1",
+            [source_id],
+        )?;
+        tx.commit()?;
         Ok(())
     }
 
@@ -274,6 +316,24 @@ impl Store {
         )?;
         Ok(())
     }
+}
+
+fn libraries_key(source_id: i64) -> String {
+    format!("source.{source_id}.libraries")
+}
+
+fn excluded_key(source_id: i64) -> String {
+    format!("source.{source_id}.excludedLibraries")
+}
+
+/// A saved list of IDs, one per line.
+fn ids_of(saved: Option<String>) -> Vec<String> {
+    saved
+        .unwrap_or_default()
+        .lines()
+        .filter(|l| !l.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 const SOURCE_SELECT: &str = "SELECT id, kind, name, base_url, server_id, server_version, user_id, user_name,

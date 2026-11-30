@@ -60,6 +60,8 @@ pub struct BaseItem {
     pub sort_name: Option<String>,
     #[serde(rename = "Type")]
     pub kind: Option<String>,
+    /// A view's content: "music", "movies", ...; none for a mixed library.
+    pub collection_type: Option<String>,
     pub album: Option<String>,
     pub album_id: Option<String>,
     pub album_artist: Option<String>,

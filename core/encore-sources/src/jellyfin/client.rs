@@ -538,6 +538,18 @@ impl JellyfinClient {
         Ok(page)
     }
 
+    /// The user's views (libraries): `GET /UserViews` on Jellyfin, `GET
+    /// /Users/{id}/Views` on Emby.
+    pub async fn views(&self) -> Result<ItemsResult> {
+        let user = self.user_id()?.to_owned();
+        if self.emby() {
+            self.get_json(&format!("/Users/{user}/Views"), &[]).await
+        } else {
+            self.get_json("/UserViews", &[("userId", user.as_str())])
+                .await
+        }
+    }
+
     /// `GET /Playlists/{id}/Items`: a playlist's songs with their entry IDs.
     pub async fn playlist_items(&self, playlist_id: &str) -> Result<ItemsResult> {
         let user = self.user_id()?.to_owned();

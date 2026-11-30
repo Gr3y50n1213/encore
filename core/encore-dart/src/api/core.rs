@@ -45,6 +45,8 @@ pub use encore_core::api::{
     WidgetSong,
 };
 pub use encore_core::api::{PowerState, SoundRun, SoundSettings, SoundStatus, SoundStop};
+// API 16.
+pub use encore_core::api::MediaLibrary;
 // API 15.
 pub use encore_core::api::{
     ExplicitFilter, ExplicitSource, ListeningState, OnlineLyrics, OnlineLyricsState, PendingDelete,
@@ -897,6 +899,8 @@ pub enum _AlbumSort {
     Artist,
     Year,
     RecentlyAdded,
+    MostPlayed,
+    FewestSkips,
 }
 
 #[frb(mirror(SongSort))]
@@ -905,6 +909,16 @@ pub enum _SongSort {
     Artist,
     Album,
     RecentlyAdded,
+    MostPlayed,
+    FewestSkips,
+}
+
+#[frb(mirror(MediaLibrary))]
+pub struct _MediaLibrary {
+    pub id: String,
+    pub name: String,
+    pub song_count: Option<u32>,
+    pub included: bool,
 }
 
 #[frb(mirror(ResultKind))]
@@ -1725,6 +1739,13 @@ impl Encore {
     #[frb(sync)]
     pub fn remove_server(&self, source_id: i64) -> Result<(), ApiError> {
         Ok(self.core.remove_server(source_id)?)
+    }
+    pub async fn media_libraries(&self, source_id: i64) -> Result<Vec<MediaLibrary>, ApiError> {
+        Ok(self.core.media_libraries(source_id).await?)
+    }
+    #[frb(sync)]
+    pub fn set_included_libraries(&self, source_id: i64, ids: Vec<String>) -> Result<(), ApiError> {
+        Ok(self.core.set_included_libraries(source_id, ids)?)
     }
 
     // browse

@@ -84,6 +84,10 @@ pub enum AlbumSort {
     Artist,
     Year,
     RecentlyAdded,
+    /// Most plays in this profile's play log first; ties by title.
+    MostPlayed,
+    /// Fewest skips in this profile's play log first; ties by title.
+    FewestSkips,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -92,7 +96,19 @@ pub enum TrackSort {
     Artist,
     Album,
     RecentlyAdded,
+    /// Most plays in this profile's play log first; ties by title.
+    MostPlayed,
+    /// Fewest skips in this profile's play log first; ties by title.
+    FewestSkips,
 }
+
+/// What the play log says about each song: a play is one heard for 30 seconds or to its
+/// end; a skip is one the log reads as "less like this" (never an accident or an
+/// interruption).
+const HEARD: &str = "heard AS (SELECT song_key,
+     sum(listened_ms >= 30000 OR coalesce(signal, '') = 'finished') AS plays,
+     sum(coalesce(signal, '') IN ('skippedEarly', 'skippedMid', 'skippedUserPick')) AS skips
+     FROM play_events WHERE end_reason <> 'inProgress' GROUP BY song_key)";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Page {
@@ -334,6 +350,27 @@ impl Store {
     }
 
     pub fn albums(&self, sort: AlbumSort, page: Page) -> Result<Vec<AlbumRow>> {
+        let by_listening = match sort {
+            AlbumSort::MostPlayed => Some("coalesce(h.plays, 0) DESC"),
+            AlbumSort::FewestSkips => Some("coalesce(h.skips, 0)"),
+            _ => None,
+        };
+        if let Some(first) = by_listening {
+            let clean = self.clean("t");
+            let mut st = self.conn.prepare_cached(&format!(
+                "WITH {HEARD},
+                 by_album AS (SELECT t.album_id AS album_id, sum(heard.plays) AS plays,
+                     sum(heard.skips) AS skips
+                     FROM tracks t JOIN heard ON heard.song_key = t.song_key
+                     WHERE t.album_id IS NOT NULL{clean} GROUP BY t.album_id)
+                 SELECT {} FROM albums a LEFT JOIN by_album h ON h.album_id = a.id WHERE 1{}
+                 ORDER BY {first}, a.sort_title COLLATE NOCASE, a.id LIMIT ?1 OFFSET ?2",
+                album_cols(&clean),
+                album_shown(self.hides_explicit())
+            ))?;
+            let rows = st.query_map(params![page.limit, page.offset], album_row)?;
+            return Ok(rows.collect::<rusqlite::Result<_>>()?);
+        }
         let order = match sort {
             AlbumSort::Title => "a.sort_title COLLATE NOCASE, a.id",
             AlbumSort::Artist => {
@@ -341,6 +378,8 @@ impl Store {
             }
             AlbumSort::Year => "a.year DESC NULLS LAST, a.sort_title COLLATE NOCASE, a.id",
             AlbumSort::RecentlyAdded => "a.date_added_utc_ms DESC NULLS LAST, a.id DESC",
+            // Handled above, from the play log.
+            AlbumSort::MostPlayed | AlbumSort::FewestSkips => "a.sort_title COLLATE NOCASE, a.id",
         };
         let mut st = self.conn.prepare_cached(&format!(
             "SELECT {} FROM albums a WHERE 1{} ORDER BY {order} LIMIT ?1 OFFSET ?2",
@@ -363,6 +402,21 @@ impl Store {
     }
 
     pub fn tracks(&self, sort: TrackSort, page: Page) -> Result<Vec<TrackRow>> {
+        let by_listening = match sort {
+            TrackSort::MostPlayed => Some("coalesce(h.plays, 0) DESC"),
+            TrackSort::FewestSkips => Some("coalesce(h.skips, 0)"),
+            _ => None,
+        };
+        if let Some(first) = by_listening {
+            let mut st = self.conn.prepare_cached(&format!(
+                "WITH {HEARD}
+                 SELECT {TRACK_COLS} FROM tracks t LEFT JOIN heard h ON h.song_key = t.song_key
+                 WHERE 1{} ORDER BY {first}, t.sort_title COLLATE NOCASE, t.id LIMIT ?1 OFFSET ?2",
+                self.clean("t")
+            ))?;
+            let rows = st.query_map(params![page.limit, page.offset], track_row)?;
+            return Ok(rows.collect::<rusqlite::Result<_>>()?);
+        }
         let order = match sort {
             TrackSort::Title => "t.sort_title COLLATE NOCASE, t.id",
             TrackSort::Artist => {
@@ -370,6 +424,8 @@ impl Store {
             }
             TrackSort::Album => "t.album_title COLLATE NOCASE, t.disc_number, t.track_number, t.id",
             TrackSort::RecentlyAdded => "t.date_added_utc_ms DESC NULLS LAST, t.id DESC",
+            // Handled above, from the play log.
+            TrackSort::MostPlayed | TrackSort::FewestSkips => "t.sort_title COLLATE NOCASE, t.id",
         };
         let mut st = self.conn.prepare_cached(&format!(
             "SELECT {TRACK_COLS} FROM tracks t WHERE 1{} ORDER BY {order} LIMIT ?1 OFFSET ?2",
@@ -613,6 +669,54 @@ mod tests {
         assert_eq!(first_two, ["Count the Hours", "Paper Lanterns"]);
         let recent = s.tracks(TrackSort::RecentlyAdded, ALL).unwrap();
         assert_eq!(recent[0].title, "Count the Hours");
+    }
+
+    /// Request android-0001: Most played and Fewest skips come from the play log, ties
+    /// by title; a play still going counts for nothing.
+    #[test]
+    fn songs_and_albums_sort_by_listening() {
+        let (s, src) = store();
+        let key = |item: &str| s.track_by_item(src, item).unwrap().unwrap().song_key;
+        // Slow Tide: two plays. Paper Lanterns: one play and one early skip.
+        for (n, item, listened, signal) in [
+            (1, "t1", 200_000, "finished"),
+            (2, "t1", 40_000, "skippedLate"),
+            (3, "t2", 200_000, "finished"),
+            (4, "t2", 5_000, "skippedEarly"),
+            (5, "t3", 5_000, "accident"),
+        ] {
+            let mut e = crate::playlog::tests::event(&format!("e{n}"), &format!("{n}"));
+            e.song_key = key(item);
+            e.listened_ms = listened;
+            e.end_reason = "skipped".into();
+            e.signal = Some(signal.into());
+            s.insert_play_event(&e).unwrap();
+        }
+        let mut going = crate::playlog::tests::event("e6", "6");
+        going.song_key = key("t3");
+        going.listened_ms = 100_000;
+        s.insert_play_event(&going).unwrap();
+
+        let titles = |sort| -> Vec<String> {
+            s.tracks(sort, ALL)
+                .unwrap()
+                .into_iter()
+                .map(|t| t.title)
+                .collect()
+        };
+        assert_eq!(
+            titles(TrackSort::MostPlayed),
+            ["Slow Tide", "Paper Lanterns", "Count the Hours"]
+        );
+        assert_eq!(
+            titles(TrackSort::FewestSkips),
+            ["Count the Hours", "Slow Tide", "Paper Lanterns"]
+        );
+        for sort in [AlbumSort::MostPlayed, AlbumSort::FewestSkips] {
+            let albums = s.albums(sort, ALL).unwrap();
+            assert_eq!(albums.len(), 1);
+            assert_eq!(albums[0].track_count, 3);
+        }
     }
 
     #[test]

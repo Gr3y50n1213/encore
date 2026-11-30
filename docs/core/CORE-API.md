@@ -1,6 +1,6 @@
 # Encore core API (the contract)
 
-**Version 15** (finishing the features, 29 November 2026). Core crate version `1.0.0`.
+**Version 16** (finishing the features, 29 November 2026). Core crate version `1.0.0`.
 
 This file is the only thing the platform tracks may rely on. Every public call, event and type of the core is listed here before a platform uses it. A change that breaks a platform gets a line under "Changes" and a request in `docs/requests/` that says what to change.
 
@@ -33,6 +33,8 @@ This file is the only thing the platform tracks may rely on. Every public call, 
 | 15 | 4 | A delete that waits (board 19): `delete_profile_everywhere_or_queue(profile_id, typed_name)` gives `ProfileDeletion`; `pending_profile_deletes()`, `finish_profile_delete(profile_id, companion_token)`, `cancel_profile_delete(profile_id)`; types `PendingDelete`, `PendingDeleteState`, `ProfileDeletion`. `delete_profile_everywhere` is unchanged (it still refuses while the companion is away) and now also removes the profile from the device registry. Device registry migration 4. |
 | 15 | 5 | What is recorded holds by itself: Learn from my listening is kept in the profile and in force on every opening and switch; new `listening_state()`, `set_learning(on)`, `set_private_listening(on)` (`ListeningState`); `CoreEvent` gains `listening` and the kind `ListeningChanged` (every change, Private's end after 2 hours of silence included, from a timer). Private listening survives a restart until it runs out. `set_listening_mode`: `Normal` turns learning on and Private off, `Private` turns Private on, `LearningOff` turns learning off and leaves Private on, and every mode but `Guest` is refused (`NotAllowed`) during Guest. A platform that switches over every `EventKind` adds the kind; one that builds `CoreEvent` or `SongLyrics` itself adds the field. |
 | 15 | 4 | A lost phone stays out: `forget_device(device_id)` (async). A device signed out with `revoke_device` can no longer sign itself back in with its media-server token; it can once another device forgets it (or the server's owner runs `encore-server forget-device`). Server: `DELETE /devices/{id}?forget=true`; `encore-server devices`, `revoke-device <id>`, `forget-device <id>`. |
+
+| 16 | 3 | Added, nothing removed (request android-0001). `AlbumSort` and `SongSort` gain `MostPlayed` and `FewestSkips`, from this profile's play log (a play: 30 seconds heard or to the end; a skip: one that reads as "less like this"; ties by title). `media_libraries(source_id)` (async) and `set_included_libraries(source_id, ids)` (`MediaLibrary`): which of a server's music libraries the next sync mirrors, all by default. A platform that switches over every `AlbumSort` or `SongSort` adds the two. |
 
 ## How every platform gets the core
 
@@ -161,6 +163,8 @@ The companion server is optional: without it everything works on this device and
 | `sync_library()` async | `[SyncResult]` | Every signed-in source. The first time it is a full sync, then deltas from the server's own clock (only changed items plus a removal check). Progress arrives as `SyncProgress` events ("Indexing 3,200 of 12,480"). `SessionExpired` means sign in again. |
 | `sign_out(source_id)` async | – | Revokes the token on the server and drops it here. The mirror stays. Delete the keychain entry. |
 | `remove_server(source_id)` | – | Deletes the local index of that server; nothing on the server is touched; history stays. |
+| `media_libraries(source_id)` async | `[MediaLibrary]` | API 16, board 21's "Choose what to include": the server's music libraries (Jellyfin and Emby views, Subsonic music folders, Plex music sections): `id`, `name`, `song_count?` (None on Subsonic), `included`. Empty for the device's own music. |
+| `set_included_libraries(source_id, ids)` | – | API 16. Include exactly these, from the list `media_libraries` gave last (`NotFound` before it, or for an unknown ID; `NotAllowed` for none). Call `sync_library` next: it mirrors only these and removes the rest from this device; history stays. A library added on the server later is included. |
 
 ### Music on the device (ADR core-0024, mock-up 49)
 
