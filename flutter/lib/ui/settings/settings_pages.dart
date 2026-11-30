@@ -218,8 +218,7 @@ List<LicenseEntry> parseRustLicences(String all) {
   for (final part in all.split(RegExp(r'^={72}$', multiLine: true))) {
     final text = part.trim();
     if (!text.startsWith('crates: ')) continue;
-    final end = text.indexOf('
-');
+    final end = text.indexOf('\n');
     if (end < 0) continue;
     final names = text.substring('crates: '.length, end).split(', ');
     entries.add(LicenseEntryWithLineBreaks(names, text.substring(end).trim()));

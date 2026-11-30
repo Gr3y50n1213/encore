@@ -9,8 +9,8 @@ import '../core/app_controller.dart';
 import '../library/actions.dart';
 import '../player/player_controller.dart';
 import '../theme/encore_theme.dart';
-import 'drag.dart';
 import 'avatar.dart';
+import 'drag.dart';
 import 'material.dart';
 import 'menus.dart';
 

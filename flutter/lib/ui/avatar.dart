@@ -1,6 +1,7 @@
 // A profile's circle (boards 05 and 14), as the Android app draws it: the picture
 // chosen here (a file), else the media server's, else the initials.
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:encore_core/encore_core.dart';

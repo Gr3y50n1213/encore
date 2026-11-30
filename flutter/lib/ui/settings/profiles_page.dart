@@ -6,10 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/app_controller.dart';
-import '../dialogs.dart';
 import '../avatar.dart';
+import '../dialogs.dart';
 import '../material.dart';
 import '../menus.dart';
+import '../toast.dart';
 import 'common.dart';
 
 /// Board 14: the profiles on this computer, switching between them, PINs and Guest.
