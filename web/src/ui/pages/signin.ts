@@ -66,7 +66,7 @@ export function signInPage(options: SignIn): Page {
     next();
     const input = field("Jellyfin or Emby address", "url", typed);
     const said = h("p", { class: "note problem", attrs: { role: "alert" } }, [problem]);
-    const form = h("form", { class: "form" }, [input, submit("Continue")]);
+    const form = h("form", { class: "form", attrs: { novalidate: "" } }, [input, submit("Continue")]);
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       const address = normalizeAddress(input.value);
@@ -155,7 +155,7 @@ export function signInPage(options: SignIn): Page {
     const name = field("User name", "text");
     const password = field("Password", "password");
     const said = h("p", { class: "note problem", attrs: { role: "alert" } });
-    const form = h("form", { class: "form" }, [name, password, submit("Sign in")]);
+    const form = h("form", { class: "form", attrs: { novalidate: "" } }, [name, password, submit("Sign in")]);
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       if (name.value === "") {

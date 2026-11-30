@@ -84,8 +84,9 @@ export class Player {
     });
     sound.addEventListener("loadedmetadata", () => {
       if (this.loaded && this.startAt > 0) {
-        sound.currentTime = this.startAt / 1000;
+        const at = this.base + this.startAt;
         this.startAt = 0;
+        this.seek(at);
       }
     });
     sound.addEventListener("timeupdate", () => this.onTime());

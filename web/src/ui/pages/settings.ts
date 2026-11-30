@@ -26,6 +26,8 @@ export function settingsPage(ctx: Context, account: Account): Page {
   const el = h("div", { class: "page scroll" }, [h("h1", {}, ["Settings"]), rows]);
   let leaving = false;
   let signing = false;
+  /** The row last pressed: where the focus comes back to. */
+  let at = "";
 
   const change = (next: Partial<Settings>) => {
     const settings = ctx.settings;
@@ -68,6 +70,7 @@ export function settingsPage(ctx: Context, account: Account): Page {
         ctx.companion.words(),
         linked ? (leaving ? "Disconnect?" : "On") : "Connect",
         () => {
+          at = "companion";
           if (!linked) {
             ctx.app.go(connectPage(ctx, account));
           } else if (!leaving) {
@@ -107,7 +110,7 @@ export function settingsPage(ctx: Context, account: Account): Page {
   return {
     section: "settings",
     el: el,
-    first: () => rows.querySelector("button"),
+    first: () => (rows.querySelector('[data-setting="' + at + '"]') || rows.querySelector("button")) as HTMLElement | null,
     shown: () => {
       leaving = false;
       signing = false;
@@ -126,7 +129,7 @@ export function connectPage(ctx: Context, account: Account): Page {
   input.value = account.servedBy || companionGuess(ctx.server.session.address);
   const result = h("div", { class: "result" });
   const check = h("button", { class: "pill strong", attrs: { type: "submit" } }, [h("span", {}, ["Find the server"])]);
-  const form = h("form", { class: "form" }, [input, check]);
+  const form = h("form", { class: "form", attrs: { novalidate: "" } }, [input, check]);
   const el = h("div", { class: "page scroll connect" }, [
     h("h1", {}, ["Listening history and mixes"]),
     note("With an Encore companion server, what plays here joins your history and your mixes show on Home."),

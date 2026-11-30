@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Web, LG and Samsung:** a player for a browser, LG webOS TVs and Samsung Tizen TVs, signed in to Jellyfin or Emby itself, with history and mixes through the companion server. The server can serve it at `/web/` (`ENCORE_WEB_DIR`, off unless set). Not yet tried on a real TV.
 - **Roku on its own:** connected to the companion server (Settings on the TV), its plays join Encore's history under your privacy choices, and your mixes show on Home. Needs the updated server and phone app.
 
 ## 1.0.0 (2026)

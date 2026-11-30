@@ -124,6 +124,9 @@ button > .in { display: flex; align-items: center; }
 .controls { display: flex; align-items: center; justify-content: center; margin-top: 8px; }
 .controls > button { margin: 0 6px; }
 .extras { display: flex; flex-wrap: wrap; justify-content: center; margin-top: 14px; }
+.extras .chip { margin: 0 3px 8px; }
+.extras .chip > .in { padding: 8px 12px; }
+.extras .chip .icon { margin-right: 6px; }
 .np-right { flex: 1; min-width: 0; min-height: 0; position: relative; }
 .panel { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow-y: auto; padding: 8px; }
 .lyrics .line { font-size: 26px; font-weight: 800; line-height: 1.3; margin: 0 0 16px; }

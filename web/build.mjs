@@ -89,10 +89,10 @@ function fillIn(text, values) {
   });
 }
 
-// --- Fonts: the static weights tools/roku/fonts.py makes, else the app's variable font. ---
+// --- Fonts: the static weights tools/web/fonts.py makes, else the app's variable font. ---
 
 function fonts() {
-  const made = join(root, "roku", "fonts");
+  const made = join(here, "dist", "fonts-made");
   const weights = { font400: "Regular", font600: "SemiBold", font800: "ExtraBold" };
   const files = {};
   const copies = [];
@@ -150,7 +150,7 @@ async function player(target) {
   await writeFile(join(out, "app.js"), await bundle(target));
 
   const head =
-    target === "web" ? '<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" href="icon.png">' : "";
+    (target === "web" ? '<link rel="manifest" href="manifest.webmanifest">\n' : "") + '<link rel="icon" href="icon.png">';
   // Samsung's own library, for the screen saver; the TV provides it.
   const scripts =
     (target === "tizen" ? '<script src="$WEBAPIS/webapis/webapis.js"></script>\n' : "") + '<script src="app.js"></script>';

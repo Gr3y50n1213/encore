@@ -61,7 +61,8 @@ async function computer(browser, shot) {
   await page.getByRole("tab", { name: "Songs" }).click();
   await page.locator(".song").first().waitFor();
   assert.ok((await page.locator(".song").count()) >= 96);
-  await page.getByRole("button", { name: "Show more" }).click();
+  // Near the end, the rest comes by itself.
+  await page.locator(".library").evaluate((el) => (el.scrollTop = el.scrollHeight));
   await until(async () => (await page.locator(".song").count()) === 140, "all the songs");
   // A server's text stays text.
   assert.ok((await page.getByText("<img src=x onerror=window.__broken=1>").count()) > 0);
@@ -147,7 +148,8 @@ async function computer(browser, shot) {
   await page.locator('.tab[data-section="settings"]').click();
   await shot(page, "settings");
   await page.locator('[data-setting="companion"]').click();
-  assert.equal(await page.getByLabel("Encore server address").inputValue(), "http://127.0.0.1:8097");
+  // Served under /web/, the page suggests the address it came from.
+  assert.equal(await page.getByLabel("Encore server address").inputValue(), APP);
   await page.getByLabel("Encore server address").fill("127.0.0.1:8103");
   await page.getByRole("button", { name: "Find the server" }).click();
   await page.getByText("Connecting sends it your music server sign-in once").waitFor();
@@ -314,7 +316,8 @@ async function television(browser, shot, target, viewport) {
   await until(async () => (await focused(page)) === chosen, "the same tile after Back");
 
   // The menu on the left.
-  await press(page, "ArrowLeft", /tab-home/);
+  await press(page, "ArrowLeft", /tab-/);
+  await press(page, "ArrowUp", /tab-home/);
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await page.locator(".library .tile").first().waitFor();
