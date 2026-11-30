@@ -5,6 +5,8 @@ import 'package:encore/app.dart';
 import 'package:encore/core/app_controller.dart';
 import 'package:encore/core/downloads.dart';
 import 'package:encore/core/handoff.dart';
+import 'package:encore/core/hemisphere.dart';
+import 'package:encore/ui/settings/settings_pages.dart' show parseRustLicences;
 import 'package:encore/ui/downloads_page.dart';
 import 'package:encore/ui/material.dart';
 import 'package:encore/ui/recap_pages.dart';
@@ -58,6 +60,37 @@ CoreEvent _event(EventKind kind, {OutputDevice? device, HandoffInfo? handoff, Re
     );
 
 void main() {
+  test('the seasons turn round in the south', () {
+    expect(southern('en_AU.UTF-8', 'UTC'), isTrue);
+    expect(southern('en-NZ', 'UTC'), isTrue);
+    expect(southern('en_GB.UTF-8', 'Europe/London'), isFalse);
+    expect(southern('en-US', 'New Zealand Standard Time'), isTrue);
+    expect(southern('en-US', 'AUS Eastern Standard Time'), isTrue);
+    expect(southern('C', 'Australia/Sydney'), isTrue);
+    expect(southern('de_DE', 'W. Europe Standard Time'), isFalse);
+  });
+
+  test("the crates' licence file reads as entries", () {
+    final line = '=' * 72;
+    final entries = parseRustLicences('crates: a 1.0, b 2.0\n\nThe text.\n$line\ncrates: c 3.0\n\nAnother.\n');
+    expect(entries.map((e) => e.packages.toList()), [
+      ['a 1.0', 'b 2.0'],
+      ['c 3.0'],
+    ]);
+    expect(entries.first.paragraphs.single.text, 'The text.');
+  });
+
+  testWidgets('Settings finds a setting by its name', (tester) async {
+    final app = Harness(signedIn: true);
+    await app.pump(tester);
+    await _go(tester, app, '/settings');
+    await tester.enterText(find.byKey(const Key('settings-search')), 'explicit');
+    await Harness.settle(tester);
+    expect(find.text('Appearance'), findsNothing);
+    await _tap(tester, find.byKey(const ValueKey('found-Hide explicit songs')));
+    expect(find.text('Export my data'), findsOneWidget);
+  });
+
   testWidgets('settings lists its pages and each opens', (tester) async {
     final app = Harness(signedIn: true);
     await app.pump(tester);

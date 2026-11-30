@@ -10,6 +10,7 @@ import '../library/actions.dart';
 import '../player/player_controller.dart';
 import '../theme/encore_theme.dart';
 import 'drag.dart';
+import 'avatar.dart';
 import 'material.dart';
 import 'menus.dart';
 
@@ -351,10 +352,10 @@ class ProfileButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
-    final type = EncoreType.of(context);
     final core = ref.watch(coreProvider);
     ref.watch(appProvider.select((s) => s.profileId));
+    // A picture changed on the Profiles page.
+    ref.watch(profilePictureProvider);
     ProfileSummary? profile;
     try {
       profile = core.profiles().where((p) => p.active).firstOrNull;
@@ -368,21 +369,12 @@ class ProfileButton extends ConsumerWidget {
         label: 'Profile and servers',
         excludeSemantics: true,
         child: Material(
-          color: scheme.primaryContainer,
+          type: MaterialType.transparency,
           shape: const CircleBorder(),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => showServers(context),
-            child: SizedBox(
-              width: size,
-              height: size,
-              child: Center(
-                child: Text(
-                  profile?.initials ?? 'You',
-                  style: type.buttonLabelSelected.copyWith(color: scheme.onPrimaryContainer),
-                ),
-              ),
-            ),
+            child: ProfileAvatar(profile: profile, size: size),
           ),
         ),
       ),

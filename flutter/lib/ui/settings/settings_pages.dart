@@ -25,28 +25,85 @@ class ThemeController extends Notifier<ThemeMode> {
 
 final themeModeProvider = NotifierProvider<ThemeController, ThemeMode>(ThemeController.new);
 
-/// Settings: the list of its pages.
-class SettingsHome extends ConsumerWidget {
+/// Settings' pages: the name, what is there, the icon and the way to it.
+const settingsPages = [
+  ('Profiles', 'Switch, PINs and Guest', Icons.people_alt_outlined, '/settings/profiles'),
+  ('Servers', 'Media servers, the companion server and devices', Icons.dns_outlined, '/settings/servers'),
+  ('Playback and lyrics', 'Volume normalization, quality, online lyrics', Icons.play_circle_outline_rounded,
+      '/settings/playback'),
+  ('Downloads', 'Saved music and offline', Icons.download_for_offline_outlined, '/downloads'),
+  ('Mixes and suggestions', 'Made for you, Not interested, removed songs', Icons.auto_awesome_outlined,
+      '/settings/suggestions'),
+  ('Your recap', 'Your year and your months in music', Icons.celebration_outlined, '/recap'),
+  ('Privacy and data', 'Learning, explicit songs, export and delete', Icons.shield_outlined, '/settings/privacy'),
+  ('Appearance', 'Light, dark or the system’s', Icons.palette_outlined, '/settings/appearance'),
+  ('About', 'Version and licences', Icons.info_outline_rounded, '/settings/about'),
+];
+
+/// The settings on those pages, by name, for the search.
+const _settings = {
+  '/settings/profiles': ['Add a profile', 'Guest mode', 'Change picture', 'Set a PIN', 'Rename'],
+  '/settings/servers': [
+    'Add server', 'Sync library', 'Sign in a TV', 'Choose libraries', 'Encore companion server', 'Devices',
+  ],
+  '/settings/playback': ['Volume normalization', 'Streaming quality', 'Sleep timer', 'Find lyrics online'],
+  '/downloads': ['Download quality', 'Storage limit', 'Download Liked Songs', 'Smart downloads', 'Remove all downloads'],
+  '/settings/suggestions': [
+    'Made for you', 'New mixes from', 'Adventurousness', 'Not interested', 'Removed from library', 'Reset suggestions',
+  ],
+  '/recap': ['Delete past recaps'],
+  '/settings/privacy': [
+    'Learn from my listening', 'Private listening', 'Sync listening to my server', 'Household learning',
+    'Hide explicit songs', 'Export my data', 'Back up this profile', 'Restore from a backup',
+    'Clear listening history', 'What this app connects to', 'Delete profile everywhere',
+  ],
+  '/settings/appearance': ['Theme'],
+  '/settings/about': ['Licences'],
+};
+
+/// Settings: the list of its pages, and a search of every setting by name (board 17).
+class SettingsHome extends ConsumerStatefulWidget {
   const SettingsHome({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    Widget row(String title, String line, IconData icon, String path) =>
-        SettingsRow(title, line: line, icon: icon, onTap: () => unawaited(context.push(path)));
+  ConsumerState<SettingsHome> createState() => _SettingsHomeState();
+}
+
+class _SettingsHomeState extends ConsumerState<SettingsHome> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final query = _query.trim().toLowerCase();
+    bool matches(String name) => name.toLowerCase().contains(query);
+    Widget row(String title, String line, IconData icon, String path, {Key? key}) =>
+        SettingsRow(title, key: key, line: line, icon: icon, onTap: () => unawaited(context.push(path)));
+    final found = <Widget>[
+      for (final (title, line, icon, path) in settingsPages) ...[
+        if (query.isEmpty || matches(title)) row(title, line, icon, path),
+        if (query.isNotEmpty)
+          for (final name in _settings[path] ?? const <String>[])
+            if (matches(name)) row(name, title, icon, path, key: ValueKey('found-$name')),
+      ],
+    ];
     return SettingsPage(
       title: 'Settings',
       children: [
-        row('Profiles', 'Switch, PINs and Guest', Icons.people_alt_outlined, '/settings/profiles'),
-        row('Servers', 'Media servers, the companion server and devices', Icons.dns_outlined, '/settings/servers'),
-        row('Playback and lyrics', 'Volume normalization, quality, online lyrics', Icons.play_circle_outline_rounded,
-            '/settings/playback'),
-        row('Downloads', 'Saved music and offline', Icons.download_for_offline_outlined, '/downloads'),
-        row('Mixes and suggestions', 'Made for you, Not interested, removed songs', Icons.auto_awesome_outlined,
-            '/settings/suggestions'),
-        row('Your recap', 'Your year and your months in music', Icons.celebration_outlined, '/recap'),
-        row('Privacy and data', 'Learning, explicit songs, export and delete', Icons.shield_outlined, '/settings/privacy'),
-        row('Appearance', 'Light, dark or the system’s', Icons.palette_outlined, '/settings/appearance'),
-        row('About', 'Version and licences', Icons.info_outline_rounded, '/settings/about'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: TextField(
+            key: const Key('settings-search'),
+            decoration: InputDecoration(
+              hintText: 'Search settings',
+              prefixIcon: const Icon(Icons.search_rounded),
+              filled: true,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+            ),
+            onChanged: (value) => setState(() => _query = value),
+          ),
+        ),
+        ...found,
+        if (found.isEmpty) const SettingsNote('No setting has that name.'),
       ],
     );
   }

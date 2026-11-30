@@ -651,6 +651,9 @@ class Revision extends Notifier<int> {
   void bump() => state++;
 }
 
+/// Profile pictures.
+final profilePictureProvider = NotifierProvider<Revision, int>(Revision.new);
+
 /// The hearts and Liked Songs.
 final likesProvider = NotifierProvider<Revision, int>(Revision.new);
 

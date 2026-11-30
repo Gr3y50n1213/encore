@@ -71,7 +71,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
                   String get codegenVersion => '2.13.0';
 
                   @override
-                  int get rustContentHash => 1835477950;
+                  int get rustContentHash => -1051213930;
 
                   static const kDefaultExternalLibraryLoaderConfig = ExternalLibraryLoaderConfig(
                     stem: 'encore_dart',
@@ -611,7 +611,11 @@ List<String> crateApiAudioAudioDirectPlayContainers();
 
 String crateApiHelloCoreVersion();
 
+Future<PlatformInt64> crateApiDesktopFreeSpace({required String path });
+
 String crateApiHelloHello({required String name });
+
+Future<bool> crateApiDesktopNetworkReachable({required List<String> servers });
 
 RustArcIncrementStrongCountFnType get rust_arc_increment_strong_count_AudioPlayer;
 
@@ -7535,11 +7539,36 @@ sse_encode_String(secret, serializer);
         );
         
 
+@override Future<PlatformInt64> crateApiDesktopFreeSpace({required String path })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(path, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 265, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_i_64,
+          decodeErrorData: null,
+        )
+        ,
+            constMeta: kCrateApiDesktopFreeSpaceConstMeta,
+            argValues: [path],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiDesktopFreeSpaceConstMeta => const TaskConstMeta(
+            debugName: "free_space",
+            argNames: ["path"],
+        );
+        
+
 @override String crateApiHelloHello({required String name })  { return handler.executeSync(SyncTask(
             callFfi: () {
               
             final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(name, serializer);
-            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 265)!;
+            return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 266)!;
             
             },
             codec: 
@@ -7557,6 +7586,31 @@ sse_encode_String(secret, serializer);
         TaskConstMeta get kCrateApiHelloHelloConstMeta => const TaskConstMeta(
             debugName: "hello",
             argNames: ["name"],
+        );
+        
+
+@override Future<bool> crateApiDesktopNetworkReachable({required List<String> servers })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+              
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_list_String(servers, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 267, port: port_);
+            
+            },
+            codec: 
+        SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: null,
+        )
+        ,
+            constMeta: kCrateApiDesktopNetworkReachableConstMeta,
+            argValues: [servers],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateApiDesktopNetworkReachableConstMeta => const TaskConstMeta(
+            debugName: "network_reachable",
+            argNames: ["servers"],
         );
         
 

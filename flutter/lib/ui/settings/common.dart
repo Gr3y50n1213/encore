@@ -111,9 +111,13 @@ class SettingsRow extends StatelessWidget {
     this.icon,
     this.onTap,
     this.trailing,
+    this.leading,
     this.destructive = false,
     super.key,
   });
+
+  /// Instead of the icon.
+  final Widget? leading;
 
   final String title;
   final String? line;
@@ -128,7 +132,8 @@ class SettingsRow extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-      leading: icon == null ? null : Icon(icon, color: destructive ? scheme.error : scheme.onSurfaceVariant),
+      leading: leading ??
+          (icon == null ? null : Icon(icon, color: destructive ? scheme.error : scheme.onSurfaceVariant)),
       title: Text(title, style: type.listRowTitle.copyWith(color: destructive ? scheme.error : scheme.onSurface)),
       subtitle: line == null ? null : Text(line!, style: type.caption.copyWith(color: scheme.onSurfaceVariant)),
       trailing: trailing,
