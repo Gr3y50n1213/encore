@@ -61,13 +61,16 @@ class ShowcaseTest {
             // Something played, so Home and the mini player have it.
             play(activity, host, ids)
             await(mini)
+            // The sound-analysis offer (phones and tablets) would fill Home: put it away.
+            rule.waitForIdle()
+            if (rule.onAllNodes(hasText("Not now")).fetchSemanticsNodes().isNotEmpty()) press("Not now")
             shot("01-home")
 
             press("Library")
             await(hasText(demo.title))
             shot("02-library")
             press(demo.title)
-            await(hasText(demo.tracks.last()))
+            await(hasText("Shuffle"))
             shot("03-album")
 
             // Back to the first song, a few lines into its words.
@@ -97,6 +100,8 @@ class ShowcaseTest {
                 press("Sleep mode")
             }
             await(hasContentDescription("Sleep mode.", substring = true))
+            // Into the words again, now that it shows.
+            fromTheTop(activity, host, ids)
             shot("07-sleep-mode", key = false)
             // One press shows Sleep mode's controls.
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)

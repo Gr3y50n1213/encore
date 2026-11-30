@@ -58,7 +58,11 @@ if [ "$form" = wear ]; then
   sleep 3
   adb shell am broadcast -a com.google.android.wearable.app.DEBUG_SYSUI \
     --es operation show-tile --ei index 0
-  shot 05-tile 8
+  # The emulator's first tile shows "Starting..." for a while: wait, then ask again.
+  sleep 30
+  adb shell am broadcast -a com.google.android.wearable.app.DEBUG_SYSUI     --es operation show-tile --ei index 0
+  shot 05-tile 15
+  echo "tile log:"; adb logcat -d | grep -E "MixesTile|TileService|TileRenderer|ProtoTiles" | tail -n 15 || true
 else
   case "$form" in
     tv) app=uk.gcartee.encore.tv.debug; apk=app-tv-debug.apk; tests=app-tv-debug-androidTest.apk ;;
@@ -67,6 +71,8 @@ else
   install "$apk"
   install "$tests"
   adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS || true
+  # Not Android's "Viewing full screen" card over Sleep mode.
+  adb shell settings put secure immersive_mode_confirmations confirmed || true
   report="${RUNNER_TEMP:-/tmp}/instrument-showcase.txt"
   adb shell am instrument -w -r -e class uk.gcartee.encore.app.ShowcaseTest -e showcase 1 \
     "$app.test/androidx.test.runner.AndroidJUnitRunner" > "$report" || true
