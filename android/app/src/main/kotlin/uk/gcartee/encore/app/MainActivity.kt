@@ -73,6 +73,8 @@ class MainActivity : ComponentActivity() {
      * plays or pauses even with a button focused (Enter presses it). While text is being
      * typed every key is the field's.
      */
+    // Lint takes the platform's Activity.dispatchKeyEvent for AndroidX's restricted one.
+    @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         val typing = currentFocus?.onCheckIsTextEditor() == true
         if (!typing) {
