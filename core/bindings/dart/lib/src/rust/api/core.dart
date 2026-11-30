@@ -116,6 +116,11 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  String?  currentProfile();
 
 
+/// Delete a playlist, here at once and on the server when it can be reached.
+/// No Undo: ask first.
+ EditResult  deletePlaylist({required PlatformInt64 playlistId });
+
+
  Future<void>  deleteProfileEverywhere({required String profileId , required String typedName });
 
 
@@ -390,6 +395,10 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  QueueState  refreshAutoplay();
+
+
+/// Ask again, even where a source said it had none ("Search again").
+ Future<SongLyrics?>  refreshLyrics({required PlatformInt64 songId });
 
 
  MixPage  refreshMix({required String mixId });

@@ -6,9 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/app_controller.dart';
+import '../library/actions.dart';
 import '../player/player_controller.dart';
 import '../theme/encore_theme.dart';
+import 'drag.dart';
 import 'material.dart';
+import 'menus.dart';
+
+export 'song_list.dart' show SongRow;
 
 /// "41 min" or "1 hr 5 min" (Android `formatLength`).
 String formatLength(int ms) {
@@ -637,113 +642,8 @@ class EncoreRow extends StatelessWidget {
   }
 }
 
-enum SongAction { playNext, addToQueue, goToAlbum }
-
-List<PopupMenuEntry<SongAction>> _songActions(Song song) => [
-      const PopupMenuItem(value: SongAction.playNext, child: Text('Play next')),
-      const PopupMenuItem(value: SongAction.addToQueue, child: Text('Add to queue')),
-      if (song.albumId != null) const PopupMenuItem(value: SongAction.goToAlbum, child: Text('Go to album')),
-    ];
-
-void _doSongAction(BuildContext context, WidgetRef ref, Song song, SongAction action) {
-  switch (action) {
-    case SongAction.playNext:
-      ref.read(playerProvider).playNext([song]);
-    case SongAction.addToQueue:
-      ref.read(playerProvider).addToQueue([song]);
-    case SongAction.goToAlbum:
-      unawaited(context.push('/album/${song.albumId}'));
-  }
-}
-
-/// A song's menu on a right click anywhere on its row. The button at the end of the
-/// row ([SongMenuButton]) opens the same one.
-class SongContextMenu extends ConsumerWidget {
-  const SongContextMenu({required this.song, required this.child, super.key});
-
-  final Song song;
-  final Widget child;
-
-  Future<void> _open(BuildContext context, WidgetRef ref, Offset position) async {
-    final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final at = overlay.globalToLocal(position);
-    final action = await showMenu<SongAction>(
-      context: context,
-      position: RelativeRect.fromLTRB(at.dx, at.dy, overlay.size.width - at.dx, overlay.size.height - at.dy),
-      items: _songActions(song),
-    );
-    if (action != null && context.mounted) _doSongAction(context, ref, song, action);
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onSecondaryTapUp: (details) => unawaited(_open(context, ref, details.globalPosition)),
-      child: child,
-    );
-  }
-}
-
-class SongMenuButton extends ConsumerWidget {
-  const SongMenuButton({required this.song, super.key});
-
-  final Song song;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return PopupMenuButton<SongAction>(
-      tooltip: 'More for ${song.title}',
-      icon: Icon(Icons.more_vert_rounded, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
-      onSelected: (action) => _doSongAction(context, ref, song, action),
-      itemBuilder: (_) => _songActions(song),
-    );
-  }
-}
-
-/// A song in a list: its cover (or track number on an album), title, artist, time.
-class SongRow extends StatelessWidget {
-  const SongRow({required this.song, required this.onTap, this.playing = false, this.number, this.subtitle, super.key});
-
-  final Song song;
-  final VoidCallback onTap;
-  final bool playing;
-  final int? number;
-  final String? subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final type = EncoreType.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    return SongContextMenu(
-      song: song,
-      child: EncoreRow(
-        title: song.title,
-        subtitle: subtitle ?? song.artist,
-        selected: playing,
-        onTap: onTap,
-        leading: number != null
-            ? SizedBox(
-                width: 32,
-                child: playing
-                    ? Icon(Icons.graphic_eq_rounded, color: scheme.primary, size: 20)
-                    : Text('$number', textAlign: TextAlign.center, style: type.body.copyWith(color: scheme.onSurfaceVariant)),
-              )
-            : Artwork(of: ArtworkOf.song, id: song.id, size: 48, radius: 8),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(formatTime(song.durationMs), style: type.caption.copyWith(color: scheme.onSurfaceVariant)),
-            SongMenuButton(song: song),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// An album as a tile: the cover, the title, the artist. A click opens it.
-class AlbumTile extends StatelessWidget {
+class AlbumTile extends ConsumerWidget {
   const AlbumTile({required this.album, required this.onTap, this.size = 160, super.key});
 
   final AlbumSummary album;
@@ -751,13 +651,30 @@ class AlbumTile extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) {
-    return MediaTile(
-      title: album.title,
-      subtitle: album.artist,
-      onTap: onTap,
-      size: size,
-      art: Artwork(of: ArtworkOf.album, id: album.id, size: size, radius: 16, hasArtwork: album.hasArtwork),
+  Widget build(BuildContext context, WidgetRef ref) {
+    // A tile is dragged as its songs; a drop onto it is refused, with the reason.
+    return DropZone(
+      place: DropPlace.album(album.id, album.title),
+      child: DragSource(
+        load: () {
+          final core = ref.read(coreProvider);
+          return DragLoad(
+            songs: () => albumSongs(core, album.id),
+            label: album.title,
+            art: (of: ArtworkOf.album, id: album.id),
+          );
+        },
+        child: ContextMenuRegion(
+          actions: (context) => albumActions(context, ref, album),
+          child: MediaTile(
+            title: album.title,
+            subtitle: album.artist,
+            onTap: onTap,
+            size: size,
+            art: Artwork(of: ArtworkOf.album, id: album.id, size: size, radius: 16, hasArtwork: album.hasArtwork),
+          ),
+        ),
+      ),
     );
   }
 }

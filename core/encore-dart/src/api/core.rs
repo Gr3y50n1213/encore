@@ -2522,6 +2522,10 @@ impl Encore {
     pub async fn lyrics(&self, song_id: i64) -> Result<Option<SongLyrics>, ApiError> {
         Ok(self.core.lyrics(song_id).await?)
     }
+    /// Ask again, even where a source said it had none ("Search again").
+    pub async fn refresh_lyrics(&self, song_id: i64) -> Result<Option<SongLyrics>, ApiError> {
+        Ok(self.core.refresh_lyrics(song_id).await?)
+    }
     pub async fn fetch_lyrics_ahead(&self, max_songs: u32) -> Result<u32, ApiError> {
         Ok(self.core.fetch_lyrics_ahead(max_songs).await?)
     }
@@ -2624,6 +2628,12 @@ impl Encore {
     #[frb(sync)]
     pub fn rename_playlist(&self, playlist_id: i64, name: String) -> Result<EditResult, ApiError> {
         Ok(self.core.rename_playlist(playlist_id, name)?)
+    }
+    /// Delete a playlist, here at once and on the server when it can be reached.
+    /// No Undo: ask first.
+    #[frb(sync)]
+    pub fn delete_playlist(&self, playlist_id: i64) -> Result<EditResult, ApiError> {
+        Ok(self.core.delete_playlist(playlist_id)?)
     }
     #[frb(sync)]
     pub fn undo(&self, edit_id: String) -> Result<(), ApiError> {

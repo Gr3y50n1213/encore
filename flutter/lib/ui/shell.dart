@@ -5,12 +5,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/app_controller.dart';
+import '../library/actions.dart';
 import '../theme/encore_theme.dart';
 import '../theme/size_class.dart';
 import 'components.dart';
+import 'drag.dart';
 import 'material.dart';
+import 'menus.dart';
 import 'mini_player.dart';
-import 'queue_view.dart';
+import 'player_pane.dart';
+import 'toast.dart';
 
 /// The four destinations, in the Android app's order.
 enum NavTab {
@@ -36,9 +40,10 @@ enum NavTab {
 
 /// The window's frame (board 30, item 2): the bottom bar under 600 px, the 80 px
 /// rail to 839, the 240 px rail with Playlists and the profile from 840, and from
-/// 1200 the Up next pane docked beside the page. The player bar floats under the
-/// page. Resizing re-flows live; the song and the queue live in the core, so they
-/// never restart.
+/// 1200 the Up next and Lyrics pane docked beside the page, its edge dragged to size
+/// it. The player bar floats under the page. Resizing re-flows live; the song and the
+/// queue live in the core, so they never restart. While something is dragged in a
+/// window without the wide rail, holding it at the left edge brings the playlists up.
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({required this.location, required this.child, super.key});
 
@@ -87,14 +92,15 @@ class _AppShellState extends ConsumerState<AppShell> {
           children: [
             _ExpandedRail(tab: _tab, onTab: _go),
             Expanded(child: page),
-            const _UpNextPane(),
+            const _SidePane(),
           ],
         ),
     };
     return Scaffold(
       key: Key('shell-${size.name}'),
       backgroundColor: scheme.surface,
-      body: SafeArea(child: body),
+      // Always the same tree, so a resize never rebuilds the page from nothing.
+      body: SafeArea(child: _DragPlaylists(enabled: !size.hasExpandedRail, child: body)),
       bottomNavigationBar: size == SizeClass.compact
           ? NavigationBar(
               key: const Key('bottom-bar'),
@@ -188,13 +194,6 @@ class _ExpandedRail extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final core = ref.watch(coreProvider);
     ref.watch(syncProvider.select((s) => s.generation));
-    final playlists = (() {
-      try {
-        return core.playlists(offset: 0, limit: 8);
-      } on ApiError {
-        return const <PlaylistSummary>[];
-      }
-    })();
     final profile = (() {
       try {
         return core.profiles().where((p) => p.active).firstOrNull;
@@ -249,18 +248,19 @@ class _ExpandedRail extends ConsumerWidget {
             child: Text(ref.watch(appProvider.select((s) => s.appName)), style: type.sectionHeader.copyWith(color: scheme.onSurface)),
           ),
           Expanded(
-            child: ListView(
-              children: [
-                for (final t in NavTab.values)
-                  item(t.label, icon: t == tab ? t.selectedIcon : t.icon, selected: t == tab, onTap: () => onTab(t)),
-                if (playlists.isNotEmpty) ...[
+            child: DragScroll(
+              builder: (controller) => ListView(
+                controller: controller,
+                children: [
+                  for (final t in NavTab.values)
+                    item(t.label, icon: t == tab ? t.selectedIcon : t.icon, selected: t == tab, onTap: () => onTab(t)),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
                     child: Text('Playlists', style: type.groupLabel.copyWith(color: scheme.onSurfaceVariant)),
                   ),
-                  for (final p in playlists) item(p.name, onTap: () => unawaited(context.push('/playlist/${p.id}'))),
+                  const _PlaylistTargets(),
                 ],
-              ],
+              ),
             ),
           ),
           Padding(
@@ -286,21 +286,229 @@ class _ExpandedRail extends ConsumerWidget {
   }
 }
 
-/// Large windows (1200 and wider): the supporting pane with the queue (board 30,
-/// item 5).
-class _UpNextPane extends StatelessWidget {
-  const _UpNextPane();
+/// Large windows (1200 and wider): the supporting pane with Up next and the lyrics
+/// (board 30, item 5), as wide as it was last dragged.
+class _SidePane extends ConsumerStatefulWidget {
+  const _SidePane();
+
+  static const narrowest = 280.0;
+  static const widest = 560.0;
+
+  /// The page keeps at least this beside the rail and the pane.
+  static const pageKeeps = 520.0;
+
+  @override
+  ConsumerState<_SidePane> createState() => _SidePaneState();
+}
+
+class _SidePaneState extends ConsumerState<_SidePane> {
+  late double _width = ref.read(preferencesProvider).paneWidth;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      key: const Key('up-next-pane'),
-      width: 320,
-      margin: const EdgeInsets.fromLTRB(0, 12, 12, 12),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(color: scheme.surfaceContainerLow, borderRadius: BorderRadius.circular(EncoreSpace.pane)),
-      child: const Material(type: MaterialType.transparency, child: QueueView()),
+    final room = MediaQuery.sizeOf(context).width - EncoreSpace.expandedRail - _SidePane.pageKeeps;
+    final most = room.clamp(_SidePane.narrowest, _SidePane.widest);
+    final width = _width.clamp(_SidePane.narrowest, most);
+    return Row(
+      children: [
+        Semantics(
+          label: 'Pane width',
+          slider: true,
+          value: '${width.round()}',
+          child: MouseRegion(
+            cursor: SystemMouseCursors.resizeColumn,
+            child: GestureDetector(
+              key: const Key('pane-divider'),
+              behavior: HitTestBehavior.opaque,
+              onHorizontalDragStart: (_) => _width = width,
+              onHorizontalDragUpdate: (d) =>
+                  setState(() => _width = (_width - d.delta.dx).clamp(_SidePane.narrowest, most)),
+              onHorizontalDragEnd: (_) => ref.read(preferencesProvider).paneWidth = _width,
+              child: const SizedBox(width: 8, height: double.infinity),
+            ),
+          ),
+        ),
+        Container(
+          key: const Key('up-next-pane'),
+          width: width,
+          margin: const EdgeInsets.fromLTRB(0, 12, 12, 12),
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(color: scheme.surfaceContainerLow, borderRadius: BorderRadius.circular(EncoreSpace.pane)),
+          child: const Material(type: MaterialType.transparency, child: PlayerPane()),
+        ),
+      ],
+    );
+  }
+}
+
+/// Liked Songs, the playlists and a new one: each opens, and takes a drop (board 43).
+class _PlaylistTargets extends ConsumerWidget {
+  const _PlaylistTargets();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final type = EncoreType.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final core = ref.watch(coreProvider);
+    ref.watch(syncProvider.select((s) => s.generation));
+    ref.watch(playlistsProvider);
+    var playlists = const <PlaylistSummary>[];
+    try {
+      playlists = core.playlists(offset: 0, limit: 200);
+    } on ApiError {
+      playlists = const [];
+    }
+    Widget row(String label, {IconData? icon, required VoidCallback onTap}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Material(
+            color: Colors.transparent,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: SizedBox(
+                height: 44,
+                child: Row(
+                  children: [
+                    const SizedBox(width: 16),
+                    if (icon != null) ...[Icon(icon, size: 20, color: scheme.onSurfaceVariant), const SizedBox(width: 12)],
+                    Expanded(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: type.railLabel.copyWith(color: scheme.onSurface),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DropZone(
+          key: const Key('rail-liked'),
+          place: DropPlace.liked,
+          radius: 22,
+          child: row('Liked Songs', icon: Icons.favorite_rounded, onTap: () => unawaited(context.push('/liked'))),
+        ),
+        for (final p in playlists)
+          DropZone(
+            key: ValueKey('rail-${p.id}'),
+            place: DropPlace.playlist(p.id, p.name),
+            radius: 22,
+            accepts: (load) => load.fromPlaylist != p.id,
+            child: DragSource(
+              load: () => playlistLoad(ref, p),
+              child: ContextMenuRegion(
+                actions: (context) => playlistActions(context, ref, p),
+                child: row(p.name, onTap: () => unawaited(context.push('/playlist/${p.id}'))),
+              ),
+            ),
+          ),
+        DropZone(
+          key: const Key('rail-new-playlist'),
+          place: DropPlace.newPlaylist,
+          radius: 22,
+          child: row(
+            'New playlist',
+            icon: Icons.add_rounded,
+            onTap: () => ref.read(toastProvider).show('Drag songs here, or use a song’s menu, Add to playlist'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The narrow window: a drag held at the left edge for 600 ms opens the playlists
+/// over the page, and they close after the drop.
+class _DragPlaylists extends ConsumerStatefulWidget {
+  const _DragPlaylists({required this.enabled, required this.child});
+
+  /// A window without the wide rail's playlists.
+  final bool enabled;
+  final Widget child;
+
+  @override
+  ConsumerState<_DragPlaylists> createState() => _DragPlaylistsState();
+}
+
+class _DragPlaylistsState extends ConsumerState<_DragPlaylists> {
+  static const _edge = 24.0;
+  static const _hold = Duration(milliseconds: 600);
+
+  late final Dragging _dragging = ref.read(draggingProvider);
+  Timer? _opening;
+  bool _open = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _dragging.at.addListener(_moved);
+    _dragging.load.addListener(_moved);
+  }
+
+  void _moved() {
+    if (!_dragging.active) {
+      _opening?.cancel();
+      _opening = null;
+      if (_open) setState(() => _open = false);
+      return;
+    }
+    if (_open || !widget.enabled) return;
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final at = box.globalToLocal(_dragging.at.value);
+    if (at.dx < _edge) {
+      _opening ??= Timer(_hold, () {
+        if (mounted && _dragging.active) setState(() => _open = true);
+      });
+    } else {
+      _opening?.cancel();
+      _opening = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _dragging.at.removeListener(_moved);
+    _dragging.load.removeListener(_moved);
+    _opening?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Stack(
+      children: [
+        Positioned.fill(child: widget.child),
+        if (_open && widget.enabled)
+          Positioned(
+            key: const Key('drag-playlists'),
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: EncoreSpace.expandedRail,
+            child: Material(
+              elevation: 6,
+              color: scheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.horizontal(right: Radius.circular(EncoreSpace.pane)),
+              child: DragScroll(
+                builder: (controller) => ListView(
+                  controller: controller,
+                  padding: const EdgeInsets.all(12),
+                  children: const [_PlaylistTargets()],
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

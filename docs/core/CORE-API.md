@@ -358,7 +358,7 @@ Every edit is **one call** with the whole list in the order shown, one event and
 | `remove_from_playlist(playlist_id, positions)` | `EditResult` | A row swipe's Remove. |
 | `move_in_playlist(playlist_id, from_position, to_position)` | `EditResult` | Reordering is always a move. |
 | `rename_playlist(playlist_id, name)` | `EditResult` | The name field a new playlist opens with; an empty name keeps the old one. |
-| `delete_playlist(playlist_id)` | `EditResult` | Gone here at once, from the server when it can be reached; its waiting writes go with it. No Undo: ask first. Not in the Dart bridge yet. |
+| `delete_playlist(playlist_id)` | `EditResult` | Gone here at once, from the server when it can be reached; its waiting writes go with it. No Undo: ask first. |
 | `undo(edit_id)` | – | Until `undo_until_utc_ms` (`gestures.dragAndDrop.shortcutUndoMs`, 10 s; the toast may close sooner). Too late, or twice: `NotAllowed`. |
 | `pending_edits()` | `u32` | Edits not yet accepted by their server. |
 | `send_edits()` async | `SentEdits` | Send now, when the network returns. Also done after every edit and before every sync. `refused`: the server said no, and the next sync brings back its version. |
