@@ -298,10 +298,8 @@ fun AlbumScreen(host: CoreHost, albumId: Long, playingSongId: Long?, onBack: () 
     if (removing) {
         uk.gcartee.encore.app.ui.components.RemoveFromLibrarySheet(
             album.title,
-            onRemove = {
-                actions.removeFromLibrary(detail.songs, album.title)
-                onBack()
-            },
+            // The page is left once the songs are gone; a refusal (Guest) stays on it.
+            onRemove = { actions.removeFromLibrary(detail.songs, album.title, then = onBack) },
         ) { removing = false }
     }
     var confirmRemove by remember { mutableStateOf(false) }

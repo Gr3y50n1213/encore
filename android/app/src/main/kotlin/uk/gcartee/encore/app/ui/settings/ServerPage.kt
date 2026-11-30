@@ -234,6 +234,8 @@ internal fun ServerPage(host: CoreHost, sourceId: Long, onBack: () -> Unit, onAd
         onAddServer()
     }
 
+    val unknown = MaterialTheme.colorScheme.outline
+
     Page(server.name, onBack, contentPadding) {
         group(null, listOf(
             Row0("Name", server.name, onClick = { renaming = true }),
@@ -254,7 +256,7 @@ internal fun ServerPage(host: CoreHost, sourceId: Long, onBack: () -> Unit, onAd
                     else -> "Couldn't be checked. Tap to try again"
                 },
                 dot = when {
-                    checking || health == null -> MaterialTheme.colorScheme.outline
+                    checking || health == null -> unknown
                     trouble == null -> HEALTHY
                     else -> androidx.compose.ui.graphics.Color(ENDED_RED)
                 },

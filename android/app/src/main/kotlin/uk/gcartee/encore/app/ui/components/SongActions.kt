@@ -428,13 +428,14 @@ class AppActions(
      * Remove from Library, after its confirm sheet (ADR core-0033): the songs leave this
      * profile's lists on every device; the files on the server are never touched.
      */
-    fun removeFromLibrary(songs: List<Song>, label: String) {
+    fun removeFromLibrary(songs: List<Song>, label: String, then: () -> Unit = {}) {
         if (songs.isEmpty()) return
         work.launch {
             withContext(Dispatchers.IO) { runCatching { core.removeFromLibrary(songs.map { it.id }) } }
                 .onSuccess {
                     libraryChanged()
                     toaster.show("Removed $label from your library")
+                    then()
                 }
                 .onFailure(::refuse)
         }
