@@ -16,6 +16,8 @@ export interface Sound {
   src: string;
   currentTime: number;
   readonly duration: number;
+  /** The parts that can be jumped to. */
+  readonly seekable?: { length: number; start(i: number): number; end(i: number): number };
   readonly paused: boolean;
   readonly ended: boolean;
   play(): unknown;
@@ -275,7 +277,7 @@ export class Player {
       const d = this.parts.sound.duration;
       // The whole file, whose time can be moved; or a stream the server converts, which
       // has to be asked for again from the new place.
-      const whole = isFinite(d) && d > 0 && Math.abs(this.base + d * 1000 - song.ms) < 5000;
+      const whole = (isFinite(d) && d > 0 && Math.abs(this.base + d * 1000 - song.ms) < 5000) || this.reaches((to - this.base) / 1000);
       if (isNaN(d)) {
         this.startAt = Math.max(0, to - this.base);
       } else if (whole && to >= this.base) {
@@ -290,6 +292,14 @@ export class Player {
     }
     this.report("progress");
     this.emit("time");
+  }
+
+  /** Whether the sound can jump to `seconds` of what it holds. */
+  private reaches(seconds: number): boolean {
+    const parts = this.parts.sound.seekable;
+    if (!parts || seconds < 0) return false;
+    for (let i = 0; i < parts.length; i++) if (parts.start(i) <= seconds && parts.end(i) > seconds) return true;
+    return false;
   }
 
   setMode(mode: Mode): void {

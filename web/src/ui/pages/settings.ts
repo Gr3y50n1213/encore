@@ -26,6 +26,7 @@ export function settingsPage(ctx: Context, account: Account): Page {
   const el = h("div", { class: "page scroll" }, [h("h1", {}, ["Settings"]), rows]);
   let leaving = false;
   let signing = false;
+  let gone = false;
   /** The row last pressed: where the focus comes back to. */
   let at = "";
 
@@ -90,9 +91,13 @@ export function settingsPage(ctx: Context, account: Account): Page {
       row(
         "Sign out",
         "Signed in to " + ctx.server.session.name + " as " + ctx.server.session.userName,
-        signing ? "Press again" : "",
+        gone ? "Signing out…" : signing ? "Press again" : "",
         () => {
-          if (signing) account.signOut();
+          if (gone) return;
+          if (signing) {
+            gone = true;
+            account.signOut();
+          }
           signing = true;
           draw();
         },

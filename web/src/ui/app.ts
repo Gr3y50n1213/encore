@@ -466,6 +466,8 @@ export class App {
       return;
     }
     if (!player) return;
+    // In a browser with its own media controls, those take the media keys.
+    if (!this.tv && (navigator as unknown as { mediaSession?: unknown }).mediaSession) return;
     take();
     if (key === "toggle") player.toggle();
     else if (key === "play") player.resume();
