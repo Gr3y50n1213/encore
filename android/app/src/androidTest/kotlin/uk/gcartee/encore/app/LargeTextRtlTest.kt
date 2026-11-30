@@ -77,8 +77,7 @@ class LargeTextRtlTest {
             assertTrue("right to left was not applied: ${profile.boundsInWindow}", profile.boundsInWindow.center.x < width / 2)
             screen("home")
 
-            tap(hasText("Search") and hasClickAction())
-            screen("search")
+            // Library first: Search has a "Library" button of its own.
             tap(hasText("Library") and hasClickAction())
             screen("library")
             val albums = host.core.albums(AlbumSort.TITLE, 0u, 50u).filter { it.songCount >= 2u }
@@ -89,6 +88,9 @@ class LargeTextRtlTest {
                 screen("album")
                 back()
             }
+
+            tap(hasText("Search") and hasClickAction())
+            screen("search")
 
             val songs = host.core.album(album.id).songs
             host.core.play(songs.map { it.id }, 0u, StartedFrom.ALBUM, null)

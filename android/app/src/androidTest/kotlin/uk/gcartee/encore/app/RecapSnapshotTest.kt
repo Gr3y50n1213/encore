@@ -226,7 +226,7 @@ class RecapSnapshotTest {
         const val THUMB_H = 320
         const val SHEET_COLUMNS = 6
         const val GOLDEN_API = 36
-        const val TOLERANCE = 6.0
+        const val TOLERANCE = 2.0
         const val REPEAT_TOLERANCE = 1.0
         val NAME_KEYS = setOf("title", "artist", "name", "album", "albumTitle", "albumArtist")
         val HEX = Regex("#[0-9a-fA-F]{6}")
