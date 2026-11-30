@@ -2,14 +2,16 @@
 
 The companion server (`encore-server`) runs beside your media server (Jellyfin, Emby, Navidrome or another OpenSubsonic server, or Plex), on any system those run on: Windows, Linux, macOS, or Docker (NAS boxes included). It keeps your listening history, profiles and learned taste in sync between your devices, carries music from one device to another, builds your mixes, and shares sound analysis. It never stores or plays music. It talks only to your own media server, and for Plex also to plex.tv, to learn which Plex account a sign-in belongs to.
 
-The companion is optional: the app works without it. You need it only to share history, likes and mixes between devices, or to hand music from one device to another.
+The companion is optional: the app works without it. You need it only to share history, likes and mixes between devices, to hand music from one device to another, or to look lyrics up online.
 
 It is small: one program and one SQLite database.
+
+New to this? You need a computer that stays on (the one running your music server is ideal), and you need to be able to run commands and set "environment variables" (named settings given to a program) on it. The path: get the program (step 1), tell it your music server's address with `ENCORE_MEDIA_URLS` (step 2), keep it running (step 3), make it reachable (step 4) and connect your devices (step 5). Downloads need no GitHub account.
 
 ## 1. Get it
 
 - **Docker (any system, NAS):** the image is `ghcr.io/gr3y50n1213/encore-server` (amd64 and arm64), tagged with each release's version and `latest`. Put that name in `server/compose.yaml` in place of `encore-server:local`, then run `docker compose -f server/compose.yaml up -d`. Or build the image yourself: `docker build -f server/Dockerfile -t encore-server:local .` from the repository root.
-- **Windows, macOS, Linux:** download `encore-server-<version>-<system>` from the [Releases page](https://github.com/Gr3y50n1213/encore/releases): Windows x64, macOS on Apple silicon, Linux x64 and arm64. Check it against `SHA256SUMS` on the same page. Or build it yourself: `cd server && cargo build --release --locked`.
+- **Windows, macOS, Linux:** download `encore-server-<version>-<system>` from the [Releases page](https://github.com/Gr3y50n1213/encore/releases): Windows x64, macOS on Apple silicon, Linux x64 and arm64. The files are under **Assets**. Unpack yours: inside are the program (`encore-server`, with `.exe` on Windows), its licence and this guide. The programs are not code-signed, so Windows or macOS may warn about them or block them the first time. The Linux builds are made on Ubuntu 24.04; if one doesn't start on an older system, use Docker. Check the download against `SHA256SUMS` on the same page. Or build it yourself: `cd server && cargo build --release --locked`.
 
 ## 2. Settings
 
@@ -112,3 +114,10 @@ docker compose -f server/compose.yaml exec encore-server encore-server admin-key
 ## 9. The year recap
 
 From 1 December the server builds each profile's recap "so far" once a day, runs the final build from 1 January (again whenever a device syncs plays it missed), and locks it on 8 January. Every year is kept in the database (and so in its backups).
+
+## 10. Updating
+
+1. Back up first (step 6). A newer server may upgrade the database when it starts, and an older one then refuses to open it.
+2. Docker, with the published image: set the new version tag (or keep `latest`), then run `docker compose -f server/compose.yaml pull` and `docker compose -f server/compose.yaml up -d`.
+3. Otherwise: stop the service, replace the program with the new one and start it again. Settings and data stay where they are.
+4. Check it with `encore-server health`.
