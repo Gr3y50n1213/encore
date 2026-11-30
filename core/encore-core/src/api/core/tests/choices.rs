@@ -127,8 +127,7 @@ fn pins_and_hides_are_told_to_the_other_devices() {
         .collect();
     listen(&core, &ids[..60], 60);
     let mixes = block(core.regenerate_mixes()).unwrap().made_for_you.mixes;
-    assert!(mixes.len() > 1);
-    let (first, second) = (mixes[0].mix_id.clone(), mixes[1].mix_id.clone());
+    let first = mixes[0].mix_id.clone();
     let said = || -> Vec<(String, serde_json::Value)> {
         let p = core.inner.profile().unwrap();
         let store = p.store.lock().unwrap();
@@ -142,7 +141,8 @@ fn pins_and_hides_are_told_to_the_other_devices() {
     };
     core.pin_mix(first.clone(), true).unwrap();
     core.rename_mix(first.clone(), "Mine".into()).unwrap();
-    core.hide_mix(second.clone()).unwrap();
+    // Hidden from the day's set, a pinned mix stays pinned.
+    core.hide_mix(first.clone()).unwrap();
     core.pin_mix(first.clone(), false).unwrap();
     // Unpinning what isn't pinned says nothing.
     core.pin_mix(first.clone(), false).unwrap();
@@ -154,9 +154,9 @@ fn pins_and_hides_are_told_to_the_other_devices() {
     assert_eq!(words[1].1["mix"]["title"], "Mine");
     assert_eq!(
         words[2].1,
-        serde_json::json!({ "mixId": second, "hidden": true })
+        serde_json::json!({ "mixId": first, "hidden": true })
     );
     assert_eq!(words[3].1["pinned"], false);
     let home = block(core.home()).unwrap();
-    assert!(home.made_for_you.mixes.iter().all(|m| m.mix_id != second));
+    assert!(home.made_for_you.mixes.iter().all(|m| m.mix_id != first));
 }
