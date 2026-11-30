@@ -6,6 +6,7 @@ import '../core/app_controller.dart';
 import '../library/actions.dart';
 import '../theme/encore_theme.dart';
 import '../theme/size_class.dart';
+import 'box_select.dart';
 import 'collection_rows.dart';
 import 'components.dart';
 import 'drag.dart';
@@ -144,7 +145,18 @@ class LibraryScreen extends ConsumerWidget {
             Shelf.albums => AlbumsView(key: ValueKey('albums-${prefs.albumSort}-${prefs.grid}-$generation'), sort: prefs.albumSort.albums!, grid: prefs.grid),
             Shelf.playlists => _PlaylistsView(key: ValueKey('playlists-$generation-${ref.watch(playlistsProvider)}')),
             Shelf.artists => _ArtistsView(key: ValueKey('artists-$generation')),
-            Shelf.songs => _SongsView(key: ValueKey('songs-${prefs.songSort}-$generation'), sort: prefs.songSort.songs!),
+            Shelf.songs => _SongsView(
+                key: ValueKey('songs-${prefs.songSort}-$generation'),
+                sort: prefs.songSort.songs!,
+                // A click on a column's name picks the order, as the Sort menu does.
+                onSort: (column) => set(prefs.copyWith(
+                      songSort: switch (column) {
+                        SongColumn.title when prefs.songSort != SortChoice.title => SortChoice.title,
+                        SongColumn.album when prefs.songSort != SortChoice.album => SortChoice.album,
+                        _ => SortChoice.recentlyAdded,
+                      },
+                    )),
+              ),
           },
         ),
       ],
@@ -309,9 +321,10 @@ class _PlaylistsViewState extends ConsumerState<_PlaylistsView> {
 }
 
 class _SongsView extends ConsumerStatefulWidget {
-  const _SongsView({required this.sort, super.key});
+  const _SongsView({required this.sort, required this.onSort, super.key});
 
   final SongSort sort;
+  final void Function(SongColumn column) onSort;
 
   @override
   ConsumerState<_SongsView> createState() => _SongsViewState();
@@ -327,35 +340,32 @@ class _SongsViewState extends ConsumerState<_SongsView> {
     _songs = Paged((offset, limit) => core.songs(sort: widget.sort, offset: offset, limit: limit))..ensure(0);
   }
 
+  void _more() {
+    if (!_songs.done && _songs.ensure(_songs.items.length)) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final player = ref.watch(playerProvider);
     final items = _songs.items;
     if (items.isEmpty) return _empty('songs');
-    return PlayerSelect<int?>(
-      player: player,
-      select: (state) => state.current?.song.id,
-      builder: (context, playingId) => SongListScope(
-        rows: () => [for (final s in items) ListedSong(s.id, s)],
-        child: DragScroll(builder: (controller) => ListView.builder(
-        controller: controller,
-        itemCount: items.length,
-        itemBuilder: (context, i) {
-          if (i >= items.length - 20 && !_songs.done) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted && _songs.ensure(items.length)) setState(() {});
-            });
-          }
-          final s = items[i];
-          return SongRow(
-            song: s,
-            playing: playingId == s.id,
-            // The songs loaded so far play from this one, as on Android.
-            onTap: () => player.playSongs(List.of(items), i, StartedFrom.songs),
-          );
-        },
-      )),
-      ),
+    return SongScroll(
+      slivers: [
+        SongList(
+          rows: [for (final s in items) ListedSong(s.id, s)],
+          // The songs loaded so far play from this one, as on Android.
+          onPlay: (songs, i) => player.playSongs(songs, i, StartedFrom.songs),
+          numbered: false,
+          sortable: const {SongColumn.number, SongColumn.title, SongColumn.album},
+          sorting: switch (widget.sort) {
+            SongSort.title => (column: SongColumn.title, ascending: true),
+            SongSort.album => (column: SongColumn.album, ascending: true),
+            _ => null,
+          },
+          onSort: widget.onSort,
+          onNearEnd: _more,
+        ),
+      ],
     );
   }
 }

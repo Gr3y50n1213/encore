@@ -5,6 +5,7 @@ import '../core/app_controller.dart';
 import '../library/actions.dart';
 import '../theme/encore_theme.dart';
 import '../theme/size_class.dart';
+import 'box_select.dart';
 import 'collection_pages.dart';
 import 'components.dart';
 import 'dialogs.dart';
@@ -40,20 +41,18 @@ class PlaylistPage extends ConsumerWidget {
         if (e.song case final song?) ListedSong(e.position, song, position: e.position),
     ];
     final songs = [for (final r in rows) r.song];
-    void play(int i, {bool shuffle = false}) =>
-        player.playSongs(songs, i, StartedFrom.playlist, contextId: '$playlistId', shuffle: shuffle);
+    void play(List<Song> shown, int i, {bool shuffle = false}) =>
+        player.playSongs(shown, i, StartedFrom.playlist, contextId: '$playlistId', shuffle: shuffle);
     List<MenuAction> menu(BuildContext context) => playlistActions(context, ref, list, onPage: true);
     return DropZone(
       place: DropPlace.playlist(list.id, list.name),
       radius: EncoreSpace.pane,
       // Its own rows reorder between rows; elsewhere on the page there is nothing to do.
       accepts: (load) => load.fromPlaylist != list.id,
-      child: DragScroll(
-        builder: (controller) => ListView(
-          controller: controller,
-          padding: EdgeInsets.only(bottom: EncoreSpace.grid * 2),
-          children: [
-            CollectionHeader(
+      child: SongScroll(
+        storageKey: PageStorageKey('playlist-$playlistId'),
+        slivers: [
+            SliverToBoxAdapter(child: CollectionHeader(
               tint: CollectionTint.of(context, palette),
               cover: DragSource(
                 load: () => playlistLoad(ref, list),
@@ -65,11 +64,13 @@ class PlaylistPage extends ConsumerWidget {
               title: list.name,
               more: menu,
               meta: '${songsCount(list.songCount)} · ${formatLength(list.durationMs)}',
-              onPlay: songs.isEmpty ? null : () => play(0),
-              onShuffle: songs.isEmpty ? null : () => play(0, shuffle: true),
-            ),
+              onPlay: songs.isEmpty ? null : () => play(songs, 0),
+              onShuffle: songs.isEmpty ? null : () => play(songs, 0, shuffle: true),
+            )),
             if (detail.entries.isEmpty)
-              const EmptyState('This playlist is empty', "Drag songs here, or use a song's menu, Add to playlist.")
+              const SliverToBoxAdapter(
+                child: EmptyState('This playlist is empty', "Drag songs here, or use a song's menu, Add to playlist."),
+              )
             else
               SongList(
                 rows: rows,
@@ -85,8 +86,7 @@ class PlaylistPage extends ConsumerWidget {
                       ),
                 },
               ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -150,18 +150,16 @@ class LikedPage extends ConsumerWidget {
     final player = ref.watch(playerProvider);
     final actions = ref.watch(actionsProvider);
     final scheme = Theme.of(context).colorScheme;
-    void play(int i, {bool shuffle = false}) =>
-        player.playSongs(songs, i, StartedFrom.playlist, contextId: 'liked', shuffle: shuffle);
+    void play(List<Song> shown, int i, {bool shuffle = false}) =>
+        player.playSongs(shown, i, StartedFrom.playlist, contextId: 'liked', shuffle: shuffle);
     final size = collectionCoverSize(context);
     return DropZone(
       place: DropPlace.liked,
       radius: EncoreSpace.pane,
-      child: DragScroll(
-        builder: (controller) => ListView(
-          controller: controller,
-          padding: EdgeInsets.only(bottom: EncoreSpace.grid * 2),
-          children: [
-            CollectionHeader(
+      child: SongScroll(
+        storageKey: const PageStorageKey('liked'),
+        slivers: [
+            SliverToBoxAdapter(child: CollectionHeader(
               tint: CollectionTint(scheme.primaryContainer, scheme.onPrimaryContainer, scheme.onPrimaryContainer),
               cover: LikedCover(size: size, radius: 20),
               title: 'Liked Songs',
@@ -176,15 +174,14 @@ class LikedPage extends ConsumerWidget {
                       ];
                     },
               meta: '${songsCount(songs.length)} · ${formatLength(songs.fold(0, (sum, s) => sum + s.durationMs))}',
-              onPlay: songs.isEmpty ? null : () => play(0),
-              onShuffle: songs.isEmpty ? null : () => play(0, shuffle: true),
-            ),
+              onPlay: songs.isEmpty ? null : () => play(songs, 0),
+              onShuffle: songs.isEmpty ? null : () => play(songs, 0, shuffle: true),
+            )),
             if (songs.isEmpty)
-              const EmptyState('No liked songs yet', 'The heart on a song adds it here.')
+              const SliverToBoxAdapter(child: EmptyState('No liked songs yet', 'The heart on a song adds it here.'))
             else
               SongList(rows: [for (final s in songs) ListedSong(s.id, s)], onPlay: play, numbered: false),
-          ],
-        ),
+        ],
       ),
     );
   }

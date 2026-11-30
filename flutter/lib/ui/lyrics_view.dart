@@ -8,6 +8,7 @@ import '../core/app_controller.dart';
 import '../player/player_controller.dart';
 import '../theme/encore_theme.dart';
 import 'components.dart';
+import 'lyric_picture.dart';
 import 'material.dart';
 import 'seen.dart';
 
@@ -77,8 +78,22 @@ class LyricsView extends ConsumerWidget {
           data: (l) {
             if (l == null || (l.lines.isEmpty && !l.instrumental)) return _None(song: song);
             if (l.instrumental) return _Instrumental(title: song.title);
-            if (!lyricsFollow(l)) return _Plain(lyrics: l, large: large);
-            return _Synced(key: ValueKey(song.id), player: player, lyrics: l, large: large);
+            return LyricPicks(
+              key: ValueKey('picks-${song.id}'),
+              song: song,
+              lines: [for (final line in l.lines) line.text],
+              builder: (context, picked, hold, toggle) => !lyricsFollow(l)
+                  ? _Plain(lyrics: l, large: large, picked: picked, hold: hold, toggle: toggle)
+                  : _Synced(
+                      key: ValueKey(song.id),
+                      player: player,
+                      lyrics: l,
+                      large: large,
+                      picked: picked,
+                      hold: hold,
+                      toggle: toggle,
+                    ),
+            );
           },
         );
       },
@@ -195,10 +210,13 @@ class _Instrumental extends StatelessWidget {
 
 /// Unsynced: a plain scroll, no highlight, and a "Not synced" tag.
 class _Plain extends StatelessWidget {
-  const _Plain({required this.lyrics, required this.large});
+  const _Plain({required this.lyrics, required this.large, required this.picked, required this.hold, required this.toggle});
 
   final SongLyrics lyrics;
   final bool large;
+  final Set<int>? picked;
+  final void Function(int) hold;
+  final void Function(int) toggle;
 
   @override
   Widget build(BuildContext context) {
@@ -218,7 +236,18 @@ class _Plain extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        for (final l in lyrics.lines) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(l.text, style: style)),
+        for (final (i, l) in lyrics.lines.indexed)
+          Material(
+            color: (picked?.contains(i) ?? false) ? scheme.secondaryContainer : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onLongPress: () => hold(i),
+              onSecondaryTap: () => hold(i),
+              onTap: picked == null ? null : () => toggle(i),
+              child: Padding(padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4), child: Text(l.text, style: style)),
+            ),
+          ),
         if (lyrics.provider case final p?) _From(p),
       ],
     );
@@ -281,11 +310,24 @@ class LyricDots extends StatelessWidget {
 }
 
 class _Synced extends StatefulWidget {
-  const _Synced({required this.player, required this.lyrics, required this.large, super.key});
+  const _Synced({
+    required this.player,
+    required this.lyrics,
+    required this.large,
+    required this.picked,
+    required this.hold,
+    required this.toggle,
+    super.key,
+  });
 
   final PlayerController player;
   final SongLyrics lyrics;
   final bool large;
+
+  /// The lines picked for a picture, or null.
+  final Set<int>? picked;
+  final void Function(int) hold;
+  final void Function(int) toggle;
 
   @override
   State<_Synced> createState() => _SyncedState();
@@ -368,7 +410,8 @@ class _SyncedState extends State<_Synced> with Seen {
   }
 
   void _follow({bool jump = false}) {
-    if (!mounted || (_handTimer?.isActive ?? false) || _keys.isEmpty) return;
+    // The words stay put while lines are being picked.
+    if (!mounted || widget.picked != null || (_handTimer?.isActive ?? false) || _keys.isEmpty) return;
     final context = _keys[_current < 0 ? 0 : _current].currentContext;
     if (context == null) return;
     unawaited(Scrollable.ensureVisible(
@@ -463,7 +506,15 @@ class _SyncedState extends State<_Synced> with Seen {
                               : _LineState.next,
                       position: _position,
                       large: widget.large,
-                      onTap: lyrics.lines[i].startMs == null ? null : () => _seek(i, lyrics.lines[i].startMs!),
+                      // Past lines near the sung one are soft; the rest are far off.
+                      blurred: widget.picked == null && i < _current && i >= _current - _Line.softened,
+                      picked: widget.picked?.contains(i) ?? false,
+                      onHold: () => widget.hold(i),
+                      onTap: widget.picked != null
+                          ? () => widget.toggle(i)
+                          : lyrics.lines[i].startMs == null
+                              ? null
+                              : () => _seek(i, lyrics.lines[i].startMs!),
                     ),
                     if (gap != null && gap.afterLine == i) dots(gap),
                   ],
@@ -502,14 +553,24 @@ class _Line extends StatelessWidget {
     required this.position,
     required this.large,
     required this.onTap,
+    required this.onHold,
+    this.blurred = false,
+    this.picked = false,
     super.key,
   });
+
+  /// How many past lines are drawn soft (board 10, item 2).
+  static const softened = 5;
+  static const _blur = 1.2;
 
   final LyricLine line;
   final _LineState state;
   final ValueNotifier<int> position;
   final bool large;
   final VoidCallback? onTap;
+  final VoidCallback onHold;
+  final bool blurred;
+  final bool picked;
 
   @override
   Widget build(BuildContext context) {
@@ -521,10 +582,19 @@ class _Line extends StatelessWidget {
     final color = scheme.onSurface.withValues(
       alpha: switch (state) { _LineState.now => 1, _LineState.past => 0.4, _LineState.next => 0.55 },
     );
-    final small = style.copyWith(fontSize: style.fontSize! * 0.6, color: color);
+    // A soft line is painted through a blur of the glyphs themselves, which costs
+    // far less than blurring a layer.
+    TextStyle quiet(TextStyle s) => blurred
+        ? s.copyWith(
+            foreground: Paint()
+              ..color = color
+              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, _blur),
+          )
+        : s.copyWith(color: color);
+    final small = quiet(style.copyWith(fontSize: style.fontSize! * 0.6));
     Widget words(List<LyricWord> list, String text, TextStyle style) {
       if (!now || list.isEmpty) {
-        return Text(text, textAlign: align, style: style.copyWith(color: color));
+        return Text(text, textAlign: align, style: quiet(style));
       }
       return Wrap(
         alignment: opposite ? WrapAlignment.end : WrapAlignment.start,
@@ -538,9 +608,12 @@ class _Line extends StatelessWidget {
       button: onTap != null,
       selected: now,
       child: Material(
-        type: MaterialType.transparency,
+        color: picked ? scheme.secondaryContainer : Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: onTap,
+          onLongPress: onHold,
+          onSecondaryTap: onHold,
           borderRadius: BorderRadius.circular(16),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),

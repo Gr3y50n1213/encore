@@ -11,6 +11,7 @@ import 'components.dart';
 import 'drag.dart';
 import 'material.dart';
 import 'menus.dart';
+import 'new_rows.dart';
 
 /// The queue (boards 11, 42 and 43): history, the song playing, Up next and
 /// Autoplay. Rows drag to reorder, songs dropped between them go there, and the top
@@ -162,6 +163,7 @@ class QueueView extends ConsumerWidget {
                       itemBuilder: (context, i) => InsertZone(
                         key: ValueKey('next-${upNext[i].uid}'),
                         index: i,
+                        wrap: (row) => FlashRow(place: NewRows.queue, songId: upNext[i].song.id, child: row),
                         tip: (load, at) => Dragging.toEnd
                             ? 'Add to the end'
                             : at == 0

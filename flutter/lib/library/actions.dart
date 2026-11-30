@@ -9,6 +9,7 @@ import '../core/handoff.dart';
 import '../player/player_controller.dart';
 import '../ui/dialogs.dart';
 import '../ui/material.dart';
+import '../ui/new_rows.dart';
 import '../ui/toast.dart';
 
 Int64List _ids(List<Song> songs) => Int64List.fromList([for (final s in songs) s.id]);
@@ -259,6 +260,13 @@ class LibraryActions {
       return false;
     }
     final r = results.first;
+    // The rows this makes flash once where they land.
+    final where = place.isQueue
+        ? NewRows.queue
+        : place.id != null && place.kind == DropTargetKind.playlist
+            ? NewRows.playlist(place.id!)
+            : null;
+    if (where != null && r.added > 0) _ref.read(newRowsProvider).mark(where, [for (final s in songs) s.id]);
     // A move is the add, then the removal; one that couldn't be added stays put.
     if (moveFrom != null && r.added + r.alreadyThere > 0) {
       _try(() => results.add(_core.removeFromPlaylist(
