@@ -4,12 +4,13 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
@@ -21,6 +22,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -33,6 +35,7 @@ import uk.gcartee.encore.app.ui.drag.DragPayload
 import uk.gcartee.encore.app.ui.drag.DropPlace
 import uk.gcartee.encore.app.ui.drag.DropRunner
 import uk.gcartee.encore.core.AlbumSort
+import uk.gcartee.encore.core.SongSort
 import uk.gcartee.encore.core.StartedFrom
 
 /**
@@ -59,7 +62,8 @@ class LargeScreenTest {
         step("the first song plays") { playing() }
         try {
             // A first key after touching only leaves touch mode (Android's own rule).
-            InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+            // Tab is that key here: it moves the focus and is nobody's shortcut.
+            press(KeyEvent.KEYCODE_TAB)
             // Space pauses and plays.
             press(KeyEvent.KEYCODE_SPACE)
             step("Space pauses") { !playing() }
@@ -74,10 +78,11 @@ class LargeScreenTest {
             rule.runOnUiThread { rule.activity.currentFocus?.clearFocus() }
 
             // A right click on a song opens the menu a long press opens.
-            rule.onNodeWithText("Library").performClick()
+            val bar = hasTestTag("nav-bar") or hasTestTag("nav-rail")
+            rule.onNode(hasText("Library") and hasAnyAncestor(bar)).performClick()
             step("Library shows its shelves") { has("Songs") }
             rule.onAllNodes(hasText("Songs")).onFirst().performClick()
-            val title = host.core.songs(uk.gcartee.encore.core.SongSort.TITLE, 0u, 1u).first().title
+            val title = host.core.songs(SongSort.TITLE, 0u, 1u).first().title
             step("the songs are listed") { has(title) }
             rule.onAllNodes(hasText(title)).onFirst().performMouseInput { rightClick() }
             step("the song menu opens") { has("Play next") && has("Add to queue") }
@@ -87,48 +92,46 @@ class LargeScreenTest {
     }
 
     @Test
-    fun aDropMakesAPlaylistAddsOnceAndUndoes() {
+    fun dropsOnTheQueueInsertMoveAndUndo() {
         assumeTrue("needs the Jellyfin replay (replayUrl)", replayUrl != null)
         val host = CoreHost.get(rule.activity)
         step("the profile is open") { host.profileOpen.value }
-        // Three different songs: a drop counts a song once, however many files it has.
-        val songs = host.core.songs(uk.gcartee.encore.core.SongSort.TITLE, 0u, 200u).distinctBy { it.title }.take(3)
+        // Three different songs; the queue is this device's own, so nothing waits on a server.
+        val songs = host.core.songs(SongSort.TITLE, 0u, 200u).distinctBy { it.title }.take(3)
         assertEquals(3, songs.size)
-        val before = host.core.playlists(0u, 500u).map { it.id }.toSet()
         val actions = AppActions(host, Toaster(SnackbarHostState(), MainScope()), rule.activity, open = {}, openNowPlaying = {})
         val runner = DropRunner(actions)
-        fun made() = host.core.playlists(0u, 500u).firstOrNull { it.id !in before }
         // An album dropped anywhere stands for its songs, in order.
         val album = host.core.albums(AlbumSort.TITLE, 0u, 200u).first { it.songCount >= 2u }
         assertEquals(
             host.core.album(album.id).songs.map { it.id },
             runner.songsOf(DragPayload.Album(album.id, album.title, album.artist)).map { it.id },
         )
-        try {
-            rule.runOnUiThread { runner.drop(DragPayload.Songs(songs), DropPlace.NewPlaylist) }
-            step("a playlist is made") { made() != null }
-            val id = made()!!.id
-            fun entries() = host.core.playlist(id).entries
-            rule.waitForIdle()
-            val count = entries().size
-            assertEquals("the new playlist's songs: ${entries()}", songs.size, count)
-            // The same songs again: already there, nothing added.
-            rule.runOnUiThread { runner.drop(DragPayload.Songs(songs), DropPlace.Playlist(id, "it")) }
-            rule.waitForIdle()
-            Thread.sleep(SETTLE_MS)
-            assertEquals(count, entries().size)
-            // A row dragged within its playlist moves.
-            val firstSong = host.core.playlist(id).entries[0].song!!
-            rule.runOnUiThread {
-                runner.drop(DragPayload.Songs(listOf(firstSong), playlistId = id, position = 0), DropPlace.Playlist(id, "it", position = 2))
-            }
-            step("the first song is second") { host.core.playlist(id).entries[1].song?.id == firstSong.id }
-            // Ctrl+Z undoes the last drop.
-            rule.runOnUiThread { runner.undoLast() }
-            step("it is first again") { host.core.playlist(id).entries[0].song?.id == firstSong.id }
-        } finally {
-            made()?.let { host.core.deletePlaylist(it.id) }
+        host.core.play(songs.map { it.id }, 0u, StartedFrom.ALBUM, null)
+        host.core.setShuffle(false)
+        fun upNext() = host.core.queue().upNext
+        fun shown() {
+            rule.runOnUiThread { host.refreshQueue() }
+            step("the app shows the queue") { host.queue.value?.upNext?.map { it.uid } == upNext().map { it.uid } }
         }
+        shown()
+        val was = upNext().map { it.uid }
+        assertEquals(2, was.size)
+        // A queue row dragged above the first moves there.
+        rule.runOnUiThread { runner.drop(DragPayload.Songs(listOf(upNext()[1].song), queueUid = was[1]), DropPlace.UpNext(0)) }
+        step("the second row is first") { upNext().map { it.uid } == listOf(was[1], was[0]) }
+        // Ctrl+Z undoes it.
+        rule.runOnUiThread { assertTrue(runner.undoLast()) }
+        step("the order is back") { upNext().map { it.uid } == was }
+        shown()
+        // A song dropped between rows lands there.
+        rule.runOnUiThread { runner.drop(DragPayload.Songs(listOf(songs[0])), DropPlace.UpNext(1)) }
+        step("it is second in Up Next") { upNext().size == 3 && upNext()[1].song.id == songs[0].id }
+        // Dropped on the player it plays next, and the playing song stays.
+        val current = host.core.queue().current?.uid
+        rule.runOnUiThread { runner.drop(DragPayload.Songs(listOf(songs[2])), DropPlace.PlayNext) }
+        step("it plays next") { upNext().size == 4 && upNext()[0].song.id == songs[2].id }
+        assertEquals(current, host.core.queue().current?.uid)
     }
 
     private fun press(key: Int, ctrl: Boolean = false) {
@@ -155,6 +158,5 @@ class LargeScreenTest {
 
     private companion object {
         const val TIMEOUT = 20_000L
-        const val SETTLE_MS = 800L
     }
 }
