@@ -195,6 +195,11 @@ fun NowPlayingScreen(
                     chosenBy = entry.chosenBy,
                     extra = listOf(
                         uk.gcartee.encore.app.ui.components.MenuExtra(
+                            "Smart shuffle Up Next",
+                            destructive = false,
+                            icon = { Icons.spark() },
+                        ) { actions.smartShuffleUpNext() },
+                        uk.gcartee.encore.app.ui.components.MenuExtra(
                             "Sleep mode",
                             destructive = false,
                             icon = { Icons.lyrics() },

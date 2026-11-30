@@ -294,6 +294,16 @@ fun AlbumScreen(host: CoreHost, albumId: Long, playingSongId: Long?, onBack: () 
     if (addAll) uk.gcartee.encore.app.ui.components.AddToPlaylistSheet(detail.songs) { addAll = false }
     val download = uk.gcartee.encore.app.ui.components.LocalDownloads.current.album(album.id)
     val target = uk.gcartee.encore.app.core.albumTarget(album.id)
+    var removing by remember { mutableStateOf(false) }
+    if (removing) {
+        uk.gcartee.encore.app.ui.components.RemoveFromLibrarySheet(
+            album.title,
+            onRemove = {
+                actions.removeFromLibrary(detail.songs, album.title)
+                onBack()
+            },
+        ) { removing = false }
+    }
     var confirmRemove by remember { mutableStateOf(false) }
     // Board 08, item 2: holding the cover offers Share and Save image.
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -341,6 +351,7 @@ fun AlbumScreen(host: CoreHost, albumId: Long, playingSongId: Long?, onBack: () 
                                 val sparkIcon = Icons.spark()
                                 val shareIcon = Icons.share()
                                 val imageIcon = Icons.download()
+                                val removeIcon = Icons.delete()
                                 uk.gcartee.encore.app.ui.components.ActionSheet(
                                     onDismiss = { open = false },
                                     header = { SheetHeader(album.title, album.artist) { Artwork(ArtworkOf.ALBUM, album.id, 56.dp, Modifier.size(56.dp), cornerRadius = 14.dp) } },
@@ -367,6 +378,7 @@ fun AlbumScreen(host: CoreHost, albumId: Long, playingSongId: Long?, onBack: () 
                                             if (tv) null else uk.gcartee.encore.app.ui.components.SheetAction("Share", shareIcon) { shareAlbum() },
                                             if (tv) null else uk.gcartee.encore.app.ui.components.SheetAction("Save cover image", imageIcon) { saveCover(album.title) },
                                         ),
+                                        listOf(uk.gcartee.encore.app.ui.components.SheetAction("Remove from Library", removeIcon, destructive = true) { removing = true }),
                                     ),
                                 )
                             }
@@ -633,6 +645,9 @@ fun MixScreen(host: CoreHost, mixId: String, playingSongId: Long?, onBack: () ->
     if (coverMenu) uk.gcartee.encore.app.ui.components.CoverSheet({ coverMenu = false }, shareMix) { saveCover(summary.title) }
     var why by remember { mutableStateOf(false) }
     if (why) WhyTheseSongsSheet(page) { why = false }
+    var renaming by remember { mutableStateOf(false) }
+    if (renaming) RenameMixDialog(actions, mixId, summary.title, onRenamed = { version++ }) { renaming = false }
+    val capsule = summary.kind == uk.gcartee.encore.core.MixKind.CAPSULE
     Box(Modifier.fillMaxSize().background(field.base)) {
         uk.gcartee.encore.app.ui.player.AlbumField(field, Modifier.matchParentSize())
         LazyColumn(contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + (Grid.base * 2).dp)) {
@@ -666,12 +681,16 @@ fun MixScreen(host: CoreHost, mixId: String, playingSongId: Long?, onBack: () ->
                                 val sparkIcon = Icons.spark()
                                 val shareIcon = Icons.share()
                                 val imageIcon = Icons.download()
+                                val editIcon = Icons.edit()
+                                val againIcon = Icons.sync()
                                 uk.gcartee.encore.app.ui.components.ActionSheet(
                                     onDismiss = { open = false },
                                     header = { SheetHeader(summary.title, summary.subtitle) { Box(Modifier.size(56.dp).clip(uk.gcartee.encore.app.ui.home.shapeFor(mixId))) { MosaicFill(summary.coverSongIds, Modifier.fillMaxSize()) } } },
                                     groups = listOf(
                                         listOfNotNull(
                                             uk.gcartee.encore.app.ui.components.SheetAction("Why these songs", infoIcon) { why = true },
+                                            uk.gcartee.encore.app.ui.components.SheetAction("Rename", editIcon) { renaming = true },
+                                            if (capsule) null else uk.gcartee.encore.app.ui.components.SheetAction("Regenerate this mix", againIcon) { refreshOneMix(actions, mixId) { version++ } },
                                             uk.gcartee.encore.app.ui.components.SheetAction("Smart shuffle", sparkIcon) { actions.smartShuffle(ids, StartedFrom.MIX, mixId, summary.title) },
                                             if (tv) null else uk.gcartee.encore.app.ui.components.SheetAction("Share", shareIcon) { shareMix() },
                                             if (tv) null else uk.gcartee.encore.app.ui.components.SheetAction("Save cover image", imageIcon) { saveCover(summary.title) },
@@ -690,7 +709,7 @@ fun MixScreen(host: CoreHost, mixId: String, playingSongId: Long?, onBack: () ->
                                                     .onFailure { actions.toaster.show(it.userMessage()) }
                                             },
                                         ),
-                                        listOf(uk.gcartee.encore.app.ui.components.SheetAction("Hide this mix", hide, destructive = true) {
+                                        listOfNotNull(if (capsule) null else uk.gcartee.encore.app.ui.components.SheetAction("Hide this mix", hide, destructive = true) {
                                             runCatching { host.core.hideMix(mixId) }.onSuccess { onBack(); actions.toaster.show("Hidden from today's mixes") }
                                         }),
                                     ),

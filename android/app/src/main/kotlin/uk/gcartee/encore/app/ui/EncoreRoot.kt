@@ -238,6 +238,7 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
     // Encore TV: a projector's picture can be cut at its edges, so pages keep clear of them.
     val tv = uk.gcartee.encore.app.ui.tv.LocalTv.current
     var addingAccount by rememberSaveable { mutableStateOf(false) }
+    var addingServer by rememberSaveable { mutableStateOf(false) }
     // Board 14: the profile asked for by the held avatar or an app-icon shortcut.
     var switchTo by remember { mutableStateOf<uk.gcartee.encore.core.ProfileSummary?>(null) }
     var continueFrom by remember { mutableStateOf<OutputDevice?>(null) }
@@ -407,6 +408,15 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
             recapYear = year
         },
     ) {
+        if (addingServer) {
+            // Board 18, item 1: the same flow, joining the open profile.
+            BackHandler { addingServer = false }
+            ConnectScreen(host, step = 1, steps = 1, onBack = { addingServer = false }, addToProfile = true, onSignedIn = { signed ->
+                host.serverAdded(signed)
+                addingServer = false
+            })
+            return@CompositionLocalProvider
+        }
         if (addingAccount) {
             // Board 14, item 4: the onboarding flow; the new profile opens when sign-in succeeds.
             BackHandler { addingAccount = false }
@@ -471,7 +481,7 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                                     androidx.compose.foundation.layout.Spacer(Modifier.width(PANE_GAP_DP.dp))
                                     Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(PANE_RADIUS_DP.dp), modifier = Modifier.weight(1f).fillMaxSize()) {
                                         CompositionLocalProvider(uk.gcartee.encore.app.ui.components.LocalInPane provides true) {
-                                            Page(route, host, playingSongId, nav::back, inner, onProfiles = { profiles = true }, onAddServer = { addingAccount = true })
+                                            Page(route, host, playingSongId, nav::back, inner, onProfiles = { profiles = true }, onAddServer = { addingServer = true })
                                         }
                                     }
                                 }
@@ -484,7 +494,7 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                                 is Route.Mix -> MixScreen(host, route.id, playingSongId, onBack = { nav.back() }, contentPadding = inner)
                                 Route.Liked -> uk.gcartee.encore.app.ui.library.LikedScreen(host, playingSongId, onBack = { nav.back() }, contentPadding = inner)
                                 is Route.Genre -> uk.gcartee.encore.app.ui.library.GenreScreen(host, route.name, playingSongId, onBack = { nav.back() }, contentPadding = inner)
-                                is Route.Settings -> SettingsScreen(host, route.page, onBack = { nav.back() }, onProfiles = { profiles = true }, onAddServer = { addingAccount = true }, contentPadding = inner)
+                                is Route.Settings -> SettingsScreen(host, route.page, onBack = { nav.back() }, onProfiles = { profiles = true }, onAddServer = { addingServer = true }, contentPadding = inner)
                                 null -> when (tab) {
                                     Tab.Home -> HomeScreen(host, homeData, onProfile = { profiles = true }, reselect = nav.reselect, contentPadding = inner)
                                     Tab.Mixes -> MixesScreen(host, homeData, onProfile = { profiles = true }, contentPadding = inner)

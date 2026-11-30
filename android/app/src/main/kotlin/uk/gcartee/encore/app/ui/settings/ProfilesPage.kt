@@ -1,5 +1,11 @@
 package uk.gcartee.encore.app.ui.settings
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +22,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
+import java.io.File
+import uk.gcartee.encore.app.ui.components.ArtworkCache
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -43,9 +53,8 @@ import uk.gcartee.encore.core.ProfileSummary
 import uk.gcartee.encore.tokens.EncoreTokens.Grid
 
 /**
- * Board 14, item 6, Manage profiles: rename, reorder, a PIN, sign out and remove. One
- * list and one menu, so a remote's D-pad and TalkBack reach everything. The picture is the
- * media server's (the core has no call to change it).
+ * Board 14, item 6, Manage profiles: rename, a picture, reorder, a PIN, sign out and
+ * remove. One list and one menu, so a remote's D-pad and TalkBack reach everything.
  */
 @Composable
 internal fun ProfilesPage(host: CoreHost, onBack: () -> Unit, contentPadding: PaddingValues) {
@@ -70,6 +79,23 @@ internal fun ProfilesPage(host: CoreHost, onBack: () -> Unit, contentPadding: Pa
         }
     }
 
+    val context = LocalContext.current
+    // A TV has no pictures to choose from.
+    val tv = uk.gcartee.encore.app.ui.tv.isTv(context)
+    // Saved: the picker is another app, and this page may be rebuilt before it answers.
+    var picturing by rememberSaveable { mutableStateOf<String?>(null) }
+    val pickPicture = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val id = picturing
+        picturing = null
+        if (uri != null && id != null) {
+            scope.launch {
+                runCatching { withContext(Dispatchers.IO) { setPicture(host, context, id, uri) } }
+                    .onSuccess { version++ }
+                    .onFailure { actions.toaster.show(it.userMessage()) }
+            }
+        }
+    }
+
     Page("Manage profiles", onBack, contentPadding) {
         if (guest) {
             item { Body("End Guest to manage profiles.") }
@@ -86,7 +112,7 @@ internal fun ProfilesPage(host: CoreHost, onBack: () -> Unit, contentPadding: Pa
                 ) { menu = p }
             })
             item {
-                Body("Choose a profile to rename it, move it, lock it with a PIN, sign it out or remove it. The picture comes from your media server; without one, the initials show.")
+                Body("Choose a profile to rename it, change its picture, move it, lock it with a PIN, sign it out or remove it. Without a picture of your own, the media server's shows, or the initials. A picture chosen here stays on this $device.")
             }
         }
     }
@@ -99,6 +125,23 @@ internal fun ProfilesPage(host: CoreHost, onBack: () -> Unit, contentPadding: Pa
             if (canMove(at, -1, profiles.size, activeFirst)) SheetAction("Move up", Icons.expandLess()) { move(at, -1) } else null,
             if (canMove(at, 1, profiles.size, activeFirst)) SheetAction("Move down", Icons.expandMore()) { move(at, 1) } else null,
         )
+        val pictures = if (tv) emptyList() else listOfNotNull(
+            SheetAction("Change picture", Icons.artist()) {
+                picturing = p.profileId
+                pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            },
+            if (p.avatarUrl?.startsWith("file:") == true) {
+                SheetAction("Remove picture", Icons.remove()) {
+                    scope.launch {
+                        runCatching { withContext(Dispatchers.IO) { host.core.setProfileAvatar(p.profileId, null) } }
+                            .onSuccess { version++ }
+                            .onFailure { actions.toaster.show(it.userMessage()) }
+                    }
+                }
+            } else {
+                null
+            },
+        )
         ActionSheet(
             onDismiss = { menu = null },
             header = { Text(p.displayName, style = type.sectionHeader) },
@@ -107,6 +150,7 @@ internal fun ProfilesPage(host: CoreHost, onBack: () -> Unit, contentPadding: Pa
                 onPin = { task -> pinTask = p to task },
                 onSignOut = { signingOut = p },
                 onRemove = { removing = p },
+                extra = pictures,
             ),
         )
     }
@@ -140,8 +184,9 @@ internal fun ProfilesPage(host: CoreHost, onBack: () -> Unit, contentPadding: Pa
             onConfirm = {
                 signingOut = null
                 scope.launch {
-                    val told = signOutProfile(host, p)
-                    actions.toaster.show(if (told) "Signed out" else "Signed out here. A server couldn't be told.")
+                    runCatching { signOutProfile(host, p) }
+                        .onSuccess { told -> actions.toaster.show(if (told) "Signed out" else "Signed out here. A server couldn't be told.") }
+                        .onFailure { actions.toaster.show(it.userMessage()) }
                     version++
                 }
             },
@@ -165,6 +210,25 @@ internal fun ProfilesPage(host: CoreHost, onBack: () -> Unit, contentPadding: Pa
         )
     }
 }
+
+/**
+ * Board 14, "change the avatar": the chosen picture's middle square, as a JPEG in the
+ * app's cache, handed to the core, which keeps its own copy.
+ */
+internal fun setPicture(host: CoreHost, context: Context, profileId: String, uri: Uri) {
+    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("That picture couldn't be read")
+    val square = ArtworkCache.squarePicture(bytes, PICTURE_PX) ?: error("That file isn't a picture")
+    val file = File(context.cacheDir, "avatar-new.jpg")
+    try {
+        file.outputStream().use { square.compress(Bitmap.CompressFormat.JPEG, PICTURE_QUALITY, it) }
+        host.core.setProfileAvatar(profileId, file.absolutePath)
+    } finally {
+        file.delete()
+    }
+}
+
+private const val PICTURE_PX = 512
+private const val PICTURE_QUALITY = 90
 
 /** One name to type (a profile, a device). [reset], when given, saves null: the original name. */
 @Composable

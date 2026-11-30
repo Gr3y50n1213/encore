@@ -121,9 +121,9 @@ object ArtworkCache {
     }
 
     /**
-     * A profile's picture from the media server (`ProfileSummary.avatar_url`, served
-     * without a token, CORE-API). Cached in memory only, so a changed picture shows on
-     * the next launch.
+     * A profile's picture (`ProfileSummary.avatar_url`, CORE-API): the media server's,
+     * served without a token, or the file of one chosen here, whose name changes with
+     * it. Cached in memory only, so a changed server picture shows on the next launch.
      */
     fun memoryUrl(url: String, px: Int): ImageBitmap? = memory.get("url-$px-$url")
 
@@ -145,6 +145,21 @@ object ArtworkCache {
      * picture often stores its turn in EXIF, which the decoder ignores (it came out a
      * quarter turn off).
      */
+    /**
+     * A chosen picture cut to its middle square, upright and no larger than [side], for a
+     * profile (`set_profile_avatar` takes it already cropped). Null: not a picture.
+     */
+    fun squarePicture(bytes: ByteArray, side: Int): android.graphics.Bitmap? {
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+        var sample = 1
+        while (minOf(opts.outWidth, opts.outHeight) / (sample * 2) >= side) sample *= 2
+        val whole = decodeUpright(bytes, sample) ?: return null
+        val crop = uk.gcartee.encore.app.ui.profile.middleSquare(whole.width, whole.height)
+        val square = android.graphics.Bitmap.createBitmap(whole, crop.left, crop.top, crop.side, crop.side)
+        return if (crop.side <= side) square else android.graphics.Bitmap.createScaledBitmap(square, side, side, true)
+    }
+
     private fun decodeUpright(bytes: ByteArray, sample: Int): android.graphics.Bitmap? {
         val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
         val orientation = runCatching {
@@ -165,6 +180,9 @@ object ArtworkCache {
     }
 
     private fun fetch(url: String, headers: Map<String, String>): ByteArray? = runCatching {
+        // A picture the listener chose is a file on this device (`set_profile_avatar`).
+        if (url.startsWith("file:")) return@runCatching File(java.net.URI(url)).readBytes()
+        uk.gcartee.encore.app.core.Contacted.note(url)
         val conn = URL(url).openConnection() as HttpURLConnection
         try {
             conn.connectTimeout = 10_000

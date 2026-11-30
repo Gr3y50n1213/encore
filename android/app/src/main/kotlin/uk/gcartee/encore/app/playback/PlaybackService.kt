@@ -14,6 +14,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.DataSourceBitmapLoader
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -427,6 +428,8 @@ class PlaybackService : MediaLibraryService() {
             .setAllowCrossProtocolRedirects(false)
             .setConnectTimeoutMs(CONNECT_TIMEOUT_MS)
             .setReadTimeoutMs(READ_TIMEOUT_MS)
+            // Board 19: each request to a server is counted; what the cache holds isn't one.
+            .setTransferListener(ContactListener)
         val limit = runCatching { CoreHost.get(this).core.downloadSettings().cacheLimitBytes.toLong() }
             .getOrDefault(DEFAULT_CACHE_BYTES)
         val network: DataSource.Factory = if (cached && limit > 0) {
@@ -449,6 +452,18 @@ class PlaybackService : MediaLibraryService() {
             }
             headers[spec.uri.toString()]?.let(spec::withAdditionalHeaders) ?: spec
         }
+    }
+
+    private object ContactListener : TransferListener {
+        override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {
+            if (isNetwork) uk.gcartee.encore.app.core.Contacted.note(dataSpec.uri.toString())
+        }
+
+        override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+
+        override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) = Unit
+
+        override fun onTransferEnd(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
     }
 
     /**
