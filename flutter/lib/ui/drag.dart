@@ -141,6 +141,25 @@ class _MouseDraggable extends Draggable<DragLoad> {
       _MouseDragRecognizer()..onStart = onStart;
 }
 
+/// A finger lifts a row by holding it, so a swipe still scrolls.
+class _TouchDraggable extends Draggable<DragLoad> {
+  const _TouchDraggable({
+    required super.data,
+    required super.child,
+    required super.feedback,
+    super.onDragStarted,
+    super.onDragUpdate,
+    super.onDragEnd,
+  }) : super(dragAnchorStrategy: pointerDragAnchorStrategy, rootOverlay: true, maxSimultaneousDrags: 1);
+
+  @override
+  MultiDragGestureRecognizer createRecognizer(GestureMultiDragStartCallback onStart) =>
+      DelayedMultiDragGestureRecognizer(
+        delay: const Duration(milliseconds: 300),
+        supportedDevices: const {PointerDeviceKind.touch},
+      )..onStart = onStart;
+}
+
 /// Something that can be dragged: with the mouse after 5 px, by touch after a hold.
 class DragSource extends ConsumerWidget {
   const DragSource({required this.load, required this.child, super.key});
@@ -169,14 +188,8 @@ class DragSource extends ConsumerWidget {
         onDragStarted: start,
         onDragUpdate: update,
         onDragEnd: end,
-        child: LongPressDraggable<DragLoad>(
+        child: _TouchDraggable(
           data: data,
-          delay: const Duration(milliseconds: 300),
-          dragAnchorStrategy: pointerDragAnchorStrategy,
-          rootOverlay: true,
-          maxSimultaneousDrags: 1,
-          allowedButtonsFilter: (_) =>
-              dragging._pointer != null && _touching(dragging._pointer!),
           feedback: feedback,
           onDragStarted: start,
           onDragUpdate: update,
@@ -186,25 +199,6 @@ class DragSource extends ConsumerWidget {
       ),
     );
   }
-
-  static bool _touching(int pointer) => _touchPointers.contains(pointer);
-}
-
-final Set<int> _touchPointers = {};
-
-/// Notes which pointers are fingers, so the hold-to-drag is for touch alone.
-class TouchWatch extends StatelessWidget {
-  const TouchWatch({required this.child, super.key});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Listener(
-        onPointerDown: (e) {
-          if (e.kind == PointerDeviceKind.touch) _touchPointers.add(e.pointer);
-        },
-        child: child,
-      );
 }
 
 /// The drag image: the cover, a count, a plus (an arrow when moving) when the target
@@ -375,6 +369,7 @@ class _DropZoneState extends ConsumerState<DropZone> {
             ));
       },
       builder: (context, over, rejected) => Stack(
+        fit: StackFit.passthrough,
         children: [
           widget.child,
           if (over.isNotEmpty && _valid == true)
@@ -449,6 +444,7 @@ class _InsertZoneState extends ConsumerState<InsertZone> {
         widget.onDrop(d.data, line);
       },
       builder: (context, over, rejected) => Stack(
+        fit: StackFit.passthrough,
         children: [
           widget.child,
           if (over.isNotEmpty && _after != null)

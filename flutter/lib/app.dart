@@ -8,7 +8,6 @@ import 'theme/encore_theme.dart';
 import 'theme/size_class.dart';
 import 'ui/collection_pages.dart';
 import 'ui/connect_screen.dart';
-import 'ui/drag.dart';
 import 'ui/full_screen.dart';
 import 'ui/home_screen.dart';
 import 'ui/launch_screen.dart';
@@ -100,7 +99,7 @@ class _EncoreAppState extends ConsumerState<EncoreApp> {
       scaffoldMessengerKey: ref.watch(toastProvider).messenger,
       builder: (context, child) => EncoreTypeScope(
         type: SizeClass.of(context).wideType ? EncoreType.wide : EncoreType.compact,
-        child: TouchWatch(child: AppShortcuts(router: router, child: child ?? const SizedBox.shrink())),
+        child: AppShortcuts(router: router, child: child ?? const SizedBox.shrink()),
       ),
     );
   }

@@ -99,7 +99,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     return Scaffold(
       key: Key('shell-${size.name}'),
       backgroundColor: scheme.surface,
-      body: SafeArea(child: size.hasExpandedRail ? body : _DragPlaylists(child: body)),
+      // Always the same tree, so a resize never rebuilds the page from nothing.
+      body: SafeArea(child: _DragPlaylists(enabled: !size.hasExpandedRail, child: body)),
       bottomNavigationBar: size == SizeClass.compact
           ? NavigationBar(
               key: const Key('bottom-bar'),
@@ -427,8 +428,10 @@ class _PlaylistTargets extends ConsumerWidget {
 /// The narrow window: a drag held at the left edge for 600 ms opens the playlists
 /// over the page, and they close after the drop.
 class _DragPlaylists extends ConsumerStatefulWidget {
-  const _DragPlaylists({required this.child});
+  const _DragPlaylists({required this.enabled, required this.child});
 
+  /// A window without the wide rail's playlists.
+  final bool enabled;
   final Widget child;
 
   @override
@@ -457,7 +460,7 @@ class _DragPlaylistsState extends ConsumerState<_DragPlaylists> {
       if (_open) setState(() => _open = false);
       return;
     }
-    if (_open) return;
+    if (_open || !widget.enabled) return;
     final box = context.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
     final at = box.globalToLocal(_dragging.at.value);
@@ -485,7 +488,7 @@ class _DragPlaylistsState extends ConsumerState<_DragPlaylists> {
     return Stack(
       children: [
         Positioned.fill(child: widget.child),
-        if (_open)
+        if (_open && widget.enabled)
           Positioned(
             key: const Key('drag-playlists'),
             left: 0,

@@ -220,6 +220,34 @@ void main() {
     expect(app.core.log.where((l) => l.startsWith('addTo playNext')), hasLength(2));
   });
 
+  testWidgets('a finger drags after a hold, and a swipe still scrolls', (tester) async {
+    final app = await _open(tester, '/playlist/1');
+    final gesture = await tester.startGesture(tester.getCenter(_row('Song 2')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await gesture.moveTo(tester.getCenter(find.byKey(const ValueKey('rail-2'))));
+    await tester.pump(const Duration(milliseconds: 50));
+    await gesture.moveBy(const Offset(1, 0));
+    await tester.pump(const Duration(milliseconds: 50));
+    await _drop(tester, gesture);
+    expect(app.core.lists[2]!.songs, [2]);
+
+    await tester.drag(_row('Song 2'), const Offset(0, -120));
+    await Harness.settle(tester);
+    expect(find.byKey(const Key('drag-image')), findsNothing);
+  });
+
+  testWidgets('the pane beside a large window is sized by its edge, and shows the lyrics', (tester) async {
+    final app = await _open(tester, '/home', size: const Size(1500, 900));
+    final pane = find.byKey(const Key('up-next-pane'));
+    final before = tester.getSize(pane).width;
+    await tester.drag(find.byKey(const Key('pane-divider')), const Offset(-100, 0));
+    await Harness.settle(tester);
+    expect(tester.getSize(pane).width, greaterThan(before + 50));
+    expect(app.container.read(preferencesProvider).paneWidth, greaterThan(before + 50));
+    await _tap(tester, find.text('Lyrics').first);
+    expect(find.byTooltip('Full-screen lyrics'), findsOneWidget);
+  });
+
   testWidgets('Liked Songs follows the heart', (tester) async {
     final app = await _open(tester, '/liked');
     expect(find.text('No liked songs yet'), findsOneWidget);
