@@ -2522,6 +2522,10 @@ impl Encore {
     pub async fn lyrics(&self, song_id: i64) -> Result<Option<SongLyrics>, ApiError> {
         Ok(self.core.lyrics(song_id).await?)
     }
+    /// Ask again, even where a source said it had none ("Search again").
+    pub async fn refresh_lyrics(&self, song_id: i64) -> Result<Option<SongLyrics>, ApiError> {
+        Ok(self.core.refresh_lyrics(song_id).await?)
+    }
     pub async fn fetch_lyrics_ahead(&self, max_songs: u32) -> Result<u32, ApiError> {
         Ok(self.core.fetch_lyrics_ahead(max_songs).await?)
     }
