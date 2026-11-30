@@ -1,0 +1,49 @@
+/* Colours, filled in by the build: the browser's from design/tokens.json (Iris, light and
+   dark), the TVs' from the TV look of mock-up 45. */
+body { background: {{surface}}; color: {{onSurface}}; }
+.rail { background: {{surfaceContainer}}; }
+.tab, .sub, .note, .times, .song .length, .number, .mini-time, .jump .kicker { color: {{onSurfaceVariant}}; }
+.tab.on { background: {{secondaryContainer}}; color: {{onSecondaryContainer}}; }
+.logo-ground { fill: {{accent}}; }
+.logo-mark { fill: #ffffff; }
+.problem { color: {{error}}; }
+.cover { background: {{surfaceContainerHighest}}; }
+.pill, .chip, .round, .setting { background: {{surfaceContainerHigh}}; }
+.round.more, .round.small { background: transparent; }
+.chip.on, .round.on { background: {{secondaryContainer}}; color: {{onSecondaryContainer}}; }
+.pill.strong, .round.play, .round.play.on { background: {{primary}}; color: {{onPrimary}}; }
+.jump { background: {{primaryContainer}}; color: {{onPrimaryContainer}}; }
+.jump .kicker, .jump .sub { color: {{onPrimaryContainer}}; }
+.row.current .song { background: {{secondaryContainer}}; color: {{onSecondaryContainer}}; }
+.song .icon-favorite_fill, .round.heart.on { color: {{primary}}; }
+.field, .searchbar { background: {{surfaceContainerHighest}}; }
+.field:focus { border-color: {{primary}}; }
+.searchbar .field:focus { border-color: transparent; }
+.code { background: {{primaryContainer}}; color: {{onPrimaryContainer}}; }
+.scrub .track { background: {{surfaceContainerHighest}}; }
+.scrub i, .mini-line i { background: {{primary}}; }
+.mini { background: {{surfaceContainerHigh}}; }
+.lyrics .line { color: {{onSurfaceVariant}}; opacity: 0.75; }
+.lyrics .line.past { opacity: 0.45; }
+.lyrics .line.now { color: {{onSurface}}; opacity: 1; }
+.lyrics.still .line { color: {{onSurface}}; opacity: 1; }
+.shade { background: rgba(0, 0, 0, 0.55); }
+.menu { background: {{surfaceContainerHigh}}; color: {{onSurface}}; }
+.choice.quiet { color: {{onSurfaceVariant}}; }
+.toast { background: {{inverseSurface}}; color: {{inverseOnSurface}}; }
+/* The ring of a keyboard or a remote: a shadow, which follows rounded corners on old TV
+   engines too (their outlines don't). */
+.keys :focus { box-shadow: 0 0 0 {{ringGap}} {{surface}}, 0 0 0 {{ringEnd}} {{focus}}; }
+.keys .searchbar .field:focus { box-shadow: 0 0 0 {{ringGap}} {{focus}}; }
+.tab:hover, .song:hover, .choice:hover { background: {{surfaceContainerHigh}}; }
+.menu .choice:hover { background: {{surfaceContainerHighest}}; }
+.tab.on:hover { background: {{secondaryContainer}}; }
+/* Sleep mode is dim in any theme. */
+.sleep { background: #000000; color: #8f8a80; }
+.sleep-words .far { color: #24221f; }
+.sleep-words .near { color: #3f3c37; }
+.sleep-words .now { color: #8f8a80; }
+.sleep .song-name { color: #3f3c37; }
+.sleep .pill, .sleep .round { background: #1a1916; color: #6c675e; }
+.sleep .round.play { background: #2a2824; color: #a39d92; }
+.sleep.sleep :focus { box-shadow: 0 0 0 {{ringGap}} #000000, 0 0 0 {{ringEnd}} #8f8a80; }

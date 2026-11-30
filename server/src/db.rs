@@ -995,19 +995,27 @@ impl Db {
     }
 
     /// The app's own IDs (what events are written under) of the devices still signed in,
-    /// leaving out those of `platform`.
+    /// leaving out those of `platforms`.
     pub(crate) fn signed_in_clients_but(
         &self,
         profile_id: i64,
-        platform: &str,
+        platforms: &[&str],
     ) -> Result<Vec<String>> {
         let c = self.conn();
         let mut st = c.prepare(
-            "SELECT client_device_id FROM devices
-             WHERE profile_id = ?1 AND platform <> ?2 AND revoked_utc_ms IS NULL",
+            "SELECT client_device_id, platform FROM devices
+             WHERE profile_id = ?1 AND revoked_utc_ms IS NULL",
         )?;
-        st.query_map(params![profile_id, platform], |r| r.get(0))?
-            .collect()
+        let rows = st
+            .query_map(params![profile_id], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+            })?
+            .collect::<Result<Vec<_>>>()?;
+        Ok(rows
+            .into_iter()
+            .filter(|(_, platform)| !platforms.contains(&platform.as_str()))
+            .map(|(id, _)| id)
+            .collect())
     }
 
     /// The media server this profile belongs to.

@@ -1,0 +1,15 @@
+{
+  "id": "uk.gcartee.encore",
+  "version": "{{version}}",
+  "vendor": "Encore",
+  "type": "web",
+  "title": "Encore",
+  "main": "index.html",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "bgColor": "{{surface}}",
+  "iconColor": "{{accent}}",
+  "splashBackground": "splash.png",
+  "disableBackHistoryAPI": true,
+  "resolution": "1920x1080"
+}

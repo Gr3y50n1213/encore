@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Windows and Linux, sign in and play:** Jellyfin (with Quick Connect), Emby, Navidrome and other Subsonic servers, and Plex; sign-ins kept in Windows Credential Manager or the Linux keyring; Home, Mixes, Library, album, artist and playlist pages, Search, the queue, Now Playing; media keys and the system's media controls; keyboard shortcuts; the window's size is remembered.
+- **Web, LG and Samsung:** a player for a browser, LG webOS TVs and Samsung Tizen TVs, signed in to Jellyfin or Emby itself, with history and mixes through the companion server. The server can serve it at `/web/` (`ENCORE_WEB_DIR`, off unless set). Not yet tried on a real TV.
 - **Recap:** turning it off now holds on every device and on the companion server; past recaps can be deleted (also when clearing listening history); years the server keeps are listed; monthly recaps and the household card show.
 - **Made for you** can be turned off, and its refresh time chosen.
 - **Lyrics:** Search again on "No lyrics", when Find lyrics online is on.

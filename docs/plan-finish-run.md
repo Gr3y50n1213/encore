@@ -73,7 +73,8 @@ Stages D1 to D6 of `plan-desktop.md`.
 
 ## F3. Web player, LG webOS and Samsung Tizen
 
-One web code base with a browser layout and the shared TV look. Plan to be written when F2 is under way.
+- [x] One web code base: a browser layout and the shared TV look (docs/plan-web.md, ADR web-0001, passes CI, 6ed393c).
+- [ ] Not tried on a real LG or Samsung TV (none here); a retail Samsung TV needs a package signed with the owner's Samsung certificate.
 
 ## F4. Release
 
