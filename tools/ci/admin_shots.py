@@ -89,15 +89,18 @@ def main():
                     if server.poll() is not None:
                         sys.exit("the companion server stopped")
                     time.sleep(0.2)
+            ids = []
             for number, (person, name, platform) in enumerate(DEVICES, 1):
-                call(f"{url}/auth/exchange", {
+                reply = call(f"{url}/auth/exchange", {
                     "server_id": SERVER_ID, "media_token": f"stand-in-{person}",
                     "device_id": f"demo-device-{number}", "device_name": name,
                     "platform": platform})
+                # The server's own ID for the device, which its status page uses.
+                ids.append(json.loads(reply)["device_id"])
             key = subprocess.run([binary, "admin-key"], env=env, check=True,
                                  capture_output=True, text=True).stdout.strip()
             owner = {"X-Encore-Admin-Key": key}
-            call(f"{url}/admin/devices/demo-device-{len(DEVICES)}/sign-out",
+            call(f"{url}/admin/devices/{ids[-1]}/sign-out",
                  headers=owner, method="POST")
             subprocess.run(["node", os.path.join(root, "web", "shots", "admin.mjs"),
                             url, key, out], check=True)
