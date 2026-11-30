@@ -14,6 +14,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 mod backup;
 mod browse;
 mod cache;
+mod connections;
 mod downloads;
 mod edits;
 mod export;
@@ -31,6 +32,7 @@ mod twins;
 pub use backup::{BackupInfo, migration_copies};
 pub use browse::*;
 pub use cache::{CachedLyrics, CachedPalette};
+pub use connections::{CONNECTION_DAYS, ConnectionLog, ContactRow};
 pub use downloads::{DownloadCollectionRow, DownloadCounts, DownloadSongRow};
 pub use edits::{EventRecord, OutboxRow, PlaylistItemRow, PlaylistRecord, UndoRow};
 pub use export::{EXPORT_FORMAT, EXPORT_VERSION, ExportCounts, ExportHeader};
@@ -252,8 +254,8 @@ impl Store {
         // Another server's copies of its songs come forward (ADR core-0031).
         self.refresh_twins()?;
         tx.execute(
-            "DELETE FROM settings WHERE key IN (?1, ?2)",
-            params![libraries_key(id), excluded_key(id)],
+            "DELETE FROM settings WHERE key IN (?1, ?2, ?3)",
+            params![libraries_key(id), excluded_key(id), name_key(id)],
         )?;
         // Its marks went with it: another source's copy of a song it marked is no longer
         // explicit unless something else marks it (ADR core-0026).
@@ -273,6 +275,18 @@ impl Store {
             params![id, cursor, last_sync_utc_ms],
         )?;
         Ok(())
+    }
+
+    /// The listener's own name for a source, when they gave one.
+    pub fn server_name(&self, source_id: i64) -> Result<Option<String>> {
+        Ok(self
+            .setting(&name_key(source_id))?
+            .filter(|n| !n.is_empty()))
+    }
+
+    /// Set it, or (None) go back to the server's own.
+    pub fn set_server_name(&self, source_id: i64, name: Option<&str>) -> Result<()> {
+        self.set_setting(&name_key(source_id), name.unwrap_or(""))
     }
 
     // ------------------------------------------------------------- libraries
@@ -331,6 +345,10 @@ impl Store {
         )?;
         Ok(())
     }
+}
+
+fn name_key(source_id: i64) -> String {
+    format!("source.{source_id}.name")
 }
 
 fn libraries_key(source_id: i64) -> String {

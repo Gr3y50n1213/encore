@@ -210,6 +210,28 @@ pub struct FoundCompanion {
     pub version: String,
 }
 
+/// One server asked now (board 18).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct ServerHealth {
+    pub source_id: i64,
+    pub ok: bool,
+    /// What is wrong, and in words; None when `ok`.
+    pub kind: Option<ErrorKind>,
+    pub reason: Option<String>,
+    pub checked_utc_ms: i64,
+}
+
+/// An address the app contacted in the last 7 days (board 19).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct ContactedAddress {
+    /// Scheme, host and port, such as "https://music.example:8443".
+    pub address: String,
+    pub count: i64,
+    pub last_utc_ms: i64,
+}
+
 /// What failed in a server's last sync (ADR core-0031).
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]

@@ -51,6 +51,95 @@ fn both_servers() -> Vec<FixtureExchange> {
     all
 }
 
+/// The account screens' calls (boards 14, 18 and 19): a server's own name and health,
+/// what was contacted, a profile's picture, and signing out a profile that isn't open.
+#[test]
+fn account_screens_names_health_contacts_picture_and_sign_out() {
+    let dir = temp_dir("account");
+    let (core, _) = core_on_recording(&dir);
+    let s = signed_in(&core);
+    block(core.sync_library()).unwrap();
+
+    core.rename_server(s.source_id, Some("  The   attic ".into()))
+        .unwrap();
+    assert_eq!(core.servers().unwrap()[0].name, "The attic");
+    assert!(matches!(
+        core.rename_server(s.source_id, Some("x".repeat(61))),
+        Err(EncoreError::NotAllowed { .. })
+    ));
+    core.rename_server(s.source_id, None).unwrap();
+    assert_ne!(core.servers().unwrap()[0].name, "The attic");
+
+    // The recording holds no /Users/Me for this check or it answers: either way the
+    // health and the problems agree.
+    let health = block(core.check_server(s.source_id)).unwrap();
+    assert_eq!(health.ok, core.server_problems().unwrap().is_empty());
+    assert_eq!(health.ok, health.reason.is_none());
+
+    let contacted = core.connections().unwrap();
+    let server = contacted
+        .iter()
+        .find(|c| c.address == "http://jellyfin.local:8096")
+        .expect("the media server is listed");
+    assert!(server.count > 3);
+    core.record_connection("https://tv.example:8008/secret/path?api_key=x".into());
+    core.record_connection("file:///music/a.flac".into());
+    let contacted = core.connections().unwrap();
+    assert!(
+        contacted
+            .iter()
+            .any(|c| c.address == "https://tv.example:8008")
+    );
+    assert!(contacted.iter().all(|c| !c.address.contains("secret")));
+    assert!(contacted.iter().all(|c| !c.address.starts_with("file")));
+
+    // Sync listening: on until turned off.
+    assert!(core.sync_listening().unwrap());
+    core.set_sync_listening(false).unwrap();
+    assert!(!core.sync_listening().unwrap());
+    core.set_sync_listening(true).unwrap();
+    assert!(core.sync_listening().unwrap());
+
+    // A picture of the profile's own, then the server's again.
+    let png = dir.0.join("me.png");
+    std::fs::write(&png, b"\x89PNG\r\n\x1a\nrest").unwrap();
+    let path = png.to_string_lossy().into_owned();
+    core.set_profile_avatar(s.profile_id.clone(), Some(path))
+        .unwrap();
+    let url = core.profiles().unwrap()[0].avatar_url.clone().unwrap();
+    assert!(url.starts_with("file:") && url.ends_with(".png"), "{url}");
+    let not_a_picture = dir.0.join("notes.txt");
+    std::fs::write(&not_a_picture, b"hello").unwrap();
+    assert!(matches!(
+        core.set_profile_avatar(
+            s.profile_id.clone(),
+            Some(not_a_picture.to_string_lossy().into_owned())
+        ),
+        Err(EncoreError::NotAllowed { .. })
+    ));
+    core.set_profile_avatar(s.profile_id.clone(), None).unwrap();
+    assert!(
+        core.profiles().unwrap()[0]
+            .avatar_url
+            .as_ref()
+            .is_none_or(|u| !u.starts_with("file:"))
+    );
+
+    // Signed out while closed: it stays, and asks to sign in again.
+    core.close_profile().unwrap();
+    block(core.sign_out_profile(
+        s.profile_id.clone(),
+        vec![SourceToken {
+            source_id: s.source_id,
+            token: s.token.clone(),
+        }],
+    ))
+    .unwrap();
+    let profiles = core.profiles().unwrap();
+    assert_eq!(profiles.len(), 1);
+    assert!(profiles[0].needs_sign_in);
+}
+
 #[test]
 fn a_second_server_joins_the_profile_and_leaves_it() {
     let dir = temp_dir("two-servers");

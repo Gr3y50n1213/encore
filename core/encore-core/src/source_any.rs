@@ -137,6 +137,16 @@ impl AnySource {
         }
     }
 
+    /// Ask the server one small thing with the sign-in: does it answer, and take it?
+    pub async fn check(&self) -> Result<()> {
+        match self {
+            AnySource::Jellyfin(s) => s.client.me().await.map(drop),
+            AnySource::Subsonic(s) => s.client.me().await.map(drop),
+            AnySource::Plex(s) => s.client.check_sign_in().await.map(drop),
+            AnySource::Local(_) => Ok(()),
+        }
+    }
+
     /// The sign-in the companion checks, if this source can give one.
     pub fn companion_credential(&self) -> Option<CompanionCredential> {
         match self {

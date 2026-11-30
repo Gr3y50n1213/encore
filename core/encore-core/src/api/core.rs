@@ -195,6 +195,8 @@ struct Inner {
     sync_page_size: u32,
     /// Tests replay a recording instead of the network.
     transport_override: Option<Arc<dyn Transport>>,
+    /// The addresses contacted (board 19, "What this app connects to").
+    contacts: Arc<crate::contacts::Contacts>,
     /// The device registry: switcher order, names, avatars, PINs, Guest.
     registry: Mutex<encore_store::Registry>,
     /// Profiles unlocked for their next opening (each unlock is used once).
@@ -256,11 +258,18 @@ impl Inner {
     }
 
     fn transport_for(&self, pinned: Option<&str>) -> Result<Arc<dyn Transport>, EncoreError> {
-        if let Some(t) = &self.transport_override {
-            return Ok(t.clone());
-        }
-        let t = HttpTransport::new(pinned, Duration::from_secs(tokens().probe_timeout_seconds))?;
-        Ok(Arc::new(t))
+        let inner: Arc<dyn Transport> = match &self.transport_override {
+            Some(t) => t.clone(),
+            None => Arc::new(HttpTransport::new(
+                pinned,
+                Duration::from_secs(tokens().probe_timeout_seconds),
+            )?),
+        };
+        // Every request is counted by its address.
+        Ok(Arc::new(crate::contacts::Counted {
+            inner,
+            contacts: self.contacts.clone(),
+        }))
     }
 
     fn pin_for(&self, address: &str) -> Option<String> {
@@ -852,6 +861,7 @@ impl Inner {
             }),
         };
         *lock(&self.profile)? = Some(Arc::new(profile));
+        self.contacts.set_profile(id);
         {
             let reg = lock(&self.registry)?;
             reg.ensure(id, now_ms())?;
@@ -869,6 +879,7 @@ impl Inner {
     fn take_profile(&self) -> Result<Option<Arc<Profile>>, EncoreError> {
         self.before_close();
         let old = lock(&self.profile)?.take();
+        self.contacts.set_profile("");
         if let Some(p) = &old {
             // Stop syncing: unsent changes stay queued and go out next time.
             if let Some(s) = lock(&p.companion)?.take() {
@@ -1454,6 +1465,9 @@ impl EncoreCore {
         })?;
         let registry =
             encore_store::Registry::open(&Path::new(&config.data_dir).join("device.sqlite"))?;
+        let contacts = Arc::new(crate::contacts::Contacts::open(
+            &Path::new(&config.data_dir).join("connections.sqlite"),
+        )?);
         std::fs::create_dir_all(Path::new(&config.data_dir).join("profiles")).map_err(|e| {
             EncoreError::Storage {
                 reason: format!("couldn't use the data folder ({e})"),
@@ -1473,6 +1487,7 @@ impl EncoreCore {
                 poll_every,
                 sync_page_size,
                 transport_override,
+                contacts,
                 registry: Mutex::new(registry),
                 unlocked: Mutex::new(Default::default()),
                 connectivity: Mutex::new(Default::default()),
@@ -2240,7 +2255,7 @@ impl EncoreCore {
                 signed_in: signed.contains(&s.id),
                 source_id: s.id,
                 kind: s.kind,
-                name: s.name,
+                name: store.server_name(s.id)?.unwrap_or(s.name),
                 base_url: s.base_url,
                 version: s.server_version,
                 user_name: s.user_name,
@@ -3851,6 +3866,7 @@ impl EncoreCore {
 }
 
 // Phase 10: sound analysis.
+mod account;
 mod analysis;
 mod discover;
 mod downloads;

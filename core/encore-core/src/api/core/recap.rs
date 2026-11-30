@@ -190,6 +190,10 @@ impl Inner {
     /// The companion's recap of `year`, after telling it how this device builds it. None
     /// when there is no companion or it doesn't answer.
     async fn server_recap(&self, p: &Profile, year: i32, ctx: &RecapContext) -> Option<String> {
+        // Without "Sync listening to my server", this device builds its own.
+        if !self.syncs_listening(p).ok()? {
+            return None;
+        }
         let s = lock(&p.companion).ok()?.clone()?;
         sync_loop::signed(self, &s, |a| {
             let s = &s;
@@ -247,7 +251,7 @@ impl EncoreCore {
         self.spawn(async move {
             let p = inner.profile()?;
             let guest = lock(&p.playback)?.log.mode() == ListeningMode::Guest;
-            let has_companion = lock(&p.companion)?.is_some();
+            let has_companion = lock(&p.companion)?.is_some() && inner.syncs_listening(&p)?;
             let (kept, from_server) = {
                 let store = lock(&p.store)?;
                 (

@@ -16,10 +16,38 @@
 use rusqlite::{OptionalExtension, params};
 use serde_json::{Value, json};
 
-use crate::{PlayEventRecord, Result, Store};
+use crate::{PlayEventRecord, Result, Store, StoreError};
 
 /// The settings key of the pull cursor.
 const CURSOR_KEY: &str = "companion.cursor";
+
+/// The spans "Sync listening to my server" was off, as JSON [[from, to or null], ...].
+const LISTENING_OFF_KEY: &str = "sync.listeningOff";
+
+/// SQL: `column` is outside every span (the spans are this database's own integers).
+fn outside(spans: &[(i64, Option<i64>)], column: &str) -> String {
+    spans
+        .iter()
+        .map(|(from, to)| {
+            let to = to.unwrap_or(i64::MAX);
+            format!(" AND NOT ({column} >= {from} AND {column} < {to})")
+        })
+        .collect()
+}
+
+/// SQL for the events table: what says something about taste stays here too.
+fn taste_outside(spans: &[(i64, Option<i64>)]) -> String {
+    spans
+        .iter()
+        .map(|(from, to)| {
+            let to = to.unwrap_or(i64::MAX);
+            format!(
+                " AND NOT (kind IN ('feedback', 'notInterested', 'resetSuggestions')
+                   AND created_utc_ms >= {from} AND created_utc_ms < {to})"
+            )
+        })
+        .collect()
+}
 /// Smart picks' learning epoch (Reset suggestions), in `recs_state`.
 pub const EPOCH_KEY: &str = "epochUtcMs";
 /// Plays before this were cleared (Clear listening history), in `recs_state`.
@@ -151,13 +179,15 @@ impl Store {
     /// (so a jump never arrives before its play), then edit events.
     pub fn pending_out(&self, own_device: &str, limit: u32) -> Result<Vec<OutEvent>> {
         let mut out = Vec::new();
+        let spans = self.listening_off_spans()?;
         {
             let mut st = self.conn.prepare_cached(&format!(
                 "SELECT {PLAY_COLS} FROM play_events
                  WHERE device_id = ?1
-                   AND synced < CASE WHEN end_reason = '{}' THEN 1 ELSE 2 END
+                   AND synced < CASE WHEN end_reason = '{}' THEN 1 ELSE 2 END{}
                  ORDER BY hlc LIMIT ?2",
-                crate::playlog::IN_PROGRESS
+                crate::playlog::IN_PROGRESS,
+                outside(&spans, "started_utc_ms")
             ))?;
             let rows = st.query_map(params![own_device, limit], crate::playlog::row)?;
             for p in rows {
@@ -174,10 +204,11 @@ impl Store {
         }
         let left = limit.saturating_sub(out.len() as u32);
         if left > 0 {
-            let mut st = self.conn.prepare_cached(
+            let mut st = self.conn.prepare_cached(&format!(
                 "SELECT id, play_event_id, hlc, line_index, line_start_ms, at_utc_ms
-                 FROM lyric_jumps WHERE synced = 0 AND device_id = ?1 ORDER BY hlc LIMIT ?2",
-            )?;
+                 FROM lyric_jumps WHERE synced = 0 AND device_id = ?1{} ORDER BY hlc LIMIT ?2",
+                outside(&spans, "at_utc_ms")
+            ))?;
             let rows = st.query_map(params![own_device, left], |r| {
                 Ok(OutEvent {
                     id: r.get(0)?,
@@ -198,10 +229,11 @@ impl Store {
         }
         let left = limit.saturating_sub(out.len() as u32);
         if left > 0 {
-            let mut st = self.conn.prepare_cached(
+            let mut st = self.conn.prepare_cached(&format!(
                 "SELECT id, hlc, kind, payload, created_utc_ms FROM events
-                 WHERE synced = 0 AND device_id = ?1 ORDER BY hlc LIMIT ?2",
-            )?;
+                 WHERE synced = 0 AND device_id = ?1{} ORDER BY hlc LIMIT ?2",
+                taste_outside(&spans)
+            ))?;
             let rows = st.query_map(params![own_device, left], |r| {
                 let payload: String = r.get(3)?;
                 Ok(OutEvent {
@@ -222,17 +254,52 @@ impl Store {
 
     /// How many things are waiting to be sent (for "Waiting to sync").
     pub fn pending_out_count(&self, own_device: &str) -> Result<u32> {
+        let spans = self.listening_off_spans()?;
         Ok(self.conn.query_row(
             &format!(
                 "SELECT (SELECT count(*) FROM play_events WHERE device_id = ?1
-                     AND synced < CASE WHEN end_reason = '{}' THEN 1 ELSE 2 END)
-                  + (SELECT count(*) FROM lyric_jumps WHERE synced = 0 AND device_id = ?1)
-                  + (SELECT count(*) FROM events WHERE synced = 0 AND device_id = ?1)",
-                crate::playlog::IN_PROGRESS
+                     AND synced < CASE WHEN end_reason = '{}' THEN 1 ELSE 2 END{})
+                  + (SELECT count(*) FROM lyric_jumps WHERE synced = 0 AND device_id = ?1{})
+                  + (SELECT count(*) FROM events WHERE synced = 0 AND device_id = ?1{})",
+                crate::playlog::IN_PROGRESS,
+                outside(&spans, "started_utc_ms"),
+                outside(&spans, "at_utc_ms"),
+                taste_outside(&spans)
             ),
             [own_device],
             |r| r.get(0),
         )?)
+    }
+
+    /// The times "Sync listening to my server" was off (board 19), as (from, to); `to` is
+    /// None while it still is.
+    fn listening_off_spans(&self) -> Result<Vec<(i64, Option<i64>)>> {
+        Ok(self
+            .setting(LISTENING_OFF_KEY)?
+            .and_then(|j| serde_json::from_str(&j).ok())
+            .unwrap_or_default())
+    }
+
+    /// Whether listening goes to the companion now.
+    pub fn syncs_listening(&self) -> Result<bool> {
+        Ok(self
+            .listening_off_spans()?
+            .last()
+            .is_none_or(|s| s.1.is_some()))
+    }
+
+    /// Turn it on or off. What was listened to while it was off is never sent, not even
+    /// after it is on again, or to a server connected later.
+    pub fn set_syncs_listening(&self, on: bool, now_utc_ms: i64) -> Result<()> {
+        let mut spans = self.listening_off_spans()?;
+        match spans.last_mut() {
+            Some((_, to @ None)) if on => *to = Some(now_utc_ms),
+            Some((_, None)) => return Ok(()),
+            _ if !on => spans.push((now_utc_ms, None)),
+            _ => return Ok(()),
+        }
+        let json = serde_json::to_string(&spans).map_err(|e| StoreError::Edit(e.to_string()))?;
+        self.set_setting(LISTENING_OFF_KEY, &json)
     }
 
     /// Count everything this device made as not sent: the companion server may not
@@ -615,6 +682,38 @@ mod tests {
             origin: None,
             seeks: 0,
         }
+    }
+
+    /// Board 19: what is listened to while "Sync listening" is off never leaves, not even
+    /// once it is on again or after everything is sent anew; likes still go.
+    #[test]
+    fn listening_made_while_sync_is_off_stays_here() {
+        let (store, _) = crate::test_support::store_with_source();
+        store.set_syncs_listening(false, 500).unwrap();
+        assert!(!store.syncs_listening().unwrap());
+        // Started at 1,000: inside the span.
+        store
+            .insert_play_event(&play("p1", "phone", "1", true))
+            .unwrap();
+        local_event(&store, "e1", "like", json!({ "songKeys": ["k"] }), "2");
+        let kinds = |store: &Store| -> Vec<String> {
+            store
+                .pending_out("phone", 100)
+                .unwrap()
+                .into_iter()
+                .map(|e| e.kind)
+                .collect()
+        };
+        assert_eq!(kinds(&store), ["like"]);
+        assert_eq!(store.pending_out_count("phone").unwrap(), 1);
+        store.set_syncs_listening(true, 2_000).unwrap();
+        assert!(store.syncs_listening().unwrap());
+        store.resend_all("phone").unwrap();
+        assert_eq!(kinds(&store), ["like"]);
+        let mut later = play("p2", "phone", "3", true);
+        later.started_utc_ms = 3_000;
+        store.insert_play_event(&later).unwrap();
+        assert_eq!(kinds(&store), ["play", "like"]);
     }
 
     fn incoming(o: &OutEvent, device: &str) -> InEvent {

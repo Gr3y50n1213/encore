@@ -13,6 +13,7 @@ mod android;
 pub mod api;
 pub mod brand;
 mod companion;
+mod contacts;
 pub mod discovery;
 pub mod edits;
 mod handoff;

@@ -1494,6 +1494,11 @@ pub(super) async fn upload_catalog(
     s: &super::sync_loop::Session,
 ) -> Result<bool, crate::companion::CompanionError> {
     let local = |e: EncoreError| crate::companion::CompanionError::Refused(e.to_string());
+    // The song list carries the media server's play counts: it stays here while
+    // listening doesn't sync.
+    if !inner.syncs_listening(p).map_err(local)? {
+        return Ok(false);
+    }
     let (songs, hash) = {
         let store = lock(&p.store).map_err(local)?;
         catalog_payload(&store).map_err(local)?
@@ -1518,6 +1523,11 @@ async fn server_set(inner: &Arc<Inner>, regenerate: bool) -> Option<recs::MixSet
     use crate::playlog::ListeningMode as M;
     let p = inner.profile().ok()?;
     if lock(&p.playback).ok()?.log.mode() == M::LearningOff {
+        return None;
+    }
+    // Without "Sync listening to my server" the companion hasn't this listening: the
+    // device builds the mixes.
+    if !inner.syncs_listening(&p).ok()? {
         return None;
     }
     let s = lock(&p.companion).ok()?.clone()?;
@@ -1598,6 +1608,9 @@ async fn train_ranker(inner: &Arc<Inner>) -> Result<bool, EncoreError> {
 /// The learned ranker from the companion server: Some(None) when it has none yet, None when the
 /// profile has no server or it did not answer (the device trains itself).
 async fn server_ranker(inner: &Arc<Inner>, p: &Profile) -> Option<Option<recs::learn::Trained>> {
+    if !inner.syncs_listening(p).ok()? {
+        return None;
+    }
     let s = lock(&p.companion).ok()?.clone()?;
     let offset = inner.utc_offset(p);
     let ask = || {

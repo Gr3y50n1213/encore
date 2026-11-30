@@ -47,6 +47,23 @@ pub use encore_core::api::{
 pub use encore_core::api::{PowerState, SoundRun, SoundSettings, SoundStatus, SoundStop};
 // API 16.
 pub use encore_core::api::FoundCompanion;
+pub use encore_core::api::{ContactedAddress, ServerHealth};
+
+#[frb(mirror(ServerHealth))]
+pub struct _ServerHealth {
+    pub source_id: i64,
+    pub ok: bool,
+    pub kind: Option<ErrorKind>,
+    pub reason: Option<String>,
+    pub checked_utc_ms: i64,
+}
+
+#[frb(mirror(ContactedAddress))]
+pub struct _ContactedAddress {
+    pub address: String,
+    pub count: i64,
+    pub last_utc_ms: i64,
+}
 pub use encore_core::api::{HouseholdLearning, MediaLibrary, ServerProblem, WidgetRecap};
 
 #[frb(mirror(FoundCompanion))]
@@ -2177,6 +2194,44 @@ impl Encore {
             .core
             .recap_month(year, month, packs, southern, utc_offset_minutes)
             .await?)
+    }
+    #[frb(sync)]
+    pub fn rename_server(&self, source_id: i64, name: Option<String>) -> Result<(), ApiError> {
+        Ok(self.core.rename_server(source_id, name)?)
+    }
+    pub async fn check_server(&self, source_id: i64) -> Result<ServerHealth, ApiError> {
+        Ok(self.core.check_server(source_id).await?)
+    }
+    #[frb(sync)]
+    pub fn sync_listening(&self) -> Result<bool, ApiError> {
+        Ok(self.core.sync_listening()?)
+    }
+    #[frb(sync)]
+    pub fn set_sync_listening(&self, on: bool) -> Result<(), ApiError> {
+        Ok(self.core.set_sync_listening(on)?)
+    }
+    #[frb(sync)]
+    pub fn connections(&self) -> Result<Vec<ContactedAddress>, ApiError> {
+        Ok(self.core.connections()?)
+    }
+    #[frb(sync)]
+    pub fn record_connection(&self, url: String) {
+        self.core.record_connection(url)
+    }
+    #[frb(sync)]
+    pub fn set_profile_avatar(
+        &self,
+        profile_id: String,
+        image_path: Option<String>,
+    ) -> Result<(), ApiError> {
+        Ok(self.core.set_profile_avatar(profile_id, image_path)?)
+    }
+    pub async fn sign_out_profile(
+        &self,
+        profile_id: String,
+        tokens: Vec<SourceToken>,
+    ) -> Result<bool, ApiError> {
+        Ok(self.core.sign_out_profile(profile_id, tokens).await?)
     }
     pub async fn discover_companions(
         &self,
