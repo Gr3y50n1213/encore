@@ -604,6 +604,7 @@ private fun ServersPage(host: CoreHost, onBack: () -> Unit, onAddServer: () -> U
     val context = LocalContext.current
     var companion by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    var signingTv by remember { mutableStateOf(false) }
     val fmt = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
     val error = MaterialTheme.colorScheme.error
     val folders = remember(version) { host.localMusic.folders() }
@@ -641,6 +642,12 @@ private fun ServersPage(host: CoreHost, onBack: () -> Unit, onAddServer: () -> U
         } + listOfNotNull(
             if (hasDevice) null else Row0("Music on this $device", "Add a folder", { Icons.phone() }) { actions.open(Route.Settings("device-music")) },
             Row0("Sync now", if (sync.running) "Syncing…" else null) { host.sync.syncNow() },
+            // Mock-up 51: Encore on a TV shows a code; approving it signs the TV in.
+            if (servers.any { it.kind == "jellyfin" && it.signedIn }) {
+                Row0("Sign in a TV", "Enter the code Encore on your TV shows", { Icons.devices() }) { signingTv = true }
+            } else {
+                null
+            },
         ))
         // Item 5: the companion server.
         val st = status
@@ -721,6 +728,56 @@ private fun ServersPage(host: CoreHost, onBack: () -> Unit, onAddServer: () -> U
             dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },
         )
     }
+    if (signingTv) SignInTvDialog(host) { signingTv = false }
+}
+
+/**
+ * "Sign in a TV" (ADR android-0010): the six-digit code Encore on a TV shows, approved with
+ * this profile's Jellyfin sign-in, so no password is typed on the TV.
+ */
+@Composable
+private fun SignInTvDialog(host: CoreHost, onClose: () -> Unit) {
+    val actions = LocalAppActions.current
+    val scope = rememberCoroutineScope()
+    var code by remember { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Sign in a TV") },
+        text = {
+            Column {
+                Text("Open Encore on the TV and enter the code it shows. The TV is then signed in to your music server as you.")
+                OutlinedTextField(
+                    code,
+                    { code = it.filter(Char::isDigit).take(6); problem = null },
+                    label = { Text("Code") },
+                    singleLine = true,
+                    isError = problem != null,
+                    supportingText = problem?.let { words -> { Text(words) } },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth().padding(top = (Grid.base * 2).dp),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = code.length == 6 && !sending, onClick = {
+                sending = true
+                scope.launch {
+                    runCatching { host.core.quickConnectAuthorize(code) }
+                        .onSuccess {
+                            actions.toaster.show("The TV is signed in")
+                            onClose()
+                        }
+                        .onFailure {
+                            problem = it.userMessage()
+                            sending = false
+                        }
+                }
+            }) { Text(if (sending) "Signing in…" else "Sign in") }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
+    )
 }
 
 @Composable

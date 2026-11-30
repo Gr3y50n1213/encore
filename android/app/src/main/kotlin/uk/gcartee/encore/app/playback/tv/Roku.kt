@@ -61,6 +61,17 @@ object Roku {
     fun channelOpen(base: URL): Boolean =
         Regex("<app id=\"$CHANNEL\"").containsMatchIn(get(URL(base, "query/active-app")))
 
+    /** The Encore channel is on screen with a song playing or paused. */
+    fun playingEncore(base: URL): Boolean {
+        if (!channelOpen(base)) return false
+        val state = mediaPlayer(base).first
+        return state == RendererState.PLAYING || state == RendererState.PAUSED
+    }
+
+    /** Asks the channel to hand this phone what it is playing; it answers at [controlUrl]. */
+    fun attach(base: URL, controlUrl: String, from: String) =
+        input(base, mapOf("action" to "attach", "ctl" to controlUrl, "from" to from))
+
     fun launch(base: URL, params: Map<String, String>) = post(URL(base, "launch/$CHANNEL?${query(params)}"))
 
     fun input(base: URL, params: Map<String, String>) = post(URL(base, "input?${query(params)}"))
@@ -138,6 +149,8 @@ class RokuRenderer(
     override val name: String,
     /** "Sam's phone": shown on the TV as where the music comes from. */
     private val from: String,
+    /** This session's address at the relay, which says to the channel who is speaking. */
+    private val controlUrl: String? = null,
 ) : Renderer {
     override val maxVolume: Int = MAX_VOLUME
 
@@ -172,6 +185,12 @@ class RokuRenderer(
             meta.album?.let { put("album", it) }
             meta.coverUrl?.let { put("art", it) }
             put("from", from)
+            if (meta.durationMs > 0) put("ms", meta.durationMs.toString())
+            meta.detailsUrl?.let { put("info", it) }
+            meta.controlUrl?.let { put("ctl", it) }
+            meta.own?.let { put("own", it) }
+            if (meta.positionMs > 0) put("pos", meta.positionMs.toString())
+            if (meta.paused) put("paused", "1")
         }
         // A new song goes to the open channel as input; the first one (or after the
         // listener left the channel) starts it.
@@ -182,27 +201,50 @@ class RokuRenderer(
         }
         lastUri = url
         ownDurationMs = meta.durationMs
-        own(RendererState.PLAYING, 0L)
+        own(if (meta.paused) RendererState.PAUSED else RendererState.PLAYING, meta.positionMs)
+    }
+
+    override val startsWhereTold: Boolean = true
+
+    override fun adopt(url: String, meta: TvMeta) {
+        lastUri = url
+        ownDurationMs = meta.durationMs
+        own(if (meta.paused) RendererState.PAUSED else RendererState.PLAYING, meta.positionMs)
+        // The queue and the lyrics are this phone's from now on.
+        meta.detailsUrl?.let(::refresh)
+    }
+
+    override fun free() = say("action" to "free")
+
+    override fun sleep() = say("action" to "sleep")
+
+    override fun refresh(detailsUrl: String) {
+        if (lastUri != null) say("action" to "info", "info" to detailsUrl)
+    }
+
+    /** An instruction to the channel, signed with this session's address. */
+    private fun say(vararg params: Pair<String, String>) {
+        Roku.input(base, params.toMap() + listOfNotNull(controlUrl?.let { "ctl" to it }))
     }
 
     override fun play() {
-        Roku.input(base, mapOf("action" to "play"))
+        say("action" to "play")
         own(RendererState.PLAYING)
     }
 
     override fun pause() {
-        Roku.input(base, mapOf("action" to "pause"))
+        say("action" to "pause")
         own(RendererState.PAUSED)
     }
 
     override fun seek(positionMs: Long) {
-        Roku.input(base, mapOf("action" to "seek", "pos" to positionMs.toString()))
+        say("action" to "seek", "pos" to positionMs.toString())
         own(ownState, positionMs)
     }
 
     override fun stop() {
         lastUri = null
-        Roku.input(base, mapOf("action" to "stop"))
+        say("action" to "stop")
         own(RendererState.STOPPED, 0L)
     }
 
@@ -217,7 +259,10 @@ class RokuRenderer(
         if (!reportRefused) {
             try {
                 val (state, pos, dur) = Roku.mediaPlayer(base)
-                return RendererStatus(state, pos, dur, if (withVolume) level else null)
+                // Stopped can be the song's end, or the listener leaving the channel.
+                val idle = state == RendererState.STOPPED || state == RendererState.NO_MEDIA
+                val left = idle && lastUri != null && !runCatching { Roku.channelOpen(base) }.getOrDefault(true)
+                return RendererStatus(if (left) RendererState.CLOSED else state, pos, dur, if (withVolume) level else null)
             } catch (e: Roku.Refused) {
                 reportRefused = true
             }

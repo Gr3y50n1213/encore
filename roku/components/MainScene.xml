@@ -1,20 +1,67 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- What plays: the cover, the song, the artist, and which phone it comes from, on the
-     dark ground of Encore TV (mock-up 45). The phone is the remote; the Roku remote's own
-     play and pause keys work too. -->
+<!-- Encore on the TV (mock-up 51). Signed in to the music server it plays by itself
+     (Home, Library, Search, Settings); a phone can send it music at any time. -->
 <component name="MainScene" extends="Scene">
     <interface>
         <!-- alwaysNotify: the same command twice (play, say, after the Roku remote paused) still acts. -->
         <field id="command" type="assocarray" onChange="onCommand" alwaysNotify="true" />
+        <field id="opening" type="boolean" onChange="onOpening" />
     </interface>
+    <script type="text/brightscript" uri="pkg:/components/Time.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Server.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Ask.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Local.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Phone.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Timing.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Mix.brs" />
     <script type="text/brightscript" uri="pkg:/components/MainScene.brs" />
     <children>
-        <Rectangle id="ground" width="1920" height="1080" color="0x14121CFF" />
-        <Poster id="cover" translation="[160,240]" width="600" height="600" loadDisplayMode="scaleToFit" />
-        <Label id="artist" translation="[860,420]" width="900" font="font:MediumSystemFont" color="0xCFC6EEFF" />
-        <Label id="title" translation="[860,470]" width="900" height="200" wrap="true" maxLines="2" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" />
-        <Label id="album" translation="[860,640]" width="900" font="font:SmallSystemFont" color="0xA9A5BDFF" />
-        <Label id="status" translation="[160,960]" width="1600" font="font:SmallSystemFont" color="0xA9A5BDFF" text="Waiting for the Encore app on your phone" />
-        <Audio id="player" />
+        <Backdrop id="backdrop" />
+        <Group id="waiting">
+            <Poster uri="pkg:/images/ui/circle.png" translation="[880,300]" width="160" height="160" blendColor="0x463B78FF" />
+            <Poster uri="pkg:/images/ui/note.png" translation="[912,332]" width="96" height="96" blendColor="0xEBE3FFFF" />
+            <Label translation="[0,520]" width="1920" horizAlign="center" text="Encore" color="0xF6F3FDFF">
+                <Font role="font" uri="pkg:/fonts/Inter-ExtraBold.ttf" size="72" />
+            </Label>
+            <Label id="waitingNote" translation="[160,630]" width="1600" horizAlign="center" color="0xC3BED6FF" text="Waiting for the Encore app on your phone">
+                <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="32" />
+            </Label>
+        </Group>
+        <Setup id="setup" visible="false" />
+        <Home id="home" visible="false" />
+        <Library id="library" visible="false" />
+        <Search id="search" visible="false" />
+        <Settings id="settings" visible="false" />
+        <Collection id="collection" visible="false" />
+        <NowPlaying id="nowPlaying" visible="false" />
+        <Rail id="rail" visible="false" />
+        <QueuePanel id="queue" visible="false" />
+        <SongMenu id="menu" visible="false" />
+        <SleepView id="sleep" visible="false" />
+        <!-- A short word on what was just done. -->
+        <Group id="toast" visible="false" translation="[560,940]">
+            <Poster uri="pkg:/images/ui/round_32.9.png" width="800" height="88" blendColor="0xECE9F5FF" />
+            <Label id="toastText" width="800" height="88" horizAlign="center" vertAlign="center" color="0x211F2BFF">
+                <Font role="font" uri="pkg:/fonts/Inter-SemiBold.ttf" size="28" />
+            </Label>
+        </Group>
+        <Timer id="toastTime" duration="3" />
+        <!-- A page, or a panel over it, arriving. -->
+        <Animation id="arrive" duration="0.28" easeFunction="outQuad">
+            <FloatFieldInterpolator id="arriveStep" key="[0.0,1.0]" keyValue="[0.0,1.0]" />
+        </Animation>
+        <Animation id="overlay" duration="0.2" easeFunction="outQuad">
+            <FloatFieldInterpolator id="overlayStep" key="[0.0,1.0]" keyValue="[0.0,1.0]" />
+        </Animation>
+        <EncoreAudio id="player" />
+        <Timer id="beat" duration="0.1" repeat="true" />
+        <Timer id="report" duration="10" repeat="true" />
+        <Timer id="idle" duration="15" repeat="true" />
+        <!-- After a phone's song ends: how long to wait for its next one. -->
+        <Timer id="wait" duration="15" />
+        <!-- Trying to tell a phone the TV went on without it. -->
+        <Timer id="reach" duration="5" repeat="true" />
+        <!-- Rewind or fast forward held down. -->
+        <Timer id="hold" duration="0.3" repeat="true" />
     </children>
 </component>

@@ -88,6 +88,59 @@ fn signed_in(core: &EncoreCore) -> SignedIn {
     block(core.quick_connect_wait()).unwrap()
 }
 
+#[test]
+fn another_players_queue_is_taken_over_by_server_item() {
+    let dir = temp_dir("take-over");
+    let (core, _events) = core_on_recording(&dir);
+    signed_in(&core);
+    block(core.sync_library()).unwrap();
+    let songs = core.songs(SongSort::Title, 0, 4).unwrap();
+    let ids: Vec<i64> = songs.iter().map(|s| s.id).collect();
+    let origins = core.song_origins(ids.clone()).unwrap();
+    assert_eq!(origins.len(), 4);
+    assert_eq!(origins[2].song_id, ids[2]);
+    assert!(!origins[2].server_id.is_empty() && !origins[2].item_id.is_empty());
+    assert!(core.song_origins(vec![-5]).unwrap().is_empty());
+    let named = vec![
+        origins[3].item_id.clone(),
+        "unknown".into(),
+        origins[0].item_id.clone(),
+    ];
+    let found = core
+        .songs_from_server(origins[0].server_id.clone(), named)
+        .unwrap();
+    let found: Vec<i64> = found.iter().map(|s| s.id).collect();
+    assert_eq!(found, [ids[3], ids[0]]);
+
+    core.play(vec![ids[3]], 0, StartedFrom::Songs, None)
+        .unwrap();
+    let server = origins[0].server_id.clone();
+    let mut items: Vec<String> = origins.iter().map(|o| o.item_id.clone()).collect();
+    items.insert(1, "not-in-this-library".into());
+    // The third item as sent (the second of the library's) is the one playing there.
+    let state = core
+        .take_over_queue(server.clone(), items.clone(), 2, true)
+        .unwrap();
+    // The order given is kept, with shuffle on as the other player had it.
+    assert!(state.shuffle);
+    assert_eq!(state.current.as_ref().unwrap().song.id, ids[1]);
+    let before: Vec<i64> = state.history.iter().map(|e| e.song.id).collect();
+    assert_eq!(before, [ids[0]]);
+    let after: Vec<i64> = state.up_next.iter().map(|e| e.song.id).collect();
+    assert_eq!(after, [ids[2], ids[3]]);
+    assert!(state.can_undo);
+    // The current one unknown, or another server: nothing changes.
+    assert!(matches!(
+        core.take_over_queue(server, items.clone(), 1, false),
+        Err(EncoreError::NotFound { .. })
+    ));
+    assert!(matches!(
+        core.take_over_queue("another-server".into(), items, 0, false),
+        Err(EncoreError::NotFound { .. })
+    ));
+    assert_eq!(core.queue().unwrap().current.unwrap().song.id, ids[1]);
+}
+
 /// The production path (`EncoreCore::new`: real HTTP, the real page size and poll
 /// interval) against tools/ci/replay_jellyfin.py. Ignored because it needs that
 /// server: CI starts it and runs this with `--ignored` (tools/ci/replay.sh).

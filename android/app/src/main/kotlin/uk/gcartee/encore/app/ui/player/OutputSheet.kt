@@ -73,6 +73,7 @@ import uk.gcartee.encore.app.playback.tv.TvKind
 import uk.gcartee.encore.app.playback.tv.TvOutput
 import uk.gcartee.encore.app.playback.tv.TvSetup
 import uk.gcartee.encore.app.playback.tv.isTvPlatform
+import uk.gcartee.encore.app.playback.tv.tvLine
 import uk.gcartee.encore.app.ui.components.GroupRow
 import uk.gcartee.encore.app.ui.components.Haptic
 import uk.gcartee.encore.app.ui.components.IconDisc
@@ -367,7 +368,9 @@ private fun TvGroup(
             val offline = dev.state == DeviceState.OFFLINE
             add(TvRow(dev.deviceId, dev.name, if (offline) "Encore TV app · Offline" else "Encore TV app", TvIcon.Tv, offline) { onHandOff(dev) })
         }
-        roku.forEach { tv -> add(TvRow(tv.id, tv.name, tv.subtitle, TvIcon.Tv, false) { play(tv) }) }
+        roku.forEach { tv ->
+            add(TvRow(tv.id, tv.name, tvLine(tv, active, TvOutput.phonePlaying()), TvIcon.Tv, false) { play(tv) })
+        }
         dlna.forEach { tv -> add(TvRow(tv.id, tv.name, tv.subtitle, TvIcon.Speaker, false) { play(tv) }) }
     }
     Column(verticalArrangement = Arrangement.spacedBy(SHEET_ROW_GAP_DP.dp)) {
@@ -396,7 +399,8 @@ private fun TvGroup(
                             r.subtitle,
                             style = type.body,
                             color = if (on) scheme.onSecondaryContainer.copy(alpha = 0.8f) else scheme.onSurfaceVariant,
-                            maxLines = 1,
+                            // A Roku's line says what a tap will do: never cut short.
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- A list of songs (album pages, search results, the Songs tab). `action`: "chosen" or
+     "menu" on `chosen` (its place is `index`); "left", "up" when the remote leaves; "end"
+     near the bottom. -->
+<component name="Tracks" extends="Group">
+    <interface>
+        <field id="items" type="array" onChange="onItems" />
+        <field id="rows" type="integer" value="7" />
+        <field id="wide" type="integer" value="1100" />
+        <field id="index" type="integer" />
+        <field id="chosen" type="assocarray" />
+        <field id="action" type="string" alwaysNotify="true" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/Time.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Tracks.brs" />
+    <children>
+        <Group id="lines" />
+    </children>
+</component>

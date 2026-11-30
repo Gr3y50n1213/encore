@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Simulator build only: a silent player that keeps time, with the Audio node's fields
+     the channel uses. Every song is 30 seconds long. Never in the packed channel. -->
+<component name="EncoreAudio" extends="Node">
+    <interface>
+        <field id="content" type="node" />
+        <field id="control" type="string" onChange="onControl" alwaysNotify="true" />
+        <field id="seek" type="float" onChange="onSeek" alwaysNotify="true" />
+        <field id="state" type="string" />
+        <field id="position" type="float" />
+        <field id="duration" type="float" />
+        <field id="notificationInterval" type="float" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/EncoreAudio.brs" />
+    <children>
+        <Timer id="tick" duration="0.5" repeat="true" />
+    </children>
+</component>

@@ -1,0 +1,275 @@
+{
+  "server": true,
+  "start": {},
+  "steps": [
+    {
+      "wait": 12000
+    },
+    {
+      "key": "Left"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "wait": 3000
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Info"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "shot": "01-album-menu"
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "wait": 2500
+    },
+    {
+      "shot": "02-choose-a-playlist"
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "wait": 800
+    },
+    {
+      "shot": "03-added"
+    },
+    {
+      "key": "Info"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "wait": 3000
+    },
+    {
+      "shot": "04-the-artist"
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 2500
+    },
+    {
+      "shot": "04b-an-album-of-theirs"
+    },
+    {
+      "key": "Back"
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "04c-back-to-the-artist"
+    },
+    {
+      "key": "Back"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "wait": 3000
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "wait": 5000
+    },
+    {
+      "key": "Up"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Left"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Info"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Up"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "shot": "05-moved-up"
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Info"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Left"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "shot": "06-removed"
+    }
+  ],
+  "expect": [
+    "POST /Playlists/pl",
+    "ids=al3",
+    "AlbumArtistIds=ar3"
+  ]
+}

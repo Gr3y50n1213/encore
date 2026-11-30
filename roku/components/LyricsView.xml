@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Synced lyrics that glide: when the next line starts, the lines move up together, the
+     new one grows and brightens and the old one fades back. `look`: "side" (Now Playing,
+     left aligned) or "sleep" (Sleep mode, centred and dim). The line being sung is
+     centred on the node's own y = 0. -->
+<component name="LyricsView" extends="Group">
+    <interface>
+        <field id="look" type="string" value="side" onChange="onLines" />
+        <field id="lines" type="array" onChange="onLines" />
+        <field id="position" type="float" onChange="onPosition" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/Time.brs" />
+    <script type="text/brightscript" uri="pkg:/components/LyricsView.brs" />
+    <children>
+        <Group id="column" />
+        <Animation id="glide" duration="0.35" easeFunction="inOutCubic" />
+    </children>
+</component>

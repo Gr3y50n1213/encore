@@ -329,6 +329,42 @@ async fn quick_connect_disabled_and_expired() {
     );
 }
 
+fn approval(code: &str, reply: serde_json::Value) -> FixtureExchange {
+    x(
+        "POST",
+        "/QuickConnect/Authorize",
+        &[("code", code), ("userId", "user-1")],
+        reply,
+    )
+}
+
+#[tokio::test]
+async fn approving_another_devices_code() {
+    let t = Arc::new(FixtureTransport::new(vec![
+        approval("482917", json!(true)),
+        status(approval("000000", json!(null)), 404),
+        approval("111111", json!(false)),
+    ]));
+    let c = client(t.clone()).signed_in("my-token".into(), "user-1".into());
+    c.quick_connect_authorize("482917").await.unwrap();
+    for wrong in ["000000", "111111"] {
+        assert_eq!(
+            c.quick_connect_authorize(wrong).await.unwrap_err(),
+            SourceError::QuickConnectExpired
+        );
+    }
+    // Approved as the signed-in user, with their token in the header and not the address.
+    let sent = &t.sent()[0];
+    let auth = &sent
+        .headers
+        .iter()
+        .find(|(k, _)| k == "Authorization")
+        .unwrap()
+        .1;
+    assert!(auth.contains("Token=\"my-token\""), "{auth}");
+    assert!(!sent.url.as_str().contains("my-token"));
+}
+
 fn track_json(id: &str, name: &str, n: i64, saved: &str) -> serde_json::Value {
     json!({"Id": id, "Name": name, "SortName": name, "Type": "Audio", "Album": "Golden Hour Static", "AlbumId": "al1",
            "AlbumArtist": "Ember Cove", "AlbumArtists": [{"Name": "Ember Cove", "Id": "ar1"}],

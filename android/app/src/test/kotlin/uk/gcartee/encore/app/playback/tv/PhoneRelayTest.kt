@@ -143,6 +143,45 @@ class PhoneRelayTest {
         assertEquals(200, get(now.songUrl(0).replace(InetAddress.getLoopbackAddress().hostAddress!!, "127.0.0.1")).code)
     }
 
+    @Test
+    fun theTvMayAskForDetailsAndSendItsRemotesCommands() {
+        val r = relay()
+        r.add(bytes(song, "audio/flac"), null, detailsSource { "{\"index\":0}" })
+        r.add(bytes(song, "audio/flac"), null)
+        val asked = mutableListOf<String>()
+        r.onControl = { asked += it }
+        val pass = passOf(r)
+        assertEquals(PhoneRelay.Route.Details(0), r.route("GET", "/$pass/info/0"))
+        assertNull(r.route("GET", "/$pass/info/1"))
+        assertEquals(PhoneRelay.Route.Control("next"), r.route("GET", "/$pass/ctl/next"))
+        assertEquals(PhoneRelay.Route.Control("jump/42"), r.route("GET", "/$pass/ctl/jump/42"))
+        assertEquals(PhoneRelay.Route.Control("release"), r.route("GET", "/$pass/ctl/release"))
+        for (said in listOf(
+            "own", "relay", "finished", "alone", "release?ms=8500", "mode/shuffle", "mode/autoplay", "remove/42", "move/42/up", "move/42/down",
+            "state?none=1", "state?server=ab12&at=0&ms=5&playing=1&ids=a1,b2", "add?server=ab12&where=next&ids=a1",
+        )) {
+            assertEquals(said, PhoneRelay.Route.Control(said), r.route("GET", "/$pass/ctl/$said"))
+        }
+        for (path in listOf("ctl/mode/party", "ctl/release?ms=x", "ctl/alone?x=1", "ctl/move/42/left", "ctl/remove/x", "ctl/state", "ctl/state?ids=a%20b", "ctl/next?x=1", "info/0?x=1")) {
+            assertNull(path, r.route("GET", "/$pass/$path"))
+        }
+        // Only those commands, only with this session's pass, only asked with GET.
+        for (path in listOf("ctl/stop", "ctl/jump", "ctl/jump/", "ctl/jump/-1", "ctl/jump/1/2", "ctl/next/", "ctl/Next", "info/0/x")) {
+            assertNull(path, r.route("GET", "/$pass/$path"))
+        }
+        assertNull(r.route("HEAD", "/$pass/ctl/next"))
+        assertNull(r.route("GET", "/${"0".repeat(32)}/ctl/next"))
+
+        val base = "http://127.0.0.1:${r.port}/$pass"
+        val details = get("$base/info/0")
+        assertEquals(200, details.code)
+        assertEquals("{\"index\":0}", details.body.toString(Charsets.UTF_8))
+        assertEquals(204, get("$base/ctl/previous").code)
+        assertEquals(204, get("$base/ctl/jump/7").code)
+        assertEquals(404, get("$base/ctl/delete").code)
+        assertEquals(listOf("previous", "jump/7"), asked)
+    }
+
     // --- Serving bytes. ---
 
     private fun url(r: PhoneRelay, n: Int, art: Boolean = false) =

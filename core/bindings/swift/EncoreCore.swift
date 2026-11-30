@@ -1158,6 +1158,12 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
     func queue() throws  -> QueueState
     
     /**
+     * "Sign in a TV": approve the six-digit Quick Connect code another device shows, so
+     * it signs in as the open profile's user on its Jellyfin server. Async.
+     */
+    func quickConnectAuthorize(code: String) async throws 
+    
+    /**
      * Stop waiting for a Quick Connect approval (Cancel on board 21).
      */
     func quickConnectCancel() 
@@ -1287,7 +1293,19 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
     
     func song(songId: Int64) throws  -> Song
     
+    /**
+     * The Jellyfin server and item of each of these songs; a song from another kind
+     * of source is left out. For a TV that plays from its own sign-in (CORE-API 14).
+     */
+    func songOrigins(songIds: [Int64]) throws  -> [SongOrigin]
+    
     func songs(sort: SongSort, offset: UInt32, limit: UInt32) throws  -> [Song]
+    
+    /**
+     * This library's songs for a server's items, in that order; unknown ones are left
+     * out. What a TV adds to the queue it names this way.
+     */
+    func songsFromServer(serverId: String, itemIds: [String]) throws  -> [Song]
     
     /**
      * Where to load a song from, for this network's quality setting.
@@ -1311,6 +1329,16 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
      * Where sync stands, for the sync status row.
      */
     func syncStatus() throws  -> SyncStatus
+    
+    /**
+     * Take over what another player of the same server is playing: the queue becomes
+     * these items in this order, the one at `current` playing, those before it in
+     * History. Items this library doesn't have are left out; `NotFound` when the
+     * current one is among them. Whatever was open here is closed, and `undo_queue`
+     * brings the earlier queue back. `shuffle`: the other player was shuffling; the
+     * order given is kept as it is.
+     */
+    func takeOverQueue(serverId: String, itemIds: [String], current: UInt32, shuffle: Bool) throws  -> QueueState
     
     /**
      * Trust this exact certificate for the server at `address` (after the user
@@ -2845,6 +2873,26 @@ open func queue()throws  -> QueueState  {
 }
     
     /**
+     * "Sign in a TV": approve the six-digit Quick Connect code another device shows, so
+     * it signs in as the open profile's user on its Jellyfin server. Async.
+     */
+open func quickConnectAuthorize(code: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_quick_connect_authorize(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(code)
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_void,
+            completeFunc: ffi_encore_core_rust_future_complete_void,
+            freeFunc: ffi_encore_core_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
+}
+    
+    /**
      * Stop waiting for a Quick Connect approval (Cancel on board 21).
      */
 open func quickConnectCancel()  {try! rustCall() {
@@ -3221,6 +3269,20 @@ open func song(songId: Int64)throws  -> Song  {
 })
 }
     
+    /**
+     * The Jellyfin server and item of each of these songs; a song from another kind
+     * of source is left out. For a TV that plays from its own sign-in (CORE-API 14).
+     */
+open func songOrigins(songIds: [Int64])throws  -> [SongOrigin]  {
+    return try  FfiConverterSequenceTypeSongOrigin.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_song_origins(
+            self.uniffiCloneHandle(),
+        FfiConverterSequenceInt64.lower(songIds),uniffiCallStatus
+    )
+})
+}
+    
 open func songs(sort: SongSort, offset: UInt32, limit: UInt32)throws  -> [Song]  {
     return try  FfiConverterSequenceTypeSong.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
         uniffiCallStatus in
@@ -3229,6 +3291,21 @@ open func songs(sort: SongSort, offset: UInt32, limit: UInt32)throws  -> [Song] 
         FfiConverterTypeSongSort_lower(sort),
         FfiConverterUInt32.lower(offset),
         FfiConverterUInt32.lower(limit),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * This library's songs for a server's items, in that order; unknown ones are left
+     * out. What a TV adds to the queue it names this way.
+     */
+open func songsFromServer(serverId: String, itemIds: [String])throws  -> [Song]  {
+    return try  FfiConverterSequenceTypeSong.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_songs_from_server(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(serverId),
+        FfiConverterSequenceString.lower(itemIds),uniffiCallStatus
     )
 })
 }
@@ -3304,6 +3381,27 @@ open func syncStatus()throws  -> SyncStatus  {
         uniffiCallStatus in
     uniffi_encore_core_fn_method_encorecore_sync_status(
             self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Take over what another player of the same server is playing: the queue becomes
+     * these items in this order, the one at `current` playing, those before it in
+     * History. Items this library doesn't have are left out; `NotFound` when the
+     * current one is among them. Whatever was open here is closed, and `undo_queue`
+     * brings the earlier queue back. `shuffle`: the other player was shuffling; the
+     * order given is kept as it is.
+     */
+open func takeOverQueue(serverId: String, itemIds: [String], current: UInt32, shuffle: Bool)throws  -> QueueState  {
+    return try  FfiConverterTypeQueueState_lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_take_over_queue(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(serverId),
+        FfiConverterSequenceString.lower(itemIds),
+        FfiConverterUInt32.lower(current),
+        FfiConverterBool.lower(shuffle),uniffiCallStatus
     )
 })
 }
@@ -10602,6 +10700,68 @@ public func FfiConverterTypeSongLyrics_lift(_ buf: RustBuffer) throws -> SongLyr
 #endif
 public func FfiConverterTypeSongLyrics_lower(_ value: SongLyrics) -> RustBuffer {
     return FfiConverterTypeSongLyrics.lower(value)
+}
+
+
+/**
+ * Where a song is on its Jellyfin server, so another player signed in there (the
+ * Roku app, ADR android-0010) can fetch it itself.
+ */
+public struct SongOrigin: Equatable, Hashable {
+    public var songId: Int64
+    public var serverId: String
+    public var itemId: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(songId: Int64, serverId: String, itemId: String) {
+        self.songId = songId
+        self.serverId = serverId
+        self.itemId = itemId
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension SongOrigin: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSongOrigin: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SongOrigin {
+        return
+            try SongOrigin(
+                songId: FfiConverterInt64.read(from: &buf), 
+                serverId: FfiConverterString.read(from: &buf), 
+                itemId: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: SongOrigin, into buf: inout [UInt8]) {
+        FfiConverterInt64.write(value.songId, into: &buf)
+        FfiConverterString.write(value.serverId, into: &buf)
+        FfiConverterString.write(value.itemId, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSongOrigin_lift(_ buf: RustBuffer) throws -> SongOrigin {
+    return try FfiConverterTypeSongOrigin.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSongOrigin_lower(_ value: SongOrigin) -> RustBuffer {
+    return FfiConverterTypeSongOrigin.lower(value)
 }
 
 
@@ -18341,6 +18501,31 @@ fileprivate struct FfiConverterSequenceTypeSong: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeSongOrigin: FfiConverterRustBuffer {
+    typealias SwiftType = [SongOrigin]
+
+    public static func write(_ value: [SongOrigin], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeSongOrigin.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [SongOrigin] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [SongOrigin]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeSongOrigin.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeSourceToken: FfiConverterRustBuffer {
     typealias SwiftType = [SourceToken]
 
@@ -18719,6 +18904,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_encore_core_checksum_method_encorecore_queue() != 34348) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_encore_core_checksum_method_encorecore_quick_connect_authorize() != 34531) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_encore_core_checksum_method_encorecore_quick_connect_cancel() != 39156) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -18800,7 +18988,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_encore_core_checksum_method_encorecore_song() != 50851) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_encore_core_checksum_method_encorecore_song_origins() != 43286) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_encore_core_checksum_method_encorecore_songs() != 61195) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_songs_from_server() != 39465) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_stream_for() != 19608) {
@@ -18816,6 +19010,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_sync_status() != 29536) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_take_over_queue() != 29084) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_trust_certificate() != 49158) {

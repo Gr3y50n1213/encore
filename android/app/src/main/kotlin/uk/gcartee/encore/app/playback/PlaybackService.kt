@@ -34,11 +34,21 @@ import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.app.playback.tv.DataSourceSong
 import uk.gcartee.encore.app.playback.tv.PhoneRelay
 import uk.gcartee.encore.app.playback.tv.TvOutput
+import uk.gcartee.encore.app.playback.tv.TvState
+import uk.gcartee.encore.app.playback.tv.parseTvAdd
+import uk.gcartee.encore.app.playback.tv.queueMove
+import uk.gcartee.encore.app.playback.tv.tvMode
+import uk.gcartee.encore.core.RepeatMode
 import uk.gcartee.encore.app.playback.tv.TvTarget
 import uk.gcartee.encore.core.StreamInfo
 import kotlinx.coroutines.launch
 import uk.gcartee.encore.core.SkipOrigin
 import uk.gcartee.encore.core.appName
+import kotlinx.coroutines.runBlocking
+import uk.gcartee.encore.app.playback.tv.detailsSource
+import uk.gcartee.encore.app.playback.tv.queueFrom
+import uk.gcartee.encore.app.playback.tv.tvDetails
+import uk.gcartee.encore.app.playback.tv.tvLines
 
 /**
  * Background playback (plan section 8): a Media3 library session service of type
@@ -129,20 +139,89 @@ class PlaybackService : MediaLibraryService() {
             override val context: android.content.Context get() = this@PlaybackService
 
             override fun move(target: TvTarget?, play: Boolean?) {
-                val corePlayback = playback ?: return
-                val local = exo ?: return
+                switchTo(target) { it.moveTo(target, play); true }
+            }
+
+            override fun takeOver(target: TvTarget, state: TvState): Boolean = switchTo(target) { corePlayback ->
+                corePlayback.takeOver(target, state.playing) {
+                    host.core.takeOverQueue(state.server, state.items, state.at.toUInt(), state.mode == "shuffle")
+                    // The mode the TV was in carries on here.
+                    state.mode?.let(::applyMode)
+                }
+            }
+
+            /** The TV's one mode button, as this phone's three switches. */
+            private fun applyMode(mode: String) {
+                host.core.setShuffle(mode == "shuffle")
+                host.core.setRepeat(if (mode == "one") RepeatMode.ONE else RepeatMode.OFF)
+                host.core.setAutoplay(mode == "autoplay")
+            }
+
+            /** The core's player moves ([move]), then the session's follows it. */
+            private fun switchTo(target: TvTarget?, move: (CorePlayback) -> Boolean): Boolean {
+                val corePlayback = playback ?: return false
+                val local = exo ?: return false
                 val before = (session?.player as? ForwardingPlayer)?.wrappedPlayer
-                corePlayback.moveTo(target, play)
+                if (!move(corePlayback)) return false
                 val now = target?.player ?: local
                 if (before != null && before !== local && before !== now) before.removeListener(coverGrants)
                 if (now !== local && now !== before) now.addListener(coverGrants)
                 session?.player = sessionPlayer(now, corePlayback)
+                return true
             }
+
+            override fun hasSong(): Boolean = runCatching { host.core.queue().current != null }.getOrDefault(false)
+
+            override fun songOrigin(songId: Long): String? = runCatching {
+                host.core.songOrigins(listOf(songId)).firstOrNull()?.let { "${it.serverId}:${it.itemId}" }
+            }.getOrNull()
 
             override fun songSource(info: StreamInfo, type: String): PhoneRelay.Source =
                 DataSourceSong(relaySource, android.net.Uri.parse(info.url), if (info.local) null else info.cacheKey, type)
 
             override fun playing(): Boolean = session?.player?.playWhenReady == true
+
+            override fun songDetails(uid: Long, songId: Long): PhoneRelay.Source = detailsSource {
+                // On the relay's own thread, so the lyrics may be fetched while the TV waits.
+                val state = runCatching { host.core.queue() }.getOrNull()
+                val queue = state?.let { queueFrom(it, uid) }.orEmpty()
+                val mode = state?.let { tvMode(it.repeat == RepeatMode.ONE, it.shuffle, it.autoplayEnabled) }
+                val lyrics = runCatching { runBlocking { host.core.lyrics(songId) } }.getOrNull()
+                // A TV signed in to this song's server can fetch the queue's songs from it.
+                val origins = runCatching { host.core.songOrigins(queue.map { it.songId }) }.getOrDefault(emptyList())
+                val server = origins.firstOrNull { it.songId == songId }?.serverId
+                val items = origins.filter { it.serverId == server }.associate { it.songId to it.itemId }
+                tvDetails(queue, tvLines(lyrics), server, items, mode)
+            }
+
+            override fun command(command: String) {
+                val corePlayback = playback ?: return
+                runCatching {
+                    when {
+                        command == "next" -> corePlayback.next(SkipOrigin.BUTTON)
+                        command == "previous" -> corePlayback.previous(SkipOrigin.BUTTON)
+                        command.startsWith("jump/") -> {
+                            host.core.jumpTo(command.removePrefix("jump/").toLong())
+                            corePlayback.playCurrent()
+                        }
+                        command.startsWith("mode/") -> applyMode(command.removePrefix("mode/"))
+                        command.startsWith("remove/") -> host.core.removeFromQueue(command.removePrefix("remove/").toLong())
+                        command.startsWith("move/") -> {
+                            val (uid, way) = command.removePrefix("move/").split('/')
+                            val queue = host.core.queue()
+                            queueMove(queue.upNext.map { it.uid }, queue.autoplay.map { it.uid }, uid.toLong(), way == "up")
+                                ?.let { host.core.moveInQueue(uid.toLong(), it.toUInt()) }
+                        }
+                        command.startsWith("add?") -> parseTvAdd(command)?.let { add ->
+                            val ids = host.core.songsFromServer(add.server, add.items).map { it.id }
+                            if (ids.isNotEmpty()) {
+                                if (add.next) host.core.playNext(ids) else host.core.addToUpNext(ids)
+                            }
+                        }
+                        else -> Unit
+                    }
+                }
+            }
         })
         // A handoff to another Encore device ends a TV's session.
         scope.launch {

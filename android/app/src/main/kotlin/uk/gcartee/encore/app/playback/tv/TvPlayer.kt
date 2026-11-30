@@ -38,7 +38,18 @@ class TvPlayer(
     /** The TV refused the session's first song, so nothing will play. Called on the main thread. */
     private val onRefused: () -> Unit = {},
     looper: Looper = Looper.getMainLooper(),
+    /** The song the TV is already playing, when this phone takes control of it. */
+    adopting: Adoption? = null,
 ) : SimpleBasePlayer(looper) {
+    /** The TV's song ("<server>:<item>"), where it is, and whether it is playing. */
+    data class Adoption(val own: String, val positionMs: Long, val playing: Boolean)
+
+    private var adoption = adopting
+    /** The TV has been left to itself: nothing more is sent to it. */
+    private var left = false
+    /** The TV stopped in the middle of the song: Play here tells it the song again. */
+    private var stoppedThere = false
+
     private class Item(val uid: Long, val media: MediaItem)
 
     private val handler = Handler(looper)
@@ -146,9 +157,9 @@ class TvPlayer(
         return if (duration > 0) at.coerceAtMost(duration) else at
     }
 
-    private fun setPosition(ms: Long) {
+    private fun setPosition(ms: Long, at: Long = SystemClock.elapsedRealtime()) {
         positionMs = ms.coerceAtLeast(0)
-        positionAt = SystemClock.elapsedRealtime()
+        positionAt = at
     }
 
     private fun current(): Item? = items.getOrNull(index)
@@ -252,7 +263,7 @@ class TvPlayer(
         playWhenReadyReason = Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST
         if (playbackState == Player.STATE_IDLE || items.isEmpty()) return done()
         if (playWhenReady && playbackState == Player.STATE_ENDED) return done()
-        if (loadedUid != current()?.uid) {
+        if (loadedUid != current()?.uid || (playWhenReady && stoppedThere)) {
             loadCurrent(currentPositionMs())
             return done()
         }
@@ -293,7 +304,7 @@ class TvPlayer(
     override fun handleRelease(): ListenableFuture<*> {
         released = true
         handler.removeCallbacksAndMessages(null)
-        io.execute { runCatching { renderer.stop() } }
+        if (!left) io.execute { runCatching { renderer.stop() } }
         io.shutdown()
         return done()
     }
@@ -324,8 +335,21 @@ class TvPlayer(
             coverUrl = metadata.extras?.getString(EXTRA_COVER),
             mimeType = config.mimeType ?: MimeTypes.AUDIO_MPEG,
             durationMs = metadata.durationMs ?: 0L,
+            detailsUrl = metadata.extras?.getString(EXTRA_DETAILS),
+            controlUrl = metadata.extras?.getString(EXTRA_CONTROL),
+            own = metadata.extras?.getString(EXTRA_OWN),
+            positionMs = fromMs,
+            paused = !playWhenReady,
         )
+        // Only the first song loaded can be the one the TV already has.
+        val held = adoption
+        adoption = null
+        if (held != null && held.own == meta.own) {
+            adopt(item.uid, url, meta, held)
+            return
+        }
         loadedUid = item.uid
+        stoppedThere = false
         heardPlaying = false
         lastHeardMs = fromMs
         moving = false
@@ -343,6 +367,7 @@ class TvPlayer(
                 throw e
             }
             taken = true
+            if (renderer.startsWhereTold) return@send
             // Most TVs can't seek before they play: play, seek, then pause if paused.
             if (play || fromMs > SEEK_MIN_MS) renderer.play()
             if (fromMs > SEEK_MIN_MS) renderer.seek(fromMs)
@@ -350,9 +375,65 @@ class TvPlayer(
         }
     }
 
+    /** The TV has this song already: take it as it is, and tell the TV nothing about playing. */
+    private fun adopt(uid: Long, url: String, meta: TvMeta, held: Adoption) {
+        loadedUid = uid
+        playWhenReady = held.playing
+        playWhenReadyReason = Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE
+        heardPlaying = held.playing
+        lastHeardMs = held.positionMs
+        setPosition(held.positionMs)
+        moving = held.playing
+        playbackState = Player.STATE_READY
+        val now = meta.copy(positionMs = held.positionMs, paused = !held.playing)
+        send {
+            taken = true
+            renderer.adopt(url, now)
+        }
+    }
+
+    /**
+     * Leaves the TV to itself: it is playing music of its own, or ([free]) is to carry
+     * on without this phone. Nothing more is sent, not even on release. [atMs]: where the
+     * TV says this phone's song was. Main thread.
+     */
+    fun leave(free: Boolean, atMs: Long? = null) {
+        if (left || released) return
+        if (free) send(bump = false) { renderer.free() }
+        left = true
+        if (atMs != null) {
+            moving = false
+            setPosition(atMs)
+            invalidateState()
+        }
+    }
+
+    /**
+     * The TV says its song ended. Its own word counts even when the length known here is
+     * longer than what it played; not for a song that has hardly begun. Main thread.
+     */
+    fun finishedOnTv() {
+        if (released || left || !heardPlaying || loadedUid == null || loadedUid != current()?.uid) return
+        val duration = current()?.media?.mediaMetadata?.durationMs ?: 0L
+        if (duration > 0 && lastHeardMs < duration / 2) return
+        moving = false
+        ended()
+        invalidateState()
+    }
+
+    /** Opens the TV's Sleep mode. Main thread. */
+    fun sleep() = send(bump = false) { renderer.sleep() }
+
+    /** The queue changed: the TV asks again about the song it has. Main thread. */
+    fun refreshDetails() {
+        if (loadedUid == null) return
+        val url = current()?.media?.mediaMetadata?.extras?.getString(EXTRA_DETAILS) ?: return
+        send(bump = false) { renderer.refresh(url) }
+    }
+
     /** Runs [block] on the TV's thread; a failure is a player error, not a crash. */
     private fun send(bump: Boolean = true, block: () -> Unit) {
-        if (released) return
+        if (released || left) return
         if (bump) {
             generation++
             quietUntil = SystemClock.elapsedRealtime() + QUIET_MS
@@ -388,14 +469,17 @@ class TvPlayer(
         val withVolume = polls++ % VOLUME_EVERY == 0
         runCatching {
             io.execute {
+                val sent = SystemClock.elapsedRealtime()
                 val result = runCatching { renderer.poll(withVolume) }
-                handler.post { apply(result, asked) }
+                // The TV spoke about half way between the question and its answer.
+                val at = (sent + SystemClock.elapsedRealtime()) / 2
+                handler.post { apply(result, asked, at) }
             }
         }
         handler.postDelayed(::poll, POLL_MS)
     }
 
-    private fun apply(result: Result<RendererStatus>, asked: Int) {
+    private fun apply(result: Result<RendererStatus>, asked: Int, heardAt: Long) {
         if (released) return
         val status = result.getOrElse {
             failures++
@@ -407,6 +491,8 @@ class TvPlayer(
         }
         failures = 0
         status.volume?.let { volume = it.coerceIn(0, renderer.maxVolume) }
+        // An answer to a question asked after leaving is about the TV's own music.
+        if (left) return
         if (asked != generation || playbackState == Player.STATE_IDLE || loadedUid == null) {
             // A command went out since: this answer is about before it.
             invalidateState()
@@ -414,9 +500,10 @@ class TvPlayer(
         }
         when (status.state) {
             RendererState.PLAYING -> {
+                stoppedThere = false
                 heardPlaying = true
                 lastHeardMs = status.positionMs
-                setPosition(status.positionMs)
+                setPosition(status.positionMs, heardAt)
                 moving = true
                 playbackState = Player.STATE_READY
                 if (!playWhenReady) {
@@ -447,20 +534,33 @@ class TvPlayer(
                     if (nearEnd) {
                         ended()
                     } else {
-                        // Stopped on the TV's own remote mid-song: paused here, told again on Play.
-                        setPosition(lastHeardMs)
-                        playWhenReady = false
-                        playWhenReadyReason = Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE
-                        playbackState = Player.STATE_READY
-                        loadedUid = null
+                        stopped()
                     }
                 } else if (playbackState == Player.STATE_BUFFERING && !playWhenReady) {
                     // Told the song and not to play it: ready, paused.
                     playbackState = Player.STATE_READY
                 }
             }
+            // Left on the TV's own remote, even near the end: never started again from here.
+            RendererState.CLOSED -> {
+                moving = false
+                if (heardPlaying && SystemClock.elapsedRealtime() >= quietUntil) stopped()
+            }
         }
         invalidateState()
+    }
+
+    /**
+     * Stopped on the TV mid-song: paused here, and told the song again on Play. The TV is
+     * still watched, so a song it starts again by itself is followed.
+     */
+    private fun stopped() {
+        setPosition(lastHeardMs)
+        playWhenReady = false
+        playWhenReadyReason = Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE
+        playbackState = Player.STATE_READY
+        stoppedThere = true
+        heardPlaying = false
     }
 
     /** The TV stopped at the end of the song: the next item, or the end. */
@@ -482,7 +582,12 @@ class TvPlayer(
         private const val TAG = "TvPlayer"
         /** MediaMetadata extras key: the cover through the relay, for the TV only. */
         const val EXTRA_COVER = "uk.gcartee.encore.tv.cover"
-        private const val POLL_MS = 1_000L
+        /** MediaMetadata extras keys: the relay's queue-and-lyrics and remote-control addresses. */
+        const val EXTRA_DETAILS = "uk.gcartee.encore.tv.details"
+        const val EXTRA_CONTROL = "uk.gcartee.encore.tv.control"
+        /** MediaMetadata extras key: the song's server and item ([TvMeta.own]). */
+        const val EXTRA_OWN = "uk.gcartee.encore.tv.own"
+        private const val POLL_MS = 750L
         private const val VOLUME_EVERY = 5
         private const val LOST_AFTER = 6
         private const val VOLUME_STEPS = 20

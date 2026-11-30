@@ -564,6 +564,11 @@ RustBuffer uniffi_encore_core_fn_method_encorecore_profiles(uint64_t ptr, RustCa
 RustBuffer uniffi_encore_core_fn_method_encorecore_queue(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_QUICK_CONNECT_AUTHORIZE
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_QUICK_CONNECT_AUTHORIZE
+uint64_t uniffi_encore_core_fn_method_encorecore_quick_connect_authorize(uint64_t ptr, RustBuffer code
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_QUICK_CONNECT_CANCEL
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_QUICK_CONNECT_CANCEL
 void uniffi_encore_core_fn_method_encorecore_quick_connect_cancel(uint64_t ptr, RustCallStatus *_Nonnull out_status
@@ -699,9 +704,19 @@ RustBuffer uniffi_encore_core_fn_method_encorecore_skip_previous(uint64_t ptr, R
 RustBuffer uniffi_encore_core_fn_method_encorecore_song(uint64_t ptr, int64_t song_id, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_SONG_ORIGINS
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_SONG_ORIGINS
+RustBuffer uniffi_encore_core_fn_method_encorecore_song_origins(uint64_t ptr, RustBuffer song_ids, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_SONGS
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_SONGS
 RustBuffer uniffi_encore_core_fn_method_encorecore_songs(uint64_t ptr, RustBuffer sort, uint32_t offset, uint32_t limit, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_SONGS_FROM_SERVER
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_SONGS_FROM_SERVER
+RustBuffer uniffi_encore_core_fn_method_encorecore_songs_from_server(uint64_t ptr, RustBuffer server_id, RustBuffer item_ids, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_STREAM_FOR
@@ -727,6 +742,11 @@ uint64_t uniffi_encore_core_fn_method_encorecore_sync_now(uint64_t ptr
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_SYNC_STATUS
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_SYNC_STATUS
 RustBuffer uniffi_encore_core_fn_method_encorecore_sync_status(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_TAKE_OVER_QUEUE
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_TAKE_OVER_QUEUE
+RustBuffer uniffi_encore_core_fn_method_encorecore_take_over_queue(uint64_t ptr, RustBuffer server_id, RustBuffer item_ids, uint32_t current, int8_t shuffle, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_TRUST_CERTIFICATE
@@ -1887,6 +1907,12 @@ uint16_t uniffi_encore_core_checksum_method_encorecore_queue(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_QUICK_CONNECT_AUTHORIZE
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_QUICK_CONNECT_AUTHORIZE
+uint16_t uniffi_encore_core_checksum_method_encorecore_quick_connect_authorize(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_QUICK_CONNECT_CANCEL
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_QUICK_CONNECT_CANCEL
 uint16_t uniffi_encore_core_checksum_method_encorecore_quick_connect_cancel(void
@@ -2049,9 +2075,21 @@ uint16_t uniffi_encore_core_checksum_method_encorecore_song(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_SONG_ORIGINS
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_SONG_ORIGINS
+uint16_t uniffi_encore_core_checksum_method_encorecore_song_origins(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_SONGS
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_SONGS
 uint16_t uniffi_encore_core_checksum_method_encorecore_songs(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_SONGS_FROM_SERVER
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_SONGS_FROM_SERVER
+uint16_t uniffi_encore_core_checksum_method_encorecore_songs_from_server(void
     
 );
 #endif
@@ -2082,6 +2120,12 @@ uint16_t uniffi_encore_core_checksum_method_encorecore_sync_now(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_SYNC_STATUS
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_SYNC_STATUS
 uint16_t uniffi_encore_core_checksum_method_encorecore_sync_status(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_TAKE_OVER_QUEUE
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_TAKE_OVER_QUEUE
+uint16_t uniffi_encore_core_checksum_method_encorecore_take_over_queue(void
     
 );
 #endif

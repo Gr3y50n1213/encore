@@ -1,7 +1,9 @@
 # The Encore channel for Roku (roku/, ADR android-0007, plan T5): checks that every
-# SceneGraph XML file is well formed and every script the components name exists, then
-# packs the channel as the zip a Roku in developer mode installs. No Roku tools run here;
-# the channel is tried on the owner's Roku.
+# SceneGraph XML file is well formed and every script the components name exists, packs
+# the channel as the zip a Roku in developer mode installs, and runs it in the BrightScript
+# simulator (brs-node, MIT, versions pinned in tools/roku/sim) with a stand-in phone,
+# saving pictures of the screen. The simulator is not a Roku: the channel is still tried
+# on a real one.
 #
 # Actions are pinned to commit SHAs; the comment names the release.
 name: roku
@@ -9,9 +11,9 @@ name: roku
 on:
   push:
     branches: [main]
-    paths: ["roku/**", ".github/workflows/roku.yml"]
+    paths: ["roku/**", "tools/roku/**", ".github/workflows/roku.yml"]
   pull_request:
-    paths: ["roku/**", ".github/workflows/roku.yml"]
+    paths: ["roku/**", "tools/roku/**", ".github/workflows/roku.yml"]
   workflow_dispatch:
 
 permissions:
@@ -21,21 +23,57 @@ jobs:
   package:
     name: "Roku channel: check and pack"
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Make the font weights
+        run: |
+          python3 -m venv out/venv
+          echo "fonttools==4.68.0 --hash=sha256:d76f8fdcb6936f5e1045a0c9dd721a4bf11112e60d1e243bfa1d39f06a8b3104" > out/fonttools.txt
+          out/venv/bin/pip install --quiet --require-hashes --only-binary=:all: --no-deps -r out/fonttools.txt
+          out/venv/bin/python -I -B tools/roku/fonts.py
 
       - name: Check the channel
         run: python3 -I -B tools/ci/check_roku.py roku
 
       - name: Pack
         run: |
-          mkdir -p out
-          (cd roku && zip -q -r -X ../out/encore-roku.zip manifest source components images)
+          (cd roku && zip -q -r -X ../out/encore-roku.zip manifest source components images fonts)
           unzip -l out/encore-roku.zip
+          # The simulator's copy: the same channel with a silent stand-in for the player.
+          cp -r roku out/simapp
+          cp -r tools/roku/sim/overlay/. out/simapp/
+          (cd out/simapp && zip -q -r -X ../sim-channel.zip manifest source components images fonts)
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: encore-roku
           path: out/encore-roku.zip
           if-no-files-found: error
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Install the simulator
+        working-directory: tools/roku/sim
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Run the channel in the simulator
+        run: |
+          for scenario in tools/roku/sim/*.json; do
+            name=$(basename "$scenario" .json)
+            case "$name" in package|package-lock) continue ;; esac
+            echo "::group::$name"
+            node tools/roku/sim/run.mjs out/sim-channel.zip "out/sim/$name" "$scenario" || failed=1
+            echo "::endgroup::"
+          done
+          test -z "$failed"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: encore-roku-pictures
+          path: out/sim
+          if-no-files-found: warn

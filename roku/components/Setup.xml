@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- First start (mock-up 51): finds the server, shows a Quick Connect code to approve on
+     a phone, or takes the address from the keyboard. `action`: "signedin" or "phoneonly". -->
+<component name="Setup" extends="Group">
+    <interface>
+        <field id="action" type="string" alwaysNotify="true" />
+        <field id="active" type="boolean" onChange="onActive" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/Server.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Ask.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Setup.brs" />
+    <children>
+        <Label translation="[96,90]" text="Play your music on this TV" color="0xF6F3FDFF">
+            <Font role="font" uri="pkg:/fonts/Inter-ExtraBold.ttf" size="62" />
+        </Label>
+        <Poster id="card" uri="pkg:/images/ui/round_32.9.png" translation="[96,230]" width="1060" height="610" blendColor="0xECE9F51C" />
+        <Group id="found" translation="[150,276]">
+            <Label id="foundNote" color="0xC3BED6FF" text="Looking for your music server…">
+                <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="26" />
+            </Label>
+            <Label id="serverName" translation="[0,44]" width="950" color="0xF6F3FDFF">
+                <Font role="font" uri="pkg:/fonts/Inter-ExtraBold.ttf" size="44" />
+            </Label>
+            <Label id="how" translation="[0,130]" width="950" wrap="true" maxLines="4" color="0xC3BED6FF" lineSpacing="8">
+                <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="30" />
+            </Label>
+            <Label id="code" translation="[0,340]" color="0xFFFFFFFF">
+                <Font role="font" uri="pkg:/fonts/Inter-ExtraBold.ttf" size="132" />
+            </Label>
+        </Group>
+        <Group id="typing" translation="[150,276]" visible="false">
+            <Label color="0xC3BED6FF" text="Your server's address, for example 192.168.1.20:8096">
+                <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="26" />
+            </Label>
+            <Label id="typed" translation="[0,44]" width="950" color="0xF6F3FDFF">
+                <Font role="font" uri="pkg:/fonts/Inter-ExtraBold.ttf" size="40" />
+            </Label>
+            <EncoreKeyboard id="keyboard" mode="address" translation="[0,116]" />
+        </Group>
+        <EncoreButton id="address" text="Type the address instead" size="[500,72]" kind="tonal" translation="[1230,400]" />
+        <EncoreButton id="again" text="Search again" size="[500,72]" translation="[1230,496]" />
+        <EncoreButton id="phone" text="Only play what my phone sends" size="[500,72]" translation="[1230,592]" />
+        <Label translation="[96,890]" width="1700" color="0xC3BED6FF" text="No password is typed on the TV. The code is approved from a device that is already signed in.">
+            <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="24" />
+        </Label>
+        <Timer id="poll" duration="3" repeat="true" />
+    </children>
+</component>

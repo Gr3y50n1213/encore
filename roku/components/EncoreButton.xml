@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- A button of Encore: a circle (88 or 112 across) or a pill, with an icon, a label or
+     both, and a white ring where the remote is. -->
+<component name="EncoreButton" extends="Group">
+    <interface>
+        <field id="size" type="vector2d" value="[88,88]" onChange="onShape" />
+        <field id="icon" type="string" onChange="onShape" />
+        <field id="text" type="string" onChange="onShape" />
+        <!-- "plain", "primary" (filled lavender), "tonal", or "dim" (Sleep mode). -->
+        <field id="kind" type="string" value="plain" onChange="onShape" />
+        <field id="focused" type="boolean" value="false" onChange="onFocused" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/EncoreButton.brs" />
+    <children>
+        <Poster id="ground" />
+        <Poster id="icon" />
+        <Label id="label" vertAlign="center" horizAlign="left">
+            <Font role="font" uri="pkg:/fonts/Inter-SemiBold.ttf" size="26" />
+        </Label>
+        <Poster id="ring" visible="false" blendColor="0xFFFFFFFF" />
+    </children>
+</component>

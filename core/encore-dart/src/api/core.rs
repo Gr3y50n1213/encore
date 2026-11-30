@@ -28,8 +28,8 @@ pub use encore_core::api::{
     GenreSummary, HttpHeader, ListeningMode, Network, PlaylistDetail, PlaylistEntry,
     PlaylistSummary, PreviousResult, ProfileSummary, QueueEntry, QueueState, QuickConnectStart,
     RemoteChange, RepeatMode, ResultKind, SearchResults, ServerCheck, ServerKind, ServerRow,
-    SignedIn, Song, SongSort, SourceToken, StartedFrom, StreamInfo, StreamQuality, SyncResult,
-    SyncState, SyncStatus, TopResult, TranscodeCodec,
+    SignedIn, Song, SongOrigin, SongSort, SourceToken, StartedFrom, StreamInfo, StreamQuality,
+    SyncResult, SyncState, SyncStatus, TopResult, TranscodeCodec,
 };
 use encore_core::api::{CoreListener, EncoreCore};
 pub use encore_core::api::{
@@ -418,6 +418,13 @@ pub struct _LyricMatch {
     pub line: String,
     pub line_index: u32,
     pub start_ms: Option<i64>,
+}
+
+#[frb(mirror(SongOrigin))]
+pub struct _SongOrigin {
+    pub song_id: i64,
+    pub server_id: String,
+    pub item_id: String,
 }
 
 #[frb(mirror(QueueEntry))]
@@ -1344,6 +1351,10 @@ impl Encore {
     pub fn quick_connect_cancel(&self) {
         self.core.quick_connect_cancel()
     }
+    /// "Sign in a TV": approve the six-digit Quick Connect code another device shows.
+    pub async fn quick_connect_authorize(&self, code: String) -> Result<(), ApiError> {
+        Ok(self.core.quick_connect_authorize(code).await?)
+    }
 
     // profiles
     #[frb(sync)]
@@ -1674,6 +1685,30 @@ impl Encore {
     #[frb(sync)]
     pub fn queue(&self) -> Result<QueueState, ApiError> {
         Ok(self.core.queue()?)
+    }
+    #[frb(sync)]
+    pub fn song_origins(&self, song_ids: Vec<i64>) -> Result<Vec<SongOrigin>, ApiError> {
+        Ok(self.core.song_origins(song_ids)?)
+    }
+    #[frb(sync)]
+    pub fn songs_from_server(
+        &self,
+        server_id: String,
+        item_ids: Vec<String>,
+    ) -> Result<Vec<Song>, ApiError> {
+        Ok(self.core.songs_from_server(server_id, item_ids)?)
+    }
+    #[frb(sync)]
+    pub fn take_over_queue(
+        &self,
+        server_id: String,
+        item_ids: Vec<String>,
+        current: u32,
+        shuffle: bool,
+    ) -> Result<QueueState, ApiError> {
+        Ok(self
+            .core
+            .take_over_queue(server_id, item_ids, current, shuffle)?)
     }
     #[frb(sync)]
     pub fn play(

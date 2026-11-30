@@ -1,0 +1,35 @@
+{
+  "server": true,
+  "registry": true,
+  "start": {},
+  "steps": [
+    {
+      "wait": 8000
+    },
+    {
+      "shot": "01-resumes-where-it-was"
+    },
+    {
+      "key": "Back"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "02-home-after"
+    }
+  ],
+  "expect": [
+    "Ids=",
+    "/Lyrics",
+    "POST /Sessions/Playing"
+  ],
+  "said": [
+    "[encore] page home",
+    "[encore] page playing",
+    "/universal?userId=u1"
+  ]
+}

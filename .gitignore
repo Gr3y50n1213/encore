@@ -35,3 +35,6 @@ CLAUDE.md
 docs/core/PROMPTS.md
 docs/*/PROMPTS.md
 docs/START-HERE.md
+# Made when the Roku channel is packed (tools/roku/fonts.py).
+roku/fonts/
+tools/roku/sim/node_modules/

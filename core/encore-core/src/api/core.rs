@@ -905,6 +905,16 @@ impl Inner {
         Ok((r, state))
     }
 
+    /// The sources signed in to this Jellyfin server.
+    fn jellyfin_sources(store: &Store, server_id: &str) -> Result<Vec<i64>, EncoreError> {
+        Ok(store
+            .sources()?
+            .into_iter()
+            .filter(|s| s.server_id == server_id && s.kind == SourceKind::Jellyfin.as_str())
+            .map(|s| s.id)
+            .collect())
+    }
+
     fn new_items(song_ids: &[i64], from: StartedFrom, context_id: Option<String>) -> Vec<NewItem> {
         song_ids
             .iter()
@@ -1488,6 +1498,41 @@ impl EncoreCore {
     /// Stop waiting for a Quick Connect approval (Cancel on board 21).
     pub fn quick_connect_cancel(&self) {
         self.inner.cancel_quick.store(true, Ordering::SeqCst);
+    }
+
+    /// "Sign in a TV": approve the six-digit Quick Connect code another device shows, so
+    /// it signs in as the open profile's user on its Jellyfin server. Async.
+    pub async fn quick_connect_authorize(&self, code: String) -> Result<(), EncoreError> {
+        let code: String = code.chars().filter(|c| !c.is_whitespace()).collect();
+        if code.len() != 6 || !code.chars().all(|c| c.is_ascii_digit()) {
+            return Err(EncoreError::NotAllowed {
+                reason: "The code is six digits".into(),
+            });
+        }
+        let inner = self.inner.clone();
+        self.spawn(async move {
+            let p = inner.profile()?;
+            let source = lock(&p.sources)?
+                .values()
+                .find(|s| s.approves_quick_connect())
+                .cloned()
+                .ok_or_else(|| EncoreError::QuickConnectDisabled {
+                    reason: "Only a Jellyfin server can sign a TV in with a code".into(),
+                })?;
+            source
+                .quick_connect_authorize(&code)
+                .await
+                .map_err(|e| match e {
+                    encore_sources::SourceError::QuickConnectExpired => {
+                        EncoreError::QuickConnectExpired {
+                            reason: "The server doesn't know that code. Check the TV and try again"
+                                .into(),
+                        }
+                    }
+                    other => other.into(),
+                })
+        })
+        .await
     }
 
     /// Start signing in with Plex (ADR core-0023): a short code from plex.tv to show with
@@ -2626,6 +2671,127 @@ impl EncoreCore {
             }
         }
         Ok(())
+    }
+
+    /// The Jellyfin server and item of each of these songs; a song from another kind
+    /// of source is left out. For a TV that plays from its own sign-in (CORE-API 14).
+    pub fn song_origins(&self, song_ids: Vec<i64>) -> Result<Vec<SongOrigin>, EncoreError> {
+        let p = self.inner.profile()?;
+        let store = lock(&p.store)?;
+        let mut out = Vec::with_capacity(song_ids.len());
+        for song_id in song_ids {
+            let Ok(track) = store.track(song_id) else {
+                continue;
+            };
+            let source = store.source(track.source_id)?;
+            if source.kind == SourceKind::Jellyfin.as_str() {
+                out.push(SongOrigin {
+                    song_id,
+                    server_id: source.server_id,
+                    item_id: track.source_item_id,
+                });
+            }
+        }
+        Ok(out)
+    }
+
+    /// This library's songs for a server's items, in that order; unknown ones are left
+    /// out. What a TV adds to the queue it names this way.
+    pub fn songs_from_server(
+        &self,
+        server_id: String,
+        item_ids: Vec<String>,
+    ) -> Result<Vec<Song>, EncoreError> {
+        let p = self.inner.profile()?;
+        let store = lock(&p.store)?;
+        let sources = Inner::jellyfin_sources(&store, &server_id)?;
+        let mut out = Vec::with_capacity(item_ids.len());
+        for item in &item_ids {
+            for source in &sources {
+                if let Some(track) = store.track_by_item(*source, item)? {
+                    out.push(Song::from(track));
+                    break;
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Take over what another player of the same server is playing: the queue becomes
+    /// these items in this order, the one at `current` playing, those before it in
+    /// History. Items this library doesn't have are left out; `NotFound` when the
+    /// current one is among them. Whatever was open here is closed, and `undo_queue`
+    /// brings the earlier queue back. `shuffle`: the other player was shuffling; the
+    /// order given is kept as it is.
+    pub fn take_over_queue(
+        &self,
+        server_id: String,
+        item_ids: Vec<String>,
+        current: u32,
+        shuffle: bool,
+    ) -> Result<QueueState, EncoreError> {
+        self.inner.guest_tick(true)?;
+        let p = self.inner.profile()?;
+        let (history, now, up_next) = {
+            let store = lock(&p.store)?;
+            let sources = Inner::jellyfin_sources(&store, &server_id)?;
+            let mut history = Vec::new();
+            let mut now = None;
+            let mut up_next = Vec::new();
+            for (at, item) in item_ids.iter().enumerate() {
+                let mut found = None;
+                for source in &sources {
+                    if let Some(track) = store.track_by_item(*source, item)? {
+                        found = Some(track.id);
+                        break;
+                    }
+                }
+                let Some(id) = found else { continue };
+                match at.cmp(&(current as usize)) {
+                    std::cmp::Ordering::Less => history.push(id),
+                    std::cmp::Ordering::Equal => now = Some(id),
+                    std::cmp::Ordering::Greater => up_next.push(id),
+                }
+            }
+            let now = now.ok_or_else(|| EncoreError::NotFound {
+                reason: "This library doesn't have the song that's playing there".into(),
+            })?;
+            (history, now, up_next)
+        };
+        let items = |ids: &[i64]| Inner::new_items(ids, StartedFrom::Other, None);
+        let now = items(&[now]).remove(0);
+        let history = items(&history);
+        let up_next = items(&up_next);
+        {
+            let mut pb = lock(&p.playback)?;
+            let store = lock(&p.store)?;
+            let listened = pb.last_listened_ms;
+            pb.log.finish(
+                &store,
+                listened,
+                crate::playlog::EndReason::EndedBySystem,
+                now_ms(),
+            )?;
+            pb.playing_uid = None;
+            pb.last_listened_ms = 0;
+            pb.preloaded_for = None;
+            pb.radio_seed = None;
+        }
+        Ok(self
+            .inner
+            .with_queue(|pb, _| {
+                let autoplay = pb.queue.view().autoplay_enabled;
+                pb.queue.restore(
+                    history,
+                    now,
+                    up_next,
+                    Vec::new(),
+                    shuffle,
+                    crate::queue::RepeatMode::Off,
+                    autoplay,
+                )
+            })?
+            .1)
     }
 
     pub fn jump_to(&self, uid: i64) -> Result<QueueState, EncoreError> {

@@ -1,0 +1,7 @@
+{
+  "name": "encore-roku-sim",
+  "private": true,
+  "description": "Runs the Roku channel in the BrightScript simulator for CI screenshots.",
+  "type": "module",
+  "dependencies": { "brs-node": "2.7.3" }
+}

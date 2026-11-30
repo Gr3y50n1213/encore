@@ -286,6 +286,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected List<Song> dco_decode_list_song(dynamic raw);
 
+@protected List<SongOrigin> dco_decode_list_song_origin(dynamic raw);
+
 @protected List<SourceToken> dco_decode_list_source_token(dynamic raw);
 
 @protected List<SyncResult> dco_decode_list_sync_result(dynamic raw);
@@ -497,6 +499,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected Song dco_decode_song(dynamic raw);
 
 @protected SongLyrics dco_decode_song_lyrics(dynamic raw);
+
+@protected SongOrigin dco_decode_song_origin(dynamic raw);
 
 @protected SongSort dco_decode_song_sort(dynamic raw);
 
@@ -816,6 +820,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected List<Song> sse_decode_list_song(SseDeserializer deserializer);
 
+@protected List<SongOrigin> sse_decode_list_song_origin(SseDeserializer deserializer);
+
 @protected List<SourceToken> sse_decode_list_source_token(SseDeserializer deserializer);
 
 @protected List<SyncResult> sse_decode_list_sync_result(SseDeserializer deserializer);
@@ -1027,6 +1033,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected Song sse_decode_song(SseDeserializer deserializer);
 
 @protected SongLyrics sse_decode_song_lyrics(SseDeserializer deserializer);
+
+@protected SongOrigin sse_decode_song_origin(SseDeserializer deserializer);
 
 @protected SongSort sse_decode_song_sort(SseDeserializer deserializer);
 
@@ -1346,6 +1354,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected void sse_encode_list_song(List<Song> self, SseSerializer serializer);
 
+@protected void sse_encode_list_song_origin(List<SongOrigin> self, SseSerializer serializer);
+
 @protected void sse_encode_list_source_token(List<SourceToken> self, SseSerializer serializer);
 
 @protected void sse_encode_list_sync_result(List<SyncResult> self, SseSerializer serializer);
@@ -1557,6 +1567,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected void sse_encode_song(Song self, SseSerializer serializer);
 
 @protected void sse_encode_song_lyrics(SongLyrics self, SseSerializer serializer);
+
+@protected void sse_encode_song_origin(SongOrigin self, SseSerializer serializer);
 
 @protected void sse_encode_song_sort(SongSort self, SseSerializer serializer);
 

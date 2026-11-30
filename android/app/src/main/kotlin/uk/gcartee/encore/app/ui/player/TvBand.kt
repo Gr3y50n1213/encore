@@ -1,5 +1,8 @@
 package uk.gcartee.encore.app.ui.player
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,12 +31,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import uk.gcartee.encore.app.playback.tv.ActiveTv
 import uk.gcartee.encore.app.playback.tv.TvOutput
+import uk.gcartee.encore.app.ui.components.Haptic
 import uk.gcartee.encore.app.ui.components.Icons
+import uk.gcartee.encore.app.ui.components.rememberHaptics
 import uk.gcartee.encore.app.ui.theme.LocalEncoreType
 import uk.gcartee.encore.tokens.EncoreTokens.Grid
 
@@ -58,15 +64,19 @@ fun TvBand(tv: ActiveTv, content: Color, onOpen: () -> Unit, modifier: Modifier 
         Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.tv(), contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width((Grid.base * 1.25f).dp))
-            Text(
-                buildAnnotatedString {
-                    append("Playing on ")
-                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(tv.name) }
-                },
-                style = type.body,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column {
+                Text(
+                    buildAnnotatedString {
+                        append("Playing on ")
+                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(tv.name) }
+                    },
+                    style = type.body,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                // Mock-up 51: the TV plays from its own sign-in.
+                if (tv.own) Text("Closing the app won't stop it", style = type.caption, color = content.copy(alpha = 0.8f))
+            }
         }
     }
 }
@@ -101,6 +111,34 @@ fun TvVolume(tv: ActiveTv, content: Color, modifier: Modifier = Modifier) {
                 .semantics { contentDescription = "Volume on ${tv.name}" },
         )
         Text("TV volume", style = type.caption, color = content.copy(alpha = 0.8f))
+    }
+}
+
+/** Mock-up 51, "With your phone": the music back here, or the TV's own Sleep mode. */
+@Composable
+fun TvActions(content: Color, modifier: Modifier = Modifier) {
+    val type = LocalEncoreType.current
+    val haptics = rememberHaptics()
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Grid.base.dp)) {
+        listOf<Pair<String, () -> Unit>>(
+            "Bring it back to this phone" to { TvOutput.playHere() },
+            "TV sleep mode" to { TvOutput.tvSleep() },
+        ).forEach { (label, act) ->
+            Surface(
+                onClick = {
+                    haptics.perform(Haptic.Tick)
+                    act()
+                },
+                shape = RoundedCornerShape(BAND_RADIUS_DP.dp),
+                color = content.copy(alpha = 0.12f),
+                contentColor = content,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            ) {
+                Box(Modifier.padding(horizontal = Grid.base.dp, vertical = Grid.base.dp), contentAlignment = Alignment.Center) {
+                    Text(label, style = type.caption, textAlign = TextAlign.Center, maxLines = 2)
+                }
+            }
+        }
     }
 }
 

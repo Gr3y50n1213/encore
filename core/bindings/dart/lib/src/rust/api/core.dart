@@ -289,6 +289,10 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  QueueState  queue();
 
 
+/// "Sign in a TV": approve the six-digit Quick Connect code another device shows.
+ Future<void>  quickConnectAuthorize({required String code });
+
+
  void  quickConnectCancel();
 
 
@@ -473,7 +477,13 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  Song  song({required PlatformInt64 songId });
 
 
+ List<SongOrigin>  songOrigins({required Int64List songIds });
+
+
  List<Song>  songs({required SongSort sort , required int offset , required int limit });
+
+
+ List<Song>  songsFromServer({required String serverId , required List<String> itemIds });
 
 
  SoundSettings  soundSettings();
@@ -521,6 +531,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  SyncStatus  syncStatus();
+
+
+ QueueState  takeOverQueue({required String serverId , required List<String> itemIds , required int current , required bool shuffle });
 
 
  Future<bool>  trainRankerIfDue();
@@ -2800,6 +2813,31 @@ final PlatformInt64 fetchedUtcMs;
             other is SongLyrics &&
                 runtimeType == other.runtimeType
                 && songId == other.songId&& syncLevel == other.syncLevel&& origin == other.origin&& format == other.format&& lines == other.lines&& singers == other.singers&& gaps == other.gaps&& instrumental == other.instrumental&& language == other.language&& fetchedUtcMs == other.fetchedUtcMs;
+
+            }
+
+class SongOrigin  {
+                final PlatformInt64 songId;
+final String serverId;
+final String itemId;
+
+                const SongOrigin({required this.songId ,required this.serverId ,required this.itemId ,});
+
+
+
+
+
+        @override
+        int get hashCode => songId.hashCode^serverId.hashCode^itemId.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is SongOrigin &&
+                runtimeType == other.runtimeType
+                && songId == other.songId&& serverId == other.serverId&& itemId == other.itemId;
 
             }
 

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Up next, sliding over Now Playing (mock-up 51, frame 3). Up and down move, OK plays
+     that song (`action`: "jump/<number>"), Back closes ("close"). -->
+<component name="QueuePanel" extends="Group">
+    <interface>
+        <field id="info" type="assocarray" onChange="onInfo" />
+        <field id="action" type="string" alwaysNotify="true" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/Time.brs" />
+    <script type="text/brightscript" uri="pkg:/components/QueuePanel.brs" />
+    <children>
+        <Rectangle width="1920" height="1080" color="0x06050A8C" />
+        <Poster uri="pkg:/images/ui/round_32.9.png" translation="[1114,0]" width="838" height="1080" blendColor="0x201D2BFF" />
+        <Label translation="[1170,78]" text="Up next" color="0xF6F3FDFF">
+            <Font role="font" uri="pkg:/fonts/Inter-ExtraBold.ttf" size="50" />
+        </Label>
+        <Group id="rows" translation="[1170,180]" />
+        <Label translation="[1170,990]" text="OK plays it · * moves or removes it · Back closes" color="0xC3BED6FF">
+            <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="22" />
+        </Label>
+    </children>
+</component>

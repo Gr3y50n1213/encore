@@ -1,0 +1,78 @@
+{
+  "start": {
+    "url": "{relay}/song/0",
+    "title": "Paper Lanterns",
+    "artist": "June Avenue",
+    "album": "Low Tide",
+    "art": "{relay}/art/0",
+    "info": "{relay}/info/0",
+    "ctl": "{relay}/ctl",
+    "ms": "221000",
+    "from": "Sam's phone"
+  },
+  "steps": [
+    {
+      "wait": 4000
+    },
+    {
+      "input": {
+        "action": "seek",
+        "pos": "6900"
+      }
+    },
+    {
+      "wait": 500
+    },
+    {
+      "shot": "01-before-the-line"
+    },
+    {
+      "wait": 600
+    },
+    {
+      "shot": "02-gliding"
+    },
+    {
+      "wait": 900
+    },
+    {
+      "shot": "03-after"
+    },
+    {
+      "key": "Up"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "input": {
+        "action": "seek",
+        "pos": "10900"
+      }
+    },
+    {
+      "wait": 500
+    },
+    {
+      "shot": "04-sleep-before"
+    },
+    {
+      "wait": 600
+    },
+    {
+      "shot": "05-sleep-gliding"
+    },
+    {
+      "wait": 900
+    },
+    {
+      "shot": "06-sleep-after"
+    }
+  ]
+}

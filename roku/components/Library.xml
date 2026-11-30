@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The whole library: albums, artists, playlists, songs and favourites. `action`: "rail";
+     "open" or "menu" on `chosen`; "songs" (play `songs` from `index`). -->
+<component name="Library" extends="Group">
+    <interface>
+        <field id="active" type="boolean" onChange="onActive" />
+        <field id="stale" type="boolean" alwaysNotify="true" onChange="onStale" />
+        <field id="chosen" type="assocarray" />
+        <field id="songs" type="array" />
+        <field id="index" type="integer" />
+        <field id="action" type="string" alwaysNotify="true" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/Server.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Ask.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Library.brs" />
+    <children>
+        <Group id="tabs" translation="[320,82]" />
+        <Grid id="grid" translation="[320,210]" columns="6" rows="2" />
+        <Tracks id="tracks" translation="[320,210]" rows="7" wide="1500" visible="false" />
+        <Label id="note" translation="[320,300]" width="1400" color="0xC3BED6FF">
+            <Font role="font" uri="pkg:/fonts/Inter-Regular.ttf" size="32" />
+        </Label>
+    </children>
+</component>

@@ -1,0 +1,14 @@
+{
+  "start": {
+    "url": "{relay}/song/2",
+    "title": "Northern Window and a very long song title that has to be cut short to fit on one line",
+    "artist": "The Quiet Fields",
+    "album": "Field Notes",
+    "art": "{relay}/art/2",
+    "from": "Sam's phone"
+  },
+  "steps": [
+    { "wait": 5000 },
+    { "shot": "01-without-lyrics-or-queue" }
+  ]
+}

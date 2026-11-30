@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The phone's progress bar (Material 3's wavy indicator with Encore's tall handle,
+     ui/player/ScrubBar.kt), two pixels to its dp. The wave is 80 px long and 6 px either
+     side of the middle, 8 px thick with round ends, and travels toward the start, one
+     wave every 1.33 s. It stops 4 px short of the handle; the faint track starts 4 px
+     after it and ends in a dot. Pausing flattens the wave over half a second; playing
+     raises it again. 48 px tall, the line through the middle. -->
+<component name="WaveBar" extends="Group">
+    <interface>
+        <field id="barWidth" type="float" value="600" onChange="onShape" />
+        <field id="progress" type="float" value="0" onChange="onProgress" />
+        <!-- The song's length in seconds, so the handle glides between reports. -->
+        <field id="duration" type="float" value="0" />
+        <field id="playing" type="boolean" value="false" onChange="onPlaying" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/WaveBar.brs" />
+    <children>
+        <Group id="clip">
+            <Poster id="wave" width="1120" height="24" blendColor="0xC3B2FFFF" visible="false" />
+        </Group>
+        <Rectangle id="flat" height="8" color="0xC3B2FFFF" />
+        <Poster id="startCap" uri="pkg:/images/ui/dot.png" width="8" height="8" blendColor="0xC3B2FFFF" />
+        <Poster id="endCap" uri="pkg:/images/ui/dot.png" width="8" height="8" blendColor="0xC3B2FFFF" />
+        <Poster id="trackCap" uri="pkg:/images/ui/cap_left.png" width="4" height="8" blendColor="0xC3B2FF3D" />
+        <Rectangle id="track" height="8" color="0xC3B2FF3D" />
+        <Poster id="stop" uri="pkg:/images/ui/dot.png" width="8" height="8" blendColor="0xC3B2FFFF" />
+        <Poster id="handle" uri="pkg:/images/ui/handle.png" width="8" height="48" blendColor="0xC3B2FFFF" />
+        <!-- Runs the frames: `phase` (added in code) goes 0 to 1 once per wave. -->
+        <Node id="ticker" />
+        <Animation id="run" duration="1.3333" repeat="true" easeFunction="linear">
+            <!-- Aimed in code: a Roku refuses a field the node doesn't have yet. -->
+            <FloatFieldInterpolator id="turn" key="[0.0,1.0]" keyValue="[0.0,1.0]" />
+        </Animation>
+    </children>
+</component>
