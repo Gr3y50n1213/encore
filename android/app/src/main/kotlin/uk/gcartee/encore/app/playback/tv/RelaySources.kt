@@ -132,6 +132,7 @@ object LocalNet {
 
     /** A connection over the Wi-Fi network where that is allowed, else over the ordinary route. */
     fun open(url: java.net.URL): java.net.HttpURLConnection {
+        uk.gcartee.encore.app.core.Contacted.note(url.toString())
         val network = wifi?.takeIf(::mayUse)
         return (network?.openConnection(url) ?: url.openConnection()) as java.net.HttpURLConnection
     }

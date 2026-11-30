@@ -670,9 +670,41 @@ fun MixesScreen(host: CoreHost, data: HomeData, onProfile: () -> Unit, contentPa
                     ) { Icon(Icons.play(), contentDescription = "Play ${m.title}") }
                 }
             }
+            // Plan section 7: past seasons and years, kept as they were heard.
+            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                TimeCapsules(host, data)
+            }
             // Board 23: "Your recap" below the grid when there is one (Phase 11).
             item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                 uk.gcartee.encore.app.ui.recap.RecapYearsSection(host, Modifier.padding(top = Grid.base.dp))
+            }
+        }
+    }
+}
+
+/**
+ * The time capsules (`time_capsules`): "Summer 2026 Favorites", "Your 2025", in a row.
+ * Nothing shows while the history is too short, with learning off and in Guest.
+ */
+@Composable
+private fun TimeCapsules(host: CoreHost, data: HomeData) {
+    val actions = LocalAppActions.current
+    val type = LocalEncoreType.current
+    val changes by host.remoteChanges.collectAsState()
+    val capsules by androidx.compose.runtime.produceState(emptyList<MixSummary>(), changes, data.home) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { host.core.timeCapsules(uk.gcartee.encore.app.recap.southernHere()) }.getOrDefault(emptyList())
+        }
+    }
+    if (capsules.isEmpty()) return
+    Column {
+        Text("Time capsules", style = type.sectionHeader, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(bottom = (Grid.base * 1.5f).dp).semantics { heading() })
+        LazyRow(horizontalArrangement = Arrangement.spacedBy((Grid.base * 2).dp)) {
+            items(capsules, key = { it.mixId }) { m ->
+                var menu by remember { mutableStateOf(false) }
+                if (menu) uk.gcartee.encore.app.ui.library.MixMenu(data, m) { menu = false }
+                val haptics = uk.gcartee.encore.app.ui.components.rememberHaptics()
+                MixTile(m, wide = false, onOpen = { actions.open(Route.Mix(m.mixId)) }, modifier = Modifier.width(CAPSULE_DP.dp), onHold = { haptics.perform(uk.gcartee.encore.app.ui.components.Haptic.LongPress); menu = true })
             }
         }
     }
@@ -785,3 +817,5 @@ private const val PRESSED_SCALE = 0.98f
 private const val NOTICE_ORB_DP = 72
 private const val SMALL_TILE_DP = 96
 private const val RING_DP = 6
+
+private const val CAPSULE_DP = 156

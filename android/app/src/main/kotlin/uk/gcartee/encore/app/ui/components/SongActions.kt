@@ -408,6 +408,47 @@ class AppActions(
         }
     }
 
+    /**
+     * Board 35, Smart shuffle from Now Playing: only Up Next is reordered, with suggestions
+     * (`smart_shuffle_up_next`); the current song and History stay, and shuffle off undoes it.
+     */
+    fun smartShuffleUpNext() {
+        if (uk.gcartee.encore.app.playback.RemoteControl.device.value != null) {
+            toaster.show("Smart shuffle plays on this device. Stop controlling the other one first")
+            return
+        }
+        work.launch {
+            withContext(Dispatchers.IO) { runCatching { core.smartShuffleUpNext() } }
+                .onSuccess { toaster.show("Smart shuffle on Up Next") { runCatching { core.setShuffle(false) } } }
+                .onFailure(::refuse)
+        }
+    }
+
+    /**
+     * Remove from Library, after its confirm sheet (ADR core-0033): the songs leave this
+     * profile's lists on every device; the files on the server are never touched.
+     */
+    fun removeFromLibrary(songs: List<Song>, label: String, then: () -> Unit = {}) {
+        if (songs.isEmpty()) return
+        work.launch {
+            withContext(Dispatchers.IO) { runCatching { core.removeFromLibrary(songs.map { it.id }) } }
+                .onSuccess {
+                    libraryChanged()
+                    toaster.show("Removed $label from your library")
+                    then()
+                }
+                .onFailure(::refuse)
+        }
+    }
+
+    /** Songs left the library or came back: every list, the queue and downloads read again. */
+    fun libraryChanged() {
+        host.sync.libraryChanged()
+        host.remoteChanges.value++
+        host.downloads.refresh()
+        host.refreshQueue()
+    }
+
     /** The quick Not interested: this song, not to my taste. */
     fun notInterested(song: Song) = hide(song, song.artist, NotInterestedReason.NOT_MY_TASTE)
 
@@ -477,6 +518,7 @@ fun SongMenu(song: Song, expanded: Boolean, onDismiss: () -> Unit, place: MenuPl
     var playlistSheet by remember { mutableStateOf(false) }
     var why by remember { mutableStateOf(false) }
     var hiding by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     // A TV has nowhere to share to.
     val tv = uk.gcartee.encore.app.ui.tv.isTv(context)
@@ -491,6 +533,7 @@ fun SongMenu(song: Song, expanded: Boolean, onDismiss: () -> Unit, place: MenuPl
         val info = Icons.info()
         val block = Icons.block()
         val remove = Icons.remove()
+        val libraryRemove = Icons.delete()
         val extras = place.extra.map { e -> Triple(e, e.icon?.invoke(), e.destructive) }
         // Board 13, item 3: Download becomes Remove download once the song is kept;
         // offline it dims with the reason.
@@ -539,13 +582,15 @@ fun SongMenu(song: Song, expanded: Boolean, onDismiss: () -> Unit, place: MenuPl
                     if (place.chosenBy == ChosenBy.APP) SheetAction("Why this song", info) { why = true } else null,
                 ) + extras.filter { !it.third }.map { (e, icon, _) -> SheetAction(e.label, icon) { e.action() } },
                 extras.filter { it.third }.map { (e, icon, _) -> SheetAction(e.label, icon ?: remove, destructive = true) { e.action() } } +
-                    SheetAction("Not interested", block, destructive = true) { hiding = true },
+                    SheetAction("Not interested", block, destructive = true) { hiding = true } +
+                    SheetAction("Remove from Library", libraryRemove, destructive = true) { removing = true },
             ),
         )
     }
     if (playlistSheet) AddToPlaylistSheet(listOf(song)) { playlistSheet = false }
     if (why) WhyThisSongSheet(song) { why = false }
     if (hiding) NotInterestedSheet(song, song.artist) { hiding = false }
+    if (removing) RemoveFromLibrarySheet(song.title, onRemove = { actions.removeFromLibrary(listOf(song), song.title) }) { removing = false }
 }
 
 /** The sheet's head: the cover, title and artist, and Like (its heart pops, board 35). */

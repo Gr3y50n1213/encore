@@ -108,7 +108,17 @@ private data class QuickConnect(val code: String, val expiresAtMs: Long)
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ConnectScreen(host: CoreHost, step: Int, steps: Int, onBack: () -> Unit, onSignedIn: (SignedIn) -> Unit, offerDeviceMusic: Boolean = false) {
+fun ConnectScreen(
+    host: CoreHost,
+    step: Int,
+    steps: Int,
+    onBack: () -> Unit,
+    onSignedIn: (SignedIn) -> Unit,
+    offerDeviceMusic: Boolean = false,
+    // Board 18, Add server: the server joins the open profile (`add_server`, ADR core-0031)
+    // instead of making or opening a profile of its own.
+    addToProfile: Boolean = false,
+) {
     val device = uk.gcartee.encore.app.ui.settings.deviceNoun()
     // Mock-up 49, screen 5: someone with no server plays the music on this phone. The
     // profile is made only once a folder is chosen.
@@ -192,7 +202,13 @@ fun ConnectScreen(host: CoreHost, step: Int, steps: Int, onBack: () -> Unit, onS
         signInError = null
         focus.clearFocus()
         scope.launch {
-            runCatching { host.core.signIn(server.baseUrl, username.trim(), password) }
+            runCatching {
+                if (addToProfile) {
+                    host.core.addServer(server.baseUrl, username.trim(), password)
+                } else {
+                    host.core.signIn(server.baseUrl, username.trim(), password)
+                }
+            }
                 .onSuccess {
                     password = ""
                     haptics.perform(Haptic.Confirm)
@@ -216,7 +232,7 @@ fun ConnectScreen(host: CoreHost, step: Int, steps: Int, onBack: () -> Unit, onS
             runCatching { host.core.quickConnectStart(server.baseUrl) }
                 .onSuccess { start ->
                     quick = QuickConnect(start.code, System.currentTimeMillis() + start.expiresInSeconds.toLong() * 1000)
-                    runCatching { host.core.quickConnectWait() }
+                    runCatching { if (addToProfile) host.core.addServerQuickConnectWait() else host.core.quickConnectWait() }
                         .onSuccess {
                             quick = null
                             haptics.perform(Haptic.Confirm)
@@ -239,7 +255,7 @@ fun ConnectScreen(host: CoreHost, step: Int, steps: Int, onBack: () -> Unit, onS
         plex = (choose ?: PlexStep.Choose(emptyList(), serverId)).copy(selected = serverId, signingIn = true)
         signInError = null
         plexJob = scope.launch {
-            runCatching { host.core.plexSignIn(serverId) }
+            runCatching { if (addToProfile) host.core.addServerPlex(serverId) else host.core.plexSignIn(serverId) }
                 .onSuccess {
                     plex = null
                     haptics.perform(Haptic.Confirm)
@@ -331,7 +347,8 @@ fun ConnectScreen(host: CoreHost, step: Int, steps: Int, onBack: () -> Unit, onS
                     ) { Icon(Icons.back(), contentDescription = "Back") }
                     Spacer(Modifier.weight(1f))
                     // Item 1: where you are in setup, as a tonal pill.
-                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
+                    // Adding a server is not a step of setting up.
+                    if (!addToProfile) Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
                         Text("Step $step of $steps", style = type.buttonLabelSelected, color = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
                     }
                 }
@@ -347,7 +364,7 @@ fun ConnectScreen(host: CoreHost, step: Int, steps: Int, onBack: () -> Unit, onS
                     when (step) {
                         is PlexStep.Code, PlexStep.Expired -> "Enter this code at plex.tv/link"
                         is PlexStep.Choose -> "Choose your server"
-                        else -> "Connect your server"
+                        else -> if (addToProfile) "Add a server" else "Connect your server"
                     },
                     style = type.onboardingTitle,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -357,7 +374,7 @@ fun ConnectScreen(host: CoreHost, step: Int, steps: Int, onBack: () -> Unit, onS
                     when (step) {
                         is PlexStep.Code, PlexStep.Expired -> "Use this device or any other where you can sign in to Plex."
                         is PlexStep.Choose -> "Your Plex account can reach these servers."
-                        else -> "Your music stays on your server. This app only plays it."
+                        else -> if (addToProfile) "Its music joins this profile's library. A server you already have gets a new sign-in." else "Your music stays on your server. This app only plays it."
                     },
                     style = type.body.copy(fontSize = 15.sp, lineHeight = 21.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
