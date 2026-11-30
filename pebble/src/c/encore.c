@@ -423,6 +423,17 @@ static void prv_init(void) {
   app_message_register_outbox_failed(prv_outbox_failed);
   app_message_open(INBOX_SIZE, OUTBOX_SIZE);
 
+#ifdef ENCORE_DEMO
+  // CI's screenshot build only (wscript): invented music, since the emulator has no phone.
+  strcpy(s_title, "Low Water");
+  strcpy(s_artist, "The Tin Lanterns");
+  strcpy(s_lyric, "We fold the map and let it lie");
+  s_playing = true;
+  s_liked = true;
+  s_heard = true;
+  prv_update_icons();
+#endif
+
   // Tell the phone the app is open: it sends Now Playing only while it is.
   prv_hello(NULL);
 }

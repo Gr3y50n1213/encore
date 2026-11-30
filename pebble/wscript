@@ -3,6 +3,8 @@
 # without the background worker and the phone-side JavaScript, which it has neither of).
 # `pebble build` runs this; CI does (.github/workflows/pebble.yml).
 #
+import os
+
 top = '.'
 out = 'build'
 
@@ -23,6 +25,10 @@ def build(ctx):
     for platform in ctx.env.TARGET_PLATFORMS:
         ctx.env = ctx.all_envs[platform]
         ctx.set_group(ctx.env.PLATFORM_NAME)
+        # CI's screenshots only (pebble.yml): invented Now Playing, with no phone. Neither
+        # the workflow's .pbw nor a release's is built with it.
+        if os.environ.get('ENCORE_DEMO'):
+            ctx.env.append_value('DEFINES', 'ENCORE_DEMO')
         app_elf = '{}/pebble-app.elf'.format(ctx.env.BUILD_DIR)
         ctx.pbl_build(source=ctx.path.ant_glob('src/c/**/*.c'), target=app_elf, bin_type='app')
         binaries.append({'platform': platform, 'app_elf': app_elf})
