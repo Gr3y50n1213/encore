@@ -49,6 +49,8 @@ class LibraryFeaturesTest {
         rule.waitUntil(TIMEOUT) { host.profileOpen.value }
         val album = host.core.albums(AlbumSort.TITLE, 0u, 200u).first { it.songCount >= 2u }
         val song = host.core.album(album.id).songs.first()
+        // Newest like first: the replay's library may hold it as a favourite already.
+        host.core.unlike(listOf(song.id))
         host.core.like(listOf(song.id))
         try {
             rule.waitUntilAtLeastOneExists(hasText("Library"), TIMEOUT)
@@ -58,7 +60,9 @@ class LibraryFeaturesTest {
             tap("Playlists")
             rule.waitUntilAtLeastOneExists(hasText("Liked Songs"), TIMEOUT)
             tap("Liked Songs")
-            rule.waitUntilAtLeastOneExists(hasText(song.title), TIMEOUT)
+            step("Liked Songs lists ${song.title}; the core's first: ${host.core.likedSongs(0u, 3u).map { it.title }}") {
+                rule.onAllNodesWithText(song.title).fetchSemanticsNodes().isNotEmpty()
+            }
             shot("30-liked-songs")
 
             // Shuffle held: the choice of Smart shuffle.
@@ -110,6 +114,17 @@ class LibraryFeaturesTest {
             .firstOrNull { n -> runCatching { n.performScrollTo() }; runCatching { n.assertIsDisplayed() }.isSuccess }
             ?: throw AssertionError("\"$text\" isn't on screen.\n" + rule.onRoot().printToString(maxDepth = 30))
         node.performClick()
+    }
+
+    /** Waits for [done]; fails with what the screen showed. */
+    private fun step(what: String, done: () -> Boolean) {
+        try {
+            rule.waitUntil(TIMEOUT) { done() }
+        } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
+            val screen = runCatching { rule.onRoot().printToString(maxDepth = 30) }.getOrDefault("?")
+            throw AssertionError("Not reached: $what.
+$screen", e)
+        }
     }
 
     /** A screenshot for the review; android/ci/device-check.sh pulls them. */
