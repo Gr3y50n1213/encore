@@ -1,4 +1,4 @@
-# ADR android-0014: Recap leftovers, the Recap widget and the demo library
+# ADR android-0015: Recap leftovers, the Recap widget and the demo library
 
 Date: 30 November 2026
 Status: accepted (finish run; follows boards 21, 34, 39 and 41)
