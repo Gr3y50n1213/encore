@@ -124,10 +124,13 @@ impl Sink {
         let taken = m.ring.pop(&mut out[..wanted * channels]) / channels;
         let (mut fade, mut gain) = (m.fade, m.gain);
         for frame in out[..taken * channels].chunks_exact_mut(channels) {
-            fade = if paused {
-                (fade - step).max(0.0)
-            } else {
+            fade = if !paused {
                 (fade + step).min(1.0)
+            } else if fade > step * 1.5 {
+                fade - step
+            } else {
+                // The last step ends at silence, whatever the rounding left.
+                0.0
             };
             gain += (target - gain).clamp(-step, step);
             let g = fade * gain;
