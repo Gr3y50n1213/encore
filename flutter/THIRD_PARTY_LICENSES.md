@@ -17,6 +17,8 @@ What `flutter/` adds to the core's list (`core/THIRD_PARTY_LICENSES.md`). Kept c
 
 Stage D3 added no Dart package. What it added is in the core (`core/THIRD_PARTY_LICENSES.md`, "Added with sign in and play"): `zbus` and `secret-service` on Linux, the `windows` and `windows-sys` crates on Windows.
 
+Stage D5 added no package: saved files go to the person's own Documents and Pictures folders without a file chooser, and the network check reads the computer's own interface list.
+
 Packages these bring along are listed, with their versions, in `pubspec.lock`; their licence texts have not been read one by one.
 
 The Windows build also carries Microsoft's Visual C++ runtime files, redistributed as Visual Studio's licence allows. The Linux build uses the system's GTK 3 and ALSA libraries and ships neither.

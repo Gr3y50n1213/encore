@@ -7,6 +7,7 @@ import '../library/actions.dart';
 import '../theme/encore_theme.dart';
 import '../theme/size_class.dart';
 import 'components.dart';
+import 'downloads_page.dart' show DownloadBadge;
 import 'drag.dart';
 import 'material.dart';
 import 'menus.dart';
@@ -236,6 +237,7 @@ class _SongBehaviourState extends ConsumerState<_SongBehaviour> {
         albumId: widget.place.albumId,
         artist: widget.place.artist,
         chosenByApp: widget.place.chosenByApp,
+        mixId: widget.place.mixId,
         extras: [...widget.place.extras, ...extras],
       ),
     );
@@ -351,6 +353,7 @@ class SongRow extends StatelessWidget {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              DownloadBadge(songId: song.id),
               Text(formatTime(song.durationMs), style: type.caption.copyWith(color: scheme.onSurfaceVariant)),
               MoreButton(tooltip: 'More for ${song.title}', actions: menu),
             ],
@@ -411,6 +414,7 @@ class _TableRow extends StatelessWidget {
                   ),
                   Expanded(flex: 4, child: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: type.songRowTitle.copyWith(color: on))),
                   Expanded(flex: 3, child: Text(song.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: type.body.copyWith(color: soft))),
+                  DownloadBadge(songId: song.id),
                   SizedBox(width: 56, child: Text(formatTime(song.durationMs), textAlign: TextAlign.end, style: type.body.copyWith(color: soft))),
                   MoreButton(tooltip: 'More for ${song.title}', actions: menu),
                 ],

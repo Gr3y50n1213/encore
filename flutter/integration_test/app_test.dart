@@ -11,13 +11,18 @@ import 'dart:ui' as ui;
 import 'package:encore/app.dart';
 import 'package:encore/core/app_controller.dart';
 import 'package:encore/core/bridge.dart';
+import 'package:encore/core/downloads.dart';
+import 'package:encore/core/folders.dart';
 import 'package:encore/core/token_store.dart';
 import 'package:encore/desktop/window_control.dart';
 import 'package:encore/library/actions.dart';
 import 'package:encore/player/audio_backend.dart';
 import 'package:encore/ui/library_screen.dart';
 import 'package:encore/ui/material.dart';
+import 'package:encore/ui/mix_page.dart';
 import 'package:encore/ui/player_pane.dart';
+import 'package:encore/ui/recap_pages.dart';
+import 'package:encore/ui/settings/settings_pages.dart';
 import 'package:encore/ui/shell.dart';
 import 'package:encore_core/encore_core.dart';
 import 'package:flutter/gestures.dart';
@@ -51,6 +56,7 @@ ProviderContainer _container(Directory data) => ProviderContainer(
         secretBackendProvider.overrideWithValue(SystemSecretBackend('encore-integration-test')),
         audioBackendProvider.overrideWithValue(() => EngineAudioBackend(output: AudioOutput.silent)),
         urlOpenerProvider.overrideWithValue((_) async {}),
+        foldersProvider.overrideWithValue(UserFolders(base: data)),
       ],
     );
 
@@ -278,6 +284,75 @@ Future<void> _lyricsAndTheRest(WidgetTester tester, ProviderContainer container)
   await _until(tester, () => player.state.value.current!.song.id == songs.first.id, 'the radio');
 }
 
+/// Stage D5 on the real core: settings, privacy, a PIN, Guest, downloads, mixes and
+/// the recap. No companion server runs here, so sync and "Play on" are only shown.
+Future<void> _profilesAndTheRest(WidgetTester tester, ProviderContainer container) async {
+  final core = container.read(coreProvider);
+  Future<void> open(String path, String seen, String shot) async {
+    container.read(routerProvider).go(path);
+    await _see(tester, find.text(seen));
+    await _shot(tester, shot);
+  }
+
+  await open('/settings', 'Privacy and data', '24-settings');
+  await open('/settings/servers', 'Find on my network', '25-servers');
+  expect(core.syncStatus().state, SyncState.notConnected);
+  await open('/settings/playback', 'Volume normalization', '26-playback');
+  await open('/settings/privacy', 'What this app connects to', '27-privacy');
+  expect(core.connections(), isNotEmpty);
+  await _tap(tester, find.text('Private listening'));
+  expect(core.listeningState().privateListening, isTrue);
+  await _tap(tester, find.text('Private listening'));
+  expect(core.listeningState().privateListening, isFalse);
+
+  await open('/settings/suggestions', 'Reset suggestions', '28-suggestions');
+  final mixes = core.mixSettings();
+  core.setMixSettings(enabled: false, refreshHour: mixes.refreshHour);
+  expect(core.mixSettings().enabled, isFalse);
+  core.setMixSettings(enabled: true, refreshHour: mixes.refreshHour);
+
+  final profile = core.profiles().single.profileId;
+  core.setProfilePin(profileId: profile, pin: '2580');
+  expect(core.profiles().single.locked, isTrue);
+  await open('/settings/profiles', 'Add a profile', '29-profiles');
+  core.removeProfilePin(profileId: profile);
+  await _tap(tester, find.text('Guest mode'));
+  await _see(tester, find.text('Guest, nothing is saved'));
+  expect(core.listeningState().guest, isTrue);
+  await _tap(tester, find.text('Guest mode'));
+  await _until(tester, () => !core.listeningState().guest, 'Guest to end');
+
+  final album = core.albums(sort: AlbumSort.title, offset: 0, limit: 1).single;
+  final downloads = container.read(downloadsProvider.notifier);
+  expect(downloads.add(DownloadTarget(kind: DownloadKind.album, id: album.id)), isNull);
+  await _frames(tester, 3000);
+  await open('/downloads', 'Download quality', '30-downloads');
+  expect(core.downloadsOverview().items, isNotEmpty);
+  downloads.removeAll();
+
+  final songs = core.songs(sort: SongSort.title, offset: 0, limit: 3);
+  final home = await tester.runAsync(core.home);
+  final mix = home!.madeForYou.mixes.firstOrNull;
+  if (mix != null) {
+    await open(mixPath(mix.mixId), 'Smart shuffle', '31-mix');
+  }
+  await open('/mixes', 'Mixes', '32-mixes');
+  expect(songs, isNotEmpty);
+
+  expect(core.recapEnabled(), isTrue);
+  await open('/recap', 'Delete past recaps', '33-recap');
+  container.read(routerProvider).go(recapPath(DateTime.now().year));
+  await _frames(tester, 3000);
+  await _shot(tester, '34-recap-story');
+
+  await open('/settings/about', 'Licences', '35-about');
+  container.read(themeModeProvider.notifier).set(ThemeMode.dark);
+  await open('/settings', 'Privacy and data', '36-settings-dark');
+  container.read(themeModeProvider.notifier).set(ThemeMode.system);
+  container.read(routerProvider).go('/home');
+  await _see(tester, find.text('Made for you'));
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -410,6 +485,8 @@ void main() {
     await _shot(tester, '12-playlist');
 
     await _lyricsAndTheRest(tester, container);
+
+    await _profilesAndTheRest(tester, container);
 
     // The narrow window.
     tester.view.physicalSize = const Size(480, 800);
