@@ -26,6 +26,11 @@ on:
       - "design/tokens.json"
       - ".github/workflows/android.yml"
   workflow_dispatch:
+    inputs:
+      reproducible:
+        description: "Also build the release APKs twice, in two folders, and compare them"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -118,8 +123,6 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-      # Temporary (play-on-tv): the release build's libraries and their POM licences, for
-      # android/THIRD_PARTY_LICENSES.md (android/ci/pom_licences.py). Removed before merging.
       - name: Upload the APKs
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -272,3 +275,68 @@ jobs:
           path: showcase
           retention-days: 14
           if-no-files-found: warn
+
+  # Plan section 24, "Builds are ... reproducible from a tag": the unsigned release APKs of
+  # one commit, built from nothing on two machines in two different folders, are the same
+  # bytes. On request only (it builds the core twice more): run before a release with
+  #   gh workflow run android --ref <tag or branch> -f reproducible=true
+  rebuild:
+    name: "Reproducible: build in folder ${{ matrix.folder }}"
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.reproducible }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: true
+      matrix:
+        folder: [first, second/deeper]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ${{ matrix.folder }}
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Rust (stable, with the Android targets) and the NDK
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" "platforms;android-37.0" "build-tools;36.0.0" > /dev/null
+
+      # No signing key and no build cache: unsigned APKs, every task run.
+      - name: Build
+        working-directory: ${{ matrix.folder }}/android
+        run: ./gradlew --stacktrace --no-build-cache assemblePhoneRelease assembleTvRelease :wear:assembleRelease
+
+      - name: Collect
+        working-directory: ${{ matrix.folder }}/android
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp app/build/outputs/apk/phone/release/*.apk app/build/outputs/apk/tv/release/*.apk wear/build/outputs/apk/release/*.apk "$GITHUB_WORKSPACE/out/"
+          sha256sum "$GITHUB_WORKSPACE"/out/*.apk
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rebuild-${{ strategy.job-index }}
+          path: out/*.apk
+          retention-days: 3
+          if-no-files-found: error
+
+  compare:
+    name: "Reproducible: the two builds are the same"
+    needs: rebuild
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: rebuild-*
+          path: builds
+
+      - name: Compare
+        run: python3 -I -B android/ci/compare_apks.py builds/rebuild-0 builds/rebuild-1

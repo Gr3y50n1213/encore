@@ -1,0 +1,19 @@
+name: Suggest something
+description: A new feature or an improvement.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+      description: The situation and what is missing. This page is public.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+  - type: input
+    id: app
+    attributes:
+      label: On which devices?

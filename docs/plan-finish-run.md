@@ -62,7 +62,8 @@ An audit compared the plans with the code. Each item is checked again before it 
 - [x] Watch: "Play on" and songs kept on the watch (downloaded songs only; plays on the watch aren't recorded). Compiled and tested without a watch.
 
 **Tests and documents** (before the release)
-- [ ] Section 24 checks that need no hardware (control states, right to left, large text, reduced motion, inset lint, swipes, recap snapshots, licences, reproducible builds).
+- [x] Section 24 checks that need no hardware: control states, right to left, large text, reduced motion, inset lint, swipes, recap snapshots, licences, reproducible builds (passes CI, 4a43733; most cover the main screens only).
+- [ ] Recap card layouts the snapshots showed: names broken mid-word, text overlapped or clipped, faint lines in the Glass pack, right-to-left mirroring of the story, snapshot cases for the six card kinds without one.
 - [ ] README, CHANGELOG, PRIVACY and SECURITY cover TVs, watches and Roku; `release.yml` builds every download; stale notes.
 
 **Left out unless the owner wants them:** a Postgres option, optional server-side encryption, MusicBrainz lookups (they send song details to an outside service).
@@ -85,8 +86,8 @@ Version, changelog, docs, `release.yml` for every download, the GitHub release, 
 Store rules are checked on the stores' own pages when each guide is written.
 
 - [ ] The GitHub page: easy to understand and use without GitHub experience, and still useful to people who know their way around (README, downloads by device, install steps, docs index, contributing, security, issue forms).
-- [ ] A guide to publishing on Google Play.
-- [ ] Guides for the Roku Channel Store, Samsung's TV store, LG's TV store and every other place the apps could go: what to sign up for, what to prepare, each step, for a reader who is not technical.
+- [x] A guide to publishing on Google Play (docs/publishing/google-play.md, 30 November).
+- [x] Guides for the Roku Channel Store, Samsung's and LG's TV stores, the Microsoft Store and winget, Flathub, Pebble and the other places (docs/publishing/).
 - [ ] Last: the Apple handover (iPhone, iPad, Mac, Apple TV, Watch): which boards and plans apply, what changed while building for Android that they must follow, what the owner needs, and a prompt to paste into a new session.
 
 ## Only the owner can do

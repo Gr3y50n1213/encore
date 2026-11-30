@@ -1,6 +1,6 @@
 # Installing Encore on Windows and Linux
 
-Each release on GitHub holds these files. Their SHA-256 sums are in `SHA256SUMS`.
+Each release from 1.1.0 holds these files on the [Releases page](https://github.com/Gr3y50n1213/encore/releases/latest), under **Assets** (no GitHub account needed). The apps are new in 1.1.0: they are built and tested on build servers. Their SHA-256 sums are in `SHA256SUMS`.
 
 | File | What it is |
 | --- | --- |

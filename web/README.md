@@ -6,7 +6,7 @@ One player, built three ways. It signs in to your Jellyfin or Emby server itself
 
 ## Get it
 
-From the Releases page, or from the `web` workflow's run in GitHub Actions (the files named `release-*`):
+From the [Releases page](https://github.com/Gr3y50n1213/encore/releases/latest) (under **Assets**; no GitHub account needed), or from the `web` workflow's run in GitHub Actions (the files named `release-*`):
 
 | File | For |
 | --- | --- |
@@ -16,14 +16,16 @@ From the Releases page, or from the `web` workflow's run in GitHub Actions (the 
 
 ## In a browser
 
-Unpack the zip into a folder and either:
+1. Download `encore-web-<version>.zip` and unpack it into a folder on the computer that will serve it.
+2. Serve that folder, in one of two ways:
 
 - let the companion server serve it: set `ENCORE_WEB_DIR` to the folder and open `http://<server>:8097/web/` (see `docs/server/INSTALL.md`); or
 - put the folder on any web server of your own. To connect such a player to the companion, set `ENCORE_PLAYER_ORIGINS` on the companion to the player's origin.
 
 Opening `index.html` straight from the disk isn't supported. A page served over `https://` can only reach a media server and a companion that have `https://` addresses too.
 
-Sign in with the media server's address. On Jellyfin the player shows a Quick Connect code (approve it in the Encore app under Settings, Servers, **Sign in a TV**, or in Jellyfin: your profile, then **Quick Connect**), or you can use your password. Emby takes the password. A password is sent to your server once and never stored.
+3. Open the player's address in the browser.
+4. Sign in with your media server's address. On Jellyfin the player shows a Quick Connect code (approve it in the Encore app under Settings, Servers, **Sign in a TV**, or in Jellyfin: your profile, then **Quick Connect**), or you can use your password. Emby takes the password. A password is sent to your server once and never stored.
 
 ## On an LG TV
 

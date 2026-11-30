@@ -100,9 +100,18 @@ audio_page=uk.gcartee.encore.app.AudioSettingsPageTest # ADR android-0011
 library_pages=uk.gcartee.encore.app.LibraryFeaturesTest
 demo=uk.gcartee.encore.app.DemoAndRecapTest # the demo library; it makes a profile of its own
 large=uk.gcartee.encore.app.LargeScreenTest # boards 29 and 43: keyboard, mouse, drops
+bigtext=uk.gcartee.encore.app.LargeTextRtlTest # plan section 24: 200% text and right to left together
 # First on a fresh install (no profile yet), everything but the replay tests.
-adb shell am instrument -w -r -e notClass "$signin,$offline,$playback,$sleep_sheet,$widget,$lock_page,$collections,$gallery,$audio_page,$library_pages,$demo,$large" "$runner" | tee "$out/instrument.txt"
-grep -q '^OK (' "$out/instrument.txt" || { echo "instrumented tests failed" >&2; exit 1; }
+adb shell am instrument -w -r -e notClass "$signin,$offline,$playback,$sleep_sheet,$widget,$lock_page,$collections,$gallery,$audio_page,$library_pages,$demo,$large,$bigtext" "$runner" | tee "$out/instrument.txt"
+# The recap cards' fingerprints and contact sheets (RecapSnapshotTest), kept either way.
+mkdir -p "$out/recap"
+adb exec-out run-as uk.gcartee.encore.debug cat files/recap-snapshots.txt > "$out/recap/recap-snapshots.txt" 2>/dev/null || true
+for f in $(adb shell run-as uk.gcartee.encore.debug ls files 2>/dev/null | tr -d '\r' | grep '^sheet-.*png$' || true); do
+  adb exec-out run-as uk.gcartee.encore.debug cat "files/$f" > "$out/recap/$f" || true
+done
+# Judged at the end, so one failure here doesn't hide the later tests' results.
+first_ok=0
+grep -q '^OK (' "$out/instrument.txt" && first_ok=1
 # Phase 9 (WP6, WP7): each in a process of its own, so "a widget update never starts the
 # core" is checked.
 adb shell am instrument -w -r -e class "$widget" "$runner" | tee "$out/instrument-widget.txt"
@@ -157,6 +166,12 @@ echo "== 1g3b. Boards 29 and 43: keyboard, right click, drops"
 adb shell am instrument -w -r -e class "$large" -e replayUrl "$replay" "$runner" | tee "$out/instrument-large.txt"
 echo "== 1g4. The demo library, recap snippets, card position, Recap off and its widget"
 adb shell am instrument -w -r -e class "$demo" "$runner" | tee "$out/instrument-demo.txt"
+echo "== 1g5. 200% text and right to left on the main screens (the demo library from 1g4)"
+adb shell settings put system font_scale 2.0
+sleep 3
+adb shell am instrument -w -r -e class "$bigtext" -e largeTextRtl true "$runner" | tee "$out/instrument-large-rtl.txt" || true
+adb shell settings put system font_scale 1.0 || true
+sleep 3
 echo "== 1h. Phase 9 (WP8): the Start a mix tile, added and clicked from the shell"
 # Best effort, never fails the job: not every emulator image has the statusbar service's
 # add-tile and click-tile commands. A tap should start playback headlessly (the service
@@ -200,6 +215,8 @@ grep -q '^OK (' "$out/instrument-audio-page.txt" || { echo "the crossfade and eq
 grep -q '^OK (' "$out/instrument-library-pages.txt" || { echo "the library pages test failed" >&2; exit 1; }
 grep -q '^OK (' "$out/instrument-large.txt" || { echo "the large screen test failed" >&2; exit 1; }
 grep -q '^OK (' "$out/instrument-demo.txt" || { echo "the demo library and recap test failed" >&2; exit 1; }
+grep -q '^OK (1 test)' "$out/instrument-large-rtl.txt" || { echo "the 200% text and right to left check failed" >&2; exit 1; }
+[ "$first_ok" = 1 ] || { echo "instrumented tests failed (instrument.txt)" >&2; exit 1; }
 [ "$gallery_ok" = 1 ] || { echo "the widget gallery found problems (instrument-gallery.txt)" >&2; exit 1; }
 # The release build below must start fresh again, on Welcome.
 adb uninstall uk.gcartee.encore.debug > /dev/null || true

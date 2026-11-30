@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.home
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -485,7 +486,7 @@ private fun QuickPicks(songs: List<Song>) {
                         onClick = { actions.open(Route.Album(albumId)) },
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(QUICK_RADIUS_DP.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.weight(1f).height(QUICK_HEIGHT_DP.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = QUICK_HEIGHT_DP.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Artwork(uk.gcartee.encore.core.ArtworkOf.ALBUM, albumId, QUICK_HEIGHT_DP.dp, Modifier.size(QUICK_HEIGHT_DP.dp), cornerRadius = 0.dp)
@@ -775,7 +776,7 @@ private fun MixesLearning(host: CoreHost, plays: Int, needed: Int, onProfile: ()
                 val ids = runCatching { host.core.songs(SongSort.RECENTLY_ADDED, 0u, PLAY_SOMETHING_SONGS.toUInt()).map { it.id } }.getOrDefault(emptyList())
                 if (ids.isNotEmpty()) actions.play(ids, ids.indices.random(), StartedFrom.SONGS, null, "Your library", shuffle = true)
             },
-            modifier = Modifier.height(56.dp),
+            modifier = Modifier.heightIn(min = 56.dp),
         ) {
             Icon(Icons.shuffle(), contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(Grid.base.dp))

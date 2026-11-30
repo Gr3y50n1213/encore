@@ -85,6 +85,16 @@ android {
         }
     }
 
+    // Reproducible builds: AGP otherwise adds Google's dependency list to the signing block,
+    // encrypted with a fresh key each time, so no two signed APKs are alike.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    // The recap snapshot test draws the same documents the unit tests read.
+    sourceSets.getByName("androidTest").assets.srcDir("src/test/resources")
+
     buildFeatures {
         compose = true
         resValues = true
@@ -157,6 +167,15 @@ abstract class BuildRustCore @Inject constructor(private val exec: ExecOperation
         require(bin.isDirectory) { "NDK ${ndkVersion.get()} has no $bin; install it with sdkmanager \"ndk;${ndkVersion.get()}\"" }
         val out = outputDir.get().asFile
         out.deleteRecursively()
+        // Reproducible builds: panic messages and the like carry source paths, so the folders
+        // that differ between two builds of one tag are written as fixed names.
+        val cargoHome = System.getenv("CARGO_HOME") ?: File(System.getProperty("user.home"), ".cargo").absolutePath
+        val remap = listOf(
+            coreDir.get().asFile.absoluteFile.parentFile.absolutePath to "/encore",
+            cargoHome to "/cargo",
+            // Last, so it wins over the repository, which holds it.
+            cargoTargetDir.get().asFile.absolutePath to "/target",
+        )
         for (abi in abis.get()) {
             val triple = when (abi) {
                 "arm64-v8a" -> "aarch64-linux-android"
@@ -177,10 +196,14 @@ abstract class BuildRustCore @Inject constructor(private val exec: ExecOperation
                 environment("AR_$lower", File(bin, "llvm-ar${if (exe.isEmpty()) "" else ".exe"}").absolutePath)
                 // 16 KB pages: the NDK r28 default, passed explicitly as core CI does
                 // (developer.android.com/guide/practices/page-sizes).
-                environment(
-                    "CARGO_TARGET_${upper}_RUSTFLAGS",
-                    "-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384",
-                )
+                // CARGO_ENCODED_RUSTFLAGS separates flags by 0x1f, so a path may hold spaces.
+                val flags = listOf("-Clink-arg=-Wl,-z,max-page-size=16384", "-Clink-arg=-Wl,-z,common-page-size=16384") +
+                    remap.map { (from, to) -> "--remap-path-prefix=$from=$to" }
+                environment("CARGO_ENCODED_RUSTFLAGS", flags.joinToString("\u001f"))
+                // The same for the C parts (SQLite and friends); cc splits this on spaces.
+                if (remap.none { ' ' in it.first }) {
+                    environment("CFLAGS_$lower", remap.joinToString(" ") { (from, to) -> "-ffile-prefix-map=$from=$to" })
+                }
                 commandLine(
                     "cargo", "rustc", "--locked", "--release", "-p", "encore-core",
                     "--target", triple, "--crate-type", "cdylib",

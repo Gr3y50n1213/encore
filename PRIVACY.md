@@ -11,7 +11,7 @@ Encore is a music player for your own music. The project runs no servers and col
   - downloads and settings;
   - the names of TVs you sent music to in the last seven days.
 
-  Each profile keeps its own history, likes and taste. Android protects them with its file encryption. Sign-ins are kept in the Android Keystore, never in plain files or logs. Nothing is backed up to Google's cloud or copied to a new phone.
+  Each profile keeps its own history, likes and taste. Android protects them with its file encryption. Sign-ins are kept in the Android Keystore, never in plain files or logs. Nothing is backed up to Google's cloud or copied to a new phone. The Windows and Linux apps keep their data in your user folder and their sign-ins in Windows Credential Manager or the Linux keyring. The web, TV and Roku apps are described below.
 - **On your media server** (Jellyfin, Emby, Navidrome or another OpenSubsonic server, or Plex): what any player of that server sends, such as what is playing, play counts and likes. That server is yours.
 - **On your companion server**, if you run one: your profiles' history, likes, mixes, year recaps, devices and sound analysis, so your devices can share them. That server is also yours. It never stores music or your media-server password. You can see your devices there and sign one out.
 
@@ -21,6 +21,7 @@ Encore is a music player for your own music. The project runs no servers and col
 - **Online lyrics, only if you turn on "Find lyrics online"** (off until you do): when your server and the file have no lyrics, your companion server asks [LRCLIB](https://lrclib.net) for them, sending the song's title, artist, album and length. LRCLIB sees your server, not your devices, and gets nothing about you or your listening. Whoever runs the server can switch this off there.
 - **Plex only:** plex.tv, which Plex itself uses for signing in and for finding your server. A companion server checking a Plex sign-in also asks plex.tv which account it belongs to.
 - **TVs and speakers on your own network**, looked for only while "Play on" is open (see below).
+- **A companion server on your home network**, when the app searches for one: it asks the local network (UDP port 8097) and connects only to the one you pick.
 - Nothing else.
 
 Plain http is used only for addresses on your home network. Everywhere else it is https.

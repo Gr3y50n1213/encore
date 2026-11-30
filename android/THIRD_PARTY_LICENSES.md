@@ -7,7 +7,7 @@ Rule: nothing linked into the app may be copyleft stronger than MPL-2.0.
 ## What was read
 
 - **Licence texts read (7 November 2026):** Apache-2.0 (the standard text, which every library below uses or offers); JNA's `LICENSE` at tag 5.17.0 (dual: LGPL-2.1-or-later or Apache-2.0; **Apache-2.0 is used**); rustls-platform-verifier's README and licence files (MIT or Apache-2.0). Its Maven POM declares no licence, so the crate's licence is recorded.
-- **Everything else:** the licence each library's POM declares (following its parent POM), read from the Gradle cache by `android/ci/pom_licences.py` over `./gradlew :app:dependencies --configuration releaseRuntimeClasspath`.
+- **Everything else:** the licence each library's POM declares (following its parent POM), read from the Gradle cache by `android/ci/check_licences.py` over each shipped module's release runtime classpath (`make check` fails on a library that is not listed here).
 - **Assets:** Inter 4.1, `res/font/inter_variable.ttf` (SIL Open Font License 1.1, text read; the licence ships in `assets/licenses/Inter-OFL.txt`); Material Symbols Rounded icons, `res/drawable/sym_*.xml` and the placeholder launcher note (Apache-2.0), made by `android/ci/symbols.py` from google/material-design-icons.
 - **Phase 9 (11 November 2026), Jetpack Glance 1.2.0 for the home-screen widgets (approved by the owner):** read from the POMs of glance-appwidget and glance-material3 and everything they pull in. Glance brings WorkManager 2.7.1, Room 2.2.5 (WorkManager's), DataStore 1.0.0 and SQLite, all Apache-2.0, and `glance-appwidget-external-protobuf`, Google's Protocol Buffers runtime repackaged inside Glance, whose POM declares BSD-3-Clause (permissive, within the rule above). Versions are the ones the POMs ask for; where the app already has a newer line, Gradle uses that (lifecycle is aligned to 2.10.0, the Kotlin standard library to 2.4.21). Run `android/ci/pom_licences.py` on the next CI dependency tree to confirm the resolved versions.
 - **Phase 10 (23 November 2026), the sound model:** `assets/sound/yamnet-v1.bin` is Google's YAMNet (Apache-2.0), converted from MediaPipe's published file by `tools/sound-spike/export_yamnet.py` (format change only); its NOTICE ships beside it in `assets/sound/NOTICE` (docs/adr/core-0019). No new library: the job uses the platform JobScheduler.
@@ -70,7 +70,7 @@ Rule: nothing linked into the app may be copyleft stronger than MPL-2.0.
 | androidx.compose.ui:ui-util | 1.12.1 | Apache-2.0 |
 | androidx.compose.ui:ui-util-android | 1.12.1 | Apache-2.0 |
 | androidx.concurrent:concurrent-futures | 1.2.0 | Apache-2.0 |
-| androidx.concurrent:concurrent-futures-ktx | 1.1.0 | Apache-2.0 |
+| androidx.concurrent:concurrent-futures-ktx | 1.2.0 | Apache-2.0 |
 | androidx.core:core | 1.19.1 | Apache-2.0 |
 | androidx.core:core-ktx | 1.19.1 | Apache-2.0 |
 | androidx.core:core-remoteviews | 1.1.0 | Apache-2.0 |
@@ -87,7 +87,7 @@ Rule: nothing linked into the app may be copyleft stronger than MPL-2.0.
 | androidx.emoji2:emoji2 | 1.4.0 | Apache-2.0 |
 | androidx.emoji2:emoji2-views-helper | 1.4.0 | Apache-2.0 |
 | androidx.exifinterface:exifinterface | 1.3.6 | Apache-2.0 |
-| androidx.fragment:fragment | 1.1.0 | Apache-2.0 |
+| androidx.fragment:fragment | 1.3.6 | Apache-2.0 |
 | androidx.glance:glance | 1.2.0 | Apache-2.0 |
 | androidx.glance:glance-appwidget | 1.2.0 | Apache-2.0 |
 | androidx.glance:glance-appwidget-external-protobuf | 1.2.0 | BSD-3-Clause (Protocol Buffers, repackaged) |
@@ -162,12 +162,12 @@ Rule: nothing linked into the app may be copyleft stronger than MPL-2.0.
 | com.google.android.datatransport:transport-api | 3.0.0 | Apache-2.0 |
 | com.google.android.datatransport:transport-backend-cct | 3.1.3 | Apache-2.0 |
 | com.google.android.datatransport:transport-runtime | 3.1.3 | Apache-2.0 |
-| com.google.android.gms:play-services-base | 18.5.0 | Android Software Development Kit License (Play services, stage W1) |
-| com.google.android.gms:play-services-basement | 18.9.0 | Android Software Development Kit License (Play services, stage W1) |
+| com.google.android.gms:play-services-base | 18.11.0 | Android Software Development Kit License (Play services, stage W1) |
+| com.google.android.gms:play-services-basement | 18.12.0 | Android Software Development Kit License (Play services, stage W1) |
 | com.google.android.gms:play-services-cast | 23.0.0 | Android Software Development Kit License (closed) |
 | com.google.android.gms:play-services-cast-framework | 23.0.0 | Android Software Development Kit License (closed) |
 | com.google.android.gms:play-services-flags | 18.1.0 | Android Software Development Kit License (closed) |
-| com.google.android.gms:play-services-tasks | 18.2.0 | Android Software Development Kit License (Play services, stage W1) |
+| com.google.android.gms:play-services-tasks | 18.4.1 | Android Software Development Kit License (Play services, stage W1) |
 | com.google.android.gms:play-services-wearable | 20.0.1 | Android Software Development Kit License (Play services, stage W1) |
 | com.google.firebase:firebase-encoders | 17.0.0 | Apache-2.0 |
 | com.google.firebase:firebase-encoders-json | 18.0.0 | Apache-2.0 |
@@ -178,8 +178,6 @@ Rule: nothing linked into the app may be copyleft stronger than MPL-2.0.
 | javax.inject:javax.inject | 1 | Apache-2.0 |
 | net.java.dev.jna:jna | 5.17.0 | LGPL-2.1-or-later OR Apache-2.0 (Apache-2.0 used) |
 | org.jetbrains.kotlin:kotlin-stdlib | 2.4.21 | Apache-2.0 |
-| org.jetbrains.kotlin:kotlin-stdlib-jdk7 | 2.4.21 | Apache-2.0 |
-| org.jetbrains.kotlin:kotlin-stdlib-jdk8 | 2.4.21 | Apache-2.0 |
 | org.jetbrains.kotlinx:kotlinx-coroutines-android | 1.11.0 | Apache-2.0 |
 | org.jetbrains.kotlinx:kotlinx-coroutines-core | 1.11.0 | Apache-2.0 |
 | org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm | 1.11.0 | Apache-2.0 |
@@ -206,3 +204,5 @@ The Wear OS app links no Rust core. Its own choices (Media3 plays the songs kept
 | androidx.media3:media3-session | 1.11.1 | Apache-2.0 |
 
 What they bring, read from their POMs: the Wear libraries' own parts (`compose-material-core`, `wear-core`, `tiles-proto`, `protolayout-expression`, `protolayout-expression-pipeline`, `protolayout-material-core`, `protolayout-proto`, `watchface-complications`, `watchface-complications-data`, `watchface-complications-data-source`), Compose, AndroidX and Kotlin libraries as in the phone app's table, `graphics-shapes`, `concurrent-futures` and Guava's `listenablefuture` 1.0, all Apache-2.0; `androidx.wear.protolayout:protolayout-external-protobuf` 1.4.2, BSD-3-Clause (Protocol Buffers, repackaged); and Play services base 18.5.0, basement 18.9.0 and tasks 18.2.0, Android Software Development Kit License. The same shared Activity Compose, Core KTX and coroutines versions as the phone app are used. The icons are copies of the phone app's Material Symbols drawables (Apache-2.0) and its launcher icon.
+
+Also in the watch APK, brought in by the libraries above: `asynclayoutinflater`, `animation-graphics`, `material-icons-core`, `coordinatorlayout`, `legacy-support-core-ui`, `preference`, `slidingpanelayout`, `swiperefreshlayout` and `kotlin-stdlib-common` (Apache-2.0), and `protolayout-external-protobuf` (Protocol Buffers, repackaged, BSD-3-Clause). `make check` compares both APKs with this file.

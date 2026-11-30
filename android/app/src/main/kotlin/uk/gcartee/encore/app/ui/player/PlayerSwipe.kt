@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.player
 
+import uk.gcartee.encore.core.SkipTarget
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -52,6 +53,24 @@ enum class Slot { Current, Neighbour }
 @Composable
 fun SkipSwipe(
     host: CoreHost,
+    current: QueueEntry?,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    modifier: Modifier = Modifier,
+    onSwipeUp: (() -> Unit)? = null,
+    onEndOfQueue: (Boolean) -> Unit = {},
+    content: @Composable BoxScope.(entry: QueueEntry?, slot: Slot) -> Unit,
+) {
+    SkipSwipeArea(
+        target = { forward -> runCatching { if (forward) host.core.nextTarget() else host.core.previousTarget() }.getOrNull() },
+        current, onNext, onPrevious, modifier, onSwipeUp, onEndOfQueue, content,
+    )
+}
+
+/** [SkipSwipe] with the queue's neighbours given by [target], so tests need no core. */
+@Composable
+internal fun SkipSwipeArea(
+    target: (forward: Boolean) -> SkipTarget?,
     current: QueueEntry?,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
@@ -143,9 +162,9 @@ fun SkipSwipe(
                             }
                             // Which neighbour, decided once per drag (rule 2).
                             forward = (travel.x < 0) != rtl
-                            val target = runCatching { if (forward) host.core.nextTarget() else host.core.previousTarget() }.getOrNull()
-                            neighbour = target?.song
-                            atEnd = target == null || target.endOfQueue || target.song == null
+                            val to = target(forward)
+                            neighbour = to?.song
+                            atEnd = to == null || to.endOfQueue || to.song == null
                         }
                         change.consume()
                         raw += d.x

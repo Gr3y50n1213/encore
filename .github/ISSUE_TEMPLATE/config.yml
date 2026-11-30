@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem (private)
+    url: https://github.com/Gr3y50n1213/encore/security/advisories/new
+    about: Never post a vulnerability as a public issue.
+  - name: Install guides
+    url: https://github.com/Gr3y50n1213/encore/blob/main/docs/install/README.md
+    about: Step by step, for each device.

@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.sound
 
+import androidx.compose.foundation.layout.heightIn
 import android.content.Context
 import android.os.Build
 import android.os.PowerManager
@@ -227,13 +228,13 @@ fun SoundAnalysisPage(host: CoreHost, onBack: () -> Unit, contentPadding: Paddin
                         FilledTonalButton(onClick = {
                             haptics.perform(Haptic.Tick)
                             host.core.stopSoundAnalysis()
-                        }, modifier = Modifier.height(48.dp)) { Text("Pause") }
+                        }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Pause") }
                     } else if (s.settings.enabled && s.waiting > 0 && state.resumable) {
                         Spacer(Modifier.height((Grid.base * 1.5f).dp))
                         FilledTonalButton(onClick = {
                             haptics.perform(Haptic.Tick)
                             SoundScheduler.resume(context, replace = true)
-                        }, modifier = Modifier.height(48.dp)) { Text("Resume") }
+                        }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Resume") }
                     }
                 }
             }
@@ -386,8 +387,8 @@ fun SoundHomeCard(host: CoreHost, modifier: Modifier = Modifier) {
                     } else {
                         actions.toaster.show("Couldn't turn it on. Try again from Settings.")
                     }
-                }, modifier = Modifier.height(48.dp)) { Text("Turn on") }
-                TextButton(onClick = { hide() }, modifier = Modifier.height(48.dp)) { Text("Not now") }
+                }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Turn on") }
+                TextButton(onClick = { hide() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Not now") }
             }
         }
     }
@@ -477,7 +478,7 @@ fun MoodTiles(host: CoreHost, onOpen: (Route) -> Unit) {
                         shape = leaf,
                         color = bg,
                         contentColor = fg,
-                        modifier = Modifier.weight(1f).height(MOOD_TILE_DP.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = MOOD_TILE_DP.dp),
                     ) {
                         Column(Modifier.fillMaxSize().padding((Grid.base * 1.75f).dp), verticalArrangement = Arrangement.Bottom) {
                             Text(m.title, style = type.sectionHeader)

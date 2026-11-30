@@ -282,7 +282,7 @@ internal fun Page(title: String, onBack: (() -> Unit)?, contentPadding: PaddingV
                     ) { Icon(Icons.back(), contentDescription = "Back") }
                     Spacer(Modifier.weight(1f))
                     action?.let { (label, run) ->
-                        androidx.compose.material3.FilledTonalButton(onClick = run, modifier = Modifier.height(48.dp)) {
+                        androidx.compose.material3.FilledTonalButton(onClick = run, modifier = Modifier.heightIn(min = 48.dp)) {
                             Text(label, style = type.sectionHeader.copy(fontSize = 16.sp))
                         }
                     }
