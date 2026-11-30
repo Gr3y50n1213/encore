@@ -119,6 +119,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  Future<void>  disconnectCompanion();
 
 
+ Future<List<FoundCompanion>>  discoverCompanions({required int timeoutMs });
+
+
  void  dismissContinue({required String deviceId });
 
 
@@ -1477,6 +1480,31 @@ final BigInt bytes;
             other is ExportSummary &&
                 runtimeType == other.runtimeType
                 && plays == other.plays&& likes == other.likes&& playlists == other.playlists&& playlistSongs == other.playlistSongs&& bytes == other.bytes;
+
+            }
+
+class FoundCompanion  {
+                final String url;
+final String name;
+final String version;
+
+                const FoundCompanion({required this.url ,required this.name ,required this.version ,});
+
+
+
+
+
+        @override
+        int get hashCode => url.hashCode^name.hashCode^version.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is FoundCompanion &&
+                runtimeType == other.runtimeType
+                && url == other.url&& name == other.name&& version == other.version;
 
             }
 

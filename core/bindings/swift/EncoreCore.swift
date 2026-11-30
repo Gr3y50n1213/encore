@@ -1420,6 +1420,15 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
     func stopSoundAnalysis() 
     
     /**
+     * The companion servers that answer on this network, within `timeout_ms` (500 to
+     * 10,000; 3,000 is a good value). Empty when none does: the typed address still works,
+     * and away from home nothing changes. Show each one's name and address and let the
+     * listener choose; then `connect_companion(url)`. On Android hold a Wi-Fi multicast
+     * lock while it runs. Async.
+     */
+    func discoverCompanions(timeoutMs: UInt32) async throws  -> [FoundCompanion]
+    
+    /**
      * Keep a song, album, playlist or mix on this device (board 13, item 3;
      * board 08). Its songs wait for `run_downloads`. Liked songs and Smart
      * downloads are turned on in `set_download_settings`.
@@ -3805,6 +3814,29 @@ open func stopSoundAnalysis()  {try! rustCall() {
             self.uniffiCloneHandle(),uniffiCallStatus
     )
 }
+}
+    
+    /**
+     * The companion servers that answer on this network, within `timeout_ms` (500 to
+     * 10,000; 3,000 is a good value). Empty when none does: the typed address still works,
+     * and away from home nothing changes. Show each one's name and address and let the
+     * listener choose; then `connect_companion(url)`. On Android hold a Wi-Fi multicast
+     * lock while it runs. Async.
+     */
+open func discoverCompanions(timeoutMs: UInt32)async throws  -> [FoundCompanion]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_encore_core_fn_method_encorecore_discover_companions(
+                        self.uniffiCloneHandle(),FfiConverterUInt32.lower(timeoutMs)
+                )
+            },
+            pollFunc: ffi_encore_core_rust_future_poll_rust_buffer,
+            completeFunc: ffi_encore_core_rust_future_complete_rust_buffer,
+            freeFunc: ffi_encore_core_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceTypeFoundCompanion.lift,
+            errorHandler: FfiConverterTypeEncoreError_lift
+        )
 }
     
     /**
@@ -7509,6 +7541,73 @@ public func FfiConverterTypeExportSummary_lift(_ buf: RustBuffer) throws -> Expo
 #endif
 public func FfiConverterTypeExportSummary_lower(_ value: ExportSummary) -> RustBuffer {
     return FfiConverterTypeExportSummary.lower(value)
+}
+
+
+/**
+ * A companion server that answered a search of the home network (ADR core-0032).
+ */
+public struct FoundCompanion: Equatable, Hashable {
+    /**
+     * What to give `connect_companion`.
+     */
+    public var url: String
+    public var name: String
+    public var version: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * What to give `connect_companion`.
+         */url: String, name: String, version: String) {
+        self.url = url
+        self.name = name
+        self.version = version
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension FoundCompanion: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFoundCompanion: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FoundCompanion {
+        return
+            try FoundCompanion(
+                url: FfiConverterString.read(from: &buf), 
+                name: FfiConverterString.read(from: &buf), 
+                version: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FoundCompanion, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.url, into: &buf)
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterString.write(value.version, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFoundCompanion_lift(_ buf: RustBuffer) throws -> FoundCompanion {
+    return try FfiConverterTypeFoundCompanion.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFoundCompanion_lower(_ value: FoundCompanion) -> RustBuffer {
+    return FfiConverterTypeFoundCompanion.lower(value)
 }
 
 
@@ -19980,6 +20079,31 @@ fileprivate struct FfiConverterSequenceTypeExplicitSource: FfiConverterRustBuffe
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeFoundCompanion: FfiConverterRustBuffer {
+    typealias SwiftType = [FoundCompanion]
+
+    public static func write(_ value: [FoundCompanion], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeFoundCompanion.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [FoundCompanion] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [FoundCompanion]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeFoundCompanion.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeGenreSummary: FfiConverterRustBuffer {
     typealias SwiftType = [GenreSummary]
 
@@ -21309,6 +21433,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_stop_sound_analysis() != 32107) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_discover_companions() != 38302) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_download() != 30141) {

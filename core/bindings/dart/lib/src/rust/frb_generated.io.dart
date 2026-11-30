@@ -214,6 +214,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected double dco_decode_f_64(dynamic raw);
 
+@protected FoundCompanion dco_decode_found_companion(dynamic raw);
+
 @protected GenreSummary dco_decode_genre_summary(dynamic raw);
 
 @protected GuestSession dco_decode_guest_session(dynamic raw);
@@ -247,6 +249,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected List<DownloadedItem> dco_decode_list_downloaded_item(dynamic raw);
 
 @protected List<ExplicitSource> dco_decode_list_explicit_source(dynamic raw);
+
+@protected List<FoundCompanion> dco_decode_list_found_companion(dynamic raw);
 
 @protected List<GenreSummary> dco_decode_list_genre_summary(dynamic raw);
 
@@ -806,6 +810,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected double sse_decode_f_64(SseDeserializer deserializer);
 
+@protected FoundCompanion sse_decode_found_companion(SseDeserializer deserializer);
+
 @protected GenreSummary sse_decode_genre_summary(SseDeserializer deserializer);
 
 @protected GuestSession sse_decode_guest_session(SseDeserializer deserializer);
@@ -839,6 +845,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected List<DownloadedItem> sse_decode_list_downloaded_item(SseDeserializer deserializer);
 
 @protected List<ExplicitSource> sse_decode_list_explicit_source(SseDeserializer deserializer);
+
+@protected List<FoundCompanion> sse_decode_list_found_companion(SseDeserializer deserializer);
 
 @protected List<GenreSummary> sse_decode_list_genre_summary(SseDeserializer deserializer);
 
@@ -1398,6 +1406,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected void sse_encode_f_64(double self, SseSerializer serializer);
 
+@protected void sse_encode_found_companion(FoundCompanion self, SseSerializer serializer);
+
 @protected void sse_encode_genre_summary(GenreSummary self, SseSerializer serializer);
 
 @protected void sse_encode_guest_session(GuestSession self, SseSerializer serializer);
@@ -1431,6 +1441,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected void sse_encode_list_downloaded_item(List<DownloadedItem> self, SseSerializer serializer);
 
 @protected void sse_encode_list_explicit_source(List<ExplicitSource> self, SseSerializer serializer);
+
+@protected void sse_encode_list_found_companion(List<FoundCompanion> self, SseSerializer serializer);
 
 @protected void sse_encode_list_genre_summary(List<GenreSummary> self, SseSerializer serializer);
 

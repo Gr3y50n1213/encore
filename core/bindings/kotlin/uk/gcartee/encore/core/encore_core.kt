@@ -928,6 +928,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_stop_sound_analysis(
     ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_discover_companions(
+    ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_download(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_download_marks(
@@ -1403,6 +1405,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_stop_sound_analysis(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    external fun uniffi_encore_core_fn_method_encorecore_discover_companions(`ptr`: Long,`timeoutMs`: Int,
+    ): Long
     external fun uniffi_encore_core_fn_method_encorecore_download(`ptr`: Long,`target`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_download_marks(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -2096,6 +2100,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_stop_sound_analysis() and 0xFFFF) != 32107) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_discover_companions() and 0xFFFF) != 38302) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_download() and 0xFFFF) != 30141) {
@@ -3883,6 +3890,15 @@ public interface EncoreCoreInterface {
      * End the run in progress after the song it is on.
      */
     fun `stopSoundAnalysis`()
+    
+    /**
+     * The companion servers that answer on this network, within `timeout_ms` (500 to
+     * 10,000; 3,000 is a good value). Empty when none does: the typed address still works,
+     * and away from home nothing changes. Show each one's name and address and let the
+     * listener choose; then `connect_companion(url)`. On Android hold a Wi-Fi multicast
+     * lock while it runs. Async.
+     */
+    suspend fun `discoverCompanions`(`timeoutMs`: kotlin.UInt): List<FoundCompanion>
     
     /**
      * Keep a song, album, playlist or mix on this device (board 13, item 3;
@@ -6885,6 +6901,35 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
     }
     
     
+
+    
+    /**
+     * The companion servers that answer on this network, within `timeout_ms` (500 to
+     * 10,000; 3,000 is a good value). Empty when none does: the typed address still works,
+     * and away from home nothing changes. Show each one's name and address and let the
+     * listener choose; then `connect_companion(url)`. On Android hold a Wi-Fi multicast
+     * lock while it runs. Async.
+     */
+    @Throws(EncoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `discoverCompanions`(`timeoutMs`: kotlin.UInt) : List<FoundCompanion> {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_encore_core_fn_method_encorecore_discover_companions(
+                uniffiHandle,
+                
+        FfiConverterUInt.lower(`timeoutMs`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_encore_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_encore_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_encore_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceTypeFoundCompanion.lift(it) },
+        // Error FFI converter
+        EncoreException.ErrorHandler,
+    )
+    }
 
     
     /**
@@ -10763,6 +10808,55 @@ public object FfiConverterTypeExportSummary: FfiConverterRustBuffer<ExportSummar
             FfiConverterULong.write(value.`playlists`, buf)
             FfiConverterULong.write(value.`playlistSongs`, buf)
             FfiConverterULong.write(value.`bytes`, buf)
+    }
+}
+
+
+
+/**
+ * A companion server that answered a search of the home network (ADR core-0032).
+ */
+data class FoundCompanion (
+    /**
+     * What to give `connect_companion`.
+     */
+    var `url`: kotlin.String
+    , 
+    var `name`: kotlin.String
+    , 
+    var `version`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFoundCompanion: FfiConverterRustBuffer<FoundCompanion> {
+    override fun read(buf: ByteBuffer): FoundCompanion {
+        return FoundCompanion(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FoundCompanion) = (
+            FfiConverterString.allocationSize(value.`url`) +
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterString.allocationSize(value.`version`)
+    )
+
+    override fun write(value: FoundCompanion, buf: ByteBuffer) {
+            FfiConverterString.write(value.`url`, buf)
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterString.write(value.`version`, buf)
     }
 }
 
@@ -19830,6 +19924,34 @@ public object FfiConverterSequenceTypeExplicitSource: FfiConverterRustBuffer<Lis
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeExplicitSource.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFoundCompanion: FfiConverterRustBuffer<List<FoundCompanion>> {
+    override fun read(buf: ByteBuffer): List<FoundCompanion> {
+        val len = buf.getInt()
+        return List<FoundCompanion>(len) {
+            FfiConverterTypeFoundCompanion.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FoundCompanion>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFoundCompanion.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FoundCompanion>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFoundCompanion.write(it, buf)
         }
     }
 }

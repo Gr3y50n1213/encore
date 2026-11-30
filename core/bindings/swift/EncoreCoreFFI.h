@@ -819,6 +819,11 @@ RustBuffer uniffi_encore_core_fn_method_encorecore_sound_status(uint64_t ptr, Ru
 void uniffi_encore_core_fn_method_encorecore_stop_sound_analysis(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_DISCOVER_COMPANIONS
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_DISCOVER_COMPANIONS
+uint64_t uniffi_encore_core_fn_method_encorecore_discover_companions(uint64_t ptr, uint32_t timeout_ms
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_DOWNLOAD
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_DOWNLOAD
 RustBuffer uniffi_encore_core_fn_method_encorecore_download(uint64_t ptr, RustBuffer target, RustCallStatus *_Nonnull out_status
@@ -2350,6 +2355,12 @@ uint16_t uniffi_encore_core_checksum_method_encorecore_sound_status(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_STOP_SOUND_ANALYSIS
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_STOP_SOUND_ANALYSIS
 uint16_t uniffi_encore_core_checksum_method_encorecore_stop_sound_analysis(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_DISCOVER_COMPANIONS
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_DISCOVER_COMPANIONS
+uint16_t uniffi_encore_core_checksum_method_encorecore_discover_companions(void
     
 );
 #endif
