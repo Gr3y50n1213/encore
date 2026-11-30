@@ -93,6 +93,14 @@ class MainActivity : ComponentActivity() {
         if (intent?.action == ACTION_QS_TILE_PREFERENCES) host.openRequest.value = OPEN_MIXES
         when (val open = intent?.getStringExtra(EXTRA_OPEN)) {
             OPEN_NOW_PLAYING, OPEN_PROFILES -> host.openRequest.value = open
+            // The Recap widget's year; the same rule as a cover below.
+            OPEN_RECAP -> {
+                val profileId = intent.getStringExtra(EXTRA_PROFILE_ID)
+                if (profileId != null) {
+                    val request = uk.gcartee.encore.app.widgets.RecapOpenRequest.encode(intent.getIntExtra(EXTRA_YEAR, 0), profileId)
+                    if (uk.gcartee.encore.app.widgets.RecapOpenRequest.parse(request) != null) host.openRequest.value = request
+                }
+            }
             // Phase 9 (WP7): a Recently played cover. A request without a valid album or
             // profile ID opens the app and nothing else.
             OPEN_ALBUM -> if (intent?.hasExtra(EXTRA_ALBUM_ID) == true) {
@@ -135,6 +143,10 @@ class MainActivity : ComponentActivity() {
         const val OPEN_ALBUM = "album"
         const val EXTRA_ALBUM_ID = "uk.gcartee.encore.app.ALBUM_ID"
         const val EXTRA_PROFILE_ID = "uk.gcartee.encore.app.PROFILE_ID"
+
+        /** The Recap widget opens a year's story (with [EXTRA_YEAR], [EXTRA_PROFILE_ID]). */
+        const val OPEN_RECAP = "recap"
+        const val EXTRA_YEAR = "uk.gcartee.encore.app.YEAR"
     }
 
     /** Any key or touch: Encore TV's "Sleep mode by itself" starts its wait again. */

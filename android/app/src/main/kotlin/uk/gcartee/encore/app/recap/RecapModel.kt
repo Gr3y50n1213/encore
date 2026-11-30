@@ -27,6 +27,15 @@ data class Recap(
 ) {
     /** The beats this app draws, in story order. */
     val story: List<Beat> get() = beats.filter { it.data !is BeatData.Unknown }
+
+    companion object {
+        /** What the app shows of a year while Recap is off (board 41): nothing, and why. */
+        fun off(year: Int) = Recap(
+            schema = 1, engine = 0, year = year, kind = RecapKind.NONE, noneReason = "off", soFar = false, locked = false,
+            countedThroughUtcMs = 0L, since = null, pack = null, seed = "", palette = null, yearLine = null,
+            totals = RecapTotals(0, 0, 0, 0, 0, 0, 0), beats = emptyList(), detail = null, logHash = "",
+        )
+    }
 }
 
 enum class RecapKind { NONE, SHORT, FULL }

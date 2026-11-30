@@ -20,7 +20,7 @@ Builds and tests run in CI. Work lands on the branch `finish` and is merged into
 - [x] Explicit-song filter: core (ADR core-0026; only OpenSubsonic and tagged device files can mark songs) and the Android setting.
 - [x] Equalizer (Android): passes CI (7fc2405, ADR android-0011); still to be heard on a device.
 - [x] Crossfade (Android): passes CI (7fc2405, ADR android-0011); still to be heard on a device.
-- [ ] Recap leftovers: core and server done (ADR core-0028); the Android card position and snippets are next.
+- [x] Recap leftovers: core, server (ADR core-0028) and the Android card position and snippets.
 - [x] Profile delete queued while the companion is away: core and the Android screens; not yet tried against a real companion.
 - [ ] Gaps found by the audit (below).
 - [ ] The companion on the owner's PC brought up to date.
@@ -47,7 +47,8 @@ An audit compared the plans with the code. Each item is checked again before it 
 - [ ] The recap's household card and monthly recap; a song moving over to its copy on another server when one fails; swipe to remove a server.
 - [x] Volume normalisation; the playback and lyrics settings; sharing a lyric and full-screen lyrics; like on the notification and in the car (ADR android-0012, passes CI, 60e317d). The crossfade test that failed now and then is fixed.
 - [ ] Needs core work first: turn Made for you mixes off, set when mixes refresh, loudness for music on the device, search for lyrics again.
-- [ ] Recap: past years, square sharing, off and delete, monthly; the recap widget. A demo library and "Choose what to include" on Welcome.
+- [x] Recap: past years, card position, song snippets, square sharing, turning it off on one device; the recap widget. A demo library and "Choose what to include" (ADR android-0015, passes CI, 992a8d5).
+- [ ] Needs core work first: delete past recaps, a synced "recap off" the server keeps to, the years the server keeps; tags in WAV files (found by the demo library's test).
 - [x] Android TV: Sleep mode after a while untouched (off until chosen, on Playback and quality).
 
 **Core and server** (after the current core work)

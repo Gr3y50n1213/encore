@@ -90,7 +90,7 @@ class WidgetConfigActivity : ComponentActivity() {
         }
     }
 
-    // --- Phase 9 (WP7): one screen serves all three widgets; the provider tells them apart. ---
+    // --- Phase 9 (WP7): one screen serves every widget; the provider tells them apart. ---
     private fun providerIs(receiver: Class<*>): Boolean {
         val info = runCatching { AppWidgetManager.getInstance(this).getAppWidgetInfo(appWidgetId) }.getOrNull()
         return info?.provider?.className == receiver.name
@@ -119,6 +119,7 @@ class WidgetConfigActivity : ComponentActivity() {
                 MixesWidget()
             }
             providerIs(RecentWidgetReceiver::class.java) -> RecentWidget()
+            providerIs(RecapWidgetReceiver::class.java) -> RecapWidget()
             else -> NowPlayingWidget()
         }
         WidgetRedraws.bump()

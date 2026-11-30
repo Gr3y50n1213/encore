@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Board 34, items 1 and 3: the Recap widget, 2x2, down to 2x1 and up to 4x3 (RecapSizing).
+     A history widget: it declares not_keyguard (PLAN-ANDROID section 20), so it can never
+     be placed on the lock screen. updatePeriodMillis is 3 hours so a headline over 24 hours
+     old says so even when the app never runs. The preview is demo text. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="uk.gcartee.encore.app.widgets.WidgetConfigActivity"
+    android:description="@string/recap_widget_description"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="48dp"
+    android:maxResizeWidth="340dp"
+    android:maxResizeHeight="280dp"
+    android:previewImage="@drawable/widget_preview_field"
+    android:previewLayout="@layout/recap_widget_preview"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="10800000"
+    android:widgetCategory="home_screen|not_keyguard"
+    android:widgetFeatures="reconfigurable|configuration_optional" />

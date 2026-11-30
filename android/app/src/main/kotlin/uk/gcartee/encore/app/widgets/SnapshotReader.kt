@@ -60,6 +60,18 @@ data class Snapshot(
     val recentAlbums: List<SnapshotAlbum>,
     val reachable: Boolean,
     val writtenAtUtcMs: Long,
+    /** This year so far, for the Recap widget; null in an older file and when hidden. */
+    val recap: SnapshotRecap? = null,
+)
+
+/** The core's `WidgetRecap`: [colors] are "#rrggbb", the lead first, empty until the app has opened the recap. */
+data class SnapshotRecap(
+    val year: Int,
+    /** Enough plays for a recap. */
+    val ready: Boolean,
+    val topArtist: String?,
+    val minutes: Long,
+    val colors: List<String>,
 )
 
 /** What reading a profile's file gave. */
@@ -117,6 +129,18 @@ object SnapshotReader {
         return parse(text, profileId)
     }
 
+    private fun recap(o: JSONObject): SnapshotRecap? {
+        val year = o.optInt("year", 0).takeIf { it > 0 } ?: return null
+        val colors = o.optJSONArray("colors")
+        return SnapshotRecap(
+            year = year,
+            ready = o.optBoolean("ready", false),
+            topArtist = if (o.isNull("topArtist")) null else o.optString("topArtist").ifBlank { null },
+            minutes = o.optLong("minutes", 0L),
+            colors = (0 until (colors?.length() ?: 0)).map { colors!!.optString(it) },
+        )
+    }
+
     /**
      * Pure parsing (JVM-tested). A schema other than 1, or a file whose `profileId` isn't
      * [expectedProfileId], is [SnapshotRead.Unreadable]: a widget never shows another
@@ -148,6 +172,7 @@ object SnapshotReader {
                     positionAtUtcMs = o.optLong("positionAtUtcMs", 0L),
                     pinnedMixes = o.objects("pinnedMixes").mapNotNull(::mix),
                     nextUp = o.optJSONObject("nextUp")?.let(::mix),
+                    recap = o.optJSONObject("recap")?.let(::recap),
                     recentAlbums = o.objects("recentAlbums").mapNotNull(::album),
                     reachable = o.optBoolean("reachable", true),
                     writtenAtUtcMs = o.optLong("writtenAtUtcMs", 0L),
