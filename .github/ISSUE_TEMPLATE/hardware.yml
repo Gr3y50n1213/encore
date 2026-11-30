@@ -1,0 +1,25 @@
+name: I tried it on real hardware
+description: Say how Encore behaved on a TV, watch, car or computer, whether it worked or not.
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Device and system version
+      description: No serial numbers, please. This page is public.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Encore version and file
+      placeholder: "encore-webos-1.1.0.ipk"
+    validations:
+      required: true
+  - type: textarea
+    id: worked
+    attributes:
+      label: What worked
+  - type: textarea
+    id: failed
+    attributes:
+      label: What didn't

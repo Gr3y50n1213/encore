@@ -1,4 +1,5 @@
 import 'package:encore_core/encore_core.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Int64List;
 
@@ -120,7 +121,22 @@ class LibraryActions {
 
   // ------------------------------------------------------------ downloads and mixes
 
+  /// Copies the words to share (library/share.dart).
+  Future<void> share(String text) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      _toast.show('Copied, ready to paste');
+    } on PlatformException {
+      _toast.show("It couldn't be copied");
+    }
+  }
+
   void download(List<DownloadTarget> targets, {required bool remove, required DownloadsController downloads}) {
+    // Board 13: offline, a new download says why not.
+    if (!remove && !_ref.read(downloadsProvider).online) {
+      _toast.show("Download when you're back online");
+      return;
+    }
     for (final t in targets) {
       final problem = remove ? downloads.remove(t) : downloads.add(t);
       if (problem != null) {

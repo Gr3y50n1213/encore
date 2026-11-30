@@ -11,7 +11,13 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 
-            
+            /// The bytes free where `path` is (a folder that exists), for `run_downloads`; 0 when
+/// the system doesn't say.
+Future<PlatformInt64>  freeSpace({required String path }) => RustLib.instance.api.crateApiDesktopFreeSpace(path: path);
+
+/// Whether the system has a default route, or one to any of `servers`; nothing is
+/// sent. False is "offline" (`set_connectivity`).
+Future<bool>  networkReachable({required List<String> servers }) => RustLib.instance.api.crateApiDesktopNetworkReachable(servers: servers);
 
             
                 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<MediaSession>>

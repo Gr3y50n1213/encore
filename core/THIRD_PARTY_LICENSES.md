@@ -465,7 +465,7 @@ The server's lock also gained three crates that the apps' lock already had:
 
 ## Added with the desktop audio engine (stage D2, encore-audio)
 
-cpal was approved with the Windows and Linux plan on 27 November 2026 (docs/adr/windows-0001). It is a dependency on Windows and Linux only; the Android and Apple apps do not build it. Licences as each crate declares them on crates.io (read 30 November 2026); the licence texts were not read.
+cpal was approved with the Windows and Linux plan on 27 November 2026 (docs/adr/windows-0001). It is a dependency on Windows and Linux only; the Android and Apple apps do not build it. Licences as each crate declares them on crates.io (read 30 November 2026); the licence texts were not read. `encore-desktop` also names `libc` (listed above) for the free space on Linux. The desktop app carries every linked crate's own licence text (`tools/desktop/rust_licences.py`, ADR windows-0006).
 
 | Crate | Version | Licence (as declared by the crate) | Where |
 | --- | --- | --- | --- |

@@ -647,7 +647,7 @@ class PlayerController {
       stream: stream,
       gainDb: _gain(entry),
       startMs: startMs,
-      certificate: _certificate(stream),
+      certificate: certificate(stream),
       play: play,
     );
     _loaded = _Loaded(entry, ticket, stream);
@@ -659,7 +659,7 @@ class PlayerController {
 
   /// The certificate trusted for the stream's server, and the request counted in
   /// "What this app connects to".
-  String? _certificate(StreamInfo stream) {
+  String? certificate(StreamInfo stream) {
     if (stream.local) return null;
     _core.recordConnection(url: stream.url);
     return _core.trustedCertificate(url: stream.url);
@@ -700,7 +700,7 @@ class PlayerController {
         id: target.uid,
         stream: stream,
         gainDb: _gain(target),
-        certificate: _certificate(stream),
+        certificate: certificate(stream),
       );
       _next = ticket == 0 ? null : _Loaded(target, ticket, stream);
     } on ApiError {

@@ -37,6 +37,11 @@ class Preferences {
 
   set normalise(bool on) => _put('normalise', on);
 
+  /// The recap's Sound button, remembered on this computer (it doesn't sync).
+  bool get recapSound => _values['recapSound'] != false;
+
+  set recapSound(bool on) => _put('recapSound', on);
+
   /// "system", "light" or "dark".
   String get theme => _values['theme'] is String ? _values['theme'] as String : 'system';
 

@@ -1,29 +1,29 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:encore_core/encore_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Int64List;
 
+import '../ui/toast.dart';
 import 'app_controller.dart';
 
 /// Says whether this computer has a network. Null: it is never asked (widget tests),
 /// and the app counts as online.
 typedef NetworkProbe = Future<bool> Function();
 
-final networkProbeProvider = Provider<NetworkProbe?>((ref) => hasNetwork);
-
-/// A network interface other than the loopback one. No library and no request to
-/// anywhere: it only reads this computer's own list.
-Future<bool> hasNetwork() async {
-  try {
-    final found = await NetworkInterface.list(includeLinkLocal: false);
-    return found.isNotEmpty;
-  } on Object {
-    return true;
-  }
-}
+/// A default route, or one to a media server of the open profile (`network_reachable`:
+/// virtual adapters have neither, and nothing is sent to find out).
+final networkProbeProvider = Provider<NetworkProbe?>(
+  (ref) => () async {
+    try {
+      final servers = ref.read(coreSlotProvider)?.servers() ?? const <ServerRow>[];
+      return await ref.read(coreBridgeProvider).online([for (final s in servers) s.baseUrl]);
+    } on Object {
+      return true;
+    }
+  },
+);
 
 @immutable
 class DownloadsUi {
@@ -147,8 +147,13 @@ class DownloadsController extends Notifier<DownloadsUi> {
     if (core == null || _running || !state.online || (state.marks?.pendingSongIds.isEmpty ?? true)) return;
     _running = true;
     try {
-      // The free space isn't asked (0: unknown); the core's own limit still holds.
-      final done = await core.runDownloads(network: Network.wifi, freeBytes: BigInt.zero);
+      // The core keeps some room free, and stops before a song that doesn't fit (0:
+      // the system didn't say, and only the storage limit holds).
+      final free = await _freeSpace();
+      final done = await core.runDownloads(network: Network.wifi, freeBytes: BigInt.from(free));
+      if (done.stop == DownloadStop.lowSpace && state.stop != DownloadStop.lowSpace) {
+        ref.read(toastProvider).show('This computer is low on space, so downloads are waiting');
+      }
       state = state.copyWith(stop: done.stop, clearProgress: true);
     } on ApiError {
       state = state.copyWith(clearProgress: true);
@@ -156,6 +161,14 @@ class DownloadsController extends Notifier<DownloadsUi> {
       _running = false;
     }
     refresh();
+  }
+
+  Future<int> _freeSpace() async {
+    try {
+      return await ref.read(coreBridgeProvider).freeSpace();
+    } on Object {
+      return 0;
+    }
   }
 
   /// Runs a core call; its sentence comes back when refused.

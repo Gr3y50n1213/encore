@@ -25,8 +25,8 @@ android {
         // Wear OS 3 and later (Galaxy Watch 4 and later, Pixel Watch).
         minSdk = 30
         targetSdk = 36
-        versionCode = 10000
-        versionName = "1.0.0"
+        versionCode = 1010100
+        versionName = "1.1.0"
     }
 
     // Signed exactly as the phone app (app/build.gradle.kts): the owner's test key when

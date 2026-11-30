@@ -5,16 +5,22 @@
 //!   Secret Service, never in a file of the app's own.
 //! - [`MediaControls`]: what is playing, told to the system, and the media keys and
 //!   system controls told back (SMTC on Windows, MPRIS on Linux).
+//! - [`free_bytes`]: the room left for downloads.
+//! - [`network_reachable`]: whether there is a network that leads anywhere.
 //!
 //! On any other system every call answers [`DesktopError::Unavailable`].
 //!
 //! No error message ever holds a secret or a server's address.
 
 mod media;
+mod network;
 mod secrets;
+mod space;
 
 pub use media::{MediaCommand, MediaControls, MediaRepeat, MediaStatus, MediaTrack, PlayState};
+pub use network::network_reachable;
 pub use secrets::SecretStore;
+pub use space::free_bytes;
 
 /// Why the system could not do it. The sentence is safe to show and to log.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -39,7 +39,7 @@ tar -czf "$out/encore-desktop-$version-linux-x64.tar.gz" --owner=0 --group=0 -C 
 
 # appimagetool 1.9.1 and type2-runtime 20251108 (github.com/AppImage).
 fetch() {
-  curl -fsSL --retry 3 -o "$work/$1" "$2"
+  curl -fsSL --retry 5 --retry-all-errors -o "$work/$1" "$2"
   echo "$3  $work/$1" | sha256sum -c -
 }
 fetch appimagetool \

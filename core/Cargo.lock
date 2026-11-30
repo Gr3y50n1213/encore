@@ -693,7 +693,7 @@ dependencies = [
 
 [[package]]
 name = "encore-analysis"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "ebur128",
  "realfft",
@@ -703,7 +703,7 @@ dependencies = [
 
 [[package]]
 name = "encore-audio"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "cpal",
  "encore-sources",
@@ -715,7 +715,7 @@ dependencies = [
 
 [[package]]
 name = "encore-core"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "encore-analysis",
  "encore-lyrics",
@@ -738,7 +738,7 @@ dependencies = [
 
 [[package]]
 name = "encore-dart"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "encore-audio",
  "encore-core",
@@ -748,8 +748,9 @@ dependencies = [
 
 [[package]]
 name = "encore-desktop"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
+ "libc",
  "secret-service",
  "tokio",
  "windows",
@@ -759,7 +760,7 @@ dependencies = [
 
 [[package]]
 name = "encore-lyrics"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "quick-xml",
  "serde",
@@ -769,7 +770,7 @@ dependencies = [
 
 [[package]]
 name = "encore-recap"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -779,7 +780,7 @@ dependencies = [
 
 [[package]]
 name = "encore-recs"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -787,7 +788,7 @@ dependencies = [
 
 [[package]]
 name = "encore-sources"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "futures-util",
  "jni",
@@ -808,7 +809,7 @@ dependencies = [
 
 [[package]]
 name = "encore-store"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "encore-sources",
  "rusqlite",
@@ -819,7 +820,7 @@ dependencies = [
 
 [[package]]
 name = "encore-sync"
-version = "1.0.0"
+version = "1.1.0"
 
 [[package]]
 name = "endi"
@@ -3245,7 +3246,7 @@ dependencies = [
 
 [[package]]
 name = "uniffi-bindgen"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "uniffi",
 ]

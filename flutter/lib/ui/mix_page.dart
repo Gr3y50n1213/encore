@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../core/app_controller.dart';
 import '../core/downloads.dart';
 import '../library/actions.dart';
+import '../library/share.dart';
 import '../theme/encore_theme.dart';
 import 'collection_pages.dart';
 import 'components.dart';
@@ -62,9 +63,14 @@ List<MenuAction> mixActions(BuildContext context, WidgetRef ref, MixSummary mix,
     MenuAction('Play next', () => actions.playNext(songs())),
     MenuAction('Add to queue', () => actions.addToQueue(songs())),
     if (!onPage) MenuAction('Open mix', () => unawaited(router.push(mixPath(mix.mixId)))),
+    MenuAction('Share', () => actions.share(shareListText(mix.title, songs()))),
     MenuAction(
       downloaded ? 'Remove download' : 'Download',
       () {
+        if (!downloaded && !ref.read(downloadsProvider).online) {
+          toast.show("Download when you're back online");
+          return;
+        }
         final problem = downloaded ? downloads.remove(target) : downloads.add(target);
         toast.show(problem ?? (downloaded ? 'Download removed' : 'Downloading ${mix.title}'));
       },

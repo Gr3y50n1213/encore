@@ -5,9 +5,12 @@ import 'package:encore/app.dart';
 import 'package:encore/core/app_controller.dart';
 import 'package:encore/core/downloads.dart';
 import 'package:encore/core/handoff.dart';
+import 'package:encore/core/hemisphere.dart';
 import 'package:encore/ui/downloads_page.dart';
 import 'package:encore/ui/material.dart';
+import 'package:encore/ui/recap_charts.dart';
 import 'package:encore/ui/recap_pages.dart';
+import 'package:encore/ui/settings/settings_pages.dart' show parseRustLicences;
 import 'package:encore_core/encore_core.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Int64List;
 import 'package:flutter_test/flutter_test.dart';
@@ -58,6 +61,37 @@ CoreEvent _event(EventKind kind, {OutputDevice? device, HandoffInfo? handoff, Re
     );
 
 void main() {
+  test('the seasons turn round in the south', () {
+    expect(southern('en_AU.UTF-8', 'UTC'), isTrue);
+    expect(southern('en-NZ', 'UTC'), isTrue);
+    expect(southern('en_GB.UTF-8', 'Europe/London'), isFalse);
+    expect(southern('en-US', 'New Zealand Standard Time'), isTrue);
+    expect(southern('en-US', 'AUS Eastern Standard Time'), isTrue);
+    expect(southern('C', 'Australia/Sydney'), isTrue);
+    expect(southern('de_DE', 'W. Europe Standard Time'), isFalse);
+  });
+
+  test("the crates' licence file reads as entries", () {
+    final line = '=' * 72;
+    final entries = parseRustLicences('crates: a 1.0, b 2.0\n\nThe text.\n$line\ncrates: c 3.0\n\nAnother.\n');
+    expect(entries.map((e) => e.packages.toList()), [
+      ['a 1.0', 'b 2.0'],
+      ['c 3.0'],
+    ]);
+    expect(entries.first.paragraphs.single.text, 'The text.');
+  });
+
+  testWidgets('Settings finds a setting by its name', (tester) async {
+    final app = Harness(signedIn: true);
+    await app.pump(tester);
+    await _go(tester, app, '/settings');
+    await tester.enterText(find.byKey(const Key('settings-search')), 'explicit');
+    await Harness.settle(tester);
+    expect(find.text('Appearance'), findsNothing);
+    await _tap(tester, find.byKey(const ValueKey('found-Hide explicit songs')));
+    expect(find.text('Export my data'), findsOneWidget);
+  });
+
   testWidgets('settings lists its pages and each opens', (tester) async {
     final app = Harness(signedIn: true);
     await app.pump(tester);
@@ -255,6 +289,26 @@ void main() {
     expect(find.text('Song 1 by The Examples · 82 plays'), findsOneWidget);
     expect(app.core.log, contains('recapProgress 2026 1 true'));
     expect(find.byType(RecapStory), findsOneWidget);
+  });
+
+  testWidgets('a recap card draws its chart and plays its song, pausing what played', (tester) async {
+    final app = Harness(signedIn: true);
+    app.core.recapJson = '''
+{"kind":"short","beats":[
+  {"id":"minutes","text":"","data":{"type":"minutes","minutes":30,"months":[{"month":2,"plays":3,"minutes":30}]},
+   "math":{"counts":[],"rule":""}},
+  {"id":"topSong","text":"","data":{"type":"topSong","snippetStartMs":5000,"top":[{"key":"k1","title":"Song 1","artist":"The Examples","plays":8}]},
+   "math":{"counts":[],"rule":""}}]}''';
+    await app.pump(tester);
+    app.container.read(routerProvider).go('/recap/story?year=2026');
+    await Harness.settle(tester);
+    expect(find.byType(RecapBars), findsOneWidget);
+    final before = app.audio.loads.length;
+    await _tap(tester, find.byTooltip('Next card'));
+    expect(app.audio.loads.length, before + 1);
+    expect(app.audio.loads.last.startMs, 5000);
+    await _tap(tester, find.byTooltip('Sound off'));
+    expect(app.audio.log, contains('dispose'));
   });
 
   test('the recap reads a top list and a share in permille', () {

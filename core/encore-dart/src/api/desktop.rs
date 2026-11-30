@@ -43,6 +43,18 @@ impl SystemSecrets {
     }
 }
 
+/// The bytes free where `path` is (a folder that exists), for `run_downloads`; 0 when
+/// the system doesn't say.
+pub fn free_space(path: String) -> i64 {
+    encore_desktop::free_bytes(&path).map_or(0, |bytes| i64::try_from(bytes).unwrap_or(i64::MAX))
+}
+
+/// Whether the system has a default route, or one to any of `servers`; nothing is
+/// sent. False is "offline" (`set_connectivity`).
+pub fn network_reachable(servers: Vec<String>) -> bool {
+    encore_desktop::network_reachable(&servers)
+}
+
 #[derive(Debug)]
 pub enum DesktopPlayState {
     Stopped,

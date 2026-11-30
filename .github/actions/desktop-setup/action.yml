@@ -54,7 +54,7 @@ runs:
         fi
         cd "$RUNNER_TEMP"
         file="${archive##*/}"
-        curl -fsSL --retry 3 -o "$file" "https://storage.googleapis.com/flutter_infra_release/releases/$archive"
+        curl -fsSL --retry 5 --retry-all-errors -o "$file" "https://storage.googleapis.com/flutter_infra_release/releases/$archive"
         echo "$sha256  $file" | sha256sum -c -
         case "$file" in
           *.zip) 7z x -bso0 -bsp0 "$file" && cygpath -w "$PWD/flutter/bin" >> "$GITHUB_PATH" ;;
