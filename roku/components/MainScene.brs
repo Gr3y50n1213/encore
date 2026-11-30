@@ -26,6 +26,7 @@ sub init()
     m.top.backgroundColor = "0x14111CFF"
     StartLocal()
     StartPhone()
+    StartHistory()
     m.held = ""
     m.moved = false
     m.target = 0.0
@@ -75,6 +76,8 @@ sub Open(page as String)
     if rail then m.railNode.current = page
     FocusPage()
     Backdrop()
+    if page <> "settings" then ForgetEncoreStep()
+    if page = "home" then RefreshMixes()
 end sub
 
 sub FocusPage()
@@ -125,6 +128,7 @@ end sub
 sub onOpening()
     if m.page <> "" then return
     m.mode = Saved("mode", "off")
+    if SignedIn() then OpenHistory()
     if SignedIn() then
         LearnServer()
         Open("home")
@@ -228,17 +232,36 @@ sub onBrowseAction(event as Object)
     else if a = "menu" then
         OpenMenu(view.chosen)
     else if a = "songs" then
+        StartedFrom(view)
         PlayList(view.songs, view.index)
         Go("playing")
     else if a = "shuffle" then
+        StartedFrom(view)
         PlayShuffled(view.songs)
         Go("playing")
     end if
 end sub
 
+' Where a page's songs were started from, for the history.
+sub StartedFrom(view as Object)
+    kind = "songs"
+    context = ""
+    if m.page = "search" then
+        kind = "search"
+    else if m.page = "collection" then
+        item = view.item
+        if item <> invalid then
+            kind = item.kind
+            context = item.id
+        end if
+    end if
+    m.source = { from: kind, context: context }
+end sub
+
 ' A tile was chosen: a song plays, anything else opens its page.
 sub Show(item as Object)
     if item.kind = "song" then
+        if m.page = "search" then m.source = { from: "search", context: "" }
         PlayList([item], 0)
         Go("playing")
         return
@@ -263,6 +286,8 @@ sub onSettingsAction()
         Backdrop()
     else if a = "signout" then
         SignOut()
+    else if a = "encore" then
+        OnEncoreRow()
     end if
 end sub
 
@@ -270,6 +295,8 @@ end sub
 
 sub OpenMenu(item as Object)
     if item = invalid or not SignedIn() then return
+    ' A mix has nothing of its own on the music server.
+    if item.kind = "mix" then return
     ' Closing the menu puts the remote back exactly where it was.
     m.beforeMenu = Focused()
     m.menuNode.item = item
@@ -527,6 +554,7 @@ sub onState()
         m.nowPlayingNode.note = "This song couldn't play on the TV"
     end if
     song = m.songNumber
+    HistoryState(s)
     if m.local then
         LocalState(s)
     else if s = "finished" then
@@ -593,6 +621,7 @@ end sub
 
 ' "Sleep mode by itself": after the chosen minutes without a key press, while music plays.
 sub onIdleTime()
+    HistoryIdle()
     minutes = Val(Saved("sleepafter", "0"))
     if minutes <= 0 or m.sleepNode.visible or not m.want then return
     info = CreateObject("roDeviceInfo")

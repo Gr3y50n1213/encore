@@ -20,7 +20,7 @@ sub onItem()
     end if
     ' A playlist's cover comes from its songs, once they're here.
     m.quartersNode.visible = false
-    if item.kind = "playlist" then m.coverNode.uri = "" else m.coverNode.uri = item.art
+    if item.kind = "playlist" or item.kind = "mix" then m.coverNode.uri = "" else m.coverNode.uri = item.art
     m.titleNode.text = item.title
     m.byNode.text = item.subtitle
     m.list = []
@@ -36,6 +36,8 @@ sub onItem()
     m.request = m.request + 1
     if artist then
         path = "/Items?" + Me() + "&Recursive=true&IncludeItemTypes=MusicAlbum&AlbumArtistIds=" + item.id + "&SortBy=ProductionYear%2CSortName"
+    else if item.kind = "mix" then
+        path = "/Items?" + Me() + "&Ids=" + item.items.Join(",")
     else if item.kind = "playlist" then
         path = "/Playlists/" + item.id + "/Items?" + Me()
     else
@@ -49,6 +51,7 @@ sub onList(event as Object)
     result = event.GetData()
     if Val(result.tag) <> m.request then return
     m.list = TilesIn(result.data)
+    if m.top.item.kind = "mix" then m.list = InOrder(m.list, m.top.item.items)
     m.noteNode.text = ""
     if m.list.Count() = 0 then
         if result.ok then m.noteNode.text = "Nothing here yet." else m.noteNode.text = "The music server didn't answer."
@@ -61,7 +64,7 @@ sub onList(event as Object)
         m.albumsNode.items = m.list
         if m.top.IsInFocusChain() then m.albumsNode.SetFocus(true)
     else
-        if m.top.item.kind = "playlist" then
+        if m.top.item.kind = "playlist" or m.top.item.kind = "mix" then
             covers = CoversOf(m.list)
             if covers.Count() = 4 then
                 for q = 0 to 3
@@ -84,6 +87,19 @@ sub onList(event as Object)
         m.byNode.text = about
     end if
 end sub
+
+' A mix's songs in the mix's order (the server lists them in its own).
+function InOrder(songs as Object, ids as Object) as Object
+    byId = {}
+    for each song in songs
+        byId[song.id] = song
+    end for
+    ordered = []
+    for each id in ids
+        if byId.DoesExist(id) then ordered.Push(byId[id])
+    end for
+    return ordered
+end function
 
 sub onFocus()
     ' The page may take the focus before it has been told what to show.

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Finds the Encore companion server on the home network (UDP 8097). `found`: a list of
+     {name, urls (to try, in order)}. The simulator build swaps in a stand-in. -->
+<component name="FindCompanion" extends="Task">
+    <interface>
+        <field id="found" type="array" />
+        <field id="done" type="boolean" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/FindCompanion.brs" />
+</component>

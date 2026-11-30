@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Roku on its own:** connected to the companion server (Settings on the TV), its plays join Encore's history under your privacy choices, and your mixes show on Home. Needs the updated server and phone app.
+
 ## 1.0.0 (2026)
 
 The first release: the Android app, Encore TV and the companion server. The release notes are `docs/releases/v1.0.0.md`.

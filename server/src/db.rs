@@ -972,6 +972,15 @@ impl Db {
         .collect()
     }
 
+    /// The media server this profile belongs to.
+    pub(crate) fn media_server_id(&self, profile_id: i64) -> Result<String> {
+        self.conn().query_row(
+            "SELECT media_server_id FROM profiles WHERE id = ?1",
+            [profile_id],
+            |r| r.get(0),
+        )
+    }
+
     pub(crate) fn mix_set(&self, profile_id: i64) -> Result<Option<String>> {
         self.conn()
             .query_row(

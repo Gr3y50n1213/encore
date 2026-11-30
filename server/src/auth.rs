@@ -643,6 +643,15 @@ pub(crate) async fn revoke(
 ) -> Result<StatusCode, ApiError> {
     let forget = url::form_urlencoded::parse(query.unwrap_or_default().as_bytes())
         .any(|(k, v)| k == "forget" && (v == "true" || v == "1"));
+    // A device signing itself out for good (a TV's Sign out): nothing of its sign-in is
+    // kept, so the same install may sign in again later.
+    if forget && id == d.device_id {
+        state.db.revoke_device(d.profile_id, &id, now_ms())?;
+        state.db.forget_device(Some(d.profile_id), &id)?;
+        state.live.kick(d.profile_id, Some(&id));
+        state.live.devices_changed(d.profile_id);
+        return Ok(StatusCode::NO_CONTENT);
+    }
     if forget {
         return if state.db.forget_device(Some(d.profile_id), &id)? {
             state.live.devices_changed(d.profile_id);

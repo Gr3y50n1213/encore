@@ -1,0 +1,228 @@
+{
+ "server": true,
+ "companion": true,
+ "listener": "Sam",
+ "start": {},
+ "steps": [
+  {
+   "wait": 12000
+  },
+  {
+   "key": "Left"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "key": "Down"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "key": "Down"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "key": "Down"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "key": "Down"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "key": "Select"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "key": "Down"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "key": "Down"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "key": "Down"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "key": "Down"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "shot": "01-settings-connect"
+  },
+  {
+   "key": "Select"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "shot": "02-server-found"
+  },
+  {
+   "key": "Select"
+  },
+  {
+   "wait": 4000
+  },
+  {
+   "shot": "03-connected"
+  },
+  {
+   "key": "Left"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "key": "Up"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "key": "Up"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "key": "Up"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "key": "Up"
+  },
+  {
+   "wait": 1000
+  },
+  {
+   "key": "Select"
+  },
+  {
+   "wait": 4000
+  },
+  {
+   "shot": "04-home-with-mixes"
+  },
+  {
+   "key": "Down"
+  },
+  {
+   "wait": 1500
+  },
+  {
+   "shot": "05-mix-shelf"
+  },
+  {
+   "key": "Select"
+  },
+  {
+   "wait": 4000
+  },
+  {
+   "shot": "06-a-mix"
+  },
+  {
+   "key": "Select"
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "shot": "07-playing-the-mix"
+  },
+  {
+   "key": "Fwd"
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "key": "Fwd"
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "input": {
+    "url": "{relay}/song/1",
+    "title": "Second Summer",
+    "artist": "Harbor Lights",
+    "art": "{relay}/art/1",
+    "own": "fakeserver1:s0x1",
+    "info": "{relay}/info/own1",
+    "ctl": "{relay}/ctl",
+    "from": "Sam's phone"
+   }
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "phone": "gone"
+  },
+  {
+   "key": "Fwd"
+  },
+  {
+   "wait": 7000
+  },
+  {
+   "key": "Fwd"
+  },
+  {
+   "wait": 5000
+  },
+  {
+   "shot": "08-on-without-the-phone"
+  },
+  {
+   "key": "Back"
+  },
+  {
+   "wait": 1000
+  }
+ ],
+ "expect": [
+  "POST companion/auth/exchange",
+  "GET companion/tv/mixes?utcOffsetMinutes=",
+  "Ids=s5x0,s6x2",
+  "POST companion/tv/plays",
+  "TVPLAY s5x0 skipped mix mix-1 app -",
+  "TVPLAY s1x0 skipped mix mix-1 app 00000000-0000-4000-8000-000000000001",
+  "TVPLAY s2x3 endedBySystem mix mix-1 app -",
+  "TVPLAY s0x2 skipped songs - user -"
+ ],
+ "never": [
+  "TVPLAY s0x1"
+ ],
+ "said": [
+  "[encore] companion connect 200",
+  "[encore] page collection",
+  "[encore] the TV carries on by itself",
+  "[encore] plays sent, 0 waiting"
+ ]
+}

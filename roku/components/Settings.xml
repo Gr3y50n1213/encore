@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!-- Settings, kept on the TV. OK changes the row. `action`: "rail", "changed",
-     "signout". -->
+     "signout", "encore" (the Encore server's row, whose words are in `encore`). -->
 <component name="Settings" extends="Group">
     <interface>
         <field id="active" type="boolean" onChange="onActive" />
+        <field id="encore" type="assocarray" onChange="onEncore" />
         <field id="action" type="string" alwaysNotify="true" />
     </interface>
     <script type="text/brightscript" uri="pkg:/components/Server.brs" />
