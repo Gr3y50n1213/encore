@@ -293,6 +293,12 @@ private fun Lines(host: CoreHost, lyrics: SongLyrics, position: () -> Long, colo
                     }
                 }
             }
+            // CORE-API `online_lyrics`: lyrics found online say where from.
+            lyrics.provider?.let {
+                item {
+                    Text("Lyrics from $it", style = type.caption, color = colour.copy(alpha = 0.6f), modifier = Modifier.padding(horizontal = (Grid.base * 2).dp, vertical = Grid.base.dp))
+                }
+            }
         }
         AnimatedVisibility(back != null, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = (Grid.base * 2).dp)) {
             val to = back ?: 0L

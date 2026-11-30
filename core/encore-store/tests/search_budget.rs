@@ -113,6 +113,7 @@ fn library() -> LibraryDelta {
                 has_lyrics: false,
                 track_gain_db: None,
                 album_gain_db: None,
+                explicit: false,
             }
         })
         .collect();

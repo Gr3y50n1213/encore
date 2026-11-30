@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -90,7 +91,6 @@ import uk.gcartee.encore.app.ui.theme.ThemeMode
 import uk.gcartee.encore.app.ui.theme.WALLPAPER
 import uk.gcartee.encore.app.ui.theme.accentScheme
 import uk.gcartee.encore.core.Adventurousness
-import uk.gcartee.encore.core.ListeningMode
 import uk.gcartee.encore.core.Network
 import uk.gcartee.encore.core.StreamQuality
 import uk.gcartee.encore.core.SyncState
@@ -166,59 +166,79 @@ fun <T> RadioRows(options: List<Triple<T, String, String?>>, selected: T, onSele
 }
 
 /** A settings row; a trailing lambda is its tap action. */
-class Row0(val title: String, val value: String? = null, val icon: (@Composable () -> Painter)? = null, val destructive: Boolean = false, val right: String? = null, val dot: Color? = null, val valueColor: Color? = null, val trailing: (@Composable () -> Unit)? = null, val onClick: (() -> Unit)? = null)
+class Row0(val title: String, val value: String? = null, val icon: (@Composable () -> Painter)? = null, val destructive: Boolean = false, val right: String? = null, val dot: Color? = null, val valueColor: Color? = null, val trailing: (@Composable () -> Unit)? = null, val leading: (@Composable () -> Unit)? = null, val onHold: (() -> Unit)? = null, val onClick: (() -> Unit)? = null)
 
 fun LazyListScope.group(title: String?, rows: List<Row0>) {
     if (rows.isEmpty()) return
     if (title != null) item { SectionLabel(title) }
-    items(rows.size) { i ->
-        val r = rows[i]
-        val top = if (i == 0) OUTER else INNER
-        val bottom = if (i == rows.lastIndex) OUTER else INNER
-        val type = LocalEncoreType.current
-        val shape = RoundedCornerShape(top.dp, top.dp, bottom.dp, bottom.dp)
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            shape = shape,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = (Grid.base * 2).dp, vertical = 1.dp),
-        ) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = if (r.value != null) ROW_TWO_LINE_DP.dp else ROW_ONE_LINE_DP.dp)
-                    .clip(shape)
-                    .let { m -> if (r.onClick != null) m.clickable(onClick = r.onClick) else m }
-                    .padding(horizontal = (Grid.base * 2).dp, vertical = (Grid.base * 1.5f).dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                r.icon?.let {
-                    // The icon in a tonal circle, as the profile sheet draws its rows.
-                    Box(
-                        Modifier.size(ICON_CIRCLE_DP.dp).background(if (r.destructive) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(it(), contentDescription = null, tint = if (r.destructive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+    items(rows.size) { i -> SettingRow(rows, i) }
+}
+
+/** A group of rows outside a lazy list's own items. */
+@Composable
+fun SettingRows(rows: List<Row0>) {
+    androidx.compose.foundation.layout.Column { rows.indices.forEach { SettingRow(rows, it) } }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun SettingRow(rows: List<Row0>, i: Int) {
+    val r = rows[i]
+    val top = if (i == 0) OUTER else INNER
+    val bottom = if (i == rows.lastIndex) OUTER else INNER
+    val type = LocalEncoreType.current
+    val shape = RoundedCornerShape(top.dp, top.dp, bottom.dp, bottom.dp)
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = shape,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = (Grid.base * 2).dp, vertical = 1.dp),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = if (r.value != null) ROW_TWO_LINE_DP.dp else ROW_ONE_LINE_DP.dp)
+                .clip(shape)
+                .let { m ->
+                    when {
+                        r.onClick == null -> m
+                        r.onHold == null -> m.clickable(onClick = r.onClick)
+                        else -> m.combinedClickable(onClick = r.onClick, onLongClickLabel = "More actions", onLongClick = r.onHold)
                     }
-                    Spacer(Modifier.width((Grid.base * 2).dp))
                 }
-                // Board 18, item 2: a colored dot for health, before the name.
-                r.dot?.let {
-                    Box(Modifier.size(10.dp).background(it, CircleShape))
-                    Spacer(Modifier.width((Grid.base * 2).dp))
+                .padding(horizontal = (Grid.base * 2).dp, vertical = (Grid.base * 1.5f).dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            r.icon?.let {
+                // The icon in a tonal circle, as the profile sheet draws its rows.
+                Box(
+                    Modifier.size(ICON_CIRCLE_DP.dp).background(if (r.destructive) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(it(), contentDescription = null, tint = if (r.destructive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                 }
-                Column(Modifier.weight(1f)) {
-                    Text(r.title, style = rowTitle(), color = if (r.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                    r.value?.let { Text(it, style = rowValue(), color = r.valueColor ?: MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp)) }
-                }
-                // Board 17: a value on the right, then the chevron for rows that open a page.
-                // It keeps to one line and never squeezes the title off the row.
-                r.right?.let { Text(it, style = rowValue(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(start = Grid.base.dp, end = Grid.base.dp).widthIn(max = RIGHT_MAX_DP.dp)) }
-                when {
-                    // A switch or button on the right is named by its row, so TalkBack says
-                    // "Learn from my listening, switch, on" (release pass, 27 November 2026).
-                    r.trailing != null -> Box(Modifier.semantics(mergeDescendants = true) { contentDescription = r.title }) { r.trailing.invoke() }
-                    r.onClick != null && !r.destructive -> Icon(Icons.chevron(), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                Spacer(Modifier.width((Grid.base * 2).dp))
+            }
+            r.leading?.let {
+                it()
+                Spacer(Modifier.width((Grid.base * 2).dp))
+            }
+            // Board 18, item 2: a colored dot for health, before the name.
+            r.dot?.let {
+                Box(Modifier.size(10.dp).background(it, CircleShape))
+                Spacer(Modifier.width((Grid.base * 2).dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(r.title, style = rowTitle(), color = if (r.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                r.value?.let { Text(it, style = rowValue(), color = r.valueColor ?: MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp)) }
+            }
+            // Board 17: a value on the right, then the chevron for rows that open a page.
+            // It keeps to one line and never squeezes the title off the row.
+            r.right?.let { Text(it, style = rowValue(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(start = Grid.base.dp, end = Grid.base.dp).widthIn(max = RIGHT_MAX_DP.dp)) }
+            when {
+                // A switch or button on the right is named by its row, so TalkBack says
+                // "Learn from my listening, switch, on" (release pass, 27 November 2026).
+                r.trailing != null -> Box(Modifier.semantics(mergeDescendants = true) { contentDescription = r.title }) { r.trailing.invoke() }
+                r.onClick != null && !r.destructive -> Icon(Icons.chevron(), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -311,10 +331,15 @@ fun SettingsScreen(host: CoreHost, page: String, onBack: () -> Unit, onProfiles:
         "servers" -> ServersPage(host, onBack, onAddServer, contentPadding)
         "device-music" -> DeviceMusicPage(host, onBack, contentPadding)
         "privacy" -> PrivacyPage(host, onBack, contentPadding)
+        "profiles" -> ProfilesPage(host, onBack, contentPadding)
+        "devices" -> DevicesPage(host, onBack, contentPadding)
         "licences" -> LicencesPage(onBack, contentPadding)
         "downloads" -> DownloadsPage(host, onBack, contentPadding)
         "lock-screen-widgets" -> LockScreenWidgetsPage(onBack, contentPadding) // Phase 9 (WP8)
-        else -> SettingsHome(host, onBack, onProfiles, contentPadding)
+        else -> when (val id = serverPageId(page)) {
+            null -> SettingsHome(host, onBack, onProfiles, contentPadding)
+            else -> ServerPage(host, id, onBack, onAddServer, contentPadding)
+        }
     }
 }
 
@@ -498,6 +523,8 @@ private fun PlaybackPage(host: CoreHost, onBack: () -> Unit, contentPadding: Pad
                 { actions.chooseSwipeRightAdds(it) },
             )
         }
+        item { ExplicitSongs(host) }
+        item { OnlineLyricsSetting(host) }
     }
 }
 
@@ -646,6 +673,8 @@ private fun ServersPage(host: CoreHost, onBack: () -> Unit, onAddServer: () -> U
     var companion by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     var signingTv by remember { mutableStateOf(false) }
+    var held by remember { mutableStateOf<uk.gcartee.encore.core.ServerRow?>(null) }
+    var removing by remember { mutableStateOf<uk.gcartee.encore.core.ServerRow?>(null) }
     val fmt = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
     val error = MaterialTheme.colorScheme.error
     val folders = remember(version) { host.localMusic.folders() }
@@ -679,10 +708,15 @@ private fun ServersPage(host: CoreHost, onBack: () -> Unit, onAddServer: () -> U
                 },
                 dot = if (s.signedIn) HEALTHY else error,
                 valueColor = if (s.signedIn) null else error,
-            )
+                onHold = { held = s },
+            ) { actions.open(Route.Settings(serverPage(s.sourceId))) }
         } + listOfNotNull(
             if (hasDevice) null else Row0("Music on this $device", "Add a folder", { Icons.phone() }) { actions.open(Route.Settings("device-music")) },
-            Row0("Sync now", if (sync.running) "Syncing…" else null) { host.sync.syncNow() },
+            if (servers.isEmpty()) {
+                Row0("Add a server", "Your library comes from the servers you add", { Icons.add() }) { onAddServer() }
+            } else {
+                Row0("Sync now", if (sync.running) "Syncing…" else null) { host.sync.syncNow() }
+            },
             // Mock-up 51: Encore on a TV shows a code; approving it signs the TV in.
             if (servers.any { it.kind == "jellyfin" && it.signedIn }) {
                 Row0("Sign in a TV", "Enter the code Encore on your TV shows", { Icons.devices() }) { signingTv = true }
@@ -748,6 +782,7 @@ private fun ServersPage(host: CoreHost, onBack: () -> Unit, onAddServer: () -> U
                         }
                     }
                 },
+                if (signedOut) null else Row0("Devices", "See them, and sign out a lost one", { Icons.phone() }) { actions.open(Route.Settings("devices")) },
                 Row0("Disconnect", "Everything stays on this $device", { Icons.logout() }, destructive = true) {
                     confirm = "Stop syncing with the companion server? Nothing on this $device is deleted." to {
                         scope.launch {
@@ -770,6 +805,20 @@ private fun ServersPage(host: CoreHost, onBack: () -> Unit, onAddServer: () -> U
         )
     }
     if (signingTv) SignInTvDialog(host) { signingTv = false }
+    held?.let { row ->
+        uk.gcartee.encore.app.ui.components.ActionSheet(
+            onDismiss = { held = null },
+            header = { Text(row.name, style = LocalEncoreType.current.sectionHeader) },
+            groups = listOf(
+                listOf(
+                    uk.gcartee.encore.app.ui.components.SheetAction("Sync now", Icons.sync(), reason = if (row.signedIn) null else "Sign in again first") { host.sync.syncNow() },
+                    uk.gcartee.encore.app.ui.components.SheetAction("Server page", Icons.servers()) { actions.open(Route.Settings(serverPage(row.sourceId))) },
+                ),
+                listOf(uk.gcartee.encore.app.ui.components.SheetAction("Remove", Icons.delete(), destructive = true) { removing = row }),
+            ),
+        )
+    }
+    removing?.let { row -> RemoveServerDialog(host, row, onDismiss = { removing = null }, onRemoved = { version++ }) }
 }
 
 /**
@@ -830,29 +879,50 @@ private fun PrivacyPage(host: CoreHost, onBack: () -> Unit, contentPadding: Padd
     val scope = rememberCoroutineScope()
     val profile = remember { runCatching { host.core.profiles().firstOrNull { it.active } }.getOrNull() }
     val guest = remember { runCatching { host.core.guestSession() }.getOrNull() != null }
-    var learning by remember { mutableStateOf(!host.learningOff()) }
+    val learning by host.listening.learning.collectAsState()
+    val policy = "Privacy policy" to { openPrivacyPolicy(context) }
     var exporting by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     if (guest) {
-        Page("Privacy and data", onBack, contentPadding) { item { Text("Nothing is saved in Guest mode", modifier = Modifier.padding((Grid.base * 3).dp)) } }
+        Page("Privacy and data", onBack, contentPadding, action = policy) { item { Text("Nothing is saved in Guest mode", modifier = Modifier.padding((Grid.base * 3).dp)) } }
         return
     }
-    val addresses = remember { runCatching { host.core.servers().map { it.baseUrl } + listOfNotNull(host.core.syncStatus().serverUrl) }.getOrDefault(emptyList()) }
-    Page("Privacy and data", onBack, contentPadding, subtitle = profile?.displayName?.let { "For $it" }) {
+    val companion = remember { runCatching { host.core.syncStatus() }.getOrNull()?.takeIf { it.state != SyncState.NOT_CONNECTED }?.serverUrl }
+    val connections = remember {
+        uk.gcartee.encore.app.core.connectionsList(
+            runCatching { host.core.servers().map { Triple(it.kind, it.name, it.baseUrl) } }.getOrDefault(emptyList()),
+            companion,
+            uk.gcartee.encore.app.core.TvLog.read(context),
+            System.currentTimeMillis(),
+            onlineLyrics = runCatching { host.core.onlineLyrics().enabled }.getOrDefault(false),
+        )
+    }
+    Page("Privacy and data", onBack, contentPadding, action = policy, subtitle = profile?.displayName?.let { "For $it" }) {
         item {
             // Item 1: the promise, matching what the app does.
-            Body("There is no account with the app's makers. This app only talks to the servers you added, and nothing about your listening leaves them.")
+            Body("There is no account with the app's makers. This app only talks to the servers you added (and plex.tv for Plex), and to TVs on your network when you play on them. Nothing about your listening goes anywhere else; Find lyrics online, off until you turn it on, sends only a song's title, artist, album and length.")
         }
         group("Learning", listOf(Row0("Learn from my listening", "Off stops all recommendation learning and hides Mixes", trailing = {
             CheckSwitch(learning, onCheckedChange = { on ->
                 haptics.perform(if (on) Haptic.ToggleOn else Haptic.ToggleOff)
-                host.setLearningOff(!on)
-                learning = on
+                if (!host.setLearningOff(!on)) actions.toaster.show("That can't be changed right now")
             })
         })))
+        // Item 2: syncing is on while a companion server is connected. The core has no
+        // switch for listening alone, so this says how it is and where to stop it.
+        group("Sync", listOf(
+            Row0(
+                "Sync listening to my server",
+                companion?.let { "On, through $it. To stop, disconnect on the Servers page." }
+                    ?: "Off: no companion server. Your history stays on this $device, apart from the play counts your media server keeps.",
+                { Icons.sync() },
+            ) { actions.open(Route.Settings("servers")) },
+        ))
+        item { OnlineLyricsSetting(host) }
         // Item 3: what this app connects to.
-        group("What this app connects to", addresses.map { Row0(it, null, { Icons.servers() }) })
+        group("What this app connects to", connections.map { Row0(it.title, it.detail) })
+        item { PendingDeleteRows(host) }
         group("Your data", listOf(
             Row0(if (exporting) "Exporting…" else "Export my data", "One file: plays, likes, playlists and settings", { Icons.share() }) {
                 if (exporting || profile == null) return@Row0
@@ -886,9 +956,11 @@ private fun PrivacyPage(host: CoreHost, onBack: () -> Unit, contentPadding: Padd
             confirmButton = {
                 TextButton(onClick = {
                     confirmClear = false
-                    runCatching { host.core.clearListeningHistory() }
-                        .onSuccess { n -> haptics.perform(Haptic.Confirm); actions.toaster.show("Cleared $n plays") }
-                        .onFailure { actions.toaster.show(it.userMessage()) }
+                    scope.launch {
+                        runCatching { withContext(Dispatchers.IO) { host.core.clearListeningHistory() } }
+                            .onSuccess { n -> haptics.perform(Haptic.Confirm); actions.toaster.show("Cleared $n plays") }
+                            .onFailure { actions.toaster.show(it.userMessage()) }
+                    }
                 }) { Text("Clear history", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
@@ -901,7 +973,7 @@ private fun PrivacyPage(host: CoreHost, onBack: () -> Unit, contentPadding: Padd
             title = { Text("Delete ${profile.displayName} everywhere?") },
             text = {
                 Column {
-                    Text("This deletes the profile's history, likes, playlists, recaps, learned taste, tokens and downloads, on this $device, the companion server and every device signed in to it. Your Jellyfin account and music are never touched. Export first if you want a copy.")
+                    Text("This deletes the profile's history, likes, playlists, recaps, learned taste, tokens and downloads, on this $device, the companion server and every device signed in to it. If the companion server can't be reached, it leaves this $device now and the server when it returns. Your media server account and music are never touched. Export first if you want a copy.")
                     Spacer(Modifier.height(Grid.base.dp))
                     OutlinedTextField(typed, { typed = it }, placeholder = { Text("Type ${profile.displayName}") }, singleLine = true)
                 }
@@ -910,11 +982,16 @@ private fun PrivacyPage(host: CoreHost, onBack: () -> Unit, contentPadding: Padd
             dismissButton = {
                 TextButton(enabled = typed == profile.displayName, onClick = {
                     scope.launch {
-                        runCatching { host.core.deleteProfileEverywhere(profile.profileId, typed) }
-                            .onSuccess {
-                                profile.credentials.forEach { c -> host.tokens.delete(c.key) }
+                        runCatching { host.core.deleteProfileEverywhereOrQueue(profile.profileId, typed) }
+                            .onSuccess { result ->
+                                // The companion sign-in stays while the server still has to be told.
+                                val waiting = result.waiting?.credentialKey
+                                profile.credentials.filter { c -> c.key != waiting }.forEach { c -> host.tokens.delete(c.key) }
+                                if (waiting != null) uk.gcartee.encore.app.core.keepDeletionToken(result, waiting, host.tokens::save, host.tokens::delete)
                                 haptics.perform(Haptic.Confirm)
+                                if (!result.finished) actions.toaster.show("Removed here. Waiting to finish on server.")
                                 deleting = false
+                                host.pendingDeletes.refresh()
                                 host.profileClosed()
                             }
                             .onFailure { actions.toaster.show(it.userMessage()) }
@@ -927,10 +1004,10 @@ private fun PrivacyPage(host: CoreHost, onBack: () -> Unit, contentPadding: Padd
 }
 
 /** Board 18: the green health dot. */
-private val HEALTHY = Color(0xFF2E7D32)
+internal val HEALTHY = Color(0xFF2E7D32)
 
 /** A source's kind as people know it (CORE-API `ServerRow.kind`). */
-private fun serverKindName(kind: String): String = when (kind) {
+internal fun serverKindName(kind: String): String = when (kind) {
     "jellyfin" -> "Jellyfin"
     "emby" -> "Emby"
     "plex" -> "Plex"

@@ -57,6 +57,7 @@ impl Transport for Guard {
                     body: COVER.to_vec(),
                     server_date_utc_ms: None,
                     content_range_total: None,
+                    retry_after_s: None,
                 })
             });
         }
@@ -68,6 +69,7 @@ impl Transport for Guard {
                     body: PALETTE_PNG.to_vec(),
                     server_date_utc_ms: None,
                     content_range_total: None,
+                    retry_after_s: None,
                 })
             });
         }

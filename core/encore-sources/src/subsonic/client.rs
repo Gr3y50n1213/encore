@@ -887,6 +887,7 @@ impl SubsonicClient {
                 body: doc,
                 server_date_utc_ms: None,
                 content_range_total: None,
+                retry_after_s: None,
             };
             return Err(check(&resp, &SourceError::SessionExpired)
                 .err()

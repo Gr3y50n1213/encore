@@ -56,6 +56,10 @@ pub struct LocalFile {
     pub lyrics: Option<String>,
     /// The cover's file name in the covers folder.
     pub cover: Option<String>,
+    /// The file's iTunes advisory tag marks it explicit (ADR core-0026). None: read by a
+    /// build from before that tag was read, so the file is read again at the next look.
+    #[serde(default)]
+    pub explicit: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -155,11 +159,13 @@ impl LocalIndex {
         }
     }
 
-    /// The files known in a folder, for the platform to skip unchanged ones.
+    /// The files known in a folder, for the platform to skip unchanged ones. A file read
+    /// before the explicit mark was read is left out, so the platform hands it over again
+    /// and its advisory tag is read (ADR core-0026).
     pub fn known(&self, folder_id: u32) -> Vec<&LocalFile> {
         self.files
             .values()
-            .filter(|f| f.folder_id == folder_id)
+            .filter(|f| f.folder_id == folder_id && f.explicit.is_some())
             .collect()
     }
 
@@ -167,7 +173,7 @@ impl LocalIndex {
     pub fn is_current(&self, uri: &str, size: u64, modified_ms: i64) -> bool {
         self.files
             .get(&file_id(uri))
-            .is_some_and(|f| f.size == size && f.modified_ms == modified_ms)
+            .is_some_and(|f| f.size == size && f.modified_ms == modified_ms && f.explicit.is_some())
     }
 
     /// After a look through a folder: the files not seen in it are gone.
@@ -221,6 +227,7 @@ impl LocalIndex {
             container,
             lyrics: tags.lyrics.or(lyrics_file),
             cover,
+            explicit: Some(tags.explicit),
         };
         self.files.insert(id.clone(), file);
         id

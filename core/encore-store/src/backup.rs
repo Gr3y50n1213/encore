@@ -359,7 +359,8 @@ mod tests {
         assert!(migration_copies(&fresh).is_empty());
 
         // Only the newest two copies are kept.
-        for v in [7, 8, 9] {
+        let n = Store::latest_schema_version();
+        for v in [n - 3, n - 2, n - 1] {
             std::fs::copy(&path, sibling(&path, &format!("before-v{v}"))).unwrap();
         }
         prune_migration_copies(&path).unwrap();
@@ -369,7 +370,10 @@ mod tests {
             .collect();
         assert_eq!(
             left,
-            ["library.sqlite.before-v8", "library.sqlite.before-v9"]
+            [
+                format!("library.sqlite.before-v{}", n - 1),
+                format!("library.sqlite.before-v{n}")
+            ]
         );
     }
 

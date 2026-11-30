@@ -85,7 +85,6 @@ import uk.gcartee.encore.app.ui.nav.Route
 import uk.gcartee.encore.app.ui.onboarding.reduceMotion
 import uk.gcartee.encore.app.ui.theme.LocalEncoreType
 import uk.gcartee.encore.core.ArtworkOf
-import uk.gcartee.encore.core.ListeningMode
 import uk.gcartee.encore.tokens.EncoreTokens.Grid
 import uk.gcartee.encore.tokens.EncoreTokens.Motion.Timing
 
@@ -195,11 +194,12 @@ fun NowPlayingScreen(
                             icon = { if (privateOn) Icons.visibility() else Icons.visibilityOff() },
                         ) {
                             val on = !privateOn
-                            runCatching { host.core.setListeningMode(if (on) ListeningMode.PRIVATE else ListeningMode.NORMAL) }
-                                .onSuccess {
-                                    host.privateListening.value = on
-                                    actions.toaster.show(if (on) "Private listening is on. Nothing is recorded." else "Private listening is off")
-                                }
+                            // Never in Guest: leaving Private there would record the guest's plays.
+                            if (host.listening.setPrivate(on)) {
+                                actions.toaster.show(if (on) "Private listening is on. Nothing is recorded." else "Private listening is off")
+                            } else if (host.listening.guestOn.value) {
+                                actions.toaster.show("Guest already saves nothing")
+                            }
                         },
                     ),
                 ),

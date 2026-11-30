@@ -109,6 +109,12 @@ pub(crate) fn to_track(c: &Child, album: Option<&AlbumDto>) -> Option<Track> {
         has_lyrics: true,
         track_gain_db: gain.and_then(|g| g.track_gain),
         album_gain_db: gain.and_then(|g| g.album_gain),
+        // OpenSubsonic: "explicit", "clean" or "" (servers fill it from the iTunes advisory
+        // tag). Only "explicit" marks the song (ADR core-0026).
+        explicit: c
+            .explicit_status
+            .as_deref()
+            .is_some_and(|s| s.trim().eq_ignore_ascii_case("explicit")),
     })
 }
 

@@ -268,9 +268,11 @@ class AppActions(
     fun downloadSongs(songs: List<Song>) {
         if (songs.isEmpty()) return
         var ok = 0
-        songs.forEach { s -> if (runCatching { core.download(uk.gcartee.encore.app.core.songTarget(s.id)) }.isSuccess) ok++ }
+        var why: Throwable? = null
+        songs.forEach { s -> runCatching { core.download(uk.gcartee.encore.app.core.songTarget(s.id)) }.onSuccess { ok++ }.onFailure { why = it } }
         if (ok == 0) {
-            toaster.show("Couldn't download those songs")
+            // The core's reason when it has one ("Hidden: this profile hides explicit songs").
+            toaster.show(why?.userMessage() ?: "Couldn't download those songs")
             return
         }
         uk.gcartee.encore.app.downloads.DownloadScheduler.start(context, byUser = true)

@@ -361,6 +361,7 @@ impl LocalSource {
                     has_lyrics: f.lyrics.is_some(),
                     track_gain_db: None,
                     album_gain_db: None,
+                    explicit: f.explicit.unwrap_or(false),
                 });
             }
             let present: HashSet<&String> = artists

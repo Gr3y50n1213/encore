@@ -1,0 +1,113 @@
+//! What is recorded (listening.rs): Learn from my listening is the profile's and holds by
+//! itself on every opening; Private listening sits on top of it and goes back to it; Guest
+//! can't be made to record; Private ends on time with an event and survives a restart.
+
+use super::*;
+
+fn listening_events(events: &Events) -> Vec<ListeningState> {
+    events
+        .take()
+        .into_iter()
+        .filter(|e| e.kind == EventKind::ListeningChanged)
+        .filter_map(|e| e.listening)
+        .collect()
+}
+
+#[test]
+fn learning_off_holds_by_itself_on_every_opening() {
+    let dir = temp_dir("learning-off");
+    let (core, events) = core_on_recording(&dir);
+    let s = signed_in(&core);
+    let st = core.set_learning(false).unwrap();
+    assert_eq!(st.mode, ListeningMode::LearningOff);
+    assert!(!st.learning);
+    assert_eq!(listening_events(&events).last(), Some(&st));
+    // Closed and opened again (as a switch does): still off, whatever the app re-applies.
+    core.close_profile().unwrap();
+    core.open_profile(s.profile_id.clone(), tokens_of(&s.profile_id))
+        .unwrap();
+    assert_eq!(
+        core.listening_state().unwrap().mode,
+        ListeningMode::LearningOff
+    );
+    let back = core.set_learning(true).unwrap();
+    assert_eq!(back.mode, ListeningMode::Normal);
+}
+
+#[test]
+fn private_goes_back_to_the_profiles_choice_and_learning_leaves_it_on() {
+    let dir = temp_dir("private-choice");
+    let (core, _) = core_on_recording(&dir);
+    signed_in(&core);
+    core.set_learning(false).unwrap();
+    let on = core.set_private_listening(true).unwrap();
+    assert_eq!(on.mode, ListeningMode::Private);
+    assert!(on.private_ends_if_idle_utc_ms.is_some());
+    // Turning learning on doesn't end Private.
+    let st = core.set_learning(true).unwrap();
+    assert!(st.private_listening && st.learning);
+    core.set_learning(false).unwrap();
+    // Private off goes back to the choice: learning off, not on.
+    let off = core.set_private_listening(false).unwrap();
+    assert_eq!(off.mode, ListeningMode::LearningOff);
+    // The old call: LearningOff keeps Private as it is.
+    core.set_private_listening(true).unwrap();
+    core.set_listening_mode(ListeningMode::LearningOff).unwrap();
+    assert!(core.listening_state().unwrap().private_listening);
+}
+
+#[test]
+fn nothing_starts_recording_a_guest() {
+    let dir = temp_dir("guest-mode");
+    let (core, _) = core_on_recording(&dir);
+    signed_in(&core);
+    core.start_guest().unwrap();
+    for mode in [
+        ListeningMode::Normal,
+        ListeningMode::Private,
+        ListeningMode::LearningOff,
+    ] {
+        assert!(
+            matches!(
+                core.set_listening_mode(mode),
+                Err(EncoreError::NotAllowed { .. })
+            ),
+            "{mode:?}"
+        );
+    }
+    assert!(core.set_private_listening(true).is_err());
+    assert!(core.set_learning(true).is_err());
+    assert_eq!(core.listening_state().unwrap().mode, ListeningMode::Guest);
+    core.end_guest().unwrap();
+    assert_eq!(core.listening_state().unwrap().mode, ListeningMode::Normal);
+}
+
+#[test]
+fn private_survives_a_restart_and_ends_on_time_with_an_event() {
+    let dir = temp_dir("private-restart");
+    let s = {
+        let (core, _) = core_on_recording(&dir);
+        let s = signed_in(&core);
+        core.set_private_listening(true).unwrap();
+        core.close_profile().unwrap();
+        s
+    };
+    let (core, events) = core_on_recording(&dir);
+    core.open_profile(s.profile_id.clone(), tokens_of(&s.profile_id))
+        .unwrap();
+    assert!(core.listening_state().unwrap().private_listening);
+    // Two hours and a minute of silence (set as if it had passed).
+    lock(&core.inner.profile().unwrap().playback)
+        .unwrap()
+        .private_last_activity_utc_ms = Some(now_ms() - tokens().private_ends_after_ms - 60_000);
+    events.take();
+    let st = core.listening_state().unwrap();
+    assert_eq!(st.mode, ListeningMode::Normal);
+    let sent = listening_events(&events);
+    assert_eq!(sent.last().map(|s| s.mode), Some(ListeningMode::Normal));
+    // And it doesn't come back at the next opening.
+    core.close_profile().unwrap();
+    core.open_profile(s.profile_id.clone(), tokens_of(&s.profile_id))
+        .unwrap();
+    assert!(!core.listening_state().unwrap().private_listening);
+}

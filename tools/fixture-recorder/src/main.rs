@@ -95,6 +95,7 @@ impl Recorder {
             body: serde_json::to_vec(&v).unwrap_or_default(),
             server_date_utc_ms: resp.server_date_utc_ms,
             content_range_total: None,
+            retry_after_s: None,
         }
     }
 
@@ -117,6 +118,7 @@ impl Recorder {
             body: serde_json::to_vec(&body).unwrap_or_default(),
             server_date_utc_ms: None,
             content_range_total: None,
+            retry_after_s: None,
         }
     }
 }

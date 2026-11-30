@@ -77,6 +77,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.app.playback.PlaybackHub
@@ -106,7 +107,11 @@ import uk.gcartee.encore.app.ui.player.ContinueBanner
 import uk.gcartee.encore.app.ui.player.MiniPlayer
 import uk.gcartee.encore.app.ui.player.NowPlayingScreen
 import uk.gcartee.encore.app.ui.player.OutputSheet
+import uk.gcartee.encore.app.ui.profile.ProfilePicker
 import uk.gcartee.encore.app.ui.profile.ProfileSheet
+import uk.gcartee.encore.app.ui.profile.ProfileShortcuts
+import uk.gcartee.encore.app.ui.profile.ProfileSwitcher
+import uk.gcartee.encore.app.ui.profile.SwitchRequest
 import uk.gcartee.encore.app.ui.search.SearchScreen
 import uk.gcartee.encore.app.ui.settings.SettingsScreen
 import uk.gcartee.encore.app.ui.theme.LocalEncoreType
@@ -127,8 +132,35 @@ fun EncoreRoot(host: CoreHost) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val toaster = remember { Toaster(snackbar, scope) }
+    // Profiles on this device with none open (the last is locked, or the open one was
+    // removed): "Who's listening?" instead of Welcome.
+    val known = remember(open) {
+        !open && runCatching { host.core.profiles().isNotEmpty() || host.core.pendingProfileDeletes().isNotEmpty() }.getOrDefault(false)
+    }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(open) {
+        if (open) {
+            adding = false
+        } else {
+            // A removed or deleted profile leaves the app icon's shortcuts.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { ProfileShortcuts.update(host.context, host.core.profiles()) }
+            }
+        }
+    }
     CompositionLocalProvider(LocalToaster provides toaster) {
-        if (open) Shell(host, toaster) else Onboarding(host)
+        when {
+            open -> Shell(host, toaster)
+            known && adding -> {
+                BackHandler { adding = false }
+                ConnectScreen(host, step = 1, steps = 1, onBack = { adding = false }, onSignedIn = { signed ->
+                    host.signedIn(signed)
+                    host.sync.syncNow()
+                })
+            }
+            known -> ProfilePicker(host, onAddAccount = { adding = true })
+            else -> Onboarding(host)
+        }
     }
 }
 
@@ -206,6 +238,8 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
     // Encore TV: a projector's picture can be cut at its edges, so pages keep clear of them.
     val tv = uk.gcartee.encore.app.ui.tv.LocalTv.current
     var addingAccount by rememberSaveable { mutableStateOf(false) }
+    // Board 14: the profile asked for by the held avatar or an app-icon shortcut.
+    var switchTo by remember { mutableStateOf<uk.gcartee.encore.core.ProfileSummary?>(null) }
     var continueFrom by remember { mutableStateOf<OutputDevice?>(null) }
     var switches by remember { mutableIntStateOf(0) }
     val homeData = remember(switches) { HomeData(host) }
@@ -299,6 +333,37 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
             if (nav.top != Route.Settings("downloads")) nav.push(Route.Settings("downloads"))
             host.openRequest.value = null
         }
+    }
+
+    LaunchedEffect(openRequest) {
+        val id = SwitchRequest.parse(openRequest) ?: return@LaunchedEffect
+        val target = runCatching { host.core.profiles().firstOrNull { it.profileId == id } }.getOrNull()
+        if (target == null) toaster.show("That profile isn't on this device") else if (!target.active) switchTo = target
+        host.openRequest.value = null
+    }
+    // Board 14: the app-icon shortcuts follow the profiles on this device.
+    LaunchedEffect(switches, profiles, nav.top) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { ProfileShortcuts.update(context, host.core.profiles()) }
+        }
+    }
+    // Guest ends by itself after hours idle: the screens follow.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(GUEST_CHECK_MS)
+            host.checkGuest()
+        }
+    }
+    // Board 20: why a song couldn't play, said once the app is on screen.
+    LaunchedEffect(Unit) {
+        val lifecycle = (context as? androidx.activity.ComponentActivity)?.lifecycle
+        suspend fun say(): Nothing = host.playbackProblem.collect { words ->
+            if (words != null) {
+                toaster.show(words)
+                host.playbackProblem.compareAndSet(words, null)
+            }
+        }
+        if (lifecycle == null) say() else lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { say() }
     }
 
     LaunchedEffect(Unit) {
@@ -685,6 +750,17 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                 )
             }
         }
+        switchTo?.let { target ->
+            ProfileSwitcher(host, target, playing = player.isPlaying) { switched ->
+                switchTo = null
+                if (switched) {
+                    profiles = false
+                    nowPlaying = false
+                    nav.reset()
+                    switches++
+                }
+            }
+        }
         if (profiles) ProfileSheet(host, playing = player.isPlaying, onDismiss = { profiles = false }, onSwitched = { nav.reset(); switches++ }, onAddAccount = { addingAccount = true }, showSettings = nav.top !is Route.Settings)
         val primer by host.notificationPrimer.collectAsState()
         val primerForSleep by uk.gcartee.encore.app.ui.player.PrimerCopy.sleepTimer.collectAsState()
@@ -859,6 +935,7 @@ private fun NotificationPrimer(forSleepTimer: Boolean, onDone: () -> Unit) {
 }
 
 private const val BANNER_MS = 280
+private const val GUEST_CHECK_MS = 60_000L
 private const val BANNER_LIFT_DP = 3
 private const val BANNER_RADIUS_DP = 16
 private const val PRIMER_MARK_DP = 64
