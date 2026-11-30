@@ -113,6 +113,8 @@ The phone boards draw iOS (Liquid Glass) on the left and Android on the right. B
 
 Section 2 adds the audio path: Media3 ExoPlayer with a `MediaSessionService`, called straight from the Kotlin Compose app. The core owns the queue and tells the native player what to load next.
 
+**Equalizer and crossfade** (ADR android-0011, 29 November 2026): both run in the app's own audio step (`playback/audio/EncoreAudioProcessor`), added to every player this device plays through, so they sound the same on every device and never reach a TV or Cast. The 10-band equalizer (Settings > Playback and quality > Equalizer) is off by default. It has a preamp, presets and Custom, headroom plus a limiter so it never clips, changes heard at once, and is bit-exact when off. Crossfade (1 to 12 s, off by default; on the Settings root and Playback and quality) finishes a song a few seconds early into the next one while a short-lived helper player plays the old song's end, fading out. It is never used between consecutive tracks of an album, on Repeat One, near the sleep timer's stop, or on a TV. Both are kept per device (`AudioEffects`), not per profile.
+
 ## Section 9: Design language (Android row)
 
 | Platform | Approach |

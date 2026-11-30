@@ -96,8 +96,9 @@ widget=uk.gcartee.encore.app.NowPlayingWidgetTest
 lock_page=uk.gcartee.encore.app.LockScreenWidgetsPageTest # Phase 9 (WP8)
 collections=uk.gcartee.encore.app.CollectionWidgetsTest # Phase 9 (WP7)
 gallery=uk.gcartee.encore.app.WidgetGalleryTest # widgets redesign, 11 November 2026
+audio_page=uk.gcartee.encore.app.AudioSettingsPageTest # ADR android-0011
 # First on a fresh install (no profile yet), everything but the replay tests.
-adb shell am instrument -w -r -e notClass "$signin,$offline,$playback,$sleep_sheet,$widget,$lock_page,$collections,$gallery" "$runner" | tee "$out/instrument.txt"
+adb shell am instrument -w -r -e notClass "$signin,$offline,$playback,$sleep_sheet,$widget,$lock_page,$collections,$gallery,$audio_page" "$runner" | tee "$out/instrument.txt"
 grep -q '^OK (' "$out/instrument.txt" || { echo "instrumented tests failed" >&2; exit 1; }
 # Phase 9 (WP6, WP7): each in a process of its own, so "a widget update never starts the
 # core" is checked.
@@ -145,6 +146,8 @@ echo "== 1f2. Phase 9 (WP7): a Mixes widget tile starts a mix with no activity o
 adb shell am instrument -w -r -e class "$collections" -e replayUrl "$replay" "$runner" | tee "$out/instrument-collections-play.txt"
 echo "== 1g. Phase 9 (WP8): Settings > Lock screen and widgets"
 adb shell am instrument -w -r -e class "$lock_page" -e replayUrl "$replay" "$runner" | tee "$out/instrument-lock-page.txt"
+echo "== 1g2. ADR android-0011: Settings > Playback and quality, crossfade and the equalizer"
+adb shell am instrument -w -r -e class "$audio_page" -e replayUrl "$replay" "$runner" | tee "$out/instrument-audio-page.txt"
 echo "== 1h. Phase 9 (WP8): the Start a mix tile, added and clicked from the shell"
 # Best effort, never fails the job: not every emulator image has the statusbar service's
 # add-tile and click-tile commands. A tap should start playback headlessly (the service
@@ -168,7 +171,7 @@ tile=uk.gcartee.encore.debug/uk.gcartee.encore.app.tile.StartMixTileService
 } 2>&1 | tee "$out/tile.txt" || true
 adb shell input keyevent KEYCODE_MEDIA_PAUSE || true
 # The player's story for the review: the app's decisions and Media3's events.
-adb logcat -d -s CorePlayback:V EncorePlayer:V > "$out/logcat-playback.txt" 2>/dev/null || true
+adb logcat -d -s CorePlayback:V EncorePlayer:V Crossfade:V > "$out/logcat-playback.txt" 2>/dev/null || true
 adb reverse --remove "tcp:$port" || true
 kill "$replay_pid" || true
 # The screens the test photographed, for the review.
@@ -184,6 +187,7 @@ grep -q '^OK (' "$out/instrument-sleep-sheet.txt" || { echo "the sleep timer she
 grep -q '^OK (' "$out/instrument-widget-play.txt" || { echo "the widget play test failed" >&2; exit 1; }
 grep -q '^OK (' "$out/instrument-collections-play.txt" || { echo "the Mixes widget play test failed" >&2; exit 1; }
 grep -q '^OK (' "$out/instrument-lock-page.txt" || { echo "the Lock screen and widgets page test failed" >&2; exit 1; }
+grep -q '^OK (' "$out/instrument-audio-page.txt" || { echo "the crossfade and equalizer settings test failed" >&2; exit 1; }
 [ "$gallery_ok" = 1 ] || { echo "the widget gallery found problems (instrument-gallery.txt)" >&2; exit 1; }
 # The release build below must start fresh again, on Welcome.
 adb uninstall uk.gcartee.encore.debug > /dev/null || true
