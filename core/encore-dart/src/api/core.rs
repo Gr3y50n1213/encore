@@ -50,6 +50,14 @@ pub use encore_core::api::{PlexLinkStart, PlexServerChoice};
 // API 16.
 pub use encore_core::api::FoundCompanion;
 pub use encore_core::api::{ContactedAddress, RemovedSong, ServerHealth};
+// API 17: Made for you's and the recap's switches (stage D5 of the desktop app).
+pub use encore_core::api::MixSettings;
+
+#[frb(mirror(MixSettings))]
+pub struct _MixSettings {
+    pub enabled: bool,
+    pub refresh_hour: u32,
+}
 
 #[frb(mirror(RemovedSong))]
 pub struct _RemovedSong {
@@ -2327,6 +2335,33 @@ impl Encore {
     }
     pub async fn set_household_learning(&self, on: bool) -> Result<HouseholdLearning, ApiError> {
         Ok(self.core.set_household_learning(on).await?)
+    }
+    #[frb(sync)]
+    pub fn mix_settings(&self) -> Result<MixSettings, ApiError> {
+        Ok(self.core.mix_settings()?)
+    }
+    #[frb(sync)]
+    pub fn set_mix_settings(
+        &self,
+        enabled: bool,
+        refresh_hour: u32,
+    ) -> Result<MixSettings, ApiError> {
+        Ok(self.core.set_mix_settings(enabled, refresh_hour)?)
+    }
+    #[frb(sync)]
+    pub fn recap_enabled(&self) -> Result<bool, ApiError> {
+        Ok(self.core.recap_enabled()?)
+    }
+    #[frb(sync)]
+    pub fn set_recap_enabled(&self, enabled: bool) -> Result<(), ApiError> {
+        Ok(self.core.set_recap_enabled(enabled)?)
+    }
+    #[frb(sync)]
+    pub fn delete_past_recaps(&self) -> Result<(), ApiError> {
+        Ok(self.core.delete_past_recaps()?)
+    }
+    pub async fn recap_kept_years(&self) -> Result<Vec<i32>, ApiError> {
+        Ok(self.core.recap_kept_years().await?)
     }
     #[frb(sync)]
     pub fn recap_years(&self) -> Result<Vec<i32>, ApiError> {
