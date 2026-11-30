@@ -626,6 +626,19 @@ class FakeCore implements Encore {
   List<StreamInfo> streamFallbacks({required int songId, required Network network}) => fallbacks;
   @override
   String? trustedCertificate({required String url}) => null;
+
+  @override
+  List<RecapSong> recapSongs({required List<String> songKeys}) => [
+        for (final key in songKeys)
+          RecapSong(
+            songKey: key,
+            song: songsList.first,
+            fallbackStartMs: 3000,
+            snippetMs: 12000,
+            crossfadeMs: 400,
+            playableNow: true,
+          ),
+      ];
   @override
   void recordConnection({required String url}) {}
   @override
@@ -1026,7 +1039,7 @@ class FakeAudio implements AudioBackend {
   @override
   int? currentTicket() => playing;
   @override
-  void dispose() {}
+  void dispose() => log.add('dispose');
 
   void tell(
     AudioEventKind kind,
@@ -1129,6 +1142,14 @@ class FakeBridge implements CoreBridge {
   String version() => '9.9.9';
   @override
   Directory folder() => Directory.systemTemp;
+
+  int free = 0;
+
+  @override
+  Future<int> freeSpace() async => free;
+
+  @override
+  Future<bool> online(List<String> servers) async => true;
 }
 
 /// The whole app over the stand-ins.

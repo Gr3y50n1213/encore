@@ -1,13 +1,16 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:encore_core/encore_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/app_controller.dart';
+import '../avatar.dart';
 import '../dialogs.dart';
 import '../material.dart';
 import '../menus.dart';
+import '../toast.dart';
 import 'common.dart';
 
 /// Board 14: the profiles on this computer, switching between them, PINs and Guest.
@@ -95,6 +98,46 @@ class _ProfilesPageState extends ConsumerState<ProfilesPage> {
     _reload();
   }
 
+  /// A picture from a file on this computer: its middle square is kept (board 14).
+  Future<void> _picture(ProfileSummary p) async {
+    final typed = await askText(
+      context,
+      title: 'Picture for ${p.displayName}',
+      label: "The picture file's full path",
+      line: 'A PNG, JPEG or WebP. Its middle square is used, and it stays on this computer.',
+      yes: 'Use it',
+    );
+    if (typed == null || !mounted) return;
+    // "Copy as path" puts quotes round it.
+    final path = typed.trim().replaceAll(RegExp(r'^"|"$'), '');
+    final List<int> bytes;
+    try {
+      bytes = await File(path).readAsBytes();
+    } on FileSystemException {
+      ref.read(toastProvider).show("That file couldn't be read");
+      return;
+    }
+    final square = await squarePicture(bytes);
+    if (square == null) {
+      ref.read(toastProvider).show("That file isn't a picture");
+      return;
+    }
+    final folder = await Directory.systemTemp.createTemp('encore-picture');
+    try {
+      final file = File('${folder.path}${Platform.pathSeparator}picture.png');
+      await file.writeAsBytes(square, flush: true);
+      await _setPicture(p, file.path);
+    } finally {
+      await folder.delete(recursive: true);
+    }
+  }
+
+  Future<void> _setPicture(ProfileSummary p, String? path) async {
+    await run(ref, () => ref.read(coreProvider).setProfileAvatar(profileId: p.profileId, imagePath: path));
+    ref.read(profilePictureProvider.notifier).bump();
+    _reload();
+  }
+
   Future<void> _move(List<ProfileSummary> all, int index, int by) async {
     final ids = [for (final p in all) p.profileId];
     final id = ids.removeAt(index);
@@ -164,13 +207,17 @@ class _ProfilesPageState extends ConsumerState<ProfilesPage> {
               if (p.locked) 'Locked with a PIN',
               if (p.needsSignIn) 'Sign in again',
             ].join(' · '),
-            icon: p.locked ? Icons.lock_rounded : Icons.account_circle_rounded,
+            leading: ProfileAvatar(profile: p),
             onTap: _busy || p.profileId == open ? null : () => unawaited(_switch(p)),
             trailing: MoreButton(
               tooltip: 'Manage ${p.displayName}',
               actions: (context) => [
                 if (p.profileId != open) MenuAction('Switch to this profile', () => unawaited(_switch(p))),
                 MenuAction('Rename', () => unawaited(_rename(p))),
+                MenuAction('Change picture', () => unawaited(_picture(p))),
+                // One chosen here is a file; the server's own can't be removed.
+                if (p.avatarUrl?.startsWith('file:') ?? false)
+                  MenuAction('Remove picture', () => unawaited(_setPicture(p, null))),
                 // A PIN is set or removed only on the open profile.
                 if (p.profileId == open && !p.locked) MenuAction('Set a PIN', () => unawaited(_setPin(p))),
                 if (p.profileId == open && p.locked) MenuAction('Change PIN', () => unawaited(_setPin(p))),

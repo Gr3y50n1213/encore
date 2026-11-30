@@ -13,6 +13,7 @@ import 'package:encore/core/app_controller.dart';
 import 'package:encore/core/bridge.dart';
 import 'package:encore/core/downloads.dart';
 import 'package:encore/core/folders.dart';
+import 'package:encore/core/handoff.dart';
 import 'package:encore/core/token_store.dart';
 import 'package:encore/desktop/window_control.dart';
 import 'package:encore/library/actions.dart';
@@ -22,6 +23,7 @@ import 'package:encore/ui/material.dart';
 import 'package:encore/ui/mix_page.dart';
 import 'package:encore/ui/player_pane.dart';
 import 'package:encore/ui/recap_pages.dart';
+import 'package:encore/ui/settings/servers_page.dart';
 import 'package:encore/ui/settings/settings_pages.dart';
 import 'package:encore/ui/shell.dart';
 import 'package:encore_core/encore_core.dart';
@@ -29,8 +31,11 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Int64List;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+
+part 'companion_part.dart';
 
 const _replay = String.fromEnvironment('ENCORE_REPLAY_URL');
 const _shots = String.fromEnvironment('ENCORE_SHOTS');
@@ -513,6 +518,8 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     container.dispose();
   }, timeout: const Timeout(Duration(minutes: 9)));
+
+  _companionTest();
 
   testWidgets('the engine plays a file through the bundle', (tester) async {
     await tester.runAsync(() async {

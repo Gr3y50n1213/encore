@@ -11,9 +11,12 @@ import 'package:go_router/go_router.dart';
 
 import '../core/app_controller.dart';
 import '../core/folders.dart';
+import '../core/hemisphere.dart';
+import '../player/recap_snippet.dart';
 import '../theme/encore_theme.dart';
 import 'dialogs.dart';
 import 'material.dart';
+import 'recap_charts.dart';
 import 'settings/common.dart';
 import 'toast.dart';
 
@@ -39,7 +42,15 @@ class RecapCard {
     this.counts = const [],
     this.rule = '',
     this.songKeys = const [],
+    this.charts = const [],
+    this.snippet,
   });
+
+  /// The card's series, drawn as bars.
+  final List<RecapChart> charts;
+
+  /// The song the card plays, and where the document says to start it.
+  final ({String songKey, int? startMs})? snippet;
 
   final String id;
   final String title;
@@ -162,7 +173,22 @@ class Recap {
       ],
       rule: math['rule'] as String? ?? '',
       songKeys: [for (final k in _list(data['songKeys'])) '$k'],
+      charts: RecapChart.of(id, data),
+      snippet: _snippet(id, data),
     );
+  }
+
+  /// The song cards (board 39, item 5). The season card plays its first season's.
+  static ({String songKey, int? startMs})? _snippet(String id, Map<String, dynamic> data) {
+    final (song, start) = switch (id) {
+      'topSong' => (_map(_list(data['top']).firstOrNull), data['snippetStartMs']),
+      'songOfEachSeason' => (_map(_map(_list(data['seasons']).firstOrNull)['song']), null),
+      'mostReplayedDay' || 'householdDeepCut' => (_map(data['song']), null),
+      'mostSungLine' => (_map(data['song']), data['lineStartMs']),
+      _ => (const <String, dynamic>{}, null),
+    };
+    final key = song['key'];
+    return key is String ? (songKey: key, startMs: start is int ? start : null) : null;
   }
 
   static String _amount(Object? value, Object? unit) => switch (unit) {
@@ -289,11 +315,38 @@ class _RecapStoryState extends ConsumerState<RecapStory> {
   Recap? _recap;
   String? _problem;
   int _at = 0;
+  late bool _sound = ref.read(preferencesProvider).recapSound;
+  late final RecapSnippet _snippet;
 
   @override
   void initState() {
     super.initState();
+    _snippet = RecapSnippet(ref.read(coreProvider), ref.read(playerProvider), ref.read(audioBackendProvider));
     unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    // After the tree has settled: carrying on the music tells the player bar.
+    scheduleMicrotask(_snippet.stop);
+    super.dispose();
+  }
+
+  /// The card showing plays its song, or the last one's stops.
+  void _hear() {
+    final cards = _recap?.cards ?? const <RecapCard>[];
+    final ask = _sound && _at < cards.length ? cards[_at].snippet : null;
+    if (ask == null) {
+      _snippet.stop();
+    } else {
+      _snippet.play(ask.songKey, ask.startMs);
+    }
+  }
+
+  void _toggleSound() {
+    setState(() => _sound = !_sound);
+    ref.read(preferencesProvider).recapSound = _sound;
+    _hear();
   }
 
   Future<void> _load() async {
@@ -302,9 +355,9 @@ class _RecapStoryState extends ConsumerState<RecapStory> {
     final month = widget.month;
     try {
       final json = month == null
-          ? await core.recap(year: widget.year, packs: recapPacks, southern: false, utcOffsetMinutes: offset)
+          ? await core.recap(year: widget.year, packs: recapPacks, southern: southernHere, utcOffsetMinutes: offset)
           : await core.recapMonth(
-              year: widget.year, month: month, packs: recapPacks, southern: false, utcOffsetMinutes: offset);
+              year: widget.year, month: month, packs: recapPacks, southern: southernHere, utcOffsetMinutes: offset);
       final recap = Recap.parse(json);
       var at = 0;
       if (month == null) {
@@ -316,6 +369,7 @@ class _RecapStoryState extends ConsumerState<RecapStory> {
           _recap = recap;
           _at = at;
         });
+        _hear();
       }
     } on ApiError catch (e) {
       if (mounted) setState(() => _problem = e.message);
@@ -328,6 +382,7 @@ class _RecapStoryState extends ConsumerState<RecapStory> {
     final cards = _recap?.cards.length ?? 0;
     if (to < 0 || to >= cards) return;
     setState(() => _at = to);
+    _hear();
     if (widget.month != null) return;
     tryRead(() => ref.read(coreProvider).setRecapProgress(year: widget.year, card: to, finished: to == cards - 1));
   }
@@ -365,6 +420,7 @@ class _RecapStoryState extends ConsumerState<RecapStory> {
       return;
     }
     if (play) {
+      _snippet.stop();
       player.playSongs(songs, 0, StartedFrom.mix);
       _close();
     } else {
@@ -470,6 +526,14 @@ class _RecapStoryState extends ConsumerState<RecapStory> {
               backgroundColor: scheme.surface,
               leading: IconButton(tooltip: 'Close', onPressed: _close, icon: const Icon(Icons.close_rounded)),
               title: Text('$what recap'),
+              actions: [
+                IconButton(
+                  tooltip: _sound ? 'Sound off' : 'Sound on',
+                  onPressed: _toggleSound,
+                  icon: Icon(_sound ? Icons.volume_up_rounded : Icons.volume_off_rounded),
+                ),
+                const SizedBox(width: 8),
+              ],
             ),
             body: SafeArea(child: body),
           ),
@@ -518,6 +582,10 @@ class _Card extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Text(line, style: type.body.copyWith(color: on)),
                 ),
+              for (final chart in card.charts) ...[
+                const SizedBox(height: 16),
+                RecapBars(chart: chart, colour: on),
+              ],
               const SizedBox(height: 24),
               if (card.counts.isNotEmpty)
                 Text(card.counts.take(3).join('\n'), style: type.caption.copyWith(color: on)),

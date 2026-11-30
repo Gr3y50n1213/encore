@@ -28,6 +28,24 @@ install(FILES "${ENCORE_DART_LIBRARY}"
   DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
 
+# The licence texts of the crates in that library, for the app's licence page and the
+# packages (tools/desktop/rust_licences.py).
+# (FindPython3 passes over Windows' empty "python3" store alias.)
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(ENCORE_RUST_LICENSES "${CMAKE_BINARY_DIR}/RUST_LICENSES.txt")
+add_custom_target(encore_licences ALL
+  COMMAND "${Python3_EXECUTABLE}" -I -B "${CMAKE_CURRENT_LIST_DIR}/../tools/desktop/rust_licences.py"
+    "${ENCORE_CORE_DIR}" encore-dart "${ENCORE_RUST_LICENSES}"
+  BYPRODUCTS "${ENCORE_RUST_LICENSES}"
+  COMMENT "Gathering the core's licence texts"
+  VERBATIM)
+add_dependencies(encore_licences encore_core)
+add_dependencies(${BINARY_NAME} encore_licences)
+
+install(FILES "${ENCORE_RUST_LICENSES}"
+  DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
+  COMPONENT Runtime)
+
 # Windows: the Visual C++ runtime beside the app, so it starts on a computer without it.
 if(WIN32)
   set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)

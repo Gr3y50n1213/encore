@@ -6,6 +6,7 @@
 
 The release notes are `docs/releases/v1.1.0.md`. Upgrading from 1.0.0: `docs/install/upgrading.md`.
 
+- **Windows and Linux, the rest:** Share copies a song, album or mix in words; downloads check the free space; "Play on" in the narrow player bar; profile pictures; search in Settings; recap bars and song snippets; southern-hemisphere seasons; the licence page holds the Rust crates' licence texts; being offline is noticed even with virtual network adapters.
 - **Play on a TV:** Chromecast and Google TV, Roku and DLNA players, from the phone.
 - **Roku channel, Wear OS app and Pebble watchapp.**
 - **Year recap:** the story, its card and a widget on Android.

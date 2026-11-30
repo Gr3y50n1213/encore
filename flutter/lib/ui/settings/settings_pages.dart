@@ -1,7 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:encore_core/encore_core.dart';
-import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry;
+import 'package:flutter/foundation.dart' show LicenseEntry, LicenseEntryWithLineBreaks, LicenseRegistry;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -24,28 +25,85 @@ class ThemeController extends Notifier<ThemeMode> {
 
 final themeModeProvider = NotifierProvider<ThemeController, ThemeMode>(ThemeController.new);
 
-/// Settings: the list of its pages.
-class SettingsHome extends ConsumerWidget {
+/// Settings' pages: the name, what is there, the icon and the way to it.
+const settingsPages = [
+  ('Profiles', 'Switch, PINs and Guest', Icons.people_alt_outlined, '/settings/profiles'),
+  ('Servers', 'Media servers, the companion server and devices', Icons.dns_outlined, '/settings/servers'),
+  ('Playback and lyrics', 'Volume normalization, quality, online lyrics', Icons.play_circle_outline_rounded,
+      '/settings/playback'),
+  ('Downloads', 'Saved music and offline', Icons.download_for_offline_outlined, '/downloads'),
+  ('Mixes and suggestions', 'Made for you, Not interested, removed songs', Icons.auto_awesome_outlined,
+      '/settings/suggestions'),
+  ('Your recap', 'Your year and your months in music', Icons.celebration_outlined, '/recap'),
+  ('Privacy and data', 'Learning, explicit songs, export and delete', Icons.shield_outlined, '/settings/privacy'),
+  ('Appearance', 'Light, dark or the system’s', Icons.palette_outlined, '/settings/appearance'),
+  ('About', 'Version and licences', Icons.info_outline_rounded, '/settings/about'),
+];
+
+/// The settings on those pages, by name, for the search.
+const _settings = {
+  '/settings/profiles': ['Add a profile', 'Guest mode', 'Change picture', 'Set a PIN', 'Rename'],
+  '/settings/servers': [
+    'Add server', 'Sync library', 'Sign in a TV', 'Choose libraries', 'Encore companion server', 'Devices',
+  ],
+  '/settings/playback': ['Volume normalization', 'Streaming quality', 'Sleep timer', 'Find lyrics online'],
+  '/downloads': ['Download quality', 'Storage limit', 'Download Liked Songs', 'Smart downloads', 'Remove all downloads'],
+  '/settings/suggestions': [
+    'Made for you', 'New mixes from', 'Adventurousness', 'Not interested', 'Removed from library', 'Reset suggestions',
+  ],
+  '/recap': ['Delete past recaps'],
+  '/settings/privacy': [
+    'Learn from my listening', 'Private listening', 'Sync listening to my server', 'Household learning',
+    'Hide explicit songs', 'Export my data', 'Back up this profile', 'Restore from a backup',
+    'Clear listening history', 'What this app connects to', 'Delete profile everywhere',
+  ],
+  '/settings/appearance': ['Theme'],
+  '/settings/about': ['Licences'],
+};
+
+/// Settings: the list of its pages, and a search of every setting by name (board 17).
+class SettingsHome extends ConsumerStatefulWidget {
   const SettingsHome({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    Widget row(String title, String line, IconData icon, String path) =>
-        SettingsRow(title, line: line, icon: icon, onTap: () => unawaited(context.push(path)));
+  ConsumerState<SettingsHome> createState() => _SettingsHomeState();
+}
+
+class _SettingsHomeState extends ConsumerState<SettingsHome> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final query = _query.trim().toLowerCase();
+    bool matches(String name) => name.toLowerCase().contains(query);
+    Widget row(String title, String line, IconData icon, String path, {Key? key}) =>
+        SettingsRow(title, key: key, line: line, icon: icon, onTap: () => unawaited(context.push(path)));
+    final found = <Widget>[
+      for (final (title, line, icon, path) in settingsPages) ...[
+        if (query.isEmpty || matches(title)) row(title, line, icon, path),
+        if (query.isNotEmpty)
+          for (final name in _settings[path] ?? const <String>[])
+            if (matches(name)) row(name, title, icon, path, key: ValueKey('found-$name')),
+      ],
+    ];
     return SettingsPage(
       title: 'Settings',
       children: [
-        row('Profiles', 'Switch, PINs and Guest', Icons.people_alt_outlined, '/settings/profiles'),
-        row('Servers', 'Media servers, the companion server and devices', Icons.dns_outlined, '/settings/servers'),
-        row('Playback and lyrics', 'Volume normalization, quality, online lyrics', Icons.play_circle_outline_rounded,
-            '/settings/playback'),
-        row('Downloads', 'Saved music and offline', Icons.download_for_offline_outlined, '/downloads'),
-        row('Mixes and suggestions', 'Made for you, Not interested, removed songs', Icons.auto_awesome_outlined,
-            '/settings/suggestions'),
-        row('Your recap', 'Your year and your months in music', Icons.celebration_outlined, '/recap'),
-        row('Privacy and data', 'Learning, explicit songs, export and delete', Icons.shield_outlined, '/settings/privacy'),
-        row('Appearance', 'Light, dark or the system’s', Icons.palette_outlined, '/settings/appearance'),
-        row('About', 'Version and licences', Icons.info_outline_rounded, '/settings/about'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: TextField(
+            key: const Key('settings-search'),
+            decoration: InputDecoration(
+              hintText: 'Search settings',
+              prefixIcon: const Icon(Icons.search_rounded),
+              filled: true,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+            ),
+            onChanged: (value) => setState(() => _query = value),
+          ),
+        ),
+        ...found,
+        if (found.isEmpty) const SettingsNote('No setting has that name.'),
       ],
     );
   }
@@ -148,13 +206,40 @@ class AppearancePage extends ConsumerWidget {
 
 bool _licencesAdded = false;
 
-/// The bundled font and the app's own list join Flutter's licence page.
+/// The Rust crates' licence texts, written into the app's data folder by the build
+/// (tools/desktop/rust_licences.py).
+File rustLicences([String? executable]) =>
+    File('${File(executable ?? Platform.resolvedExecutable).parent.path}/data/RUST_LICENSES.txt');
+
+/// That file's entries: a "crates:" line, an empty line and a text, divided by lines
+/// of equals signs.
+List<LicenseEntry> parseRustLicences(String all) {
+  final entries = <LicenseEntry>[];
+  for (final part in all.split(RegExp(r'^={72}$', multiLine: true))) {
+    final text = part.trim();
+    if (!text.startsWith('crates: ')) continue;
+    final end = text.indexOf('\n');
+    if (end < 0) continue;
+    final names = text.substring('crates: '.length, end).split(', ');
+    entries.add(LicenseEntryWithLineBreaks(names, text.substring(end).trim()));
+  }
+  return entries;
+}
+
+/// The bundled font, the app's own lists and the core's crates join Flutter's licence
+/// page.
 void addLicences() {
   if (_licencesAdded) return;
   _licencesAdded = true;
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(const ['Inter'], await rootBundle.loadString('assets/licenses/Inter-OFL.txt'));
     yield LicenseEntryWithLineBreaks(const ['Encore'], await rootBundle.loadString('THIRD_PARTY_LICENSES.md'));
+    final crates = rustLicences();
+    if (await crates.exists()) {
+      for (final entry in parseRustLicences(await crates.readAsString())) {
+        yield entry;
+      }
+    }
   });
 }
 

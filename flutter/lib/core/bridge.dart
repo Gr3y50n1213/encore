@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:encore_core/encore_core.dart';
 import 'package:encore_core/encore_core.dart' as phase1 show appName, coreVersion, hello;
+import 'package:encore_core/encore_core.dart' as desktop show freeSpace, networkReachable;
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 /// The one seam between the app and the native core, so widget tests can run
@@ -25,6 +26,14 @@ abstract class CoreBridge {
 
   /// The app's own folder, for what is kept beside the core's data.
   Directory folder();
+
+  /// The bytes free on the disk with the app's folder, where downloads go; 0 when the
+  /// system doesn't say.
+  Future<int> freeSpace();
+
+  /// Whether this computer has a way to the internet or to one of these servers.
+  /// Nothing is sent: the system's routing table is asked.
+  Future<bool> online(List<String> servers);
 }
 
 /// The real core, built by CI next to the app (docs/core/CORE-API.md, "How every
@@ -37,6 +46,12 @@ class NativeCoreBridge implements CoreBridge {
 
   @override
   Directory folder() => data ?? dataDirectory();
+
+  @override
+  Future<int> freeSpace() => desktop.freeSpace(path: folder().path);
+
+  @override
+  Future<bool> online(List<String> servers) => desktop.networkReachable(servers: servers);
 
   @override
   Future<void> load() async {

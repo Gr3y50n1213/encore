@@ -26,11 +26,13 @@ class Toaster {
     if (state == null) return;
     final context = state.context;
     final width = MediaQuery.maybeSizeOf(context)?.width ?? 600;
+    final side = max(16.0, (width - min(520, max(280, width - 32))) / 2);
     state.clearSnackBars();
     state.showSnackBar(SnackBar(
       key: const Key('toast'),
       behavior: SnackBarBehavior.floating,
-      width: min(520, max(280, width - 32)),
+      // Above the player bar (and, in a narrow window, the bottom bar under it).
+      margin: EdgeInsets.fromLTRB(side, 0, side, width < 600 ? 168 : 96),
       duration: duration,
       content: Builder(builder: (context) {
         final scheme = Theme.of(context).colorScheme;

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/app_controller.dart';
+import '../core/hemisphere.dart';
 import '../theme/encore_theme.dart';
 import '../theme/size_class.dart';
 import 'components.dart';
@@ -44,7 +45,7 @@ class _Capsules extends ConsumerWidget {
     ref.watch(syncProvider.select((s) => s.generation));
     var capsules = const <MixSummary>[];
     try {
-      capsules = ref.watch(coreProvider).timeCapsules(southern: false);
+      capsules = ref.watch(coreProvider).timeCapsules(southern: southernHere);
     } on ApiError {
       capsules = const [];
     }
