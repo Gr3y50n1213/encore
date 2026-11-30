@@ -1,5 +1,7 @@
 package uk.gcartee.encore.app.ui.settings
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
@@ -167,7 +169,7 @@ fun <T> RadioRows(options: List<Triple<T, String, String?>>, selected: T, onSele
 }
 
 /** A settings row; a trailing lambda is its tap action. */
-class Row0(val title: String, val value: String? = null, val icon: (@Composable () -> Painter)? = null, val destructive: Boolean = false, val right: String? = null, val dot: Color? = null, val valueColor: Color? = null, val trailing: (@Composable () -> Unit)? = null, val leading: (@Composable () -> Unit)? = null, val onHold: (() -> Unit)? = null, val onClick: (() -> Unit)? = null)
+class Row0(val title: String, val value: String? = null, val icon: (@Composable () -> Painter)? = null, val destructive: Boolean = false, val right: String? = null, val dot: Color? = null, val valueColor: Color? = null, val trailing: (@Composable () -> Unit)? = null, val leading: (@Composable () -> Unit)? = null, val onHold: (() -> Unit)? = null, val onSwipeRemove: (() -> Unit)? = null, val onClick: (() -> Unit)? = null)
 
 fun LazyListScope.group(title: String?, rows: List<Row0>) {
     if (rows.isEmpty()) return
@@ -181,9 +183,23 @@ fun SettingRows(rows: List<Row0>) {
     androidx.compose.foundation.layout.Column { rows.indices.forEach { SettingRow(rows, it) } }
 }
 
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun SettingRow(rows: List<Row0>, i: Int) {
+    val remove = rows[i].onSwipeRemove
+    if (remove == null) {
+        SettingRowBody(rows, i)
+    } else {
+        // Board 18, item 2: a swipe left reveals Remove, which asks before it acts.
+        uk.gcartee.encore.app.ui.components.SwipeRow(
+            toEnd = null,
+            toStart = uk.gcartee.encore.app.ui.components.SwipeAction("Remove", destructive = true, icon = { Icons.delete() }, perform = remove),
+        ) { SettingRowBody(rows, i) }
+    }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun SettingRowBody(rows: List<Row0>, i: Int) {
     val r = rows[i]
     val top = if (i == 0) OUTER else INNER
     val bottom = if (i == rows.lastIndex) OUTER else INNER
@@ -550,6 +566,8 @@ private fun SuggestionsPage(host: CoreHost, onBack: () -> Unit, contentPadding: 
     val sound by uk.gcartee.encore.app.ui.sound.rememberSoundStatus(host)
     val context = LocalContext.current
     Page("Mixes and suggestions", onBack, contentPadding) {
+        // Board 17, item 4: Made for you on or off, and when it refreshes.
+        item { MadeForYouSetting(host) }
         item { Label("How adventurous") }
         // The rows bring their own margins, so they line up with the groups below.
         item { AdventurousChoice(level) { l -> runCatching { host.core.setAdventurousness(l) }.onSuccess { level = l } } }
@@ -741,6 +759,7 @@ private fun ServersPage(host: CoreHost, onBack: () -> Unit, onAddServer: () -> U
                 dot = if (s.signedIn && problem == null) HEALTHY else error,
                 valueColor = if (s.signedIn && problem == null) null else error,
                 onHold = { held = s },
+                onSwipeRemove = { removing = s },
             ) { actions.open(Route.Settings(serverPage(s.sourceId))) }
         } + listOfNotNull(
             if (hasDevice) null else Row0("Music on this $device", "Add a folder", { Icons.phone() }) { actions.open(Route.Settings("device-music")) },
@@ -899,6 +918,7 @@ private fun PrivacyPage(host: CoreHost, onBack: () -> Unit, contentPadding: Padd
     val policy = "Privacy policy" to { openPrivacyPolicy(context) }
     var exporting by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
+    var deleteRecaps by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     if (guest) {
         Page("Privacy and data", onBack, contentPadding, action = policy) { item { Text("Nothing is saved in Guest mode", modifier = Modifier.padding((Grid.base * 3).dp)) } }
@@ -957,7 +977,10 @@ private fun PrivacyPage(host: CoreHost, onBack: () -> Unit, contentPadding: Padd
         ))
         // Item 6: destructive rows apart and red.
         group(null, listOf(
-            Row0("Clear listening history", "On this $device, the companion server and every device", { Icons.history() }, destructive = true) { confirmClear = true },
+            Row0("Clear listening history", "On this $device, the companion server and every device", { Icons.history() }, destructive = true) {
+                deleteRecaps = false
+                confirmClear = true
+            },
             Row0("Delete this profile everywhere", "Its history, likes, playlists and learned taste", { Icons.delete() }, destructive = true) {
                 haptics.perform(Haptic.Reject)
                 deleting = true
@@ -968,12 +991,31 @@ private fun PrivacyPage(host: CoreHost, onBack: () -> Unit, contentPadding: Padd
         AlertDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text("Clear listening history?") },
-            text = { Text("Every play so far goes, here, on the companion server and on every device. Likes and playlists stay. There is no undo.") },
+            text = {
+                Column {
+                    Text("Every play so far goes, here, on the companion server and on every device. Likes and playlists stay. There is no undo.")
+                    Spacer(Modifier.height(Grid.base.dp))
+                    // Board 41, item 6: past years stay unless ticked here.
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(deleteRecaps, role = Role.Checkbox) { deleteRecaps = it },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(deleteRecaps, onCheckedChange = null)
+                        Spacer(Modifier.width(Grid.base.dp))
+                        Text("Delete past recaps")
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     confirmClear = false
+                    val andRecaps = deleteRecaps
                     scope.launch {
-                        runCatching { withContext(Dispatchers.IO) { host.core.clearListeningHistory() } }
+                        runCatching {
+                            withContext(Dispatchers.IO) {
+                                host.core.clearListeningHistory().also { if (andRecaps) host.core.deletePastRecaps() }
+                            }
+                        }
                             .onSuccess { n ->
                                 uk.gcartee.encore.app.recap.RecapStore.forget()
                                 haptics.perform(Haptic.Confirm)

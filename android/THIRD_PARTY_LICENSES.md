@@ -191,7 +191,7 @@ Rule: nothing linked into the app may be copyleft stronger than MPL-2.0.
 
 ## In the watch APK (stage W1, `android/wear`)
 
-The Wear OS app links no Rust core and none of the phone app's media libraries. Its own choices:
+The Wear OS app links no Rust core. Its own choices (Media3 plays the songs kept on the watch, ADR android-0017; it brings media3-common, container, database, datasource, decoder, extractor and Guava, all Apache-2.0, as in the phone app's table):
 
 | Library | Version | Licence |
 | --- | --- | --- |
@@ -202,5 +202,7 @@ The Wear OS app links no Rust core and none of the phone app's media libraries. 
 | androidx.wear.protolayout:protolayout-material3 | 1.4.2 | Apache-2.0 |
 | androidx.wear.watchface:watchface-complications-data-source-ktx | 1.3.0 | Apache-2.0 |
 | com.google.android.gms:play-services-wearable | 20.0.1 | Android Software Development Kit License |
+| androidx.media3:media3-exoplayer | 1.11.1 | Apache-2.0 |
+| androidx.media3:media3-session | 1.11.1 | Apache-2.0 |
 
 What they bring, read from their POMs: the Wear libraries' own parts (`compose-material-core`, `wear-core`, `tiles-proto`, `protolayout-expression`, `protolayout-expression-pipeline`, `protolayout-material-core`, `protolayout-proto`, `watchface-complications`, `watchface-complications-data`, `watchface-complications-data-source`), Compose, AndroidX and Kotlin libraries as in the phone app's table, `graphics-shapes`, `concurrent-futures` and Guava's `listenablefuture` 1.0, all Apache-2.0; `androidx.wear.protolayout:protolayout-external-protobuf` 1.4.2, BSD-3-Clause (Protocol Buffers, repackaged); and Play services base 18.5.0, basement 18.9.0 and tasks 18.2.0, Android Software Development Kit License. The same shared Activity Compose, Core KTX and coroutines versions as the phone app are used. The icons are copies of the phone app's Material Symbols drawables (Apache-2.0) and its launcher icon.

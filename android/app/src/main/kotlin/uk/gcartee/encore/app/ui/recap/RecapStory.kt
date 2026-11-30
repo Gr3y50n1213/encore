@@ -123,6 +123,7 @@ import uk.gcartee.encore.app.recap.Recap
 import uk.gcartee.encore.app.recap.RecapColour
 import uk.gcartee.encore.app.recap.RecapFormat
 import uk.gcartee.encore.app.recap.RecapKind
+import uk.gcartee.encore.app.recap.RecapPeriod
 import uk.gcartee.encore.app.recap.RecapRules
 import uk.gcartee.encore.app.recap.RecapSeen
 import uk.gcartee.encore.app.recap.RecapSnippets
@@ -159,19 +160,21 @@ fun RecapStory(host: CoreHost, year: Int, onClose: () -> Unit) {
     var place by remember(year) { mutableStateOf<StoryPlace?>(null) }
     LaunchedEffect(year) {
         val loaded = RecapStore.load(host, year)
-        place = RecapStore.progress(host, year)
+        // A month's story keeps no place: the synced one is the year's.
+        place = if (RecapPeriod.monthOf(year) == null) RecapStore.progress(host, year) else null
         result = loaded
     }
     BackHandler(onBack = onClose)
     val r = result
     val recap = r?.getOrNull()
+    val label = RecapPeriod.label(year)
     when {
         r == null -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).blockTouches(), contentAlignment = Alignment.Center) {
-            LoadingIndicator(Modifier.semantics { contentDescription = "Making your $year" })
+            LoadingIndicator(Modifier.semantics { contentDescription = "Making your $label" })
         }
-        recap == null -> Plain("Your $year couldn't be made", r.exceptionOrNull()?.userMessage() ?: "Try again later.", onClose)
+        recap == null -> Plain("Your $label couldn't be made", r.exceptionOrNull()?.userMessage() ?: "Try again later.", onClose)
         recap.kind == RecapKind.NONE || recap.story.isEmpty() -> Plain(
-            "Your $year builds as you listen",
+            "Your $label builds as you listen",
             if (recap.noneReason == "off") "Recap is off. Turn it on in Settings, Privacy and data." else "Play a few more songs and your recap appears here.",
             onClose,
         )
@@ -282,10 +285,10 @@ private fun Story(host: CoreHost, recap: Recap, place: StoryPlace?, onClose: () 
     val introFirst = beats.firstOrNull()?.data is BeatData.Intro
 
     // Board 41: the plays seen, for the final run's "more plays since you last looked".
-    LaunchedEffect(recap) { seenStore.setPlays(recap.year, recap.totals.plays) }
+    LaunchedEffect(recap) { if (recap.month == null) seenStore.setPlays(recap.year, recap.totals.plays) }
     // Every card is kept, so another device resumes here (30 days); the last one finishes it.
     LaunchedEffect(controller.index) {
-        RecapStore.saveProgress(host, recap.year, controller.index, controller.index == beats.lastIndex)
+        if (recap.month == null) RecapStore.saveProgress(host, recap.year, controller.index, controller.index == beats.lastIndex)
     }
 
     // Auto-advance by each beat's seconds; off with TalkBack (board 39, item 11), while held,
@@ -419,7 +422,7 @@ private fun Story(host: CoreHost, recap: Recap, place: StoryPlace?, onClose: () 
                 if (bitmap == null) {
                     toaster.show("Couldn't make the picture")
                 } else {
-                    scope.launch { RecapStore.share(context, bitmap, recap.year, cap.index).onFailure { toaster.show("Couldn't share the picture") } }
+                    scope.launch { RecapStore.share(context, bitmap, recap.year, cap.index, recap.label).onFailure { toaster.show("Couldn't share the picture") } }
                 }
             }
         }
@@ -704,7 +707,7 @@ private fun Chrome(
             }
         }
         Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
-            val title = "Your ${recap.year}" + if (recap.soFar) " · So far" else ""
+            val title = "Your ${recap.label}" + if (recap.soFar) " · So far" else ""
             Text(if (type.labelUpper) title.uppercase() else title, style = type.label, color = fg, modifier = Modifier.weight(1f))
             if (!export) {
                 if (resumedAt > 0 && controller.index == resumedAt) {
@@ -719,7 +722,7 @@ private fun Chrome(
                     val label = if (sound.on) "Sound on" else "Sound off"
                     ChromeButton(fg, label, onClick = sound.toggle) { Text(label, style = type.label, color = fg) }
                 }
-                ChromeButton(fg, "Close your ${recap.year}", onClick = onClose) { Icon(Icons.close(), null, tint = fg, modifier = Modifier.size(14.dp)) }
+                ChromeButton(fg, "Close your ${recap.label}", onClick = onClose) { Icon(Icons.close(), null, tint = fg, modifier = Modifier.size(14.dp)) }
             }
         }
         sound?.note?.let { Text(it, style = type.label, color = fg, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().padding(end = 6.dp)) }
@@ -766,6 +769,7 @@ private fun DetailsPanel(recap: Recap, beat: uk.gcartee.encore.app.recap.Beat, o
         is BeatData.YourSound -> d.top.map { "${it.rank}  ${it.name}  ${RecapFormat.percent(it.permille)}%" }
         is BeatData.Personality -> d.metrics.map { "${it.label}  ${RecapFormat.metricValue(it)}" }
         is BeatData.SongOfEachSeason -> d.seasons.map { "${RecapFormat.seasonName(it.id)}  ${it.song.title}" }
+        is BeatData.HouseholdDeepCut -> listOf("${d.song.title}  ${RecapFormat.count(d.song.plays)}")
         else -> emptyList()
     }
     Column(

@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import uk.gcartee.encore.app.ui.input.onScrollSteps
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -108,6 +109,13 @@ fun TvVolume(tv: ActiveTv, content: Color, modifier: Modifier = Modifier) {
             modifier = Modifier
                 .weight(1f)
                 .padding(horizontal = Grid.base.dp)
+                // Board 29: scrolling over the volume changes it.
+                .onScrollSteps { up ->
+                    if (tv.canSetVolume) {
+                        level = (level + if (up) 0.05f else -0.05f).coerceIn(0f, 1f)
+                        TvOutput.setVolume(level)
+                    }
+                }
                 .semantics { contentDescription = "Volume on ${tv.name}" },
         )
         Text("TV volume", style = type.caption, color = content.copy(alpha = 0.8f))

@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app
 
+import uk.gcartee.encore.app.recap.RecapPeriod
 import java.io.File
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
@@ -105,6 +106,30 @@ class RecapModelTest {
         val masked = RecapText.mask(line, names)
         assertFalse(masked.contains("Staefund"))
         assertTrue(masked.contains(RecapText.HIDDEN))
+    }
+
+    @Test
+    fun theHouseholdCardAndAMonthRead() {
+        val r = parseRecap(
+            """{"schema":1,"year":2026,"month":11,"kind":"short","beats":[{"id":"householdDeepCut","role":"surprise","fixed":false,
+               "seconds":6,"layout":0,"layoutCount":3,"shapeSeed":1,"template":"t","text":"A deep cut at home.",
+               "math":{"counts":[],"rule":""},"data":{"type":"householdDeepCut","others":3,"listeners":0,
+               "song":{"rank":2,"key":"k","title":"Low Water","artist":"The Tin Lanterns","plays":14,"listenedMs":1000}}}]}""",
+        )
+        assertEquals(11, r.month)
+        assertEquals("November", r.label)
+        assertEquals("month", r.span)
+        val cut = r.story.single().data as BeatData.HouseholdDeepCut
+        assertEquals(3L, cut.others)
+        assertEquals(0L, cut.listeners)
+        assertTrue("Low Water" in RecapText.names(r))
+        assertTrue(RecapText.describe(r, r.story[0], 0, 1, "30 Nov").contains("Household deep cut"))
+        assertEquals(202611, RecapPeriod.month(2026, 11))
+        assertEquals(2026, RecapPeriod.yearOf(202611))
+        assertEquals(11, RecapPeriod.monthOf(202611))
+        assertEquals(null, RecapPeriod.monthOf(2026))
+        assertEquals("2026", RecapPeriod.label(2026))
+        assertEquals(listOf(202701, 202612), RecapPeriod.recentMonths(java.time.LocalDate.of(2027, 1, 31)))
     }
 
     @Test

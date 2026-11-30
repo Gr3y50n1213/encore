@@ -39,6 +39,11 @@ import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.app.playback.PlaybackHub
 import uk.gcartee.encore.app.playback.PlayerState
 import uk.gcartee.encore.app.ui.components.Artwork
+import uk.gcartee.encore.app.ui.drag.DragPayload
+import uk.gcartee.encore.app.ui.drag.DropPlace
+import uk.gcartee.encore.app.ui.drag.Resolved
+import uk.gcartee.encore.app.ui.drag.dragSource
+import uk.gcartee.encore.app.ui.drag.dropZone
 import uk.gcartee.encore.app.ui.theme.LocalEncoreType
 import uk.gcartee.encore.core.ArtworkOf
 import uk.gcartee.encore.tokens.EncoreTokens.Grid
@@ -75,6 +80,8 @@ fun MiniPlayer(host: CoreHost, state: PlayerState, onExpand: () -> Unit, modifie
         shape = RoundedCornerShape(Radius.androidCard.dp),
         modifier = modifier
             .testTag("mini-player")
+            // Board 43: a drop on the player plays next; it never replaces what is playing.
+            .dropZone("mini-player") { _, _ -> Resolved(DropPlace.PlayNext) }
             .fillMaxWidth()
             .padding(horizontal = Grid.base.dp)
             .semantics(mergeDescendants = false) {
@@ -98,7 +105,8 @@ fun MiniPlayer(host: CoreHost, state: PlayerState, onExpand: () -> Unit, modifie
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .let { if (slot == Slot.Current) it.clickable(onClickLabel = "Open Now Playing", onClick = onExpand) else it }
+                        // Board 43, item 1: the cover and title drag the playing song.
+                        .let { if (slot == Slot.Current) it.dragSource({ DragPayload.Songs(listOf(song)) }, onHold = onExpand).clickable(onClickLabel = "Open Now Playing", onClick = onExpand) else it }
                         .semantics(mergeDescendants = true) {
                             contentDescription = "${song.title}, ${song.artist}"
                             if (slot == Slot.Current) onClick("Open Now Playing") { onExpand(); true }

@@ -30,6 +30,20 @@ CREATE TABLE recap_archive (
 );
 "#;
 
+/// A row of `events`, in the column order the queries below ask for.
+fn event_row(r: &rusqlite::Row<'_>) -> Result<Event> {
+    let payload: String = r.get(5)?;
+    Ok(Event {
+        id: r.get(0)?,
+        device_id: r.get(1)?,
+        kind: r.get(2)?,
+        hlc: r.get(3)?,
+        version: r.get(4)?,
+        payload: serde_json::from_str(&payload).unwrap_or(serde_json::Value::Null),
+        created_utc_ms: r.get(6)?,
+    })
+}
+
 /// A kept recap.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RecapRow {
@@ -620,6 +634,26 @@ impl Db {
             .optional()
     }
 
+    /// The profile's events of one kind, oldest first.
+    pub(crate) fn events_of(&self, profile_id: i64, kind: &str) -> Result<Vec<Event>> {
+        let c = self.conn();
+        let mut st = c.prepare(
+            "SELECT id, device_id, kind, hlc, version, payload, created_utc_ms
+             FROM events WHERE profile_id = ?1 AND kind = ?2 ORDER BY seq",
+        )?;
+        st.query_map(params![profile_id, kind], event_row)?
+            .collect()
+    }
+
+    /// Delete past recaps: the kept documents up to `year` go.
+    pub(crate) fn delete_recaps_through(&self, profile_id: i64, year: i32) -> Result<()> {
+        self.conn().execute(
+            "DELETE FROM recap_archive WHERE profile_id = ?1 AND year <= ?2",
+            params![profile_id, year],
+        )?;
+        Ok(())
+    }
+
     /// Every kept year's document, oldest first.
     pub(crate) fn recaps(&self, profile_id: i64) -> Result<Vec<(i32, String)>> {
         let c = self.conn();
@@ -957,35 +991,31 @@ impl Db {
             "SELECT id, device_id, kind, hlc, version, payload, created_utc_ms
              FROM events WHERE profile_id = ?1 ORDER BY seq",
         )?;
-        st.query_map([profile_id], |r| {
-            let payload: String = r.get(5)?;
-            Ok(Event {
-                id: r.get(0)?,
-                device_id: r.get(1)?,
-                kind: r.get(2)?,
-                hlc: r.get(3)?,
-                version: r.get(4)?,
-                payload: serde_json::from_str(&payload).unwrap_or(serde_json::Value::Null),
-                created_utc_ms: r.get(6)?,
-            })
-        })?
-        .collect()
+        st.query_map([profile_id], event_row)?.collect()
     }
 
     /// The app's own IDs (what events are written under) of the devices still signed in,
-    /// leaving out those of `platform`.
+    /// leaving out those of `platforms`.
     pub(crate) fn signed_in_clients_but(
         &self,
         profile_id: i64,
-        platform: &str,
+        platforms: &[&str],
     ) -> Result<Vec<String>> {
         let c = self.conn();
         let mut st = c.prepare(
-            "SELECT client_device_id FROM devices
-             WHERE profile_id = ?1 AND platform <> ?2 AND revoked_utc_ms IS NULL",
+            "SELECT client_device_id, platform FROM devices
+             WHERE profile_id = ?1 AND revoked_utc_ms IS NULL",
         )?;
-        st.query_map(params![profile_id, platform], |r| r.get(0))?
-            .collect()
+        let rows = st
+            .query_map(params![profile_id], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+            })?
+            .collect::<Result<Vec<_>>>()?;
+        Ok(rows
+            .into_iter()
+            .filter(|(_, platform)| !platforms.contains(&platform.as_str()))
+            .map(|(id, _)| id)
+            .collect())
     }
 
     /// The media server this profile belongs to.

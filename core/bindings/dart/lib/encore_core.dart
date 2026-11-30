@@ -5,5 +5,7 @@
 library;
 
 export 'src/rust/frb_generated.dart' show RustLib;
+export 'src/rust/api/audio.dart';
 export 'src/rust/api/core.dart';
+export 'src/rust/api/desktop.dart';
 export 'src/rust/api/hello.dart';

@@ -64,6 +64,9 @@ pub(crate) async fn push(
     }
     body.events.iter().try_for_each(valid)?;
     let (accepted, changed) = state.db.push(&d, &body.events, now_ms())?;
+    if body.events.iter().any(|e| e.kind == "recapDelete") {
+        crate::recap::prune(&state, d.profile_id)?;
+    }
     if changed {
         state.wake(d.profile_id);
         state.live.nudge(d.profile_id, &d.device_id);

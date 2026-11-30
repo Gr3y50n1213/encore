@@ -114,10 +114,22 @@ jobs:
           fi
           flutter_rust_bridge_codegen --version
 
+      # cpal (the desktop audio engine, core/encore-audio) builds against ALSA.
+      - name: ALSA headers
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libasound2-dev >/dev/null
+
+      # A dependency added to a manifest gets into the lock file here (what is locked
+      # already moves only where the new one needs it), so the --locked steps below work.
+      - name: Lock any new dependency
+        run: cargo metadata --manifest-path core/Cargo.toml --format-version 1 >/dev/null
+
       - name: Generate
         run: |
           (cd core/bindings/dart && dart pub get)
           make -C core tokens bindings
+          cargo fmt --manifest-path core/Cargo.toml --all
 
       - name: Upload the generated files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -125,7 +137,11 @@ jobs:
           name: encore-core-generated
           path: |
             core/bindings/
-            core/encore-dart/src/frb_generated.rs
+            core/Cargo.lock
+            core/encore-audio/
+            core/encore-dart/src/
+            core/encore-core/src/
+            core/encore-desktop/
             !core/bindings/dart/.dart_tool/
             !core/bindings/dart/pubspec.lock
           retention-days: 3
@@ -196,10 +212,34 @@ jobs:
           fi
           flutter_rust_bridge_codegen --version
 
+      # cpal (the desktop audio engine, core/encore-audio) builds against ALSA.
+      - name: ALSA headers
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libasound2-dev >/dev/null
+
       - name: make check-core
         run: |
           (cd core/bindings/dart && dart pub get)
           make check-core REQUIRE_DART=1
+
+      # Stage D2: the engine opens the default output and plays, with ALSA's null
+      # device standing in for a sound card.
+      - name: The audio engine plays through ALSA
+        working-directory: core
+        run: |
+          printf 'pcm.!default { type null }\nctl.!default { type null }\n' > "$HOME/.asoundrc"
+          cargo test --locked -q -p encore-audio --test playback the_system_output_plays -- --ignored
+          rm "$HOME/.asoundrc"
+
+      # Stage D3: sign-in tokens in a real keyring, and MPRIS as another program sees
+      # it, on a session bus of its own.
+      - name: The desktop app's keyring and media keys
+        working-directory: core
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends gnome-keyring dbus >/dev/null
+          dbus-run-session -- bash -c 'printf ci | gnome-keyring-daemon --unlock --components=secrets >/dev/null &&
+            cargo test --locked -q -p encore-desktop -- --ignored'
 
       - name: Colour schemes in tokens.json match tools/palette
         run: python3 -I -B tools/palette/palette.py check design/tokens.json

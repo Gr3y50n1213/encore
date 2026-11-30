@@ -44,11 +44,11 @@ An audit compared the plans with the code. Each item is checked again before it 
 - [x] Liked Songs page; playlist reordering; Genres; "How suggestions are doing"; Smart shuffle; full "Why this song" and Not interested; radio from albums, artists and playlists; the mix page's menu; the artist page; Share; library sorts and fast scroll. (passes CI, 17ee802; the parts below wait for core calls)
 - [x] The core calls the library screens needed: rename and refresh one mix, sorts by plays and skips, artist top songs and similar artists, Remove from Library, smart shuffle of Up Next (CORE-API 16).
 - [x] The Android screens for them, time capsules, several servers in a profile, finding the companion by itself and household learning (ADR android-0013).
-- [ ] The recap's household card and monthly recap; a song moving over to its copy on another server when one fails; swipe to remove a server.
+- [x] The recap's household card and monthly recap; a song moving over to its copy on another server when one fails; swipe to remove a server. (ADR android-0016)
 - [x] Volume normalisation; the playback and lyrics settings; sharing a lyric and full-screen lyrics; like on the notification and in the car (ADR android-0012, passes CI, 60e317d). The crossfade test that failed now and then is fixed.
-- [ ] Needs core work first: turn Made for you mixes off, set when mixes refresh, loudness for music on the device, search for lyrics again.
+- [x] Core and screens (CORE-API 17, ADRs core-0034 and android-0016): turn Made for you mixes off, set when mixes refresh, loudness for music on the device, search for lyrics again.
 - [x] Recap: past years, card position, song snippets, square sharing, turning it off on one device; the recap widget. A demo library and "Choose what to include" (ADR android-0015, passes CI, 992a8d5).
-- [ ] Needs core work first: delete past recaps, a synced "recap off" the server keeps to, the years the server keeps; tags in WAV files (found by the demo library's test).
+- [x] Core and screens (CORE-API 17, ADRs core-0034 and android-0016): delete past recaps, a synced "recap off" the server keeps to, the years the server keeps; tags in WAV files (found by the demo library's test).
 - [x] Android TV: Sleep mode after a while untouched (off until chosen, on Playback and quality).
 
 **Core and server** (after the current core work)
@@ -58,8 +58,8 @@ An audit compared the plans with the code. Each item is checked again before it 
 - [x] Plays made on the TV reach Encore's history; Encore's mixes on the TV (ADR android-0014, passes CI, e345b1a). Needs the new companion server and phone app; not yet tried end to end.
 
 **Tablets, foldables, watch** (after the above)
-- [ ] Drag and drop; fold postures; keyboard, mouse and large-window layout; predictive back; touches just after waking.
-- [ ] Watch: "Play on" and songs kept on the watch.
+- [x] Drag and drop; fold postures; keyboard, mouse and large-window layout; predictive back; touches just after waking (ADR android-0017, passes CI, 62f1ec9). Partly: no modifier keys while dragging, nothing from a page into Now Playing's queue, sheets don't avoid the hinge.
+- [x] Watch: "Play on" and songs kept on the watch (downloaded songs only; plays on the watch aren't recorded). Compiled and tested without a watch.
 
 **Tests and documents** (before the release)
 - [ ] Section 24 checks that need no hardware (control states, right to left, large text, reduced motion, inset lint, swipes, recap snapshots, licences, reproducible builds).
@@ -73,7 +73,8 @@ Stages D1 to D6 of `plan-desktop.md`.
 
 ## F3. Web player, LG webOS and Samsung Tizen
 
-One web code base with a browser layout and the shared TV look. Plan to be written when F2 is under way.
+- [x] One web code base: a browser layout and the shared TV look (docs/plan-web.md, ADR web-0001, passes CI, 6ed393c).
+- [ ] Not tried on a real LG or Samsung TV (none here); a retail Samsung TV needs a package signed with the owner's Samsung certificate.
 
 ## F4. Release
 

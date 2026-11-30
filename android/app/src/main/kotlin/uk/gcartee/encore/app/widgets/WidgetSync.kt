@@ -67,6 +67,8 @@ object WidgetSync {
                 .map { KnownProfile(it.profileId, it.displayName, it.locked) },
         )
         WidgetConfig.saveProfileState(host.context, state)
+        // The Recap switch may have changed on another device.
+        runCatching { uk.gcartee.encore.app.recap.RecapSwitch.refresh(host) }
         WidgetRedraws.bump()
         // Per instance, not per class: see WidgetRefresh (the widgets swapped content).
         runCatching { WidgetRefresh.updateAll(host.context) }

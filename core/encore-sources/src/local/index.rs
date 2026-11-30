@@ -56,11 +56,21 @@ pub struct LocalFile {
     pub lyrics: Option<String>,
     /// The cover's file name in the covers folder.
     pub cover: Option<String>,
-    /// The file's iTunes advisory tag marks it explicit (ADR core-0026). None: read by a
-    /// build from before that tag was read, so the file is read again at the next look.
+    /// The file's iTunes advisory tag marks it explicit (ADR core-0026).
     #[serde(default)]
     pub explicit: Option<bool>,
+    #[serde(default)]
+    pub track_gain_db: Option<f64>,
+    #[serde(default)]
+    pub album_gain_db: Option<f64>,
+    /// Which tags the build that read the file knew ([`TAGS_VERSION`]); an older one
+    /// has the file read again at the next look.
+    #[serde(default)]
+    pub tags_version: u32,
 }
+
+/// 2: ReplayGain, and a WAV file's INFO list. Files read before were not numbered.
+pub const TAGS_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct LocalIndex {
@@ -160,20 +170,20 @@ impl LocalIndex {
     }
 
     /// The files known in a folder, for the platform to skip unchanged ones. A file read
-    /// before the explicit mark was read is left out, so the platform hands it over again
-    /// and its advisory tag is read (ADR core-0026).
+    /// by a build that knew fewer tags is left out, so the platform hands it over again
+    /// (ADR core-0026; [`TAGS_VERSION`]).
     pub fn known(&self, folder_id: u32) -> Vec<&LocalFile> {
         self.files
             .values()
-            .filter(|f| f.folder_id == folder_id && f.explicit.is_some())
+            .filter(|f| f.folder_id == folder_id && f.tags_version >= TAGS_VERSION)
             .collect()
     }
 
     /// Whether this file is already known with this size and time.
     pub fn is_current(&self, uri: &str, size: u64, modified_ms: i64) -> bool {
-        self.files
-            .get(&file_id(uri))
-            .is_some_and(|f| f.size == size && f.modified_ms == modified_ms && f.explicit.is_some())
+        self.files.get(&file_id(uri)).is_some_and(|f| {
+            f.size == size && f.modified_ms == modified_ms && f.tags_version >= TAGS_VERSION
+        })
     }
 
     /// After a look through a folder: the files not seen in it are gone.
@@ -228,6 +238,9 @@ impl LocalIndex {
             lyrics: tags.lyrics.or(lyrics_file),
             cover,
             explicit: Some(tags.explicit),
+            track_gain_db: tags.track_gain_db,
+            album_gain_db: tags.album_gain_db,
+            tags_version: TAGS_VERSION,
         };
         self.files.insert(id.clone(), file);
         id

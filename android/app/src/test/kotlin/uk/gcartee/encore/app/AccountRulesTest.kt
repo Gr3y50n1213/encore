@@ -12,6 +12,7 @@ import uk.gcartee.encore.app.core.UsedTv
 import uk.gcartee.encore.app.core.connectionsList
 import uk.gcartee.encore.app.core.keepDeletionToken
 import uk.gcartee.encore.app.core.recentTvs
+import uk.gcartee.encore.app.playback.CopyChoices
 import uk.gcartee.encore.app.playback.PlaybackProblems
 import uk.gcartee.encore.app.playback.PlaybackProblems.Action
 import uk.gcartee.encore.app.playback.playbackProblemText
@@ -48,6 +49,24 @@ class AccountRulesTest {
         p.started()
         assertEquals(Action.RETRY, p.failed(3, 1_000, canRetry = true))
         assertEquals(Action.RETRY, p.failed(3, 90_000, canRetry = true))
+    }
+
+    @Test
+    fun aSongThatFailsTwiceMovesToItsCopiesBeforeItIsSkipped() {
+        val p = PlaybackProblems(stopAfter = 1)
+        val copies = CopyChoices<String> { it }
+        val others = listOf("second", "third")
+        for (copy in others) {
+            assertEquals(Action.RETRY, p.failed(1, 0, canRetry = true, otherCopy = true))
+            assertEquals(copy, copies.next(1, others))
+            assertEquals(Action.MOVE, p.failed(1, 0, canRetry = true, otherCopy = true))
+            copies.move(1, copy)
+            assertEquals(copy, copies.of(1))
+        }
+        assertNull(copies.next(1, others))
+        assertNull(copies.of(2))
+        assertEquals(Action.RETRY, p.failed(1, 0, canRetry = true))
+        assertEquals(Action.STOP, p.failed(1, 0, canRetry = true))
     }
 
     @Test

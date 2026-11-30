@@ -116,6 +116,8 @@ class HomeData(private val host: CoreHost) {
         private set
     var problem by mutableStateOf<String?>(null)
         private set
+    /** The `remoteChanges` count Mixes last loaded under. */
+    var madeAtChange = 0
 
     suspend fun load(regenerate: Boolean = false) {
         if (loading) return
@@ -125,6 +127,9 @@ class HomeData(private val host: CoreHost) {
         loading = false
     }
 }
+
+/** Whether the profile has Made for you on (`mix_settings`). */
+private fun madeForYouOn(host: CoreHost): Boolean = runCatching { host.core.mixSettings().enabled }.getOrDefault(true)
 
 /** A Material shape as a Compose shape (board 23: generated mix covers only, never real art). */
 class PolygonShape(private val polygon: RoundedPolygon) : Shape {
@@ -149,8 +154,10 @@ fun HomeScreen(host: CoreHost, data: HomeData, onProfile: () -> Unit, reselect: 
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
     ScrollToTopOn(reselect, list)
-    LaunchedEffect(sync.generation) { data.load() }
+    val changes by host.remoteChanges.collectAsState()
+    LaunchedEffect(sync.generation, changes) { data.load() }
     val home = data.home
+    val madeForYouOn = remember(home, changes) { madeForYouOn(host) }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         // Whole screen: pull down refreshes the library (and Home after it).
         PullToRefreshBox(isRefreshing = sync.running, onRefresh = { host.sync.syncNow() }) {
@@ -184,8 +191,11 @@ fun HomeScreen(host: CoreHost, data: HomeData, onProfile: () -> Unit, reselect: 
                 val picks = recent.drop(1).take(QUICK_PICKS)
                 if (picks.size >= 2) item { QuickPicks(picks) }
                 // Item 2: Made for you, with every shelf state (CORE-API "Mix states").
-                item { SectionTitle("Made for you") }
-                item { MadeForYou(home, data, onOpenMix = { actions.open(Route.Mix(it)) }, onRefresh = { scope.launch { data.load(regenerate = true) } }) }
+                // Turned off: only the mixes the listener pinned, under their own name.
+                if (madeForYouOn || home.madeForYou.mixes.isNotEmpty()) {
+                    item { SectionTitle(if (madeForYouOn) "Made for you" else "Pinned mixes") }
+                    item { MadeForYou(home, data, onOpenMix = { actions.open(Route.Mix(it)) }, onRefresh = { scope.launch { data.load(regenerate = true) } }) }
+                }
                 // Items 3 and 4: tiles open, never play; Rediscover holds Not interested.
                 shelf("Recently played", home.recentlyPlayed)
                 shelf("Rediscover", home.rediscover, tileDp = LARGE_TILE_DP)
@@ -614,15 +624,22 @@ fun ScrollToTopOn(reselect: Int, list: LazyListState) {
 fun MixesScreen(host: CoreHost, data: HomeData, onProfile: () -> Unit, contentPadding: PaddingValues) {
     val type = LocalEncoreType.current
     val actions = LocalAppActions.current
-    LaunchedEffect(Unit) { if (data.home == null) data.load() }
+    val changes by host.remoteChanges.collectAsState()
+    LaunchedEffect(changes) {
+        if (data.home == null || data.madeAtChange != changes) {
+            data.madeAtChange = changes
+            data.load()
+        }
+    }
     val shelf = data.home?.madeForYou
+    val on = remember(data.home, changes) { madeForYouOn(host) }
     val grid = rememberLazyGridState()
     when {
         shelf == null -> Column(Modifier.fillMaxSize()) {
             PageTitleRow("Mixes", host, onProfile)
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
         }
-        shelf.mixes.isEmpty() -> MixesLearning(host, shelf.playsSoFar.toInt(), shelf.playsNeeded.toInt(), onProfile, contentPadding)
+        on && shelf.mixes.isEmpty() -> MixesLearning(host, shelf.playsSoFar.toInt(), shelf.playsNeeded.toInt(), onProfile, contentPadding)
         else -> LazyVerticalGrid(
             columns = GridCells.Adaptive(MIX_MIN_DP.dp),
             state = grid,
@@ -638,10 +655,14 @@ fun MixesScreen(host: CoreHost, data: HomeData, onProfile: () -> Unit, contentPa
                     // Item 1: when and where they were made.
                     val count = shelf.mixes.size
                     val online = uk.gcartee.encore.app.ui.components.LocalDownloads.current.online
+                    val made = if (on) {
+                        "${if (count == 1) "One new mix" else "$count new mixes"} today, made on ${if (shelf.fromCompanion) "your server" else "this device"}"
+                    } else {
+                        "Made for you is off. Turn it on in Settings, Mixes and suggestions."
+                    }
                     Text(
-                        "${if (count == 1) "One new mix" else "$count new mixes"} today, made on ${if (shelf.fromCompanion) "your server" else "this device"}" +
-                            // Board 37: offline, a mix plays only its downloaded songs.
-                            if (online) "" else " · Only downloaded songs",
+                        // Board 37: offline, a mix plays only its downloaded songs.
+                        made + if (online) "" else " · Only downloaded songs",
                         style = type.caption,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = (Grid.base * 2).dp, end = (Grid.base * 2).dp, top = Grid.base.dp),

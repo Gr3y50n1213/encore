@@ -359,8 +359,8 @@ impl LocalSource {
                     genres: f.genres.clone(),
                     date_added_utc_ms: Some(f.added_ms),
                     has_lyrics: f.lyrics.is_some(),
-                    track_gain_db: None,
-                    album_gain_db: None,
+                    track_gain_db: f.track_gain_db,
+                    album_gain_db: f.album_gain_db,
                     explicit: f.explicit.unwrap_or(false),
                 });
             }

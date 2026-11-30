@@ -8,6 +8,21 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+# The core's TLS settings (the operating system's verifier, plus a certificate the
+# user chose to trust), so a song streams from the same servers the core reaches.
+encore-sources.workspace = true
+reqwest.workspace = true
+tokio = { workspace = true, features = ["rt", "rt-multi-thread", "time", "net", "sync"] }
+url.workspace = true
+# The decoders the workspace already builds (encore-analysis, encore-sources): MP3,
+# FLAC, AAC (ADTS and MP4/M4A) and ALAC, Vorbis in Ogg, PCM in WAV. Symphonia 0.6 has
+# no Opus decoder, so Opus is not playable here.
+symphonia = { version = "0.6.1", default-features = false, features = ["mp3", "flac", "aac", "alac", "vorbis", "pcm", "isomp4", "ogg", "wav", "id3v2", "id3v1", "ape"] }
+
+# The sound output only where the desktop app runs: Android and Apple builds have
+# their own players and never pull cpal.
+[target.'cfg(any(target_os = "windows", target_os = "linux"))'.dependencies]
+cpal.workspace = true
 
 [lints]
 workspace = true

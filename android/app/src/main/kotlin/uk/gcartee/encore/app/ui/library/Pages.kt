@@ -80,6 +80,11 @@ import uk.gcartee.encore.app.ui.components.formatLength
 import uk.gcartee.encore.app.ui.components.rememberHaptics
 import uk.gcartee.encore.app.ui.nav.Route
 import uk.gcartee.encore.app.ui.theme.LocalEncoreType
+import uk.gcartee.encore.app.ui.drag.DragPayload
+import uk.gcartee.encore.app.ui.drag.DropPlace
+import uk.gcartee.encore.app.ui.drag.Resolved
+import uk.gcartee.encore.app.ui.drag.dropZone
+import uk.gcartee.encore.app.ui.drag.insertionAt
 import uk.gcartee.encore.core.ArtworkOf
 import uk.gcartee.encore.core.ArtworkPalette
 import uk.gcartee.encore.core.ChosenBy
@@ -372,6 +377,7 @@ fun AlbumScreen(host: CoreHost, albumId: Long, playingSongId: Long?, onBack: () 
                                             selection?.let { sel -> uk.gcartee.encore.app.ui.components.SheetAction("Select songs", selectIcon) { sel.start() } },
                                             uk.gcartee.encore.app.ui.components.SheetAction("Go to artist", artistIcon) { detail.songs.firstOrNull()?.let(actions::goToArtist) },
                                             uk.gcartee.encore.app.ui.components.SheetAction("Start radio", radioIcon) { actions.startRadio(uk.gcartee.encore.core.RadioSeed.ALBUM, album.id, album.title) },
+                                            if (!uk.gcartee.encore.app.wear.WearLink.watchReachable) null else uk.gcartee.encore.app.ui.components.SheetAction("Keep on watch", queue) { actions.keepOnWatch(detail.songs) },
                                             uk.gcartee.encore.app.ui.components.SheetAction("Smart shuffle", sparkIcon) { actions.smartShuffle(ids, StartedFrom.ALBUM, album.id.toString(), album.title) },
                                             if (tv) null else uk.gcartee.encore.app.ui.components.SheetAction("Share", shareIcon) { shareAlbum() },
                                             if (tv) null else uk.gcartee.encore.app.ui.components.SheetAction("Save cover image", imageIcon) { saveCover(album.title) },
@@ -494,8 +500,22 @@ fun PlaylistScreen(host: CoreHost, playlistId: Long, playingSongId: Long?, onBac
     var deleting by remember { mutableStateOf(false) }
     if (deleting) DeletePlaylistDialog(host, playlistId, name, onDismiss = { deleting = false }, onDeleted = onBack)
     if (renaming) RenamePlaylistDialog(host, playlistId, name) { renamed -> renaming = false; if (renamed) version++ }
+    // Board 43: a drop between rows lands there; elsewhere on the page it adds to the end.
+    val rows = androidx.compose.foundation.lazy.rememberLazyListState()
+    val count = detail.entries.size
     Box(Modifier.fillMaxSize().background(tint.brush)) {
-        LazyColumn(contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + (Grid.base * 2).dp)) {
+        LazyColumn(
+            Modifier.dropZone("playlist-page-$playlistId", list = rows) { at, _ ->
+                val gap = rows.insertionAt(at) { key -> (key as? String)?.substringAfter('-', "")?.toIntOrNull() }
+                if (gap == null || gap.first >= count) {
+                    Resolved(DropPlace.Playlist(playlistId, name), gap?.second)
+                } else {
+                    Resolved(DropPlace.Playlist(playlistId, name, detail.entries[gap.first].position.toInt()), gap.second)
+                }
+            },
+            state = rows,
+            contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + (Grid.base * 2).dp),
+        ) {
             item {
                 Header(
                     tint,
@@ -536,6 +556,7 @@ fun PlaylistScreen(host: CoreHost, playlistId: Long, playingSongId: Long?, onBac
                                             if (playable.isEmpty()) null else uk.gcartee.encore.app.ui.components.SheetAction("Add all to a playlist", addIcon) { addAll = true },
                                             if (playable.isEmpty()) null else selection?.let { sel -> uk.gcartee.encore.app.ui.components.SheetAction("Select songs", selectIcon) { sel.start() } },
                                             if (playable.isEmpty()) null else uk.gcartee.encore.app.ui.components.SheetAction("Start radio", radioIcon) { actions.startRadio(uk.gcartee.encore.core.RadioSeed.PLAYLIST, playlistId, name) },
+                                            if (playable.isEmpty() || !uk.gcartee.encore.app.wear.WearLink.watchReachable) null else uk.gcartee.encore.app.ui.components.SheetAction("Keep on watch", queue) { actions.keepOnWatch(playable) },
                                             if (playable.isEmpty()) null else uk.gcartee.encore.app.ui.components.SheetAction("Smart shuffle", sparkIcon) { actions.smartShuffle(ids, StartedFrom.PLAYLIST, playlistId.toString(), name) },
                                             if (detail.entries.size < 2) null else uk.gcartee.encore.app.ui.components.SheetAction("Reorder songs", orderIcon) { reordering = true },
                                             uk.gcartee.encore.app.ui.components.SheetAction("Rename", editIcon) { renaming = true },
@@ -584,6 +605,7 @@ fun PlaylistScreen(host: CoreHost, playlistId: Long, playingSongId: Long?, onBac
                         secondaryColor = tint.secondary,
                         rowColor = Color.Transparent,
                         toStart = remove,
+                        drag = { DragPayload.Songs(listOf(song), playlistId = playlistId, position = entry.position.toInt()) },
                     )
                 }
             }

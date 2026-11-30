@@ -443,6 +443,7 @@ paths:
                 artist: { type: string }
                 album: { type: [string, "null"] }
                 durationMs: { type: integer }
+                again: { type: boolean, description: "Search again - a kept none is asked again (core-0034)." }
       responses:
         "200":
           description: The answer.
@@ -482,6 +483,20 @@ paths:
       responses:
         "204": { description: Kept. }
         "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /recap:
+    get:
+      summary: The years the server keeps a recap of, newest first; none while the profile's recap is off (core-0034).
+      security: [{ access: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  years: { type: array, items: { type: integer } }
         "401": { $ref: "#/components/responses/Error" }
   /recap/{year}:
     get:

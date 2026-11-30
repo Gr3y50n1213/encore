@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import uk.gcartee.encore.app.ui.drag.DragPayload
 import uk.gcartee.encore.core.Song
 
 /**
@@ -46,6 +47,7 @@ fun SongItem(
     rowColor: Color = MaterialTheme.colorScheme.surface,
     toEnd: SwipeAction? = defaultSwipes(song).first,
     toStart: SwipeAction? = defaultSwipes(song).second,
+    drag: (() -> DragPayload)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     // Mock-up 46: no swipes while picking songs; a tap picks.
@@ -63,6 +65,7 @@ fun SongItem(
                 contentColor = contentColor,
                 secondaryColor = secondaryColor,
                 selection = selection,
+                drag = drag,
             )
             SongMenu(song, expanded = menu, onDismiss = { menu = false }, place = place)
         }

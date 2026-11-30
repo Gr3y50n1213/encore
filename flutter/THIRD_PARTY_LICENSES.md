@@ -1,0 +1,19 @@
+# Third-party licences: the Windows and Linux app
+
+What `flutter/` adds to the core's list (`core/THIRD_PARTY_LICENSES.md`). Kept current with every dependency change. The app also shows Flutter's own licence page, which gathers the licence file of every package it ships.
+
+| What | Used for | Licence |
+| --- | --- | --- |
+| Flutter and Dart SDK 3.50.1 | The app | BSD-3-Clause |
+| flutter_riverpod 3.5.0 (with riverpod) | State | MIT |
+| go_router 18.1.4 | Navigation | BSD-3-Clause |
+| flutter_rust_bridge 2.13.0 | Calls into the core | MIT |
+| Inter 4.1 (`assets/fonts/InterVariable.ttf`) | Type | SIL Open Font License 1.1 (`assets/licenses/Inter-OFL.txt`) |
+| Material Icons (Flutter's own font) | Icons, until Material Symbols is bundled | Apache-2.0 |
+| integration_test, flutter_test (Flutter SDK) | Tests only, not shipped | BSD-3-Clause |
+
+Stage D3 added no Dart package. What it added is in the core (`core/THIRD_PARTY_LICENSES.md`, "Added with sign in and play"): `zbus` and `secret-service` on Linux, the `windows` and `windows-sys` crates on Windows.
+
+Packages these bring along are listed, with their versions, in `pubspec.lock`; their licence texts have not been read one by one.
+
+The Windows build also carries Microsoft's Visual C++ runtime files, redistributed as Visual Studio's licence allows. The Linux build uses the system's GTK 3 and ALSA libraries and ships neither.

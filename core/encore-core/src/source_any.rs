@@ -27,6 +27,21 @@ pub enum AnySource {
     Local(LocalSource),
 }
 
+impl AnySource {
+    /// Whether this server is being asked at `host` right now, when that can differ
+    /// from the address it was signed in at (Plex falls back between addresses).
+    pub(crate) fn is_at(&self, host: &str) -> bool {
+        match self {
+            AnySource::Plex(s) => s
+                .client
+                .base_url()
+                .host_str()
+                .is_some_and(|h| h.eq_ignore_ascii_case(host)),
+            _ => false,
+        }
+    }
+}
+
 /// What the companion needs to check who a device is (core-0009, core-0021 point 9).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CompanionCredential {

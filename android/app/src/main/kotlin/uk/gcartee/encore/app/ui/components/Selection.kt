@@ -119,12 +119,27 @@ class SongSelection {
         return before to after
     }
 
+    /** The row picked last, where a Shift range starts (board 43, item 2). */
+    private var anchor: Long? = null
+
     fun start(song: Song? = null) {
         active = true
-        song?.let { picked[it.id] = it }
+        song?.let { picked[it.id] = it; anchor = it.id }
     }
     fun toggle(song: Song) {
         if (picked.remove(song.id) == null) picked[song.id] = song
+        anchor = song.id
+    }
+    /** Picks every song from the last picked row to this one, in the page's order. */
+    fun extendTo(song: Song) {
+        active = true
+        val to = order[song.id]
+        val from = anchor?.let { order[it] } ?: to
+        if (to == null || from == null) {
+            picked[song.id] = song
+        } else {
+            for (i in minOf(from, to)..maxOf(from, to)) picked[available[i].id] = available[i]
+        }
     }
     fun set(song: Song, on: Boolean) {
         if (on) picked[song.id] = song else picked.remove(song.id)

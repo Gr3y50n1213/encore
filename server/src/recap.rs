@@ -9,6 +9,10 @@
 //!   1 January the final run of the year before, again whenever new plays arrive (devices
 //!   that were offline syncing late); from 8 January (UTC) one last build, which the engine
 //!   locks, and it is never built again. Every year stays in the archive.
+//! - `GET /recap`: the years kept.
+//!
+//! The profile's own choices come first (ADR core-0034): nothing is built, listed or
+//! given while its recap is off, and a deleted year is gone for good.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -73,6 +77,52 @@ pub(crate) struct RecapReply {
     built_utc_ms: i64,
 }
 
+/// What the profile chose: whether it has a recap, and the newest deleted year, whose
+/// kept documents (and older ones) are removed here.
+fn choices_of(state: &AppState, profile: i64) -> Result<(bool, i32), ApiError> {
+    let chosen = state.db.events_of(profile, "profileChoice")?;
+    let deleted =
+        crate::choices::recaps_deleted_through(&state.db.events_of(profile, "recapDelete")?);
+    if deleted > 0 {
+        state.db.delete_recaps_through(profile, deleted)?;
+    }
+    Ok((crate::choices::recap_enabled(&chosen), deleted))
+}
+
+/// Remove what "Delete past recaps" covers, as soon as it arrives.
+pub(crate) fn prune(state: &AppState, profile: i64) -> Result<(), ApiError> {
+    choices_of(state, profile).map(drop)
+}
+
+#[derive(Debug, Serialize)]
+pub(crate) struct YearsReply {
+    /// Newest first.
+    years: Vec<i32>,
+}
+
+/// `GET /recap`: the years kept that have something to show.
+pub(crate) async fn years(
+    State(state): State<Arc<AppState>>,
+    Device(d): Device,
+) -> Result<Json<YearsReply>, ApiError> {
+    let (enabled, _) = choices_of(&state, d.profile_id)?;
+    let mut years: Vec<i32> = Vec::new();
+    if enabled {
+        years = state
+            .db
+            .recaps(d.profile_id)?
+            .into_iter()
+            .filter(|(_, document)| {
+                serde_json::from_str::<serde_json::Value>(document)
+                    .is_ok_and(|v| v["kind"] != "none")
+            })
+            .map(|(y, _)| y)
+            .collect();
+        years.reverse();
+    }
+    Ok(Json(YearsReply { years }))
+}
+
 /// `GET /recap/{year}`.
 pub(crate) async fn get(
     State(state): State<Arc<AppState>>,
@@ -81,6 +131,13 @@ pub(crate) async fn get(
 ) -> Result<Json<RecapReply>, ApiError> {
     if !(2000..=2100).contains(&year) {
         return Err(ApiError::BadRequest("No recap for that year".into()));
+    }
+    let (enabled, deleted) = choices_of(&state, d.profile_id)?;
+    if !enabled {
+        return Err(ApiError::NotFound("The recap is off.".into()));
+    }
+    if year <= deleted {
+        return Err(ApiError::NotFound("That year's recap was deleted.".into()));
     }
     if let Some(r) = state.db.recap(d.profile_id, year)?
         && r.locked
@@ -216,6 +273,8 @@ pub(crate) async fn build_and_keep(
     state
         .db
         .put_recap(profile, year, &document, locked, now, watermark)?;
+    // A delete that arrived while this was being built wins.
+    prune(state, profile)?;
     Ok(RecapReply {
         document,
         locked,
@@ -268,6 +327,9 @@ pub async fn run_due(state: &Arc<AppState>, now: i64) -> usize {
     };
     let mut built = 0;
     for profile in profiles {
+        let Ok((true, deleted)) = choices_of(state, profile) else {
+            continue;
+        };
         let watermark = state.db.play_watermark(profile).unwrap_or(0);
         let kept = |y: i32| {
             state
@@ -278,6 +340,7 @@ pub async fn run_due(state: &Arc<AppState>, now: i64) -> usize {
                 .map(|r| (r.locked, r.built_utc_ms, r.events_seen))
         };
         if let Some(year) = due_year(now, kept, watermark)
+            && year > deleted
             && build_and_keep(state, profile, year, now).await.is_ok()
         {
             built += 1;

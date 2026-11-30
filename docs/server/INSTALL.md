@@ -24,6 +24,8 @@ Everything is set with environment variables.
 | `ENCORE_ANNOUNCE_URL` | An `https://` address to give apps that search, such as your Tailscale address. Without it they get `http://<this machine>:<port>`. | none |
 | `ENCORE_SERVER_NAME` | The name a search shows. | `Encore server` |
 | `ENCORE_ONLINE_LYRICS` | `off` stops this server looking lyrics up on LRCLIB for devices that turned "Find lyrics online" on (it is off on every profile until someone turns it on). When on, the server sends LRCLIB only a song's title, artist, album and length, as `Encore/<version>`, one request at a time, and keeps the answers. | on |
+| `ENCORE_WEB_DIR` | A folder holding the web player (`encore-web-<version>.zip` from the Releases page, unpacked). The server then serves it at `/web/`. See "The web player" below. | none (not served) |
+| `ENCORE_PLAYER_ORIGINS` | Lets a player that comes from somewhere else (a TV app, or the web player on another web host) call the player's own routes from a browser (CORS): origins such as `https://player.example`, comma-separated, or `*` for any. The status page and the apps' routes are never opened this way. | none (closed) |
 
 Listening on `127.0.0.1` is the safe start: nothing on the network can reach it until you put Tailscale, a tunnel or a LAN address in front of it (step 4).
 
@@ -75,6 +77,12 @@ The app accepts `https://` anywhere, and plain `http://` only on the home networ
 On the home network the app can find the server by itself (allow UDP port 8097 in the firewall for the private network only); check the address it shows before connecting. Otherwise type it: Settings › Servers and sources › Companion server address, then Connect. Each device signs in with its own media-server sign-in, so there is no new password. The Devices list there shows every device and can sign one out.
 
 **A lost phone:** sign it out in the Devices list on another device, and sign it out on your media server too (Jellyfin and Emby: Dashboard › Devices; Navidrome: change the password; Plex: Settings › Authorized Devices). The companion trusts a sign-in the media server still accepts, so a phone still signed in there could sign in to the companion again.
+
+## The web player
+
+`ENCORE_WEB_DIR` serves Encore in a browser: open `http://<the server's address>:8097/web/` (or the `https://` address you use in step 4). The page signs in to your Jellyfin or Emby itself, from the browser, so the browser must reach the media server too; a page opened over `https://` can only use a media server that also has an `https://` address. Connect it to this server in its Settings, "Listening history and mixes": it suggests this server's address, and needs no further setting.
+
+The TV apps for LG webOS and Samsung Tizen come from their own packages (see `web/README.md`). If one of them can't connect to this server, set `ENCORE_PLAYER_ORIGINS=*`: a player signs in with its own key, never a cookie, so this gives other web pages nothing beyond what anything on your network can already ask.
 
 ## 6. Back it up
 

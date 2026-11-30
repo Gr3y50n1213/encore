@@ -1,0 +1,21 @@
+{
+  "name": "encore-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Encore's player for browsers, LG webOS TVs and Samsung Tizen TVs",
+  "license": "MPL-2.0",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "check": "tsc -p tsconfig.json && tsc -p tsconfig.test.json",
+    "build": "node build.mjs",
+    "test": "node build.mjs --tests && node --test \"dist/tests/*.mjs\"",
+    "e2e": "node e2e/run.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "22.18.13",
+    "esbuild": "0.25.12",
+    "playwright": "1.56.1",
+    "typescript": "5.9.3"
+  }
+}

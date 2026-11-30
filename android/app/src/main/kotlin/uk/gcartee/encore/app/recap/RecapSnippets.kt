@@ -38,6 +38,7 @@ object SnippetRules {
         is BeatData.SongOfEachSeason -> data.seasons.firstOrNull()?.let { SnippetAsk(it.song.key, null) }
         is BeatData.MostReplayedDay -> SnippetAsk(data.song.key, null)
         is BeatData.MostSungLine -> SnippetAsk(data.song.key, data.lineStartMs)
+        is BeatData.HouseholdDeepCut -> SnippetAsk(data.song.key, null)
         else -> null
     }
 

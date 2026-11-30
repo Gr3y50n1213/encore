@@ -1,0 +1,356 @@
+import 'package:encore_core/encore_core.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../core/app_controller.dart';
+import '../theme/encore_theme.dart';
+import '../theme/size_class.dart';
+import 'components.dart';
+import 'material.dart';
+
+/// Board 06's shelves, in the Android app's order. Downloaded comes with stage D5.
+enum Shelf { albums, playlists, artists, songs }
+
+const _shelfLabels = {
+  Shelf.albums: 'Albums',
+  Shelf.playlists: 'Playlists',
+  Shelf.artists: 'Artists',
+  Shelf.songs: 'Songs',
+};
+
+/// Board 06's sort menu, limited to the orders the core offers.
+enum SortChoice {
+  recentlyAdded('Recently added', AlbumSort.recentlyAdded, SongSort.recentlyAdded),
+  title('Title', AlbumSort.title, SongSort.title),
+  artist('Artist', AlbumSort.artist, SongSort.artist),
+  year('Year', AlbumSort.year, null),
+  album('Album', null, SongSort.album);
+
+  const SortChoice(this.label, this.albums, this.songs);
+
+  final String label;
+  final AlbumSort? albums;
+  final SongSort? songs;
+}
+
+/// The shelf, sort and grid-or-list, kept for the session (and across resizes).
+class LibraryPrefs {
+  const LibraryPrefs({this.shelf = Shelf.albums, this.albumSort = SortChoice.recentlyAdded, this.songSort = SortChoice.recentlyAdded, this.grid = true});
+
+  final Shelf shelf;
+  final SortChoice albumSort;
+  final SortChoice songSort;
+  final bool grid;
+
+  LibraryPrefs copyWith({Shelf? shelf, SortChoice? albumSort, SortChoice? songSort, bool? grid}) => LibraryPrefs(
+        shelf: shelf ?? this.shelf,
+        albumSort: albumSort ?? this.albumSort,
+        songSort: songSort ?? this.songSort,
+        grid: grid ?? this.grid,
+      );
+}
+
+class LibraryPrefsController extends Notifier<LibraryPrefs> {
+  @override
+  LibraryPrefs build() => const LibraryPrefs();
+
+  void set(LibraryPrefs prefs) => state = prefs;
+}
+
+final libraryPrefsProvider = NotifierProvider<LibraryPrefsController, LibraryPrefs>(LibraryPrefsController.new);
+
+/// Board 06.
+class LibraryScreen extends ConsumerWidget {
+  const LibraryScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final prefs = ref.watch(libraryPrefsProvider);
+    final set = ref.read(libraryPrefsProvider.notifier).set;
+    final type = EncoreType.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final generation = ref.watch(syncProvider.select((s) => s.generation));
+    final compact = SizeClass.of(context) == SizeClass.compact;
+    final sortable = prefs.shelf == Shelf.albums || prefs.shelf == Shelf.songs;
+    final sort = prefs.shelf == Shelf.songs ? prefs.songSort : prefs.albumSort;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PageTitleRow(title: 'Library', showProfile: compact),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: EncoreSpace.grid * 2, vertical: EncoreSpace.grid),
+          // Item 1: Albums, Playlists, Artists, Songs as one connected group.
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: ChoiceGroup<Shelf>(
+              options: [for (final s in Shelf.values) (s, _shelfLabels[s]!)],
+              selected: prefs.shelf,
+              onSelect: (s) => set(prefs.copyWith(shelf: s)),
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(EncoreSpace.grid, 0, EncoreSpace.grid * 2, EncoreSpace.grid),
+          child: Row(
+            children: [
+              // Item 2: the order is its own menu, named by what it is.
+              if (sortable)
+                PopupMenuButton<SortChoice>(
+                  tooltip: 'Sort',
+                  initialValue: sort,
+                  onSelected: (c) => set(prefs.shelf == Shelf.songs ? prefs.copyWith(songSort: c) : prefs.copyWith(albumSort: c)),
+                  itemBuilder: (context) => [
+                    for (final c in SortChoice.values)
+                      if (prefs.shelf == Shelf.songs ? c.songs != null : c.albums != null)
+                        CheckedPopupMenuItem(value: c, checked: c == sort, child: Text(c.label)),
+                  ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(sort.label, style: type.groupLabel.copyWith(color: scheme.onSurfaceVariant)),
+                        const SizedBox(width: 4),
+                        Icon(Icons.expand_more_rounded, size: 18, color: scheme.onSurfaceVariant),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                  child: Text(_shelfLabels[prefs.shelf]!, style: type.groupLabel.copyWith(color: scheme.onSurfaceVariant)),
+                ),
+              const Spacer(),
+              // Item 3: grid or list, a compact connected pair.
+              if (prefs.shelf == Shelf.albums)
+                ChoiceGroup<bool>(
+                  height: 36,
+                  options: const [(true, 'Grid'), (false, 'List')],
+                  selected: prefs.grid,
+                  onSelect: (g) => set(prefs.copyWith(grid: g)),
+                ),
+            ],
+          ),
+        ),
+        const SyncRow(),
+        Expanded(
+          child: switch (prefs.shelf) {
+            Shelf.albums => AlbumsView(key: ValueKey('albums-${prefs.albumSort}-${prefs.grid}-$generation'), sort: prefs.albumSort.albums!, grid: prefs.grid),
+            Shelf.playlists => _PlaylistsView(key: ValueKey('playlists-$generation')),
+            Shelf.artists => _ArtistsView(key: ValueKey('artists-$generation')),
+            Shelf.songs => _SongsView(key: ValueKey('songs-${prefs.songSort}-$generation'), sort: prefs.songSort.songs!),
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// The empty shelves (board 20), in the Android app's words.
+Widget _empty(String what) => EmptyState(
+      'Nothing here yet',
+      what == 'playlists' ? 'Playlists from your server appear here.' : '${what[0].toUpperCase()}${what.substring(1)} appear once your library has synced.',
+    );
+
+/// Albums as a grid of covers or a list, paged from `albums(sort, offset, limit)`.
+class AlbumsView extends ConsumerStatefulWidget {
+  const AlbumsView({required this.sort, required this.grid, super.key});
+
+  final AlbumSort sort;
+  final bool grid;
+
+  @override
+  ConsumerState<AlbumsView> createState() => _AlbumsViewState();
+}
+
+class _AlbumsViewState extends ConsumerState<AlbumsView> {
+  late final Paged<AlbumSummary> _albums;
+
+  @override
+  void initState() {
+    super.initState();
+    final core = ref.read(coreProvider);
+    _albums = Paged((offset, limit) => core.albums(sort: widget.sort, offset: offset, limit: limit));
+    _albums.ensure(0);
+  }
+
+  void _more(int index) {
+    if (index >= _albums.items.length - 20 && !_albums.done) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _albums.ensure(_albums.items.length)) setState(() {});
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = _albums.items;
+    if (items.isEmpty) return _empty('albums');
+    if (!widget.grid) {
+      return ListView.builder(
+        itemCount: items.length,
+        itemBuilder: (context, i) {
+          _more(i);
+          final a = items[i];
+          return EncoreRow(
+            title: a.title,
+            subtitle: a.artist,
+            leading: Artwork(of: ArtworkOf.album, id: a.id, size: 48, radius: 8, hasArtwork: a.hasArtwork),
+            onTap: () => context.push('/album/${a.id}'),
+          );
+        },
+      );
+    }
+    return LayoutBuilder(builder: (context, c) {
+      final g = EncoreSpace.grid;
+      final columns = ((c.maxWidth - g * 4) / 180).floor().clamp(2, 12);
+      final tile = (c.maxWidth - g * 4 - (columns - 1) * g * 2) / columns;
+      return GridView.builder(
+        padding: EdgeInsets.fromLTRB(g * 2, 0, g * 2, g * 2),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: columns,
+          crossAxisSpacing: g * 2,
+          mainAxisSpacing: g,
+          mainAxisExtent: tile + 48,
+        ),
+        itemCount: items.length,
+        itemBuilder: (context, i) {
+          _more(i);
+          final a = items[i];
+          return AlbumTile(album: a, size: tile, onTap: () => context.push('/album/${a.id}'));
+        },
+      );
+    });
+  }
+}
+
+class _ArtistsView extends ConsumerStatefulWidget {
+  const _ArtistsView({super.key});
+
+  @override
+  ConsumerState<_ArtistsView> createState() => _ArtistsViewState();
+}
+
+class _ArtistsViewState extends ConsumerState<_ArtistsView> {
+  late final Paged<ArtistSummary> _artists;
+
+  @override
+  void initState() {
+    super.initState();
+    final core = ref.read(coreProvider);
+    _artists = Paged((offset, limit) => core.artists(offset: offset, limit: limit))..ensure(0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = _artists.items;
+    if (items.isEmpty) return _empty('artists');
+    return ListView.builder(
+      itemCount: items.length,
+      itemBuilder: (context, i) {
+        if (i >= items.length - 20 && !_artists.done) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _artists.ensure(items.length)) setState(() {});
+          });
+        }
+        final a = items[i];
+        return EncoreRow(
+          title: a.name,
+          subtitle: a.albumCount == 1 ? '1 album' : '${a.albumCount} albums',
+          leading: Artwork(of: ArtworkOf.artist, id: a.id, size: 48, round: true),
+          onTap: () => context.push('/artist/${a.id}'),
+        );
+      },
+    );
+  }
+}
+
+class _PlaylistsView extends ConsumerStatefulWidget {
+  const _PlaylistsView({super.key});
+
+  @override
+  ConsumerState<_PlaylistsView> createState() => _PlaylistsViewState();
+}
+
+class _PlaylistsViewState extends ConsumerState<_PlaylistsView> {
+  late final Paged<PlaylistSummary> _lists;
+
+  @override
+  void initState() {
+    super.initState();
+    final core = ref.read(coreProvider);
+    _lists = Paged((offset, limit) => core.playlists(offset: offset, limit: limit))..ensure(0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = _lists.items;
+    if (items.isEmpty) return _empty('playlists');
+    return ListView.builder(
+      itemCount: items.length,
+      itemBuilder: (context, i) {
+        if (i >= items.length - 20 && !_lists.done) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _lists.ensure(items.length)) setState(() {});
+          });
+        }
+        final p = items[i];
+        return EncoreRow(
+          title: p.name,
+          subtitle: '${songsCount(p.songCount)} · ${formatLength(p.durationMs)}',
+          leading: Artwork(of: ArtworkOf.playlist, id: p.id, size: 48, radius: 8),
+          onTap: () => context.push('/playlist/${p.id}'),
+        );
+      },
+    );
+  }
+}
+
+class _SongsView extends ConsumerStatefulWidget {
+  const _SongsView({required this.sort, super.key});
+
+  final SongSort sort;
+
+  @override
+  ConsumerState<_SongsView> createState() => _SongsViewState();
+}
+
+class _SongsViewState extends ConsumerState<_SongsView> {
+  late final Paged<Song> _songs;
+
+  @override
+  void initState() {
+    super.initState();
+    final core = ref.read(coreProvider);
+    _songs = Paged((offset, limit) => core.songs(sort: widget.sort, offset: offset, limit: limit))..ensure(0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final player = ref.watch(playerProvider);
+    final items = _songs.items;
+    if (items.isEmpty) return _empty('songs');
+    return PlayerSelect<int?>(
+      player: player,
+      select: (state) => state.current?.song.id,
+      builder: (context, playingId) => ListView.builder(
+        itemCount: items.length,
+        itemBuilder: (context, i) {
+          if (i >= items.length - 20 && !_songs.done) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && _songs.ensure(items.length)) setState(() {});
+            });
+          }
+          final s = items[i];
+          return SongRow(
+            song: s,
+            playing: playingId == s.id,
+            // The songs loaded so far play from this one, as on Android.
+            onTap: () => player.playSongs(List.of(items), i, StartedFrom.songs),
+          );
+        },
+      ),
+    );
+  }
+}

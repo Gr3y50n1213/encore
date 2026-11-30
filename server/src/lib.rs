@@ -5,6 +5,7 @@
 
 mod admin;
 mod auth;
+mod choices;
 mod config;
 mod db;
 mod discovery;
@@ -20,6 +21,7 @@ mod sync;
 #[cfg(test)]
 mod tests;
 mod tv;
+mod web;
 
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
@@ -46,6 +48,7 @@ pub use lyrics::{LRCLIB_URL, PROVIDER as LYRICS_PROVIDER, user_agent as lyrics_u
 pub use recap::run_due as run_due_recaps;
 pub use recs::history_from;
 pub use sync::{MAX_PULL, MAX_PUSH};
+pub use web::{PLAYER_ORIGINS_ENV, WEB_DIR_ENV, player_origins, with_web_player};
 
 use error::ApiError;
 
@@ -381,6 +384,7 @@ pub fn app(state: Arc<AppState>) -> Router {
         .route("/catalog/hash", get(recs::catalog_hash))
         .route("/lyrics/lookup", post(lyrics::lookup))
         .route("/recap/context", axum::routing::put(recap::put_context))
+        .route("/recap", get(recap::years))
         .route("/recap/{year}", get(recap::get))
         .route("/household", get(household::get).put(household::put))
         .route("/household/co-listens", get(household::co_listens))

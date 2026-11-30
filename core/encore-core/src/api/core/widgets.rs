@@ -603,7 +603,10 @@ impl Inner {
             let pinned = snap.pinned_mixes.iter().any(|x| x.mix_id == m.id);
             snap.next_up = Some(widget_mix(&store, &m, pinned, &mut covers));
         }
-        snap.recap = Some(super::recap::widget_recap(&store, now, offset)?);
+        snap.recap = match store.recap_enabled()? {
+            true => Some(super::recap::widget_recap(&store, now, offset)?),
+            false => None,
+        };
         drop(store);
         Ok((snap, covers.wanted, covers.palettes_wanted))
     }
