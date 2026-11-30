@@ -432,6 +432,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_SystemSecretsPtr =
 
 @protected MixRefKind dco_decode_mix_ref_kind(dynamic raw);
 
+@protected MixSettings dco_decode_mix_settings(dynamic raw);
+
 @protected MixShelf dco_decode_mix_shelf(dynamic raw);
 
 @protected MixSong dco_decode_mix_song(dynamic raw);
@@ -1108,6 +1110,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_SystemSecretsPtr =
 
 @protected MixRefKind sse_decode_mix_ref_kind(SseDeserializer deserializer);
 
+@protected MixSettings sse_decode_mix_settings(SseDeserializer deserializer);
+
 @protected MixShelf sse_decode_mix_shelf(SseDeserializer deserializer);
 
 @protected MixSong sse_decode_mix_song(SseDeserializer deserializer);
@@ -1783,6 +1787,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_SystemSecretsPtr =
 @protected void sse_encode_mix_ref(MixRef self, SseSerializer serializer);
 
 @protected void sse_encode_mix_ref_kind(MixRefKind self, SseSerializer serializer);
+
+@protected void sse_encode_mix_settings(MixSettings self, SseSerializer serializer);
 
 @protected void sse_encode_mix_shelf(MixShelf self, SseSerializer serializer);
 

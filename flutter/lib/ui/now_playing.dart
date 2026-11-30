@@ -11,6 +11,7 @@ import '../theme/encore_theme.dart';
 import 'collection_pages.dart';
 import 'components.dart';
 import 'lyrics_view.dart';
+import 'devices.dart';
 import 'material.dart';
 import 'menus.dart';
 import 'mini_player.dart';
@@ -127,6 +128,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
         children: [
           IconButton(tooltip: 'Close', onPressed: _close, icon: const Icon(Icons.expand_more_rounded)),
           const Spacer(),
+          const PlayOnButton(),
           IconButton(
             tooltip: 'Lyrics',
             isSelected: tab == PaneTab.lyrics && (!wide || _showPane),
@@ -162,6 +164,8 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
             actions: (context) => [
               MenuAction('Sleep mode', () => unawaited(context.push('/sleep'))),
               MenuAction('Full-screen lyrics', () => unawaited(context.push('/lyrics'))),
+              if (state.queue?.upNext.isNotEmpty ?? false)
+                MenuAction('Smart shuffle Up Next', player.smartShuffleUpNext),
               MenuAction(
                 state.normalise
                     ? 'Turn volume normalization off, from the next song'

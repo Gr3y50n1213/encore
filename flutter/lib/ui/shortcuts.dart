@@ -165,7 +165,9 @@ class _AppShortcutsState extends ConsumerState<AppShortcuts> {
 
     void Function()? action;
     if (control && !shift) {
-      if (key == LogicalKeyboardKey.keyF || key == LogicalKeyboardKey.keyK) {
+      if (key == LogicalKeyboardKey.comma) {
+        action = () => unawaited(widget.router.push('/settings'));
+      } else if (key == LogicalKeyboardKey.keyF || key == LogicalKeyboardKey.keyK) {
         action = _search;
       } else if (key == LogicalKeyboardKey.digit1) {
         action = () => widget.router.go('/home');

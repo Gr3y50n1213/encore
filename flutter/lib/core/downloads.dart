@@ -1,0 +1,173 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:encore_core/encore_core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'app_controller.dart';
+
+/// Says whether this computer has a network. Null: it is never asked (widget tests),
+/// and the app counts as online.
+typedef NetworkProbe = Future<bool> Function();
+
+final networkProbeProvider = Provider<NetworkProbe?>((ref) => hasNetwork);
+
+/// A network interface other than the loopback one. No library and no request to
+/// anywhere: it only reads this computer's own list.
+Future<bool> hasNetwork() async {
+  try {
+    final found = await NetworkInterface.list(includeLinkLocal: false);
+    return found.isNotEmpty;
+  } on Object {
+    return true;
+  }
+}
+
+@immutable
+class DownloadsUi {
+  const DownloadsUi({this.marks, this.progress, this.online = true, this.stop});
+
+  final DownloadMarks? marks;
+
+  /// The transfer under way.
+  final DownloadProgress? progress;
+  final bool online;
+
+  /// Why the last run ended.
+  final DownloadStop? stop;
+
+  bool saved(int songId) => marks?.savedSongIds.contains(songId) ?? false;
+  bool pending(int songId) => marks?.pendingSongIds.contains(songId) ?? false;
+  bool failed(int songId) => marks?.failedSongIds.contains(songId) ?? false;
+
+  /// The row of a downloaded album, playlist, mix or song.
+  DownloadedItem? item(DownloadTarget target) => marks?.items.where((i) => i.target == target).firstOrNull;
+
+  DownloadsUi copyWith({
+    DownloadMarks? marks,
+    DownloadProgress? progress,
+    bool clearProgress = false,
+    bool? online,
+    DownloadStop? stop,
+  }) =>
+      DownloadsUi(
+        marks: marks ?? this.marks,
+        progress: clearProgress ? null : (progress ?? this.progress),
+        online: online ?? this.online,
+        stop: stop ?? this.stop,
+      );
+}
+
+/// Downloads and offline (CORE-API "Downloads and offline"): the core decides what to
+/// keep and fetches it; the app tells it about the network and runs the job while the
+/// window is open.
+class DownloadsController extends Notifier<DownloadsUi> {
+  static const checkEvery = Duration(seconds: 20);
+
+  Timer? _poll;
+  bool _running = false;
+  bool _told = false;
+
+  @override
+  DownloadsUi build() {
+    ref.onDispose(() => _poll?.cancel());
+    return const DownloadsUi();
+  }
+
+  Encore? get _core => ref.read(coreSlotProvider);
+
+  /// A profile opened: tidy, read the marks and carry on with what waits.
+  Future<void> profileOpened() async {
+    final core = _core;
+    if (core == null) return;
+    _quietly(core.removeUnplayedDownloads);
+    _quietly(core.refreshSmartDownloads);
+    _told = false;
+    if (ref.read(networkProbeProvider) != null) {
+      _poll ??= Timer.periodic(checkEvery, (_) => unawaited(checkNetwork()));
+    }
+    await checkNetwork();
+  }
+
+  void profileClosed() {
+    _quietly(() => _core?.stopDownloads());
+    state = DownloadsUi(online: state.online);
+  }
+
+  Future<void> checkNetwork() async {
+    final probe = ref.read(networkProbeProvider);
+    final online = probe == null ? true : await probe();
+    final core = _core;
+    if (core == null) return;
+    final changed = online != state.online;
+    if (changed || !_told) {
+      _told = true;
+      _quietly(() => core.setConnectivity(online: online, network: Network.wifi, cachedKeys: const []));
+      state = state.copyWith(online: online);
+      // Offline, the lists keep only what can play.
+      if (changed) ref.read(syncProvider.notifier).changed();
+    }
+    refresh();
+    await run();
+  }
+
+  void refresh() {
+    final core = _core;
+    if (core == null) return;
+    _quietly(() => state = state.copyWith(marks: core.downloadMarks()));
+  }
+
+  void progress(DownloadProgress? p) {
+    if (p != null) state = state.copyWith(progress: p);
+  }
+
+  /// Fetches what waits, one run at a time.
+  Future<void> run() async {
+    final core = _core;
+    if (core == null || _running || !state.online || (state.marks?.pendingSongIds.isEmpty ?? true)) return;
+    _running = true;
+    try {
+      // The free space isn't asked (0: unknown); the core's own limit still holds.
+      final done = await core.runDownloads(network: Network.wifi, freeBytes: BigInt.zero);
+      state = state.copyWith(stop: done.stop, clearProgress: true);
+    } on ApiError {
+      state = state.copyWith(clearProgress: true);
+    } finally {
+      _running = false;
+    }
+    refresh();
+  }
+
+  /// Runs a core call; its sentence comes back when refused.
+  String? _change(void Function(Encore core) call) {
+    final core = _core;
+    if (core == null) return null;
+    try {
+      call(core);
+    } on ApiError catch (e) {
+      return e.message;
+    }
+    refresh();
+    unawaited(run());
+    return null;
+  }
+
+  String? add(DownloadTarget target) => _change((c) => c.download(target: target));
+  String? remove(DownloadTarget target) => _change((c) => c.removeDownload(target: target));
+  String? pause(DownloadTarget target, bool paused) =>
+      _change((c) => c.pauseDownload(target: target, paused: paused));
+  String? retry() => _change((c) => c.retryFailedDownloads());
+  String? removeAll() => _change((c) => c.removeAllDownloads());
+  String? setSettings(DownloadSettings settings) => _change((c) => c.setDownloadSettings(settings: settings));
+
+  static void _quietly(Object? Function() call) {
+    try {
+      call();
+    } on ApiError {
+      // No profile, or Guest.
+    }
+  }
+}
+
+final downloadsProvider = NotifierProvider<DownloadsController, DownloadsUi>(DownloadsController.new);

@@ -43,3 +43,4 @@ flutter:
         - asset: assets/fonts/InterVariable.ttf
   assets:
     - assets/licenses/Inter-OFL.txt
+    - THIRD_PARTY_LICENSES.md

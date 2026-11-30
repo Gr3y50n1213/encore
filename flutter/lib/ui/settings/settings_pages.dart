@@ -1,0 +1,186 @@
+import 'dart:async';
+
+import 'package:encore_core/encore_core.dart';
+import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry;
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/app_controller.dart';
+import '../material.dart';
+import '../sleep_timer.dart';
+import 'common.dart';
+
+/// The app's own look: the system's, light or dark.
+class ThemeController extends Notifier<ThemeMode> {
+  @override
+  ThemeMode build() => ThemeMode.values.asNameMap()[ref.read(preferencesProvider).theme] ?? ThemeMode.system;
+
+  void set(ThemeMode mode) {
+    ref.read(preferencesProvider).theme = mode.name;
+    state = mode;
+  }
+}
+
+final themeModeProvider = NotifierProvider<ThemeController, ThemeMode>(ThemeController.new);
+
+/// Settings: the list of its pages.
+class SettingsHome extends ConsumerWidget {
+  const SettingsHome({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    Widget row(String title, String line, IconData icon, String path) =>
+        SettingsRow(title, line: line, icon: icon, onTap: () => unawaited(context.push(path)));
+    return SettingsPage(
+      title: 'Settings',
+      children: [
+        row('Profiles', 'Switch, PINs and Guest', Icons.people_alt_outlined, '/settings/profiles'),
+        row('Servers', 'Media servers, the companion server and devices', Icons.dns_outlined, '/settings/servers'),
+        row('Playback and lyrics', 'Volume normalization, quality, online lyrics', Icons.play_circle_outline_rounded,
+            '/settings/playback'),
+        row('Downloads', 'Saved music and offline', Icons.download_for_offline_outlined, '/downloads'),
+        row('Mixes and suggestions', 'Made for you, Not interested, removed songs', Icons.auto_awesome_outlined,
+            '/settings/suggestions'),
+        row('Your recap', 'Your year and your months in music', Icons.celebration_outlined, '/recap'),
+        row('Privacy and data', 'Learning, explicit songs, export and delete', Icons.shield_outlined, '/settings/privacy'),
+        row('Appearance', 'Light, dark or the system’s', Icons.palette_outlined, '/settings/appearance'),
+        row('About', 'Version and licences', Icons.info_outline_rounded, '/settings/about'),
+      ],
+    );
+  }
+}
+
+class PlaybackPage extends ConsumerStatefulWidget {
+  const PlaybackPage({super.key});
+
+  @override
+  ConsumerState<PlaybackPage> createState() => _PlaybackPageState();
+}
+
+class _PlaybackPageState extends ConsumerState<PlaybackPage> {
+  Encore get _core => ref.read(coreProvider);
+
+  Future<void> _change(FutureOr<Object?> Function() call) async {
+    await run(ref, call);
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final player = ref.watch(playerProvider);
+    final quality = tryRead(() => _core.streamQuality(network: Network.wifi));
+    final lyrics = tryRead(_core.onlineLyrics);
+    return SettingsPage(
+      title: 'Playback and lyrics',
+      children: [
+        const SettingsGroup('Playback'),
+        ValueListenableBuilder(
+          valueListenable: player.state,
+          builder: (context, state, _) => SettingsSwitch(
+            'Volume normalization',
+            line: 'Evens out loud and quiet songs, from the next song',
+            value: state.normalise,
+            onChanged: player.setNormalise,
+          ),
+        ),
+        if (quality != null)
+          SettingsChoice<StreamQuality>(
+            'Streaming quality',
+            value: quality,
+            choices: qualityWords,
+            onChanged: (q) => unawaited(_change(() => _core.setStreamQuality(network: Network.wifi, quality: q))),
+          ),
+        ValueListenableBuilder<SleepTimer?>(
+          valueListenable: player.sleepTimer,
+          builder: (context, timer, _) => SettingsRow(
+            'Sleep timer',
+            line: timer == null ? 'Off' : sleepSummary(context, timer),
+            icon: Icons.bedtime_outlined,
+            onTap: () => unawaited(showSleepTimer(context)),
+          ),
+        ),
+        if (lyrics != null) ...[
+          const SettingsGroup('Lyrics'),
+          SettingsSwitch(
+            'Find lyrics online',
+            line: lyrics.privacy,
+            value: lyrics.enabled,
+            onChanged: (on) => unawaited(_change(() => _core.setOnlineLyrics(enabled: on))),
+          ),
+          if (lyrics.state == OnlineLyricsState.needsCompanion)
+            const SettingsNote('Needs a companion server: connect one under Servers.'),
+        ],
+      ],
+    );
+  }
+}
+
+const qualityWords = {
+  StreamQuality.original: 'Original',
+  StreamQuality.high: 'High',
+  StreamQuality.normal: 'Normal',
+  StreamQuality.dataSaver: 'Data saver',
+};
+
+class AppearancePage extends ConsumerWidget {
+  const AppearancePage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return SettingsPage(
+      title: 'Appearance',
+      children: [
+        SettingsChoice<ThemeMode>(
+          'Theme',
+          value: ref.watch(themeModeProvider),
+          choices: const {
+            ThemeMode.system: 'Same as the system',
+            ThemeMode.light: 'Light',
+            ThemeMode.dark: 'Dark',
+          },
+          onChanged: ref.read(themeModeProvider.notifier).set,
+        ),
+      ],
+    );
+  }
+}
+
+bool _licencesAdded = false;
+
+/// The bundled font and the app's own list join Flutter's licence page.
+void addLicences() {
+  if (_licencesAdded) return;
+  _licencesAdded = true;
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(const ['Inter'], await rootBundle.loadString('assets/licenses/Inter-OFL.txt'));
+    yield LicenseEntryWithLineBreaks(const ['Encore'], await rootBundle.loadString('THIRD_PARTY_LICENSES.md'));
+  });
+}
+
+class AboutPage extends ConsumerWidget {
+  const AboutPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final app = ref.watch(appProvider);
+    return SettingsPage(
+      title: 'About',
+      children: [
+        SettingsRow(app.appName, line: 'Core version ${app.coreVersion}', icon: Icons.music_note_rounded),
+        SettingsRow(
+          'Licences',
+          line: 'The open-source software in this app',
+          icon: Icons.description_outlined,
+          onTap: () {
+            addLicences();
+            showLicensePage(context: context, applicationName: app.appName, useRootNavigator: true);
+          },
+        ),
+        const SettingsNote(
+          'No accounts, no ads, no tracking. The app talks to your own servers; "What this app connects to" under Privacy and data lists every address.',
+        ),
+      ],
+    );
+  }
+}

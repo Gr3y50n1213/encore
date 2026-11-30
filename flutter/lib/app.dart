@@ -8,6 +8,14 @@ import 'theme/encore_theme.dart';
 import 'theme/size_class.dart';
 import 'ui/collection_pages.dart';
 import 'ui/connect_screen.dart';
+import 'ui/downloads_page.dart';
+import 'ui/mix_page.dart';
+import 'ui/recap_pages.dart';
+import 'ui/settings/privacy_page.dart';
+import 'ui/settings/profiles_page.dart';
+import 'ui/settings/servers_page.dart';
+import 'ui/settings/settings_pages.dart';
+import 'ui/settings/suggestions_page.dart';
 import 'ui/full_screen.dart';
 import 'ui/home_screen.dart';
 import 'ui/launch_screen.dart';
@@ -32,6 +40,14 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       page('/', (_) => const LaunchScreen()),
       page('/welcome', (_) => const WelcomeScreen()),
+      page('/profiles', (_) => const ProfilesPage(picker: true)),
+      page(
+        '/recap/story',
+        (state) => RecapStory(
+          year: int.tryParse(state.uri.queryParameters['year'] ?? '') ?? DateTime.now().year,
+          month: int.tryParse(state.uri.queryParameters['month'] ?? ''),
+        ),
+      ),
       page('/connect', (state) => ConnectScreen(add: state.uri.queryParameters['add'] == '1')),
       page('/now-playing', (_) => const NowPlayingScreen()),
       page('/lyrics', (_) => const LyricsScreen()),
@@ -48,6 +64,19 @@ final routerProvider = Provider<GoRouter>((ref) {
           page('/artist/:id', (s) => ArtistPage(artistId: id(s))),
           page('/playlist/:id', (s) => PlaylistPage(playlistId: id(s))),
           page('/liked', (_) => const LikedPage()),
+          page('/mix/:id', (s) => MixDetailPage(mixId: s.pathParameters['id'] ?? '')),
+          page('/downloads', (_) => const DownloadsPage()),
+          page('/recap', (_) => const RecapPage()),
+          page('/settings', (_) => const SettingsHome()),
+          page('/settings/profiles', (_) => const ProfilesPage()),
+          page('/settings/servers', (_) => const ServersPage()),
+          page('/settings/playback', (_) => const PlaybackPage()),
+          page('/settings/suggestions', (_) => const SuggestionsPage()),
+          page('/settings/not-interested', (_) => const NotInterestedPage()),
+          page('/settings/removed', (_) => const RemovedPage()),
+          page('/settings/privacy', (_) => const PrivacyPage()),
+          page('/settings/appearance', (_) => const AppearancePage()),
+          page('/settings/about', (_) => const AboutPage()),
         ],
       ),
     ],
@@ -95,6 +124,7 @@ class _EncoreAppState extends ConsumerState<EncoreApp> {
       debugShowCheckedModeBanner: false,
       theme: encoreTheme(Brightness.light),
       darkTheme: encoreTheme(Brightness.dark),
+      themeMode: ref.watch(themeModeProvider),
       routerConfig: router,
       scaffoldMessengerKey: ref.watch(toastProvider).messenger,
       builder: (context, child) => EncoreTypeScope(
