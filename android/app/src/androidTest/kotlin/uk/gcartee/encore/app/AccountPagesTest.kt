@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -111,8 +112,9 @@ class AccountPagesTest {
                 page.performScrollToNode(hasText("TVs and speakers on your network"))
                 page.performScrollToNode(hasText("Find lyrics online"))
 
-                // Playback and quality: the explicit-song filter.
-                rule.onNodeWithContentDescription("Back").performClick()
+                // Playback and quality: the explicit-song filter. The page is scrolled, so the
+                // system's Back rather than the arrow at its top.
+                Espresso.pressBack()
                 waitFor(hasText("Playback and quality"))
                 rule.onNodeWithText("Playback and quality").performSemanticsAction(SemanticsActions.OnClick)
                 waitFor(hasText("Equalizer"))
