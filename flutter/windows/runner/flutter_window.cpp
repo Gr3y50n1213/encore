@@ -342,9 +342,10 @@ void FlutterWindow::SetMini(bool on, bool on_top) {
       place.y = monitor.rcWork.bottom - height - margin;
     }
     style_before_mini_ = ::GetWindowLongW(window, GWL_STYLE);
-    ::SetWindowLongW(window, GWL_STYLE,
-                     (style_before_mini_ & ~WS_OVERLAPPEDWINDOW) | WS_POPUP |
-                         WS_MINIMIZEBOX);
+    ::SetWindowLongW(
+        window, GWL_STYLE,
+        static_cast<LONG>((style_before_mini_ & ~WS_OVERLAPPEDWINDOW) |
+                          WS_POPUP | WS_MINIMIZEBOX));
     // Rounded corners where Windows has them (DWMWA_WINDOW_CORNER_PREFERENCE,
     // DWMWCP_ROUND).
     const int corner = 2;
