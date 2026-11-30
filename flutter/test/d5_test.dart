@@ -169,11 +169,7 @@ void main() {
     await _tap(tester, find.byTooltip('More for Song 1'));
     await _tap(tester, find.text('Download'));
     expect(app.core.log, contains('download song 1'));
-    final marks = app.container.read(downloadsProvider).marks;
-    expect(
-      (app.core.savedSongs.toList(), marks?.savedSongIds.toList(), app.core.log.where((l) => l.contains('ownload')).toList()),
-      isNull,
-    );
+    expect(app.container.read(downloadsProvider).saved(1), isTrue);
     expect(find.byType(DownloadBadge, skipOffstage: false), findsWidgets);
     expect(find.byIcon(Icons.download_done_rounded), findsOneWidget);
     await _go(tester, app, '/downloads');

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:encore_core/encore_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Int64List;
 
 import 'app_controller.dart';
 
@@ -26,9 +27,22 @@ Future<bool> hasNetwork() async {
 
 @immutable
 class DownloadsUi {
-  const DownloadsUi({this.marks, this.progress, this.online = true, this.stop});
+  const DownloadsUi({
+    this.marks,
+    this.progress,
+    this.online = true,
+    this.stop,
+    this.savedIds = const {},
+    this.pendingIds = const {},
+    this.failedIds = const {},
+  });
 
   final DownloadMarks? marks;
+
+  /// The marks' song IDs, for a quick look from every row.
+  final Set<int> savedIds;
+  final Set<int> pendingIds;
+  final Set<int> failedIds;
 
   /// The transfer under way.
   final DownloadProgress? progress;
@@ -37,9 +51,9 @@ class DownloadsUi {
   /// Why the last run ended.
   final DownloadStop? stop;
 
-  bool saved(int songId) => marks?.savedSongIds.contains(songId) ?? false;
-  bool pending(int songId) => marks?.pendingSongIds.contains(songId) ?? false;
-  bool failed(int songId) => marks?.failedSongIds.contains(songId) ?? false;
+  bool saved(int songId) => savedIds.contains(songId);
+  bool pending(int songId) => pendingIds.contains(songId);
+  bool failed(int songId) => failedIds.contains(songId);
 
   /// The row of a downloaded album, playlist, mix or song.
   DownloadedItem? item(DownloadTarget target) => marks?.items.where((i) => i.target == target).firstOrNull;
@@ -56,7 +70,12 @@ class DownloadsUi {
         progress: clearProgress ? null : (progress ?? this.progress),
         online: online ?? this.online,
         stop: stop ?? this.stop,
+        savedIds: marks == null ? savedIds : _ids(marks.savedSongIds),
+        pendingIds: marks == null ? pendingIds : _ids(marks.pendingSongIds),
+        failedIds: marks == null ? failedIds : _ids(marks.failedSongIds),
       );
+
+  static Set<int> _ids(Int64List list) => {for (final id in list) id.toInt()};
 }
 
 /// Downloads and offline (CORE-API "Downloads and offline"): the core decides what to
