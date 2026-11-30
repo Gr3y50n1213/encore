@@ -36,6 +36,7 @@ This file is the only thing the platform tracks may rely on. Every public call, 
 
 | 16 | 3 | Added, nothing removed (request android-0001). `AlbumSort` and `SongSort` gain `MostPlayed` and `FewestSkips`, from this profile's play log (a play: 30 seconds heard or to the end; a skip: one that reads as "less like this"; ties by title). `media_libraries(source_id)` (async) and `set_included_libraries(source_id, ids)` (`MediaLibrary`): which of a server's music libraries the next sync mirrors, all by default. A platform that switches over every `AlbumSort` or `SongSort` adds the two. |
 | 16 | 5 | Added, nothing removed (ADR core-0029). `rename_mix(mix_id, title)` (empty brings the old name back) and `refresh_mix(mix_id)` (other songs for one mix). Mixes answer to what is skipped: three early skips in a row inside a mix quietly swap what is left of it in Up Next (a `QueueChanged`), a song skipped within 30 s inside a mix stays out of mixes for two weeks, a mood played through (over 70%) counts for more, and one skipped through (60% or more) rests for two weeks. |
+| 16 | 11 | No call changed. `export_profile` writes the locked year recaps under `recaps` (docs/core/EXPORT-FORMAT.md); it used to write an empty list. |
 
 ## How every platform gets the core
 

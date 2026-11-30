@@ -228,8 +228,36 @@ impl Store {
             serde_json::to_writer(&mut w, &pl).map_err(io)?;
             counts.playlists += 1;
         }
-        // Recaps come in a later phase; the key is there so readers can rely on it.
-        w.write_all(b"],\n\"recaps\":[]\n}\n").map_err(io)?;
+        // The locked year recaps (`recs_state`, plan section 25), oldest first.
+        write!(w, "],\n\"recaps\":[").map_err(io)?;
+        let kept: Vec<(String, String)> = {
+            let mut st = self.conn.prepare(
+                "SELECT key, value FROM recs_state
+                 WHERE key GLOB 'recap.year.[0-9][0-9][0-9][0-9]' ORDER BY key",
+            )?;
+            st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect::<rusqlite::Result<_>>()?
+        };
+        for (n, (key, document)) in kept.into_iter().enumerate() {
+            let year = &key["recap.year.".len()..];
+            let made_by = self.recs_state(&format!("{key}.from"))?;
+            let stopped: Option<Value> = self
+                .recs_state(&format!("recap.progress.{year}"))?
+                .and_then(|j| serde_json::from_str(&j).ok());
+            let recap = serde_json::json!({
+                "year": year.parse::<i32>().ok(),
+                "made_by": made_by,
+                "stopped_at_card": stopped.as_ref().and_then(|v| v["card"].as_u64()),
+                "finished": stopped.as_ref().and_then(|v| v["finished"].as_bool()),
+                // The recap data document itself (docs/core/recap-engine.md).
+                "recap": serde_json::from_str::<Value>(&document)
+                    .unwrap_or(Value::String(document)),
+            });
+            w.write_all(if n == 0 { b"\n" } else { b",\n" })
+                .map_err(io)?;
+            serde_json::to_writer(&mut w, &recap).map_err(io)?;
+        }
+        w.write_all(b"]\n}\n").map_err(io)?;
         w.flush().map_err(io)?;
         let bytes = w.bytes;
         w.inner
@@ -282,6 +310,19 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("encore-export-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let dest = dir.join("export.json");
+        // A locked year, with where its story was left.
+        store
+            .set_recs_state("recap.year.2025", Some(r#"{"year":2025,"locked":true}"#))
+            .unwrap();
+        store
+            .set_recs_state("recap.year.2025.from", Some("server"))
+            .unwrap();
+        store
+            .set_recs_state(
+                "recap.progress.2025",
+                Some(r#"{"card":4,"finished":false}"#),
+            )
+            .unwrap();
         let counts = store.export_to(&dest, &header()).unwrap();
         let text = std::fs::read_to_string(&dest).unwrap();
         assert_eq!(counts.bytes, text.len() as u64);
@@ -294,7 +335,11 @@ mod tests {
         assert_eq!(v["settings"]["privacy.learn"], "on");
         assert_eq!(v["servers"][0]["kind"], "jellyfin");
         assert_eq!(v["recent_searches"][0]["query"], "lanterns \"live\"");
-        assert_eq!(v["recaps"], Value::Array(vec![]));
+        assert_eq!(v["recaps"].as_array().unwrap().len(), 1);
+        assert_eq!(v["recaps"][0]["year"], 2025);
+        assert_eq!(v["recaps"][0]["made_by"], "server");
+        assert_eq!(v["recaps"][0]["stopped_at_card"], 4);
+        assert_eq!(v["recaps"][0]["recap"]["locked"], true);
 
         // Plays keep every field, text exactly (quotes, accents, emoji).
         assert_eq!(counts.plays, 1);
