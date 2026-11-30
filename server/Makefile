@@ -14,7 +14,7 @@ clippy:
 	$(CARGO) clippy --all-targets --locked -- -D warnings
 
 test:
-	$(CARGO) test --locked
+	$(CARGO) test --locked --no-fail-fast
 
 run:
 	$(CARGO) run --locked
