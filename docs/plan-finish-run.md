@@ -72,6 +72,15 @@ One web code base with a browser layout and the shared TV look. Plan to be writt
 
 Version, changelog, docs, `release.yml` for every download, the GitHub release, and the owner's devices.
 
+## F5. Handover documents (asked on 29 November; written last)
+
+Store rules are checked on the stores' own pages when each guide is written.
+
+- [ ] The GitHub page: easy to understand and use without GitHub experience, and still useful to people who know their way around (README, downloads by device, install steps, docs index, contributing, security, issue forms).
+- [ ] A guide to publishing on Google Play.
+- [ ] Guides for the Roku Channel Store, Samsung's TV store, LG's TV store and every other place the apps could go: what to sign up for, what to prepare, each step, for a reader who is not technical.
+- [ ] Last: the Apple handover (iPhone, iPad, Mac, Apple TV, Watch): which boards and plans apply, what changed while building for Android that they must follow, what the owner needs, and a prompt to paste into a new session.
+
 ## Only the owner can do
 
 - Say when the TV may be updated.
