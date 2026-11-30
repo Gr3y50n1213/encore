@@ -67,10 +67,17 @@ fun ProfileSwitcher(host: CoreHost, target: ProfileSummary, playing: Boolean, on
 }
 
 /**
- * Board 14, item 3: sign the open profile out of its media servers and the companion
- * server. Its data stays on this device. False when a server couldn't be told.
+ * Board 14, item 3: sign a profile out of its media servers and the companion server,
+ * the open one or another. Its data stays on this device. False when a server couldn't
+ * be told.
  */
 suspend fun signOutProfile(host: CoreHost, profile: ProfileSummary): Boolean = withContext(Dispatchers.IO) {
+    // A profile that isn't open is signed out by the core, with the sign-ins from the Keystore.
+    if (!profile.active) {
+        val told = host.core.signOutProfile(profile.profileId, host.tokensOf(profile))
+        profile.credentials.forEach { host.tokens.delete(it.key) }
+        return@withContext told
+    }
     var told = true
     runCatching { host.core.servers() }.getOrDefault(emptyList())
         .filter { it.signedIn && it.kind != "local" }

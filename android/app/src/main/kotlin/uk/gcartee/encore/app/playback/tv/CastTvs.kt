@@ -200,8 +200,21 @@ internal object CastTvs {
                 return@init
             }
             main.postDelayed(timeout, CONNECT_TIMEOUT_MS)
+            noteContact(route)
             r.selectRoute(route)
         }
+    }
+
+    /**
+     * Board 19: the Cast device is one of the places the app connects to. Google's SDK makes
+     * the connection (port 8009), so its address is noted once, as it is chosen.
+     */
+    @Suppress("DEPRECATION")
+    private fun noteContact(route: MediaRouter.RouteInfo) {
+        val extras = route.extras ?: return
+        val address = runCatching { CastDevice.getFromBundle(extras)?.inetAddress?.hostAddress }.getOrNull() ?: return
+        val host = if (':' in address) "[${address.substringBefore('%')}]" else address
+        kotlin.concurrent.thread(name = "encore-cast-contact") { uk.gcartee.encore.app.core.Contacted.note("https://$host:8009") }
     }
 
     /** Ends the Cast session and stops the receiver on the TV (the music came back here). */

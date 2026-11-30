@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import uk.gcartee.encore.core.EncoreException
+import uk.gcartee.encore.core.ErrorKind
 import uk.gcartee.encore.core.EventKind
 import uk.gcartee.encore.core.Network
 
@@ -20,6 +21,8 @@ data class SyncUi(
     /** Set when the last sync failed; the cached library stays usable (board 05 states). */
     val problem: String? = null,
     val signInAgain: Boolean = false,
+    /** Set when some servers synced and others failed (`server_problems`, ADR core-0031). */
+    val partial: String? = null,
     /** Bumped after each finished sync so lists reload from the mirror. */
     val generation: Int = 0,
 )
@@ -52,7 +55,7 @@ class LibrarySync(private val host: CoreHost) {
     /** The app came to the front. */
     fun onForeground() {
         foreground = true
-        val stale = _state.value.problem != null || android.os.SystemClock.elapsedRealtime() - lastOkAt > FRESH_MS
+        val stale = _state.value.problem != null || _state.value.partial != null || android.os.SystemClock.elapsedRealtime() - lastOkAt > FRESH_MS
         if (stale && canRetry()) syncNow()
     }
 
@@ -64,7 +67,7 @@ class LibrarySync(private val host: CoreHost) {
 
     /** The network came back or changed (Connectivity): a failed sync tries again now. */
     fun onNetworkChanged() {
-        if (_state.value.problem != null && canRetry()) syncNow()
+        if ((_state.value.problem != null || _state.value.partial != null) && canRetry()) syncNow()
     }
 
     private fun canRetry() = host.profileOpen.value && !_state.value.signInAgain
@@ -89,12 +92,19 @@ class LibrarySync(private val host: CoreHost) {
         }
     }
 
-    /** A sync that starts after any running one: for a change that one may have missed. */
+    /**
+     * The servers or their library folders changed: sync, and again after a sync that is
+     * already running, which may have started before the change.
+     */
     fun syncAfterChange() {
-        val running = job
-        scope.launch {
-            running?.join()
+        val running = job?.takeIf { it.isActive }
+        if (running == null) {
             syncNow()
+        } else {
+            scope.launch {
+                running.join()
+                syncNow()
+            }
         }
     }
 
@@ -102,16 +112,25 @@ class LibrarySync(private val host: CoreHost) {
         if (job?.isActive == true) return
         retry?.cancel()
         job = scope.launch {
-            _state.value = _state.value.copy(running = true, done = 0, total = 0, problem = null)
+            _state.value = _state.value.copy(running = true, done = 0, total = 0, problem = null, partial = null)
             val result = runCatching { host.core.syncLibrary() }
             val error = result.exceptionOrNull()
+            // The call fails only when every server did; the others' failures are listed apart.
+            val failed = if (error == null) runCatching { host.core.serverProblems() }.getOrDefault(emptyList()) else emptyList()
+            val partial = partialSyncLine(
+                failed.map { it.sourceId to it.reason },
+                runCatching { host.core.servers() }.getOrDefault(emptyList()).associate { it.sourceId to it.name },
+            )
+            // An ended sign-in waits for the person; anything else is tried again.
+            val worthRetrying = failed.any { it.kind != ErrorKind.SESSION_EXPIRED }
             _state.value = _state.value.copy(
                 running = false,
                 problem = error?.userMessage(),
                 signInAgain = error is EncoreException.SessionExpired,
+                partial = partial,
                 generation = _state.value.generation + 1,
             )
-            if (error == null) {
+            if (error == null && !worthRetrying) {
                 failures = 0
                 lastOkAt = android.os.SystemClock.elapsedRealtime()
             } else {

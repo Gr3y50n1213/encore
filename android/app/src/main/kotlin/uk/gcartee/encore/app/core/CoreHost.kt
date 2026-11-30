@@ -143,6 +143,11 @@ class CoreHost private constructor(val context: Context) {
         uk.gcartee.encore.app.wear.WearLink.attach(this)
     }
 
+    // Board 19, "What this app connects to": the app's own requests are counted by the core.
+    init {
+        Contacted.recorder = core::recordConnection
+    }
+
     // Board 19, "What this app connects to": the TVs the music was sent to are remembered.
     init {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
@@ -201,6 +206,16 @@ class CoreHost private constructor(val context: Context) {
     fun signedIn(signed: SignedIn) {
         tokens.save(signed.credentialKey, signed.token)
         profileOpened()
+    }
+
+    /**
+     * Board 18, Add server: another server joined the open profile (`add_server`), or one
+     * it has was signed in again. Its token goes to the Keystore and the library syncs.
+     */
+    fun serverAdded(signed: SignedIn) {
+        tokens.save(signed.credentialKey, signed.token)
+        remoteChanges.value++
+        sync.syncAfterChange()
     }
 
     /** Board 19, item 2: "Learn from my listening", kept by the core per profile. */

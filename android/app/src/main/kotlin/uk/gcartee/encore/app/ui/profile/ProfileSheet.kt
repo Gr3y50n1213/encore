@@ -218,8 +218,9 @@ fun ProfileSheet(host: CoreHost, playing: Boolean, onDismiss: () -> Unit, onSwit
             onConfirm = {
                 signingOut = null
                 scope.launch {
-                    val told = signOutProfile(host, p)
-                    actions.toaster.show(if (told) "Signed out" else "Signed out here. A server couldn't be told.")
+                    runCatching { signOutProfile(host, p) }
+                        .onSuccess { told -> actions.toaster.show(if (told) "Signed out" else "Signed out here. A server couldn't be told.") }
+                        .onFailure { actions.toaster.show(it.userMessage()) }
                     version++
                 }
             },
@@ -245,8 +246,9 @@ fun ProfileSheet(host: CoreHost, playing: Boolean, onDismiss: () -> Unit, onSwit
 }
 
 /**
- * Board 14, item 3: a row's actions. The PIN and signing out act on the open profile only
- * (the core's rule); on another they say to switch to it first. Removing is not deleting
+ * Board 14, item 3: a row's actions. The PIN acts on the open profile only (the core's
+ * rule); on another it says to switch to it first. Any profile can be signed out; [extra]
+ * are rows a page adds above these. Removing is not deleting
  * (that lives in Privacy and data).
  */
 @Composable
@@ -255,6 +257,7 @@ internal fun rowActions(
     onPin: (PinTask) -> Unit,
     onSignOut: () -> Unit,
     onRemove: () -> Unit,
+    extra: List<uk.gcartee.encore.app.ui.components.SheetAction> = emptyList(),
 ): List<List<uk.gcartee.encore.app.ui.components.SheetAction>> {
     val first = if (p.active) null else "Switch to ${p.displayName} first"
     val lock = Icons.lock()
@@ -267,7 +270,7 @@ internal fun rowActions(
         listOf(uk.gcartee.encore.app.ui.components.SheetAction("Lock with PIN", lock, reason = first) { onPin(PinTask.SET) })
     }
     return listOf(
-        pins + uk.gcartee.encore.app.ui.components.SheetAction("Sign out", Icons.logout(), reason = first) { onSignOut() },
+        extra + pins + uk.gcartee.encore.app.ui.components.SheetAction("Sign out", Icons.logout(), reason = if (!p.active && p.needsSignIn) "Already signed out" else null) { onSignOut() },
         listOf(uk.gcartee.encore.app.ui.components.SheetAction("Remove from this device", Icons.remove(), destructive = true) { onRemove() }),
     )
 }

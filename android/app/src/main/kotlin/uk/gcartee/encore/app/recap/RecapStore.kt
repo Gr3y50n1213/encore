@@ -29,7 +29,7 @@ object RecapStore {
     private const val CACHE_MS = 10L * 60L * 1000L
     private val cache = HashMap<String, Pair<Long, Recap>>()
 
-    fun southern(): Boolean = RecapRules.southern(Locale.getDefault().country, TimeZone.getDefault().id)
+    fun southern(): Boolean = southernHere()
 
     fun utcOffsetMinutes(nowMs: Long = System.currentTimeMillis()): Int = TimeZone.getDefault().getOffset(nowMs) / 60_000
 
@@ -194,3 +194,6 @@ object RecapSwitch {
         if (!on) RecapStore.forget()
     }
 }
+
+/** Whether this device's seasons are the southern hemisphere's (recaps and time capsules). */
+fun southernHere(): Boolean = RecapRules.southern(Locale.getDefault().country, TimeZone.getDefault().id)

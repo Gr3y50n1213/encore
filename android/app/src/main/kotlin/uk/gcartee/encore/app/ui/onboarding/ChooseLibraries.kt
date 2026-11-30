@@ -22,7 +22,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uk.gcartee.encore.app.core.CoreHost
+import uk.gcartee.encore.app.core.toggledLibrary
 import uk.gcartee.encore.app.core.userMessage
 import uk.gcartee.encore.app.ui.theme.LocalEncoreType
 import uk.gcartee.encore.core.MediaLibrary
@@ -56,13 +56,12 @@ object LibraryChoice {
 }
 
 /**
- * Board 21, "Choose what to include": the server's music libraries with check rows, all
- * ticked until changed. In [setup] a server with one library (or one that can't be asked)
- * is passed by; from the server page the list always shows. [onDone] gets true when the
- * choice changed and a sync should follow.
+ * Board 21, "Choose what to include", the setup step: the server's music libraries with
+ * check rows, all ticked until changed. A server with one library, or one that can't be
+ * asked, is passed by: everything stays included, and the server's page can change it later.
  */
 @Composable
-fun ChooseLibraries(host: CoreHost, sourceId: Long, setup: Boolean, onDone: (changed: Boolean) -> Unit) {
+fun ChooseLibraries(host: CoreHost, sourceId: Long, onDone: () -> Unit) {
     val type = LocalEncoreType.current
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -71,20 +70,18 @@ fun ChooseLibraries(host: CoreHost, sourceId: Long, setup: Boolean, onDone: (cha
     var chosen by remember(sourceId) { mutableStateOf(emptySet<String>()) }
     var problem by remember(sourceId) { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
-    var attempt by remember { mutableStateOf(0) }
-    LaunchedEffect(sourceId, attempt) {
-        problem = null
+    LaunchedEffect(sourceId) {
         withContext(Dispatchers.IO) { runCatching { host.core.mediaLibraries(sourceId) } }
             .onSuccess { found ->
-                if (setup && !LibraryChoice.worthAsking(found.size)) {
-                    done(false)
+                if (!LibraryChoice.worthAsking(found.size)) {
+                    done()
                 } else {
                     chosen = found.filter { it.included }.map { it.id }.toSet()
                     libraries = found
                 }
             }
             // Setup never gets stuck here: everything stays included.
-            .onFailure { if (setup) done(false) else problem = it.userMessage() }
+            .onFailure { done() }
     }
     Box(Modifier.fillMaxSize().background(scheme.surface).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 560.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding((Grid.base * 3).dp)) {
@@ -93,20 +90,16 @@ fun ChooseLibraries(host: CoreHost, sourceId: Long, setup: Boolean, onDone: (cha
             Text("Encore shows the music from the libraries you tick. Nothing on the server changes.", style = type.body, color = scheme.onSurfaceVariant)
             Spacer(Modifier.height((Grid.base * 2).dp))
             val list = libraries
-            when {
-                problem != null -> {
-                    Text(problem.orEmpty(), style = type.body, color = scheme.error)
-                    TextButton(onClick = { attempt++ }) { Text("Try again") }
-                }
-                list == null -> CircularProgressIndicator(Modifier.semantics { contentDescription = "Asking your server" })
-                list.isEmpty() -> Text("This source has no music libraries to choose from.", style = type.body, color = scheme.onSurfaceVariant)
-                else -> list.forEach { library ->
+            if (list == null) {
+                CircularProgressIndicator(Modifier.semantics { contentDescription = "Asking your server" })
+            } else {
+                list.forEach { library ->
                     val on = library.id in chosen
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
-                            .toggleable(value = on, role = Role.Checkbox) { now -> chosen = if (now) chosen + library.id else chosen - library.id },
+                            .toggleable(value = on, role = Role.Checkbox) { chosen = toggledLibrary(chosen, library.id) },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(checked = on, onCheckedChange = null)
@@ -118,24 +111,22 @@ fun ChooseLibraries(host: CoreHost, sourceId: Long, setup: Boolean, onDone: (cha
                     }
                 }
             }
+            problem?.let { Text(it, style = type.body, color = scheme.error) }
             Spacer(Modifier.height((Grid.base * 3).dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                if (!setup) TextButton(onClick = { done(false) }) { Text("Cancel") }
-                Spacer(Modifier.width(Grid.base.dp))
                 Button(
                     enabled = !saving && !list.isNullOrEmpty() && chosen.isNotEmpty(),
                     onClick = {
                         saving = true
-                        val before = list.orEmpty().filter { it.included }.map { it.id }.toSet()
                         scope.launch {
                             withContext(Dispatchers.IO) { runCatching { host.core.setIncludedLibraries(sourceId, chosen.toList()) } }
-                                .onSuccess { done(chosen != before) }
+                                .onSuccess { done() }
                                 .onFailure { problem = it.userMessage() }
                             saving = false
                         }
                     },
                     modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text(if (setup) "Continue" else "Save") }
+                ) { Text("Continue") }
             }
         }
     }
