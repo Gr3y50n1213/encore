@@ -73,13 +73,14 @@ async function bundle(target) {
 const tokens = JSON.parse(await read(join(root, "design", "tokens.json")));
 const iris = tokens.color.accents.iris;
 const accent = iris.seed;
-const browserColors = (scheme) => ({ ...scheme, accent, focus: scheme.primary });
+const browserColors = (scheme) => ({ ...scheme, accent, focus: scheme.primary, ringGap: "2px", ringEnd: "5px" });
 /** The TV look of mock-up 45, which the Roku channel shares. */
 const tvColors = {
   surface: "#121118", surfaceContainer: "#121118", surfaceContainerHigh: "#1c1a24", surfaceContainerHighest: "#262331",
   onSurface: "#ece9f5", onSurfaceVariant: "#a9a5bd", primary: "#b9a7ff", onPrimary: "#2a1a73",
   primaryContainer: "#3b3363", onPrimaryContainer: "#e6deff", secondaryContainer: "#3a3262", onSecondaryContainer: "#e6deff",
   inverseSurface: "#ece9f5", inverseOnSurface: "#1c1a24", error: "#ffb4ab", focus: "#f4f0ff", accent,
+  ringGap: "0.25vw", ringEnd: "0.55vw",
 };
 
 function fillIn(text, values) {

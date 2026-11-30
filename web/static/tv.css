@@ -1,6 +1,7 @@
 /* The shared TV look (mock-up 45 and the Roku channel): sizes follow the screen's width,
    and the focus is a light ring with the item a little larger. */
 body { font-size: 1.45vw; }
+::-webkit-scrollbar { width: 0; height: 0; }
 h1 { font-size: 3.2vw; margin-bottom: 1.4vw; }
 h2 { font-size: 1.7vw; margin: 1.6vw 0 0.9vw; }
 .icon { width: 2vw; height: 2vw; }
@@ -95,6 +96,5 @@ h2 { font-size: 1.7vw; margin: 1.6vw 0 0.9vw; }
 .sleep .song-name { bottom: 9vw; font-size: 1.3vw; }
 .sleep-bar { bottom: 3vw; }
 
-.keys :focus { outline-width: 0.3vw; outline-offset: 0.25vw; }
 .keys .tile:focus, .keys .round:focus, .keys .jump:focus { -webkit-transform: scale(1.04); transform: scale(1.04); }
 /* A TV has no pointer to hover with (LG's remote pointer moves the focus ring instead). */

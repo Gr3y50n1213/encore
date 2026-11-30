@@ -122,6 +122,8 @@ export class App {
     document.addEventListener("keyup", (e) => this.keyUp(e as KeyboardEvent), true);
     const used = () => (this.usedAt = Date.now());
     ["mousedown", "mousemove", "touchstart", "wheel"].forEach((name) => document.addEventListener(name, used, true));
+    // With a mouse or a finger a browser needs no focus ring.
+    if (!this.tv) document.addEventListener("mousedown", () => toggleClass(this.el, "keys", false), true);
     window.addEventListener("popstate", (e) => this.popped(e as PopStateEvent));
   }
 
