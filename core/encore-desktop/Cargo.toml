@@ -1,0 +1,26 @@
+[package]
+name = "encore-desktop"
+description = "What only the Windows and Linux app asks of its system: tokens in Credential Manager or the Secret Service, and the media keys (SMTC, MPRIS)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+# Stage D3 (docs/adr/windows-0002). Nothing here is built for other systems: there
+# every call answers that it isn't available.
+[target.'cfg(target_os = "windows")'.dependencies]
+# Both already in the lock file (cpal, tokio). `windows` is the WinRT media controls;
+# `windows-sys` the plain Win32 calls (Credential Manager, finding the app's window).
+windows = { version = "=0.62.2", features = ["Foundation", "Media", "Storage", "Storage_Streams", "Win32_Foundation", "Win32_System_WinRT"] }
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# D-Bus in Rust (MIT), without libdbus: MPRIS, and the Secret Service below.
+zbus = { version = "=5.19.0", default-features = false, features = ["tokio"] }
+# The Secret Service client (MIT or Apache-2.0), its session encrypted in Rust.
+secret-service = { version = "=5.2.0", features = ["rt-tokio-crypto-rust"] }
+tokio = { workspace = true, features = ["rt", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

@@ -5,4 +5,5 @@
 
 pub mod audio;
 pub mod core;
+pub mod desktop;
 pub mod hello;

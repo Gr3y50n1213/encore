@@ -276,6 +276,76 @@ impl Inner {
         self.pins.lock().ok()?.get(&host_of(address)).cloned()
     }
 
+    fn trusted_certificate(&self, url: &str) -> Option<String> {
+        let host = host_of(url);
+        if host.is_empty() {
+            return None;
+        }
+        if let Ok(p) = self.profile() {
+            let records = lock(&p.store).ok()?.sources().ok()?;
+            let sources = lock(&p.sources).ok()?;
+            let kept = records.iter().find_map(|r| {
+                let pin = r.pinned_cert_sha256.clone()?;
+                let here = host_of(&r.base_url) == host
+                    || sources.get(&r.id).is_some_and(|s| s.is_at(&host));
+                here.then_some(pin)
+            });
+            if kept.is_some() {
+                return kept;
+            }
+        }
+        self.pin_for(url)
+    }
+
+    async fn fetch_image(
+        &self,
+        url: String,
+        headers: Vec<HttpHeader>,
+    ) -> Result<Vec<u8>, EncoreError> {
+        let address = url::Url::parse(&url).map_err(|_| EncoreError::InvalidAddress {
+            reason: "That picture's address can't be read".into(),
+        })?;
+        let host = host_of(&url);
+        let ours = {
+            let p = self.profile()?;
+            let records = lock(&p.store)?.sources()?;
+            let sources = lock(&p.sources)?;
+            records.iter().any(|r| {
+                host_of(&r.base_url) == host
+                    || sources.get(&r.id).is_some_and(|s| s.is_at(&host))
+            })
+        };
+        if host.is_empty() || !ours || !matches!(address.scheme(), "http" | "https") {
+            return Err(EncoreError::NotAllowed {
+                reason: "Pictures come only from your own servers".into(),
+            });
+        }
+        let transport = self.transport_for(self.trusted_certificate(&url).as_deref())?;
+        let reply = transport
+            .send(encore_sources::transport::Request {
+                method: encore_sources::transport::Method::Get,
+                url: address,
+                headers: headers.into_iter().map(|h| (h.name, h.value)).collect(),
+                body: None,
+                timeout: REQUEST_TIMEOUT,
+            })
+            .await?;
+        match reply.status {
+            200..=299 => Ok(reply.body),
+            401 | 403 => Err(EncoreError::SessionExpired {
+                reason: "Sign in to this server again".into(),
+            }),
+            404 => Err(EncoreError::NotFound {
+                reason: "That picture isn't on the server".into(),
+            }),
+            status => Err(EncoreError::Server {
+                status,
+                reason: "The server couldn't send that picture".into(),
+                detail: String::new(),
+            }),
+        }
+    }
+
     fn profile(&self) -> Result<Arc<Profile>, EncoreError> {
         lock(&self.profile)?
             .clone()
@@ -1535,6 +1605,27 @@ impl EncoreCore {
         if let Ok(mut pins) = self.inner.pins.lock() {
             pins.insert(host_of(&address), sha256.to_ascii_lowercase());
         }
+    }
+
+    /// The certificate the user chose to trust for the server `url` is on, for a
+    /// player or image loader the platform runs itself: the one kept with the signed-in
+    /// server, or else the one just trusted. None: the system's own checks apply.
+    pub fn trusted_certificate(&self, url: String) -> Option<String> {
+        self.inner.trusted_certificate(&url)
+    }
+
+    /// The bytes of a picture one of the open profile's servers serves (`artwork`'s
+    /// address and headers, or a profile's `avatar_url`), asked with the server's
+    /// trusted certificate and counted in `connections()`. For a platform whose image
+    /// loader can't do that itself. Any other address is `NotAllowed`. Async.
+    pub async fn fetch_image(
+        &self,
+        url: String,
+        headers: Vec<HttpHeader>,
+    ) -> Result<Vec<u8>, EncoreError> {
+        let inner = self.inner.clone();
+        self.spawn(async move { inner.fetch_image(url, headers).await })
+            .await
     }
 
     /// Sign in with a username and password. The password is sent once and never

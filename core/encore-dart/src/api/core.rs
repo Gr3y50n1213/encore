@@ -45,6 +45,8 @@ pub use encore_core::api::{
     WidgetSong,
 };
 pub use encore_core::api::{PowerState, SoundRun, SoundSettings, SoundStatus, SoundStop};
+// The Plex link (stage D3 of the desktop app).
+pub use encore_core::api::{PlexLinkStart, PlexServerChoice};
 // API 16.
 pub use encore_core::api::FoundCompanion;
 pub use encore_core::api::{ContactedAddress, RemovedSong, ServerHealth};
@@ -151,6 +153,22 @@ pub struct _ServerCheck {
 pub struct _QuickConnectStart {
     pub code: String,
     pub expires_in_seconds: u32,
+}
+
+#[frb(mirror(PlexLinkStart))]
+pub struct _PlexLinkStart {
+    pub code: String,
+    pub link_url: String,
+    pub auth_url: String,
+    pub expires_in_seconds: u32,
+}
+
+#[frb(mirror(PlexServerChoice))]
+pub struct _PlexServerChoice {
+    pub server_id: String,
+    pub name: String,
+    pub version: String,
+    pub owned: bool,
 }
 
 #[frb(mirror(SignedIn))]
@@ -1529,6 +1547,34 @@ impl Encore {
     /// "Sign in a TV": approve the six-digit Quick Connect code another device shows.
     pub async fn quick_connect_authorize(&self, code: String) -> Result<(), ApiError> {
         Ok(self.core.quick_connect_authorize(code).await?)
+    }
+
+    // Plex (ADR core-0023)
+    pub async fn plex_link_start(&self) -> Result<PlexLinkStart, ApiError> {
+        Ok(self.core.plex_link_start().await?)
+    }
+    pub async fn plex_link_wait(&self) -> Result<Vec<PlexServerChoice>, ApiError> {
+        Ok(self.core.plex_link_wait().await?)
+    }
+    pub async fn plex_sign_in(&self, server_id: String) -> Result<SignedIn, ApiError> {
+        Ok(self.core.plex_sign_in(server_id).await?)
+    }
+    #[frb(sync)]
+    pub fn plex_link_cancel(&self) {
+        self.core.plex_link_cancel()
+    }
+
+    // what a platform's own player and image loader need
+    #[frb(sync)]
+    pub fn trusted_certificate(&self, url: String) -> Option<String> {
+        self.core.trusted_certificate(url)
+    }
+    pub async fn fetch_image(
+        &self,
+        url: String,
+        headers: Vec<HttpHeader>,
+    ) -> Result<Vec<u8>, ApiError> {
+        Ok(self.core.fetch_image(url, headers).await?)
     }
 
     // profiles
