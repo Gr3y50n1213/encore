@@ -122,8 +122,7 @@ class LibraryFeaturesTest {
             rule.waitUntil(TIMEOUT) { done() }
         } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
             val screen = runCatching { rule.onRoot().printToString(maxDepth = 30) }.getOrDefault("?")
-            throw AssertionError("Not reached: $what.
-$screen", e)
+            throw AssertionError("Not reached: $what.\n$screen", e)
         }
     }
 
