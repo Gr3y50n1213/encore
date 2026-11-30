@@ -42,6 +42,8 @@ class WatchDataService : WearableListenerService() {
 
     override fun onDataChanged(events: DataEventBuffer) {
         for (event in events) {
+            // The watch's own plays, on their way to the phone.
+            if (event.dataItem.uri.path?.startsWith(Paths.PLAYS) == true) continue
             when (event.type) {
                 DataEvent.TYPE_CHANGED -> WatchStore.ingest(this, event.dataItem)
                 DataEvent.TYPE_DELETED -> WatchStore.forget(this, event.dataItem.uri.path)

@@ -78,6 +78,8 @@ class DragController {
         private set
     /** The side panel of playlists is out (windows without the labelled rail). */
     var shelfOpen by mutableStateOf(false)
+    /** Guest: nothing that saves takes a drop. */
+    var guest = false
     /** Zones under this layer are covered (Now Playing is open over the pages). */
     var minLayer = 0
     /** A long press lifts a row (windows 600 dp and wider); a mouse always drags. */
@@ -106,7 +108,9 @@ class DragController {
         hover = zonesAt(live, at, minLayer).firstNotNullOfOrNull { key ->
             val zone = zones[key] ?: return@firstNotNullOfOrNull null
             val bounds = zone.bounds()
-            zone.resolve(at - bounds.topLeft, p)?.let { Hover(key, it) }
+            zone.resolve(at - bounds.topLeft, p)?.let {
+                Hover(key, if (guest && guestRefuses(it.place)) Resolved(DropPlace.Refused(GUEST_REFUSES)) else it)
+            }
         }
     }
 
@@ -160,7 +164,8 @@ fun Modifier.dragRoot(controller: DragController, onDrop: (DragPayload, DropPlac
 
 /**
  * A place that takes drops. [resolve] gets the pointer in this element's coordinates and
- * answers what a drop there does, or null to refuse. While hovered it is outlined (or a
+ * answers what a drop there does ([DropPlace.Refused] to dim and say why), or null to stay
+ * out of it. While hovered it is outlined (or a
  * line shows where the songs go), and [list] scrolls when the pointer nears its edge.
  */
 fun Modifier.dropZone(
@@ -191,10 +196,16 @@ fun Modifier.dropZone(
         }
     }
     val colour = MaterialTheme.colorScheme.primary
+    val veil = MaterialTheme.colorScheme.scrim.copy(alpha = REFUSED_VEIL)
     onGloballyPositioned { bounds[0] = it.boundsInRoot() }
         .drawWithContent {
             drawContent()
             val r = hovered?.resolved ?: return@drawWithContent
+            // Item 15: a target that refuses dims, with no outline.
+            if (r.place is DropPlace.Refused) {
+                drawRoundRect(veil, cornerRadius = CornerRadius(16.dp.toPx()))
+                return@drawWithContent
+            }
             val line = r.lineY
             if (line != null) {
                 drawRect(colour, topLeft = Offset(8.dp.toPx(), line - 1.5.dp.toPx()), size = Size(size.width - 16.dp.toPx(), 3.dp.toPx()))
@@ -334,4 +345,5 @@ const val SHELF_LAYER = 1
 const val NOW_PLAYING_LAYER = 2
 private const val MOUSE_SLOP_DP = 5
 private const val EDGE_ZONE_PX = 40f
+private const val REFUSED_VEIL = 0.4f
 private const val EDGE_PX_PER_FRAME = 24f

@@ -30,6 +30,8 @@ class Listening(
     private val core: ListeningCore,
     private val earlier: EarlierLearningChoice,
     private val profile: () -> String?,
+    /** Whether the profile records anything now: kept for plays that arrive later. */
+    private val noted: (profile: String, recording: Boolean) -> Unit = { _, _ -> },
 ) {
     private val _privateOn = MutableStateFlow(false)
     /** Private listening is on for the open profile (the badge, the watch). */
@@ -58,6 +60,7 @@ class Listening(
     }
 
     fun changed(state: ListeningState) {
+        profile()?.let { noted(it, !state.privateListening && !state.guest && state.learning) }
         _privateOn.value = state.privateListening
         _guestOn.value = state.guest
         _learning.value = state.learning

@@ -76,6 +76,7 @@ class CoreHost private constructor(val context: Context) {
         CoreListening(core),
         LearningPrefs(context),
         profile = { runCatching { core.currentProfile() }.getOrNull() },
+        noted = { profile, recording -> uk.gcartee.encore.app.wear.WatchPlays.noted(context, profile, recording) },
     )
 
     /** Board 19: deleted profiles still waiting for the companion server. */
@@ -256,6 +257,8 @@ class CoreHost private constructor(val context: Context) {
         uk.gcartee.encore.app.sound.SoundScheduler.resume(context)
         // Sync with a companion server carries on while the app is closed.
         uk.gcartee.encore.app.sync.CompanionSync.resume(context)
+        // ADR android-0018: the watch's plays, queued songs and removed profiles.
+        uk.gcartee.encore.app.wear.WearLink.profileChanged(this)
         // Mock-up 49: new songs in the chosen folders are looked for when Encore opens.
         localMusic.lookThroughAll(always = false)
     }

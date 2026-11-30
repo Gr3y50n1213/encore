@@ -252,7 +252,21 @@
                     android:host="*"
                     android:path="/encore/cmd" />
             </intent-filter>
+            <!-- ADR android-0018: plays made on the watch. -->
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data
+                    android:scheme="wear"
+                    android:host="*"
+                    android:pathPrefix="/encore/plays/" />
+            </intent-filter>
         </service>
+
+        <!-- ADR android-0018: sends the queued songs to the watch. -->
+        <service
+            android:name=".wear.WatchSendJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- Android Auto: a media app (res/xml/automotive_app_desc.xml). -->
         <meta-data

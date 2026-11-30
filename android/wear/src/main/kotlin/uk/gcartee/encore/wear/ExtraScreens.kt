@@ -1,5 +1,7 @@
 package uk.gcartee.encore.wear
 
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.VerticalPager
 import android.content.ComponentName
 import android.content.Intent
 import android.provider.Settings
@@ -143,49 +145,58 @@ fun KeptScreen(locked: Boolean) {
         player.play()
     }
 
-    ScalingLazyColumn(Modifier.fillMaxSize()) {
-        item { Heading(stringResource(R.string.on_this_watch)) }
-        if (needsHeadphones) {
-            item { Words(stringResource(R.string.connect_headphones)) }
-            item {
-                WideButton(stringResource(R.string.bluetooth), onClick = {
-                    runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
-                })
-            }
-        }
-        if (current != null) {
-            item {
-                WideButton(stringResource(if (playing) R.string.pause else R.string.play), onClick = {
-                    if (playing) controller?.pause() else ready()?.play()
-                }, lit = true)
-            }
-            item { WideButton(stringResource(R.string.next), onClick = { controller?.seekToNextMediaItem() }) }
-            item { WideButton(stringResource(R.string.previous), onClick = { controller?.seekToPrevious() }) }
-        }
-        if (songs.isEmpty()) item { Words(stringResource(R.string.nothing_kept)) }
-        if (locked) {
-            // Titles are personal: a locked watch plays them without showing them.
-            if (songs.isNotEmpty()) {
-                item { Words(stringResource(R.string.unlock_to_see)) }
-                item { WideButton(stringResource(R.string.play_all), onClick = { playFrom(0) }) }
-            }
-        } else {
-            songs.forEachIndexed { index, song ->
+    val list: @Composable () -> Unit = {
+        ScalingLazyColumn(Modifier.fillMaxSize()) {
+            item { Heading(stringResource(R.string.on_this_watch)) }
+            if (needsHeadphones) {
+                item { Words(stringResource(R.string.connect_headphones)) }
                 item {
-                    WideButton(song.title, onClick = { playFrom(index) }, line = song.artist, lit = song.key == current)
-                }
-            }
-            if (songs.isNotEmpty()) {
-                item {
-                    // Two taps: the first asks.
-                    WideButton(stringResource(if (removing) R.string.remove_all_sure else R.string.remove_all), onClick = {
-                        if (removing) {
-                            controller?.clearMediaItems()
-                            KeptStore.removeAll(context)
-                        }
-                        removing = !removing
+                    WideButton(stringResource(R.string.bluetooth), onClick = {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
                     })
                 }
+            }
+            if (songs.isEmpty()) item { Words(stringResource(R.string.nothing_kept)) }
+            if (locked) {
+                // Titles are personal: a locked watch plays them without showing them.
+                if (songs.isNotEmpty()) {
+                    item { Words(stringResource(R.string.unlock_to_see)) }
+                    item { WideButton(stringResource(R.string.play_all), onClick = { playFrom(0) }) }
+                }
+            } else {
+                songs.forEachIndexed { index, song ->
+                    item {
+                        WideButton(song.title, onClick = { playFrom(index) }, line = song.artist, lit = song.key == current)
+                    }
+                }
+                if (songs.isNotEmpty()) {
+                    item {
+                        // Two taps: the first asks.
+                        WideButton(stringResource(if (removing) R.string.remove_all_sure else R.string.remove_all), onClick = {
+                            if (removing) {
+                                controller?.clearMediaItems()
+                                KeptStore.removeAll(context)
+                            }
+                            removing = !removing
+                        })
+                    }
+                }
+            }
+        }
+    }
+    val player = controller
+    if (player == null || current == null || needsHeadphones) {
+        list()
+    } else {
+        // Page one is the player, swipe up for the songs.
+        val pager = rememberPagerState(pageCount = { 2 })
+        VerticalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+            if (page == 0) {
+                KeptNowPlaying(songs.firstOrNull { it.key == current }, playing, locked, player, onPlayPause = {
+                    if (playing) player.pause() else ready()?.play()
+                })
+            } else {
+                list()
             }
         }
     }

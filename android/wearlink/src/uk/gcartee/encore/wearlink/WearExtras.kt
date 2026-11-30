@@ -87,6 +87,12 @@ data class KeptSong(
     companion object {
         fun isSafeKey(key: String): Boolean =
             key.isNotEmpty() && key.length <= 64 && key.all { it in 'a'..'z' || it in '0'..'9' || it == '-' }
+
+        /** The profile's part of a key: a hash, never the profile itself. */
+        fun profileOf(key: String): String = key.substringBefore('-')
+
+        /** The song's ID in the phone's library, or null for a key that isn't the phone's. */
+        fun songOf(key: String): Long? = key.substringAfter('-', "").toLongOrNull(16)
     }
 }
 
@@ -120,5 +126,59 @@ object KeptSongCodec {
         }
     } catch (e: IOException) {
         null
+    }
+}
+
+/**
+ * A play of a kept song, made on the watch (ADR android-0018): which song, when, where the
+ * clock stood, how long was heard, and how it ended. No title or name goes with it.
+ */
+data class WatchPlay(
+    val key: String,
+    val startedUtcMs: Long,
+    val utcOffsetMinutes: Int,
+    val listenedMs: Long,
+    val end: Ending,
+) {
+    enum class Ending { FINISHED, SKIPPED, STOPPED }
+
+    /** This play's DataItem: each its own, so none replaces another on the way. */
+    val path: String get() = "${Paths.PLAYS}$startedUtcMs-$key"
+}
+
+object WatchPlayCodec {
+    const val VERSION = 1L
+    private const val MOST_OFFSET = 18 * 60L
+
+    fun encode(p: WatchPlay): Map<String, Any> = mapOf(
+        "v" to VERSION,
+        "key" to p.key,
+        "at" to p.startedUtcMs,
+        "offset" to p.utcOffsetMinutes.toLong(),
+        "listened" to p.listenedMs,
+        "end" to p.end.name,
+    )
+
+    fun decode(v: WireValues): WatchPlay? {
+        if (v.long("v") != VERSION) return null
+        val key = v.string("key")?.takeIf(KeptSong::isSafeKey) ?: return null
+        val at = v.long("at")?.takeIf { it > 0 } ?: return null
+        val offset = v.long("offset")?.takeIf { it in -MOST_OFFSET..MOST_OFFSET } ?: return null
+        val listened = v.long("listened")?.takeIf { it >= 0 } ?: return null
+        val end = WatchPlay.Ending.entries.firstOrNull { it.name == v.string("end") } ?: return null
+        return WatchPlay(key, at, offset.toInt(), listened, end)
+    }
+}
+
+/** The DataItem [Paths.FORGET]: the hashes of the profiles removed from the phone. */
+object ForgetCodec {
+    const val VERSION = 1L
+
+    fun encode(profiles: Collection<String>): Map<String, Any> =
+        mapOf("v" to VERSION, "profiles" to profiles.sorted().joinToString(","))
+
+    fun decode(v: WireValues): Set<String> {
+        if (v.long("v") != VERSION) return emptySet()
+        return v.string("profiles").orEmpty().split(',').filter(KeptSong::isSafeKey).toSet()
     }
 }

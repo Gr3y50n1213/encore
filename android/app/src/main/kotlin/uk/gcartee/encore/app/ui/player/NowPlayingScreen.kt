@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.player
 
+import uk.gcartee.encore.app.ui.components.SongName
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -15,7 +16,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -322,26 +322,24 @@ fun NowPlayingScreen(
                     if (!compact) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             // Item 3: title opens the album, artist the artist, both collapsing first.
-                            Text(
+                            // A long name scrolls in place (SongName); the layout never moves.
+                            SongName(
                                 song.title,
                                 style = if (dense) type.nowPlayingTitle.copy(fontSize = DENSE_TITLE_SP.sp, lineHeight = (DENSE_TITLE_SP + 4).sp) else type.nowPlayingTitle,
                                 color = content,
-                                maxLines = 1,
                                 modifier = Modifier
+                                    .fillMaxWidth()
                                     .semantics { heading() }
-                                    .let { if (still) it else it.basicMarquee(initialDelayMillis = MARQUEE_DELAY_MS) }
                                     .clickable(enabled = song.albumId != null) {
                                         onCollapse()
                                         song.albumId?.let { onOpen(Route.Album(it)) }
                                     },
                             )
-                            Text(
+                            SongName(
                                 listOfNotNull(song.artist, song.albumTitle).joinToString(" · "),
                                 style = type.nowPlayingSubtitle,
                                 color = colours.secondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.clickable {
+                                modifier = Modifier.fillMaxWidth().clickable {
                                     onCollapse()
                                     actions.goToArtist(song)
                                 },
@@ -422,9 +420,12 @@ fun NowPlayingScreen(
                         if (!dense && t.kind == uk.gcartee.encore.app.playback.tv.TvKind.ROKU) TvActions(content)
                     }
                     Spacer(Modifier.height(if (dense) (Grid.base * 1.5f).dp else (Grid.base * 3).dp))
-                    // Item 8: Lyrics, Output and Queue, one connected group. With large text the
-                    // icons make way, so each word stays whole on one line.
+                    // Item 8: Lyrics, Output and Queue, one connected group. With large text, or
+                    // a column too narrow for both (a TV), the icons make way, so each word
+                    // stays whole on one line.
                     val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale > LARGE_TEXT_SCALE
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val tight = largeText || maxWidth < GROUP_WITH_ICONS_DP.dp
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
                         listOf(PlayerPanel.Lyrics to "Lyrics", null to "Output", PlayerPanel.Queue to "Queue").forEachIndexed { i, (p, label) ->
                             val checked = p != null && panel == p
@@ -445,10 +446,10 @@ fun NowPlayingScreen(
                                     checkedContainerColor = content.copy(alpha = 0.3f),
                                     checkedContentColor = content,
                                 ),
-                                contentPadding = if (largeText) androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp) else androidx.compose.material3.ButtonDefaults.ContentPadding,
+                                contentPadding = if (tight) androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp) else androidx.compose.material3.ButtonDefaults.ContentPadding,
                                 modifier = Modifier.weight(1f),
                             ) {
-                                if (!largeText) {
+                                if (!tight) {
                                     Icon(
                                         when (i) {
                                             0 -> Icons.lyrics()
@@ -463,6 +464,7 @@ fun NowPlayingScreen(
                                 Text(label, style = type.buttonLabel, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
                         }
+                    }
                     }
                     Spacer(Modifier.height(if (dense) 0.dp else (Grid.base * 2).dp))
                 }
@@ -543,9 +545,9 @@ fun NowPlayingScreen(
                     ) {
                         Artwork(ArtworkOf.SONG, song.id, COMPACT_ART_DP.dp, Modifier.size(COMPACT_ART_DP.dp).onGloballyPositioned { onArtBounds(it.boundsInRoot(), false) }, cornerRadius = 12.dp)
                         Spacer(Modifier.size((Grid.base * 1.5f).dp))
-                        Column {
-                            Text(song.title, style = type.songRowTitle.copy(fontSize = type.nowPlayingSubtitle.fontSize), color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(song.artist, style = type.body, color = colours.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Column(Modifier.weight(1f)) {
+                            SongName(song.title, Modifier.fillMaxWidth(), style = type.songRowTitle.copy(fontSize = type.nowPlayingSubtitle.fontSize), color = content)
+                            SongName(song.artist, Modifier.fillMaxWidth(), style = type.body, color = colours.secondary)
                         }
                     }
                     Box {
@@ -699,10 +701,11 @@ private const val TV_TOP_DP = 12
 private const val TV_GAP_DP = 40
 private const val TV_LEFT = 0.4f
 private const val TV_ART_DP = 320
+/** Narrower than this, three buttons with icons would cut their words. */
+private const val GROUP_WITH_ICONS_DP = 344
 private const val DENSE_TITLE_SP = 22
 private const val ART_RADIUS_DP = 28
 private const val COLLAPSE_PRESSED_DP = 12
-private const val MARQUEE_DELAY_MS = 1_500
 private const val HEART_MS = 700L
 
 /** A screen reader is exploring by touch: controls never fade away from under it. */

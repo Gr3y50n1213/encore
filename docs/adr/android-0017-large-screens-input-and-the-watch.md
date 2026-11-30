@@ -24,7 +24,9 @@ The boards ask the Android app for drag and drop, foldable postures, keyboard an
 
 **Songs kept on the watch.** The phone sends audio it already has (downloads and the phone's own music) over Data Layer channels (`/encore/song/<key>`): a small header, then the file. Nothing else goes: no server address, no sign-in. Guest and a profile with a PIN send nothing. "Keep on watch" is in the song, album and playlist menus while a watch is in reach, and "Keep this song" and "Keep this album" are on the watch. The watch keeps a song only when every byte arrived, in private storage, and plays it with Media3 to headphones or a connected speaker, never its own speaker. A locked watch shows no titles. New watch permissions: foreground service (media playback) and wake lock. The watch still uses no network.
 
-## What isn't done
+## What wasn't done
+
+Most of this list was built later: see ADR android-0018.
 
 - Drag and drop: Alt (add to end), Shift (move instead of copy) and a selection box in the gutter: Android's drag events carry no modifier keys, and rows can already be picked by their marks, Ctrl and Shift. Refusing targets don't dim or explain on hover; a refused drop says why. Album tiles take no drops. The Up Next zone is Now Playing's queue; a drag can't cross from a page into Now Playing, so from pages the queue is reached by the mini player, the rail and the panel.
 - Foldables: sheets and dialogs aren't moved off the hinge; pages other than Now Playing and Library ignore the fold; the tabletop mini player stays a mini player.

@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.library
 
+import uk.gcartee.encore.app.ui.components.EncoreSheet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -188,7 +188,7 @@ fun WhyTheseSongsSheet(page: MixPage, onDone: () -> Unit) {
         .ifEmpty { listOf("Songs that fit what you've been playing") }
     // The songs it is built around: the first ones that are not new to you.
     val anchors = remember(page) { page.songs.filter { !it.newToYou }.take(ANCHORS).map { it.song } }
-    ModalBottomSheet(onDismissRequest = onDone, containerColor = scheme.surfaceContainerLow) {
+    EncoreSheet(onDismissRequest = onDone, containerColor = scheme.surfaceContainerLow) {
         Column(
             Modifier
                 .navigationBarsPadding()

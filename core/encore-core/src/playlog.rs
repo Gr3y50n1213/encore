@@ -254,6 +254,39 @@ impl PlayLog {
         Ok(Some(id))
     }
 
+    /// A play that already happened away from this player (a song kept on a watch),
+    /// written whole. The play open here, if any, is left alone. False when nothing
+    /// is recorded, or this play is already written.
+    pub fn record_past(
+        &mut self,
+        store: &Store,
+        s: &PlayStart,
+        listened_ms: u64,
+        reason: EndReason,
+    ) -> encore_store::Result<bool> {
+        if !self.mode.records() || store.has_play_at(&s.song_key, s.started_utc_ms)? {
+            return Ok(false);
+        }
+        let current = self.open.take();
+        let ended = s
+            .started_utc_ms
+            .saturating_add(i64::try_from(listened_ms).unwrap_or(0));
+        let written = match self.start(store, s, 0, &Close::default()) {
+            // Closed as of when it ended; a skip of a play this old is never one
+            // "passed over", so it is kept.
+            Ok(Some(_)) => {
+                let ended =
+                    ended.max(s.started_utc_ms + crate::tokens::tokens().signal.coalesce_ms);
+                self.close(store, listened_ms, reason, ended, &Close::default())
+                    .map(|_| true)
+            }
+            Ok(None) => Ok(false),
+            Err(e) => Err(e),
+        };
+        self.open = current;
+        written
+    }
+
     /// The listener dragged the progress bar: counted on the play, never a skip.
     pub fn seek(&mut self, store: &Store) -> encore_store::Result<()> {
         if let Some(open) = &self.open {
