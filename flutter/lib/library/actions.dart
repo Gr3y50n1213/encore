@@ -185,7 +185,7 @@ class LibraryActions {
       );
       if (!sure) return false;
     }
-    return _add(context, place, songs, preview, position: position, moveFrom: moveFrom);
+    return _add(context.mounted ? context : null, place, songs, preview, position: position, moveFrom: moveFrom);
   }
 
   Future<bool> _add(
