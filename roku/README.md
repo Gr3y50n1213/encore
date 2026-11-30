@@ -11,8 +11,8 @@ Roku channels outside the Channel Store are installed through the Roku's develop
 
 1. **Let the phone control the Roku.** On the Roku, open Settings, System, Advanced system settings, Control by mobile apps, and choose **Enabled** (under Network access on some Rokus). With "Limited", the Roku refuses what Encore sends it. "Enabled" answers devices on your own network only; you don't need "Permissive".
 2. **Turn on developer mode.** On the Roku remote, press Home three times, Up twice, then Right, Left, Right, Left, Right. Accept the terms, choose a password, and let the Roku restart. It shows its address, for example `http://192.168.1.x`.
-3. **Get the channel.** Download `encore-roku.zip` from the Releases page, or from the `roku` workflow's run in GitHub Actions. (A zip made from the source alone has no fonts: the workflow makes them, with `tools/roku/fonts.py`.)
-4. **Install it.** Open the Roku's address in a browser on the same Wi-Fi. Sign in as `rokudev` with the password from step 2, choose Upload, pick `encore-roku.zip`, then Install.
+3. **Get the channel.** Download `encore-roku-<version>.zip` from the [Releases page](https://github.com/Gr3y50n1213/encore/releases/latest), under **Assets** (no GitHub account needed), and don't unpack it. Developers can instead take `encore-roku.zip` from the `roku` workflow's run in GitHub Actions. (A zip made from the source alone has no fonts: the workflow makes them, with `tools/roku/fonts.py`.)
+4. **Install it.** Open the Roku's address in a browser on the same Wi-Fi. Sign in as `rokudev` with the password from step 2, choose Upload, pick the zip, then Install.
 
 Encore appears among the Roku's channels.
 

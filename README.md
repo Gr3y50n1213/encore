@@ -1,69 +1,87 @@
 # Encore (working name)
 
-A free, open-source music player for your own music server, with:
-- Apple Music-grade design;
-- word-by-word synced lyrics;
-- private smart picks that learn on your own devices;
-- per-person profiles;
-- handoff between devices;
-- a year-end recap.
+Encore is a free, open-source music player for **your own music**. It plays from a music server that you (or someone at home) run, or from folders on an Android phone. It is not a streaming service: it comes with no music, no account and no subscription.
 
-It plays from Jellyfin, Emby, Navidrome and other OpenSubsonic servers, Plex, and folders on the phone. Planned platforms: iPhone, iPad, Mac, Android, Windows and Linux. "Encore" is a placeholder name.
+- Library, search, albums, artists, playlists and likes; downloads and offline play on Android, Windows and Linux.
+- Word-by-word synced lyrics, when your music has them.
+- Mixes that learn from your listening, on your own devices and server.
+- A profile for each person, "Play on" to move music to another device or a TV, and a year-end recap.
+- Nothing is sent to the project: no ads, no analytics, no crash reports ([PRIVACY.md](PRIVACY.md)).
 
-**Status:** version 1.0.0 has the Android app, Encore TV (Android TV and projectors) and the companion server. The shared Rust core is also built and tested for Apple, Windows and Linux, whose apps come next (docs/ROADMAP.md).
+Not every app has every feature: the TV, watch, web and desktop apps do less than the Android phone app. "Encore" is a placeholder name.
 
-## Install
+## What you need
 
-- **Android:** download `encore-<version>.apk` from the [Releases page](https://github.com/Gr3y50n1213/encore/releases) on your phone and open it. It needs Android 9 or later. Encore TV is `encore-tv-<version>.apk`.
-- **The companion server (optional):** docs/server/INSTALL.md. It runs on Windows, macOS, Linux or Docker (`ghcr.io/gr3y50n1213/encore-server`).
-- Each file's SHA-256 is in the release's `SHA256SUMS`.
+**Your music**, in one of these places:
 
-Privacy: PRIVACY.md. In short, nothing goes anywhere but your own servers.
+| Where | Which apps can use it |
+| --- | --- |
+| Jellyfin | Android, Windows, Linux, web and TV browsers, Roku |
+| Emby | Android, Windows, Linux, web and TV browsers |
+| Navidrome and other OpenSubsonic servers | Android, Windows, Linux |
+| Plex | Android, Windows, Linux |
+| Folders on the phone itself | Android |
+
+A Roku on its own signs in to Jellyfin only; with a phone it plays what the phone sends it. Watches follow the phone.
+
+**The companion server** is a second, optional program from this project that runs beside your music server. You need it to share history, likes and mixes between devices, to move music from one of your devices to another, and for online lyrics. It never stores music.
+
+## Download
+
+Everything is on the **[Releases page](https://github.com/Gr3y50n1213/encore/releases/latest)**. A "release" is a published version; the page lists its files under **Assets** (click the word if the list is closed). Click a file to download it. You do **not** need a GitHub account. The "Source code" files are not the app.
+
+| Your device | File (version 1.1.0) | How to install |
+| --- | --- | --- |
+| Android phone or tablet (Android 9 or later) | `encore-1.1.0.apk` | [Android](docs/install/android.md) |
+| Android TV, Google TV, Android projector (Android 9 or later) | `encore-tv-1.1.0.apk` | [Android TV](docs/install/android-tv.md) |
+| Wear OS watch (Wear OS 3 or later), with the phone app | `encore-wear-1.1.0.apk` | [Wear OS](docs/install/wear-os.md) |
+| Pebble watch, with the phone app | `encore-pebble-1.1.0.pbw` | [Pebble](pebble/README.md#install-it) |
+| Roku | `encore-roku-1.1.0.zip` | [Roku](roku/README.md#install-it-on-your-roku-once) |
+| Web browser | `encore-web-1.1.0.zip` (needs a web server or the companion server) | [Web](web/README.md#in-a-browser) |
+| LG TV (webOS) | `encore-webos-1.1.0.ipk` | [LG](web/README.md#on-an-lg-tv) |
+| Samsung TV (Tizen) | `encore-tizen-1.1.0-ci-signed.wgt` (a real TV needs your own signature) | [Samsung](web/README.md#on-a-samsung-tv) |
+| Windows 10 or later, 64-bit | `encore-desktop-1.1.0-windows-x64-setup.exe` (installer) or `encore-desktop-1.1.0-windows-x64.zip` (portable) | [Windows](docs/windows-linux/INSTALL.md#windows) |
+| Linux, 64-bit Intel or AMD | `encore-desktop-1.1.0-linux-x64.tar.gz` or `encore-desktop-1.1.0-linux-x86_64.AppImage` | [Linux](docs/windows-linux/INSTALL.md#linux) |
+| Companion server (optional) | `encore-server-1.1.0-windows-x64.zip`, `encore-server-1.1.0-linux-x64.tar.gz`, `encore-server-1.1.0-linux-arm64.tar.gz`, `encore-server-1.1.0-macos-arm64.tar.gz`, or the Docker image `ghcr.io/gr3y50n1213/encore-server:1.1.0` | [Companion server](docs/server/INSTALL.md) |
+
+There are **no iPhone, iPad, Mac or Apple TV apps** yet ([roadmap](docs/ROADMAP.md)). Encore is not in any app store; you install it from these files.
+
+**Not tried on real hardware yet** includes the LG and Samsung TV apps (no such TV was available), the Pebble watchapp, Google Cast, the Wear OS app and the Linux app. The full list is in [the release notes](docs/releases/v1.1.0.md#not-yet-tried).
+
+**Checking a download (optional):** `SHA256SUMS`, on the same page, lists a fingerprint for every file. On Windows run `Get-FileHash <file>` in PowerShell; on Linux `sha256sum <file>`; on macOS `shasum -a 256 <file>`. The result should match the file's line (capital letters don't matter).
+
+## Quick start (Android and Jellyfin)
+
+1. Make sure your music server works in its own app or web page, and note its address (for example `http://192.168.1.x:8096`). Plain `http://` is accepted on your home network only; away from home it must be `https://`.
+2. [Install the Android app](docs/install/android.md).
+3. Open Encore, enter the address and sign in. No server yet? Choose **Try a demo library**.
+4. Optional: [set up the companion server](docs/server/INSTALL.md), then connect each device to it.
+
+Already on 1.0.0? Read [Upgrading from 1.0.0](docs/install/upgrading.md) **first**.
+
+## Help and documents
+
+| For | Where |
+| --- | --- |
+| Install guides | [docs/install/](docs/install/README.md) |
+| All documents | [docs/](docs/README.md) |
+| What changed | [CHANGELOG.md](CHANGELOG.md), [release notes](docs/releases/v1.1.0.md) |
+| Report a problem or suggest something | [Issues](https://github.com/Gr3y50n1213/encore/issues/new/choose) (an "issue" is a public post on the project's to-do list; posting needs a free GitHub account) |
+| Privacy | [PRIVACY.md](PRIVACY.md) |
+| Security, and reporting a vulnerability privately | [SECURITY.md](SECURITY.md) |
+| Publishing in app stores (not done yet) | [docs/publishing/](docs/publishing/README.md) |
+| Contributing and building | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 ## How it fits together
 
-- **The core** (`core/`, Rust) holds everything the apps share:
-  - the media-server clients and an offline library mirror;
-  - search, the queue and the play log;
-  - lyrics, album colours and playlist edits;
-  - profiles, sync, smart picks and handoff.
-
-  Swift and Kotlin call it through UniFFI, and Dart through flutter_rust_bridge (docs/core/CORE-API.md).
-- **The apps**: native SwiftUI on Apple devices (`apple/`), Jetpack Compose with Media3 on Android (`android/`), and Flutter on Windows and Linux (`flutter/`).
-- **The companion server** (`server/`, optional) runs next to your media server, as one small program or Docker image (amd64 or arm64). It handles:
-  - profiles and sync across your devices;
-  - the daily mixes;
-  - handoff.
-
-  It never stores music. See `server/compose.yaml`.
-
-Nothing is sent anywhere except to your own servers: no telemetry, no analytics, no account with the project.
-
-## The repository
-
-| Path | What it holds |
-| --- | --- |
-| `docs/ROADMAP.md` | The thirteen phases and each one's "done when" line |
-| `docs/shared/` | The product and design plans (`PLAN-PRODUCT.md`, `PLAN-UX.md`) |
-| `docs/core/` | The core's plan, its API contract (`CORE-API.md`) and the review of each phase |
-| `docs/adr/`, `docs/DECISIONS.md` | Decision records and the status of every decision |
-| `docs/api/openapi.yaml` | The companion server's API |
-| `docs/requests/` | How one part of the project asks another for something |
-| `design/` | Design tokens (`tokens.json`) and 43 wireframe boards (PNG, HTML and a text spec each) |
-| `core/`, `server/`, `tools/` | The Rust core, the companion server, codegen, fixtures and test tools |
-| `.github/workflows/core.yml` | CI: every target, every test, licence and privacy checks |
-
-## Building
-
-The core and the server: `make check-core` (Rust stable; fmt, clippy and tests). The server image: `docker build -f server/Dockerfile .`. Each app builds the core for its own targets (docs/core/CORE-API.md, "How every platform gets the core").
-
-## Security
-
-See SECURITY.md. Report vulnerabilities privately through GitHub's "Report a vulnerability". Contributors: docs/PUBLIC-REPO-CHECKLIST.md lists what must never be committed.
+- **The core** (`core/`, Rust) holds what the Android, Windows and Linux apps share: the media-server clients and offline library, search, the queue and play log, lyrics, album colours, playlists, profiles, sync, smart picks, handoff and the recap. Kotlin calls it through UniFFI, Dart through flutter_rust_bridge ([API](docs/core/CORE-API.md)). It is also built and tested for Apple platforms.
+- **The apps:** Jetpack Compose and Media3 on Android (`android/`), Flutter on Windows and Linux (`flutter/`), TypeScript for web, webOS and Tizen (`web/`), BrightScript on Roku (`roku/`), C on Pebble (`pebble/`). The web and Roku apps don't use the core.
+- **The companion server** (`server/`, Rust) keeps profiles and sync, builds daily mixes and carries handoff.
 
 ## Licence
 
-- The core, the apps, the tools and the docs: **MPL-2.0** (LICENSE).
-- The companion server (`server/`): **AGPL-3.0** (server/LICENSE).
+- The core, the apps, the tools and the docs: **MPL-2.0** ([LICENSE](LICENSE)).
+- The companion server (`server/`): **AGPL-3.0** ([server/LICENSE](server/LICENSE)).
+- Third-party licences: [core](core/THIRD_PARTY_LICENSES.md), [Android](android/THIRD_PARTY_LICENSES.md), [Windows and Linux](flutter/THIRD_PARTY_LICENSES.md).
 
-Third-party licences: core/THIRD_PARTY_LICENSES.md.
+Encore is not affiliated with Jellyfin, Emby, Navidrome, Plex or any device maker named here.
