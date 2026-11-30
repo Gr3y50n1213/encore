@@ -129,7 +129,7 @@ fun ConnectScreen(host: CoreHost, step: Int, steps: Int, onBack: () -> Unit, onS
     val dark = isSystemInDarkTheme()
 
     // Item 1: Back keeps what was typed. The password is never saved, not even in state.
-    var address by rememberSaveable { mutableStateOf("") }
+    var address by rememberSaveable { mutableStateOf(host.connectAddress.orEmpty().also { host.connectAddress = null }) }
     var username by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }

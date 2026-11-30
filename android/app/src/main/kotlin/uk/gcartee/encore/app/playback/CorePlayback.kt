@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import uk.gcartee.encore.app.core.CoreHost
+import uk.gcartee.encore.app.core.userMessage
 import uk.gcartee.encore.app.playback.tv.TvTarget
 import uk.gcartee.encore.core.ArtworkOf
 import uk.gcartee.encore.core.CoreEvent
@@ -91,7 +92,7 @@ class CorePlayback(
     /** The play the core was told about (`playback_started`), by queue uid. */
     private var startedUid: Long? = null
     private var ownSeek = false
-    private var errorsInARow = 0
+    private val problems = PlaybackProblems(MAX_ERRORS_IN_A_ROW)
     private var pendingSettle: Job? = null
     private var pendingPlay = false
     private var scanJob: Job? = null
@@ -557,7 +558,14 @@ class CorePlayback(
     }
 
     private fun load(entry: QueueEntry, play: Boolean) {
-        val item = mediaItem(entry) ?: return
+        val item = mediaItem(entry) ?: run {
+            // The core refused an address for it (signed out, say): say so, don't fail silently.
+            if (play) {
+                val why = runCatching { core.streamFor(entry.song.id, host.network()) }.exceptionOrNull()
+                if (why != null) host.playbackProblem.value = playbackProblemText(entry.song.title, why.userMessage(), stopped = false)
+            }
+            return
+        }
         Log.i(TAG, "load uid ${entry.uid} (play=$play)")
         exo.setMediaItem(item)
         exo.prepare()
@@ -798,14 +806,32 @@ class CorePlayback(
 
     override fun onPlayerError(error: PlaybackException) {
         // Never logged with its URL: stream URLs carry the token.
-        errorsInARow++
-        val next = if (startedUid != null || currentUid() != null) {
+        val uid = currentUid()
+        val action = problems.failed(uid, exo.currentPosition.coerceAtLeast(0), canRetry = output == null)
+        if (action == PlaybackProblems.Action.RETRY) {
+            Log.i(TAG, "uid $uid failed (${error.errorCodeName}); trying it once more")
+            // Not inside the player's own callback.
+            main.post { if (currentUid() == uid && exo.playbackState == Player.STATE_IDLE) exo.prepare() }
+            return
+        }
+        val title = runCatching { core.queue().current?.song?.title }.getOrNull()
+        val next = if (startedUid != null || uid != null) {
             runCatching { core.playbackEnded(EndReason.ERROR, clock.listenedMs) }.getOrNull()
         } else {
             null
         }
         startedUid = null
-        if (next != null && errorsInARow < MAX_ERRORS_IN_A_ROW) load(next, play = true) else exo.stop()
+        val stopped = action == PlaybackProblems.Action.STOP
+        if (next != null && !stopped) {
+            load(next, play = true)
+        } else {
+            // Paused, with the failed song out of the player: Play loads the queue's song.
+            exo.pause()
+            exo.stop()
+            exo.clearMediaItems()
+        }
+        val status = (error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode
+        host.playbackProblem.value = playbackProblemText(title, playbackReason(error.errorCode, status, host.connectivity.offline.value), stopped)
         publish()
     }
 
@@ -840,6 +866,8 @@ class CorePlayback(
         clock.reset()
         clock.playing(exo.isPlaying)
         val offsetMinutes = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60_000
+        // Private listening, learning off and Guest apply before anything is written.
+        host.listening.beforePlay()
         try {
             core.playbackStarted(uid, offsetMinutes)
         } catch (e: uk.gcartee.encore.core.EncoreException.NotFound) {
@@ -851,7 +879,7 @@ class CorePlayback(
             return
         }
         startedUid = uid
-        errorsInARow = 0
+        problems.started()
         if (replayedUid != uid) replayedUid = null
         // Load the song after this one now, so it's ready long before the end.
         tidy()
@@ -871,6 +899,8 @@ class CorePlayback(
         if (exo.isPlaying && startedUid != null) {
             core.playbackProgress(exo.currentPosition, clock.listenedMs)
         }
+        // Music isn't silence: Private listening carries on while it plays.
+        if (exo.isPlaying) host.listening.playing()
         // A TV playing a long song asks the relay for nothing for a while: not idle.
         if (exo.isPlaying) output?.touch()
         // The volume keys and the system's slider change it too: follow it each second.

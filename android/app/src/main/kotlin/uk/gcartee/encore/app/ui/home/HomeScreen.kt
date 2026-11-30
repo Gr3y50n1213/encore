@@ -225,6 +225,7 @@ fun PageTitleRow(title: String, host: CoreHost, onProfile: () -> Unit, trailing:
  * Board 05, item 1 and board 14: the avatar, the media server's picture or the initials,
  * with a dot while changes wait to sync. It presses in a little on a spring.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun ProfileButton(host: CoreHost, onProfile: () -> Unit, size: androidx.compose.ui.unit.Dp = 48.dp) {
     val profile = remember { runCatching { host.core.profiles().firstOrNull { it.active } }.getOrNull() }
@@ -232,19 +233,44 @@ fun ProfileButton(host: CoreHost, onProfile: () -> Unit, size: androidx.compose.
     val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by press.collectIsPressedAsState()
     val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.9f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.6f), label = "press")
-    Box(
-        Modifier
-            .size(size)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+    var quick by remember { mutableStateOf<List<uk.gcartee.encore.core.ProfileSummary>?>(null) }
+    Box {
+        Box(
+            Modifier
+                .size(size)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .clip(CircleShape)
+                .combinedClickable(
+                    interactionSource = press,
+                    indication = androidx.compose.material3.ripple(),
+                    onLongClickLabel = "Switch profile",
+                    onLongClick = {
+                        val others = runCatching { host.core.profiles() }.getOrDefault(emptyList()).filterNot { it.active }
+                        // Nobody else here: the sheet offers Add account and Guest.
+                        if (others.isEmpty()) onProfile() else quick = others
+                    },
+                    onClick = onProfile,
+                )
+                .semantics { contentDescription = "Profiles and settings" },
+        ) {
+            uk.gcartee.encore.app.ui.components.ProfileAvatar(profile?.initials ?: "You", profile?.avatarUrl, size)
+            if (pending) Box(Modifier.align(Alignment.TopEnd).size(10.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+        }
+        androidx.compose.material3.DropdownMenu(expanded = quick != null, onDismissRequest = { quick = null }) {
+            quick.orEmpty().forEach { p ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(if (p.locked) "${p.displayName} · PIN" else p.displayName) },
+                    leadingIcon = { uk.gcartee.encore.app.ui.components.ProfileAvatar(p.initials, p.avatarUrl, 32.dp) },
+                    onClick = {
+                        quick = null
+                        host.openRequest.value = uk.gcartee.encore.app.ui.profile.SwitchRequest.encode(p.profileId)
+                    },
+                )
             }
-            .clip(CircleShape)
-            .clickable(interactionSource = press, indication = androidx.compose.material3.ripple(), onClick = onProfile)
-            .semantics { contentDescription = "Profiles and settings" },
-    ) {
-        uk.gcartee.encore.app.ui.components.ProfileAvatar(profile?.initials ?: "You", profile?.avatarUrl, size)
-        if (pending) Box(Modifier.align(Alignment.TopEnd).size(10.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+        }
     }
 }
 

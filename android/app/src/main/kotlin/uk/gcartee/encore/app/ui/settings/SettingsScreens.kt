@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -90,7 +91,6 @@ import uk.gcartee.encore.app.ui.theme.ThemeMode
 import uk.gcartee.encore.app.ui.theme.WALLPAPER
 import uk.gcartee.encore.app.ui.theme.accentScheme
 import uk.gcartee.encore.core.Adventurousness
-import uk.gcartee.encore.core.ListeningMode
 import uk.gcartee.encore.core.Network
 import uk.gcartee.encore.core.StreamQuality
 import uk.gcartee.encore.core.SyncState
@@ -166,8 +166,9 @@ fun <T> RadioRows(options: List<Triple<T, String, String?>>, selected: T, onSele
 }
 
 /** A settings row; a trailing lambda is its tap action. */
-class Row0(val title: String, val value: String? = null, val icon: (@Composable () -> Painter)? = null, val destructive: Boolean = false, val right: String? = null, val dot: Color? = null, val valueColor: Color? = null, val trailing: (@Composable () -> Unit)? = null, val onClick: (() -> Unit)? = null)
+class Row0(val title: String, val value: String? = null, val icon: (@Composable () -> Painter)? = null, val destructive: Boolean = false, val right: String? = null, val dot: Color? = null, val valueColor: Color? = null, val trailing: (@Composable () -> Unit)? = null, val leading: (@Composable () -> Unit)? = null, val onHold: (() -> Unit)? = null, val onClick: (() -> Unit)? = null)
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 fun LazyListScope.group(title: String?, rows: List<Row0>) {
     if (rows.isEmpty()) return
     if (title != null) item { SectionLabel(title) }
@@ -187,7 +188,13 @@ fun LazyListScope.group(title: String?, rows: List<Row0>) {
                     .fillMaxWidth()
                     .heightIn(min = if (r.value != null) ROW_TWO_LINE_DP.dp else ROW_ONE_LINE_DP.dp)
                     .clip(shape)
-                    .let { m -> if (r.onClick != null) m.clickable(onClick = r.onClick) else m }
+                    .let { m ->
+                        when {
+                            r.onClick == null -> m
+                            r.onHold == null -> m.clickable(onClick = r.onClick)
+                            else -> m.combinedClickable(onClick = r.onClick, onLongClickLabel = "More actions", onLongClick = r.onHold)
+                        }
+                    }
                     .padding(horizontal = (Grid.base * 2).dp, vertical = (Grid.base * 1.5f).dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -199,6 +206,10 @@ fun LazyListScope.group(title: String?, rows: List<Row0>) {
                     ) {
                         Icon(it(), contentDescription = null, tint = if (r.destructive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                     }
+                    Spacer(Modifier.width((Grid.base * 2).dp))
+                }
+                r.leading?.let {
+                    it()
                     Spacer(Modifier.width((Grid.base * 2).dp))
                 }
                 // Board 18, item 2: a colored dot for health, before the name.
@@ -309,10 +320,15 @@ fun SettingsScreen(host: CoreHost, page: String, onBack: () -> Unit, onProfiles:
         "servers" -> ServersPage(host, onBack, onAddServer, contentPadding)
         "device-music" -> DeviceMusicPage(host, onBack, contentPadding)
         "privacy" -> PrivacyPage(host, onBack, contentPadding)
+        "profiles" -> ProfilesPage(host, onBack, contentPadding)
+        "devices" -> DevicesPage(host, onBack, contentPadding)
         "licences" -> LicencesPage(onBack, contentPadding)
         "downloads" -> DownloadsPage(host, onBack, contentPadding)
         "lock-screen-widgets" -> LockScreenWidgetsPage(onBack, contentPadding) // Phase 9 (WP8)
-        else -> SettingsHome(host, onBack, onProfiles, contentPadding)
+        else -> when (val id = serverPageId(page)) {
+            null -> SettingsHome(host, onBack, onProfiles, contentPadding)
+            else -> ServerPage(host, id, onBack, onAddServer, contentPadding)
+        }
     }
 }
 
@@ -605,6 +621,8 @@ private fun ServersPage(host: CoreHost, onBack: () -> Unit, onAddServer: () -> U
     var companion by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     var signingTv by remember { mutableStateOf(false) }
+    var held by remember { mutableStateOf<uk.gcartee.encore.core.ServerRow?>(null) }
+    var removing by remember { mutableStateOf<uk.gcartee.encore.core.ServerRow?>(null) }
     val fmt = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
     val error = MaterialTheme.colorScheme.error
     val folders = remember(version) { host.localMusic.folders() }
@@ -638,10 +656,15 @@ private fun ServersPage(host: CoreHost, onBack: () -> Unit, onAddServer: () -> U
                 },
                 dot = if (s.signedIn) HEALTHY else error,
                 valueColor = if (s.signedIn) null else error,
-            )
+                onHold = { held = s },
+            ) { actions.open(Route.Settings(serverPage(s.sourceId))) }
         } + listOfNotNull(
             if (hasDevice) null else Row0("Music on this $device", "Add a folder", { Icons.phone() }) { actions.open(Route.Settings("device-music")) },
-            Row0("Sync now", if (sync.running) "Syncing…" else null) { host.sync.syncNow() },
+            if (servers.isEmpty()) {
+                Row0("Add a server", "Your library comes from the servers you add", { Icons.add() }) { onAddServer() }
+            } else {
+                Row0("Sync now", if (sync.running) "Syncing…" else null) { host.sync.syncNow() }
+            },
             // Mock-up 51: Encore on a TV shows a code; approving it signs the TV in.
             if (servers.any { it.kind == "jellyfin" && it.signedIn }) {
                 Row0("Sign in a TV", "Enter the code Encore on your TV shows", { Icons.devices() }) { signingTv = true }
@@ -707,6 +730,7 @@ private fun ServersPage(host: CoreHost, onBack: () -> Unit, onAddServer: () -> U
                         }
                     }
                 },
+                if (signedOut) null else Row0("Devices", "See them, and sign out a lost one", { Icons.phone() }) { actions.open(Route.Settings("devices")) },
                 Row0("Disconnect", "Everything stays on this $device", { Icons.logout() }, destructive = true) {
                     confirm = "Stop syncing with the companion server? Nothing on this $device is deleted." to {
                         scope.launch {
@@ -729,6 +753,20 @@ private fun ServersPage(host: CoreHost, onBack: () -> Unit, onAddServer: () -> U
         )
     }
     if (signingTv) SignInTvDialog(host) { signingTv = false }
+    held?.let { row ->
+        uk.gcartee.encore.app.ui.components.ActionSheet(
+            onDismiss = { held = null },
+            header = { Text(row.name, style = LocalEncoreType.current.sectionHeader) },
+            groups = listOf(
+                listOf(
+                    uk.gcartee.encore.app.ui.components.SheetAction("Sync now", Icons.sync(), reason = if (row.signedIn) null else "Sign in again first") { host.sync.syncNow() },
+                    uk.gcartee.encore.app.ui.components.SheetAction("Server page", Icons.servers()) { actions.open(Route.Settings(serverPage(row.sourceId))) },
+                ),
+                listOf(uk.gcartee.encore.app.ui.components.SheetAction("Remove", Icons.delete(), destructive = true) { removing = row }),
+            ),
+        )
+    }
+    removing?.let { row -> RemoveServerDialog(host, row, onDismiss = { removing = null }, onRemoved = { version++ }) }
 }
 
 /**
@@ -790,18 +828,27 @@ private fun PrivacyPage(host: CoreHost, onBack: () -> Unit, contentPadding: Padd
     val profile = remember { runCatching { host.core.profiles().firstOrNull { it.active } }.getOrNull() }
     val guest = remember { runCatching { host.core.guestSession() }.getOrNull() != null }
     var learning by remember { mutableStateOf(!host.learningOff()) }
+    val policy = "Privacy policy" to { openPrivacyPolicy(context) }
     var exporting by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     if (guest) {
-        Page("Privacy and data", onBack, contentPadding) { item { Text("Nothing is saved in Guest mode", modifier = Modifier.padding((Grid.base * 3).dp)) } }
+        Page("Privacy and data", onBack, contentPadding, action = policy) { item { Text("Nothing is saved in Guest mode", modifier = Modifier.padding((Grid.base * 3).dp)) } }
         return
     }
-    val addresses = remember { runCatching { host.core.servers().map { it.baseUrl } + listOfNotNull(host.core.syncStatus().serverUrl) }.getOrDefault(emptyList()) }
-    Page("Privacy and data", onBack, contentPadding, subtitle = profile?.displayName?.let { "For $it" }) {
+    val companion = remember { runCatching { host.core.syncStatus() }.getOrNull()?.takeIf { it.state != SyncState.NOT_CONNECTED }?.serverUrl }
+    val connections = remember {
+        uk.gcartee.encore.app.core.connectionsList(
+            runCatching { host.core.servers().map { Triple(it.kind, it.name, it.baseUrl) } }.getOrDefault(emptyList()),
+            companion,
+            uk.gcartee.encore.app.core.TvLog.read(context),
+            System.currentTimeMillis(),
+        )
+    }
+    Page("Privacy and data", onBack, contentPadding, action = policy, subtitle = profile?.displayName?.let { "For $it" }) {
         item {
             // Item 1: the promise, matching what the app does.
-            Body("There is no account with the app's makers. This app only talks to the servers you added, and nothing about your listening leaves them.")
+            Body("There is no account with the app's makers. This app only talks to the servers you added (and plex.tv for Plex), and to TVs on your network when you play on them. Nothing about your listening goes anywhere else.")
         }
         group("Learning", listOf(Row0("Learn from my listening", "Off stops all recommendation learning and hides Mixes", trailing = {
             CheckSwitch(learning, onCheckedChange = { on ->
@@ -810,8 +857,18 @@ private fun PrivacyPage(host: CoreHost, onBack: () -> Unit, contentPadding: Padd
                 learning = on
             })
         })))
+        // Item 2: syncing is on while a companion server is connected. The core has no
+        // switch for listening alone, so this says how it is and where to stop it.
+        group("Sync", listOf(
+            Row0(
+                "Sync listening to my server",
+                companion?.let { "On, through $it. To stop, disconnect on the Servers page." }
+                    ?: "Off: no companion server. Your history stays on this $device, apart from the play counts your media server keeps.",
+                { Icons.sync() },
+            ) { actions.open(Route.Settings("servers")) },
+        ))
         // Item 3: what this app connects to.
-        group("What this app connects to", addresses.map { Row0(it, null, { Icons.servers() }) })
+        group("What this app connects to", connections.map { Row0(it.title, it.detail) })
         group("Your data", listOf(
             Row0(if (exporting) "Exporting…" else "Export my data", "One file: plays, likes, playlists and settings", { Icons.share() }) {
                 if (exporting || profile == null) return@Row0
@@ -845,9 +902,11 @@ private fun PrivacyPage(host: CoreHost, onBack: () -> Unit, contentPadding: Padd
             confirmButton = {
                 TextButton(onClick = {
                     confirmClear = false
-                    runCatching { host.core.clearListeningHistory() }
-                        .onSuccess { n -> haptics.perform(Haptic.Confirm); actions.toaster.show("Cleared $n plays") }
-                        .onFailure { actions.toaster.show(it.userMessage()) }
+                    scope.launch {
+                        runCatching { withContext(Dispatchers.IO) { host.core.clearListeningHistory() } }
+                            .onSuccess { n -> haptics.perform(Haptic.Confirm); actions.toaster.show("Cleared $n plays") }
+                            .onFailure { actions.toaster.show(it.userMessage()) }
+                    }
                 }) { Text("Clear history", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
@@ -886,10 +945,10 @@ private fun PrivacyPage(host: CoreHost, onBack: () -> Unit, contentPadding: Padd
 }
 
 /** Board 18: the green health dot. */
-private val HEALTHY = Color(0xFF2E7D32)
+internal val HEALTHY = Color(0xFF2E7D32)
 
 /** A source's kind as people know it (CORE-API `ServerRow.kind`). */
-private fun serverKindName(kind: String): String = when (kind) {
+internal fun serverKindName(kind: String): String = when (kind) {
     "jellyfin" -> "Jellyfin"
     "emby" -> "Emby"
     "plex" -> "Plex"

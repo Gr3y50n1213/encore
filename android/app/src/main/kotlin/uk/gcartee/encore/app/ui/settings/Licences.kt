@@ -280,7 +280,7 @@ internal fun LicencesPage(onBack: () -> Unit, contentPadding: PaddingValues) {
 }
 
 /** The app itself: its mark, name and version, and the source and its licence a tap away. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun AboutCard(context: Context) {
     val type = LocalEncoreType.current
@@ -305,9 +305,11 @@ private fun AboutCard(context: Context) {
             Spacer(Modifier.height((Grid.base * 2).dp))
             Text("Free and open source, under the Mozilla Public License 2.0.", style = type.body.copy(fontSize = 15.sp, lineHeight = 22.sp))
             Spacer(Modifier.height((Grid.base * 2).dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(Grid.base.dp)) {
+            // Wraps at large text, so no button is squeezed off the card.
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Grid.base.dp)) {
                 Button(onClick = { open(context, SOURCE_URL) }, shapes = ButtonDefaults.shapes()) { Text("Source code") }
                 OutlinedButton(onClick = { open(context, spdx("MPL-2.0")) }) { Text("MPL-2.0") }
+                OutlinedButton(onClick = { openPrivacyPolicy(context) }) { Text("Privacy policy") }
             }
         }
     }

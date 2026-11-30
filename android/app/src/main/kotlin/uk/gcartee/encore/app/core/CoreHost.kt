@@ -13,13 +13,14 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import uk.gcartee.encore.core.CoreConfig
 import uk.gcartee.encore.core.CoreEvent
 import uk.gcartee.encore.core.CoreListener
 import uk.gcartee.encore.core.EncoreCore
 import uk.gcartee.encore.core.EventKind
-import uk.gcartee.encore.core.ListeningMode
 import uk.gcartee.encore.core.Network
+import uk.gcartee.encore.core.ProfileSummary
 import uk.gcartee.encore.core.QueueState
 import uk.gcartee.encore.core.SignedIn
 import uk.gcartee.encore.core.SourceToken
@@ -70,8 +71,22 @@ class CoreHost private constructor(val context: Context) {
     /** "Playing from Home" on Now Playing (board 09): where the current list was started. */
     val playingFrom = MutableStateFlow<String?>(null)
 
+    /** The listening mode: Private listening, learning off and Guest (core/Listening.kt). */
+    val listening: Listening = Listening(
+        ListeningPrefs(context),
+        profile = { runCatching { core.currentProfile() }.getOrNull() },
+        guest = { runCatching { core.guestSession() != null }.getOrDefault(true) },
+        apply = { mode -> runCatching { core.setListeningMode(mode) }.isSuccess },
+    )
+
     /** Private listening (board 09, More): the core records nothing while it is on. */
-    val privateListening = MutableStateFlow(false)
+    val privateListening: StateFlow<Boolean> get() = listening.privateOn
+
+    /** Board 20: why a song couldn't play, until a screen has shown it. */
+    val playbackProblem = MutableStateFlow<String?>(null)
+
+    /** Board 18, "Sign in again": the address the sign-in screen starts with, used once. */
+    var connectAddress: String? = null
 
     /** Bumped when another device's likes or playlists arrive (`RemoteChange`). */
     val remoteChanges = MutableStateFlow(0)
@@ -118,17 +133,39 @@ class CoreHost private constructor(val context: Context) {
         uk.gcartee.encore.app.wear.WearLink.attach(this)
     }
 
+    // Board 19, "What this app connects to": the TVs the music was sent to are remembered.
+    init {
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+            uk.gcartee.encore.app.playback.tv.TvOutput.active.collect { tv ->
+                if (tv != null) TvLog.used(context, tv.name, tvKindName(tv.kind.name))
+            }
+        }
+    }
+
+    private fun tvKindName(kind: String): String = when (kind) {
+        "CAST" -> "Google Cast"
+        "ROKU" -> "Roku"
+        "DLNA" -> "DLNA player"
+        else -> "TV"
+    }
+
     /** At launch: opens the last profile with its tokens from the Keystore. */
     fun openLastProfile(): Boolean {
         val id = core.lastActiveProfile() ?: return false
         val profile = core.profiles().firstOrNull { it.profileId == id } ?: return false
         if (profile.locked) return false
-        val sourceTokens = profile.credentials.mapNotNull { key ->
-            tokens.read(key.key)?.let { SourceToken(key.sourceId, it) }
-        }
-        return runCatching { core.openProfile(id, sourceTokens) }
-            .onSuccess { profileOpened() }
-            .isSuccess
+        return runCatching { open(profile) }.isSuccess
+    }
+
+    /** Opens [profile] when none is open (the picker at launch). A locked one is unlocked first. */
+    fun open(profile: ProfileSummary) {
+        core.openProfile(profile.profileId, tokensOf(profile))
+        profileOpened()
+    }
+
+    /** The profile's sign-ins from the Keystore. */
+    fun tokensOf(profile: ProfileSummary): List<SourceToken> = profile.credentials.mapNotNull { key ->
+        tokens.read(key.key)?.let { SourceToken(key.sourceId, it) }
     }
 
     /** After sign-in: the token goes to the Keystore; the core already opened the profile. */
@@ -138,16 +175,14 @@ class CoreHost private constructor(val context: Context) {
     }
 
     /** Board 19, item 2: "Learn from my listening" off, kept per profile and applied when it opens. */
-    fun learningOff(): Boolean = context.getSharedPreferences("privacy-${core.currentProfile().orEmpty()}", Context.MODE_PRIVATE).getBoolean("learning-off", false)
+    fun learningOff(): Boolean = listening.learningOff()
 
-    fun setLearningOff(off: Boolean) {
-        context.getSharedPreferences("privacy-${core.currentProfile().orEmpty()}", Context.MODE_PRIVATE).edit().putBoolean("learning-off", off).apply()
-        runCatching { core.setListeningMode(if (off) ListeningMode.LEARNING_OFF else ListeningMode.NORMAL) }
-    }
+    fun setLearningOff(off: Boolean) = listening.setLearningOff(off)
 
-    private fun profileOpened() {
+    /** After the core opened a profile (at launch, a sign-in, the picker). */
+    fun profileOpened() {
         uk.gcartee.encore.app.ui.theme.Appearance.load(context, core.currentProfile())
-        if (learningOff()) runCatching { core.setListeningMode(ListeningMode.LEARNING_OFF) }
+        listening.refresh()
         // ExoPlayer plays these as they are; the rest is transcoded to AAC. ALAC is left
         // out: Android has no platform decoder for it. The core keeps this per profile
         // (it refuses with NoProfile before one is open), so it is set on every opening.
@@ -186,7 +221,8 @@ class CoreHost private constructor(val context: Context) {
         uk.gcartee.encore.app.ui.theme.Appearance.load(context, core.currentProfile())
         _queue.value = queue
         playingFrom.value = null
-        privateListening.value = false
+        // The core opened the other profile in Normal: its own choices apply again.
+        listening.refresh()
         core.setPlaybackCapabilities(listOf("flac", "mp3", "m4a", "aac", "ogg", "opus", "wav"), TranscodeCodec.AAC)
         afterProfileChange()
     }
@@ -195,6 +231,7 @@ class CoreHost private constructor(val context: Context) {
     fun profileClosed() {
         _queue.value = null
         _profileOpen.value = false
+        listening.closed()
         downloads.reset()
     }
 
@@ -209,7 +246,16 @@ class CoreHost private constructor(val context: Context) {
         val profileId = core.currentProfile() ?: return
         val key = core.profiles().firstOrNull { it.profileId == profileId }
             ?.credentials?.firstOrNull { it.sourceId == credential.sourceId }?.key ?: return
-        tokens.save(key, credential.token)
+        // An empty token means the sign-in is gone (CORE-API `CredentialChanged`).
+        if (credential.token.isEmpty()) tokens.delete(key) else tokens.save(key, credential.token)
+    }
+
+    /** Now and then and in the foreground: Private listening or Guest may have ended. */
+    fun checkListening() {
+        val wasGuest = listening.guestOn.value
+        listening.check()
+        // An idle Guest session ended: the profile's own queue is back.
+        if (wasGuest && !listening.guestOn.value) refreshQueue()
     }
 
     /** Wi-Fi quality on unmetered networks, cellular quality otherwise (CORE-API `stream_for`). */
