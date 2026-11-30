@@ -12,18 +12,45 @@ public static class Win {
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int command);
 }
 '@
 
+# Numbers about the release app on the CI computer, printed and kept with the pictures.
+function Add-Metric([string] $line) {
+  Write-Host "PERF $line"
+  if ($Shots) {
+    New-Item -ItemType Directory -Force $Shots | Out-Null
+    Add-Content -Path (Join-Path $Shots 'windows-metrics.txt') -Value $line
+  }
+}
+
+# The window shows with the first frame, so its handle times the start.
 function Start-App {
+  $watch = [System.Diagnostics.Stopwatch]::StartNew()
   $process = Start-Process -FilePath $App -PassThru
-  for ($i = 0; $i -lt 120; $i++) {
-    Start-Sleep -Milliseconds 500
+  while ($watch.Elapsed.TotalSeconds -lt 60) {
+    Start-Sleep -Milliseconds 50
     $process.Refresh()
     if ($process.HasExited) { throw "The app ended with code $($process.ExitCode)" }
-    if ($process.MainWindowHandle -ne [IntPtr]::Zero) { Start-Sleep -Seconds 4; $process.Refresh(); return $process }
+    if ($process.MainWindowHandle -ne [IntPtr]::Zero) {
+      Add-Metric "start to first frame: $([int] $watch.Elapsed.TotalMilliseconds) ms"
+      Start-Sleep -Seconds 4
+      $process.Refresh()
+      return $process
+    }
   }
   throw 'The app showed no window'
+}
+
+# Processor time the app uses in 10 s, as a share of one core.
+function Measure-Processor($process, [string] $what) {
+  $process.Refresh()
+  $before = $process.TotalProcessorTime.TotalMilliseconds
+  Start-Sleep -Seconds 10
+  $process.Refresh()
+  $used = $process.TotalProcessorTime.TotalMilliseconds - $before
+  Add-Metric ("{0}: {1:N1} % of one core, {2:N0} MB working set" -f $what, ($used / 100), ($process.WorkingSet64 / 1MB))
 }
 
 function Stop-App($process) {
@@ -44,6 +71,12 @@ if ($Shots) {
   $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
   $picture.Save((Join-Path $Shots 'windows-00-window.png'))
 }
+Measure-Processor $first 'welcome screen showing'
+$null = [Win]::ShowWindow($first.MainWindowHandle, 6)
+Start-Sleep -Seconds 2
+Measure-Processor $first 'minimized'
+$null = [Win]::ShowWindow($first.MainWindowHandle, 9)
+Start-Sleep -Seconds 1
 Stop-App $first
 
 $second = Start-App
