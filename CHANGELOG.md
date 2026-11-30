@@ -11,6 +11,7 @@ The release notes are `docs/releases/v1.1.0.md`. Upgrading from 1.0.0: `docs/ins
 - **Roku channel, Wear OS app and Pebble watchapp.**
 - **Year recap:** the story, its card and a widget on Android.
 - **Android:** a 10-band equalizer and crossfade; online lyrics (LRCLIB, off by default, through the companion server); Hide explicit songs; profile PINs, server pages, sign-out and a Devices list; Liked Songs, genres, playlist reordering, smart shuffle, radio, time capsules and library sorts; several servers in one profile; finding the companion server; opt-in household learning; volume normalization and lyric sharing; a demo library and a choice of server libraries.
+- **Windows on ARM:** a native arm64 installer and portable zip.
 - **Windows and Linux downloads:** a Windows installer (for one person, no administrator rights) and a portable zip, a Linux `tar.gz` and AppImage, all with the Encore icon. How to install them: `docs/windows-linux/INSTALL.md`.
 - **Tablets, foldables and keyboards:** drag songs and albums onto playlists and the queue; fold layouts; keyboard shortcuts, right-click menus and predictive back; a touch that wakes the screen does nothing.
 - **Watch:** "Play on" from the watch, and songs the phone has downloaded can be kept on the watch and played without it.
