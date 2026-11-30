@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/app_controller.dart';
+import '../components.dart';
 import '../material.dart';
 import '../sleep_timer.dart';
 import 'common.dart';
@@ -133,12 +134,13 @@ class _PlaybackPageState extends ConsumerState<PlaybackPage> {
       title: 'Playback and lyrics',
       children: [
         const SettingsGroup('Playback'),
-        ValueListenableBuilder(
-          valueListenable: player.state,
-          builder: (context, state, _) => SettingsSwitch(
+        PlayerSelect<bool>(
+          player: player,
+          select: (s) => s.normalise,
+          builder: (context, normalise) => SettingsSwitch(
             'Volume normalization',
             line: 'Evens out loud and quiet songs, from the next song',
-            value: state.normalise,
+            value: normalise,
             onChanged: player.setNormalise,
           ),
         ),

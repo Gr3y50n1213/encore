@@ -81,6 +81,50 @@ class _PlayerSelectState<T> extends State<PlayerSelect<T>> {
   }
 }
 
+/// Builds again when anything of the player's state but its position changes: the
+/// position moves twice a second, and only the progress line and the times show it.
+class PlayerFaceBuilder extends StatelessWidget {
+  const PlayerFaceBuilder({required this.player, required this.builder, super.key});
+
+  final PlayerController player;
+  final Widget Function(BuildContext context, PlaybackState state) builder;
+
+  @override
+  Widget build(BuildContext context) => PlayerSelect<Object>(
+        player: player,
+        select: (s) => (s.queue, s.playing, s.loading, s.problem, s.volume, s.normalise),
+        builder: (context, _) => builder(context, player.state.value),
+      );
+}
+
+/// The song's place, or its length, as "3:41", in a space that doesn't change as
+/// the digits do. Builds again once a second.
+class PlayerTime extends StatelessWidget {
+  const PlayerTime({required this.player, this.length = false, this.align = TextAlign.start, this.fixed = true, super.key});
+
+  final PlayerController player;
+  final bool length;
+  final TextAlign align;
+  final bool fixed;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = EncoreType.of(context).caption.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return PlayerSelect<(String, bool)>(
+      player: player,
+      select: (s) => (formatTime(length ? s.durationMs : s.positionMs), s.durationMs >= 3600000),
+      builder: (context, shown) {
+        final text = Text(shown.$1, maxLines: 1, softWrap: false, textAlign: align, style: style);
+        if (!fixed) return text;
+        return SizedBox(width: MediaQuery.textScalerOf(context).scale(shown.$2 ? 56 : 40), child: text);
+      },
+    );
+  }
+}
+
 /// A cover as a file on this computer, read again after a library sync.
 final artworkProvider = FutureProvider.autoDispose.family<File?, ({ArtworkOf of, int id, int px})>(
   (ref, key) {

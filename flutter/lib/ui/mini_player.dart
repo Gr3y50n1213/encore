@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:encore_core/encore_core.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/app_controller.dart';
+import '../core/handoff.dart';
 import '../library/actions.dart';
 import '../player/player_controller.dart';
 import '../theme/encore_theme.dart';
@@ -16,20 +18,27 @@ import 'devices.dart';
 import 'drag.dart';
 import 'material.dart';
 import 'player_pane.dart';
+import 'scrolling_text.dart';
 import 'sleep_timer.dart';
+import 'wavy_progress.dart';
 
-/// The player bar (board 30, item 5): a tonal bar over the panes with the cover,
-/// the title, the transport, shuffle and repeat, and the wavy progress line. Under
-/// 600 px it is the phone's mini player: cover, title, play and next.
+/// The player bar (board 30, item 5): a tonal bar over the panes with the cover and
+/// title, the transport with shuffle and repeat over the wavy progress line and its
+/// times, and lyrics, queue and volume. Its three parts have widths that come from the
+/// window alone, so nothing moves when the song's name does. A narrower bar puts the
+/// line under the rest; under 600 px it is the phone's mini player.
 class MiniPlayer extends ConsumerWidget {
   const MiniPlayer({super.key});
+
+  /// From this width (inside the bar's padding) the bar has its three parts.
+  static const threeParts = 660.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final player = ref.watch(playerProvider);
-    return ValueListenableBuilder<PlaybackState>(
-      valueListenable: player.state,
-      builder: (context, state, _) {
+    return PlayerFaceBuilder(
+      player: player,
+      builder: (context, state) {
         final entry = state.current;
         if (entry == null) return const SizedBox.shrink();
         final compact = SizeClass.of(context) == SizeClass.compact;
@@ -54,7 +63,6 @@ class _CompactBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final type = EncoreType.of(context);
     final scheme = Theme.of(context).colorScheme;
     return Semantics(
       container: true,
@@ -73,25 +81,14 @@ class _CompactBar extends StatelessWidget {
           children: [
             Row(
               children: [
-                Expanded(
-                  child: OpenNowPlaying(
-                    song: song,
-                    child: Row(
-                      children: [
-                        Artwork(of: ArtworkOf.song, id: song.id, size: 44, radius: 10),
-                        const SizedBox(width: 10),
-                        Expanded(child: _Titles(song: song, type: type, scheme: scheme, problem: state.problem)),
-                      ],
-                    ),
-                  ),
-                ),
+                Expanded(child: _NowSong(song: song, state: state, cover: 44)),
                 const PlayOnButton(),
                 PlayButton(playing: state.playing, loading: state.loading, size: 44, onPressed: player.togglePlayPause),
-                IconButton(tooltip: 'Next song',onPressed: () => player.next(), icon: const Icon(Icons.skip_next_rounded)),
+                IconButton(tooltip: 'Next song', onPressed: () => player.next(), icon: const Icon(Icons.skip_next_rounded)),
               ],
             ),
-            const SizedBox(height: 4),
-            WavyProgress(state: state, onSeek: player.seek, height: 12),
+            const SizedBox(height: 2),
+            WavyProgress(player: player, height: 18),
           ],
         ),
       ),
@@ -99,155 +96,240 @@ class _CompactBar extends StatelessWidget {
   }
 }
 
-class _WideBar extends StatelessWidget {
+/// The cover and names of the song playing, in the width they are given.
+class _NowSong extends StatelessWidget {
+  const _NowSong({required this.song, required this.state, this.cover = 56});
+
+  final Song song;
+  final PlaybackState state;
+  final double cover;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = EncoreType.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final problem = state.problem;
+    return OpenNowPlaying(
+      song: song,
+      child: Row(
+        children: [
+          Tooltip(
+            message: 'Now playing',
+            child: Artwork(of: ArtworkOf.song, id: song.id, size: cover, radius: 12),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              key: const Key('bar-names'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ScrollingText(
+                  song.title,
+                  key: const Key('bar-title'),
+                  running: state.playing,
+                  style: type.playerBarTitle.copyWith(color: scheme.onSurface),
+                ),
+                // One moving line is enough: the artist is cut off, whole in a tooltip.
+                ScrollingText(
+                  problem ?? song.artist,
+                  key: const Key('bar-artist'),
+                  scroll: false,
+                  style: type.playerBarSubtitle.copyWith(color: problem != null ? scheme.error : scheme.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WideBar extends ConsumerWidget {
   const _WideBar({required this.player, required this.state, required this.song});
 
   final PlayerController player;
   final PlaybackState state;
   final Song song;
 
+  static const _button = 48.0;
+  static const _slider = 64.0;
+
+  Widget _shuffle() => ModeToggle(
+        tooltip: 'Shuffle',
+        on: state.queue?.shuffle ?? false,
+        icon: Icons.shuffle_rounded,
+        onPressed: () => player.setShuffle(!(state.queue?.shuffle ?? false)),
+      );
+
+  Widget _repeat() {
+    final repeat = state.queue?.repeat ?? RepeatMode.off;
+    return ModeToggle(
+      tooltip: switch (repeat) {
+        RepeatMode.off => 'Repeat',
+        RepeatMode.all => 'Repeat all',
+        RepeatMode.one => 'Repeat one',
+      },
+      on: repeat != RepeatMode.off,
+      icon: repeat == RepeatMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
+      onPressed: player.cycleRepeat,
+    );
+  }
+
+  Widget _transport({required bool modes, required bool shaped}) {
+    Widget arrow(bool previous) {
+      void go() => previous ? player.previous() : player.next();
+      if (shaped) return TransportArrow(previous: previous, onPressed: go);
+      return IconButton(
+        tooltip: previous ? 'Previous song' : 'Next song',
+        onPressed: go,
+        icon: Icon(previous ? Icons.skip_previous_rounded : Icons.skip_next_rounded),
+      );
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (modes) ...[_shuffle(), const SizedBox(width: 4)],
+        arrow(true),
+        SizedBox(width: shaped ? 8 : 2),
+        PlayButton(playing: state.playing, loading: state.loading, size: 48, onPressed: player.togglePlayPause),
+        SizedBox(width: shaped ? 8 : 2),
+        arrow(false),
+        if (modes) ...[const SizedBox(width: 4), _repeat()],
+      ],
+    );
+  }
+
+  Widget _line() => Row(
+        children: [
+          PlayerTime(player: player, align: TextAlign.end),
+          const SizedBox(width: 6),
+          Expanded(child: WavyProgress(player: player, height: 20)),
+          const SizedBox(width: 6),
+          PlayerTime(player: player, length: true),
+        ],
+      );
+
   @override
-  Widget build(BuildContext context) {
-    final type = EncoreType.of(context);
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
-    final queue = state.queue;
-    final repeat = queue?.repeat ?? RepeatMode.off;
-    return LayoutBuilder(builder: (context, constraints) {
-      // Narrow bars (the Medium class) keep the transport and the line; the times,
-      // shuffle and repeat come back from about 760 px.
-      final roomy = constraints.maxWidth >= 760;
-      return Container(
-        key: const Key('mini-player'),
-        margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(color: scheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(EncoreSpace.pane)),
-        child: Row(
+    final size = SizeClass.of(context);
+    final playOn = ref.watch(handoffProvider.select((h) {
+      final s = h.devices?.state;
+      return s != null && s != OutputState.noCompanion && s != OutputState.notAvailable;
+    }));
+    return ValueListenableBuilder<SleepTimer?>(
+      valueListenable: player.sleepTimer,
+      builder: (context, timer, _) => LayoutBuilder(builder: (context, constraints) {
+        // Inside the bar's margin and padding.
+        final inner = constraints.maxWidth - 48;
+        final wide = inner >= MiniPlayer.threeParts;
+        final side = (inner * 0.27).clamp(180.0, 300.0).toDouble();
+
+        // The buttons on the right, the ones that matter most first, as many as fit.
+        var room = wide ? side : (inner >= 560 ? 3 * _button : 2 * _button);
+        bool fits(bool wanted) {
+          if (!wanted || room < _button) return false;
+          room -= _button;
+          return true;
+        }
+
+        final sleep = fits(timer != null);
+        final volume = fits(wide);
+        final queue = fits(size != SizeClass.large);
+        final devices = fits(playOn);
+        final lyrics = fits(wide);
+        final like = fits(wide);
+        final slider = volume && room >= _slider ? min(room, 120.0) : 0.0;
+
+        final buttons = Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Flexible(
-              flex: 2,
-              child: OpenNowPlaying(
-                song: song,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Artwork(of: ArtworkOf.song, id: song.id, size: 52, radius: 12),
-                    const SizedBox(width: 12),
-                    Flexible(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 220),
-                        child: _Titles(song: song, type: type, scheme: scheme, problem: state.problem),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            TransportArrow(previous: true, onPressed: () => player.previous()),
-            const SizedBox(width: 8),
-            PlayButton(playing: state.playing, loading: state.loading, onPressed: player.togglePlayPause),
-            const SizedBox(width: 8),
-            TransportArrow(previous: false, onPressed: () => player.next()),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 3,
-              child: Row(
-                children: [
-                  if (roomy) ...[
-                    Text(formatTime(state.positionMs), style: type.caption.copyWith(color: scheme.onSurfaceVariant)),
-                    const SizedBox(width: 8),
-                  ],
-                  Expanded(child: WavyProgress(state: state, onSeek: player.seek)),
-                  if (roomy) ...[
-                    const SizedBox(width: 8),
-                    Text(formatTime(state.durationMs), style: type.caption.copyWith(color: scheme.onSurfaceVariant)),
-                  ],
-                ],
-              ),
-            ),
-            if (roomy) ...[
-              const SizedBox(width: 8),
-              ModeToggle(
-                tooltip: 'Shuffle',
-                on: queue?.shuffle ?? false,
-                icon: Icons.shuffle_rounded,
-                onPressed: () => player.setShuffle(!(queue?.shuffle ?? false)),
-              ),
-              ModeToggle(
-                tooltip: switch (repeat) {
-                  RepeatMode.off => 'Repeat',
-                  RepeatMode.all => 'Repeat all',
-                  RepeatMode.one => 'Repeat one',
+            if (like) LikeButton(song: song),
+            if (lyrics)
+              IconButton(
+                tooltip: 'Lyrics',
+                onPressed: () {
+                  ref.read(paneTabProvider.notifier).show(PaneTab.lyrics);
+                  // A large window has the pane beside the page.
+                  if (size != SizeClass.large) unawaited(context.push('/now-playing'));
                 },
-                on: repeat != RepeatMode.off,
-                icon: repeat == RepeatMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
-                onPressed: player.cycleRepeat,
+                icon: const Icon(Icons.lyrics_outlined),
               ),
-            ],
-            if (roomy) ...[
-              LikeButton(song: song),
-              Consumer(
-                builder: (context, ref, _) => IconButton(
-                  tooltip: 'Lyrics',
-                  onPressed: () {
-                    ref.read(paneTabProvider.notifier).show(PaneTab.lyrics);
-                    // A large window has the pane beside the page.
-                    if (SizeClass.of(context) != SizeClass.large) unawaited(context.push('/now-playing'));
-                  },
-                  icon: const Icon(Icons.lyrics_outlined),
-                ),
-              ),
-            ],
-            ValueListenableBuilder<SleepTimer?>(
-              valueListenable: player.sleepTimer,
-              builder: (context, timer, _) => timer == null
-                  ? const SizedBox.shrink()
-                  : IconButton(
-                      key: const Key('sleep-chip'),
-                      tooltip: sleepSummary(context, timer),
-                      onPressed: () => unawaited(showSleepTimer(context)),
-                      icon: const Icon(Icons.bedtime_rounded),
-                    ),
-            ),
-            if (constraints.maxWidth >= 1000) VolumeControl(player: player, state: state, width: 120),
-            const PlayOnButton(),
-            if (SizeClass.of(context) != SizeClass.large)
+            if (queue)
               IconButton(
                 tooltip: 'Queue',
                 onPressed: () => unawaited(context.push('/queue')),
                 icon: const Icon(Icons.queue_music_rounded),
               ),
+            if (sleep && timer != null) SleepChip(timer: timer, onPressed: () => unawaited(showSleepTimer(context))),
+            if (devices) const PlayOnButton(),
+            if (volume) VolumeControl(player: player, state: state, width: slider),
           ],
-        ),
-      );
-    });
+        );
+
+        return Container(
+          key: const Key('mini-player'),
+          margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(color: scheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(EncoreSpace.pane)),
+          child: wide
+              ? Row(
+                  children: [
+                    SizedBox(width: side, child: _NowSong(song: song, state: state)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // The transport with both modes is 308 wide.
+                          _transport(modes: inner - 2 * side - 16 >= 308, shaped: true),
+                          _line(),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(width: side, child: Align(alignment: Alignment.centerRight, child: buttons)),
+                  ],
+                )
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: _NowSong(song: song, state: state, cover: 48)),
+                        const SizedBox(width: 8),
+                        _transport(modes: false, shaped: inner >= 560),
+                        if (queue || sleep || devices) const SizedBox(width: 4),
+                        buttons,
+                      ],
+                    ),
+                    _line(),
+                  ],
+                ),
+        );
+      }),
+    );
   }
 }
 
-class _Titles extends StatelessWidget {
-  const _Titles({required this.song, required this.type, required this.scheme, this.problem});
+/// The running sleep timer: a moon with the minutes left on it.
+class SleepChip extends StatelessWidget {
+  const SleepChip({required this.timer, required this.onPressed, super.key});
 
-  final Song song;
-  final EncoreType type;
-  final ColorScheme scheme;
-  final String? problem;
+  final SleepTimer timer;
+  final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: type.playerBarTitle.copyWith(color: scheme.onSurface)),
-        Text(
-          problem ?? song.artist,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: type.playerBarSubtitle.copyWith(color: problem != null ? scheme.error : scheme.onSurfaceVariant),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => IconButton(
+        key: const Key('sleep-chip'),
+        tooltip: sleepSummary(context, timer),
+        onPressed: onPressed,
+        icon: SleepIcon(timer: timer, icon: Icons.bedtime_rounded),
+      );
 }
 
 /// The cover and titles: a click opens Now Playing.
@@ -268,26 +350,28 @@ class OpenNowPlaying extends StatelessWidget {
         art: (of: ArtworkOf.song, id: song.id),
         current: true,
       ),
-      child: Tooltip(
-        message: 'Now playing',
-        child: InkWell(
-          key: const Key('open-now-playing'),
-          borderRadius: BorderRadius.circular(12),
-          onTap: () => unawaited(context.push('/now-playing')),
-          child: child,
-        ),
+      child: InkWell(
+        key: const Key('open-now-playing'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => unawaited(context.push('/now-playing')),
+        child: child,
       ),
     );
   }
 }
 
-/// The volume: a button that mutes and unmutes, and a slider.
+/// The volume: a button that mutes and unmutes, and a slider when there is room
+/// for one. Scrolling over either changes it by 5 % (board 30, item 5).
 class VolumeControl extends StatefulWidget {
   const VolumeControl({required this.player, required this.state, this.width = 160, super.key});
 
   final PlayerController player;
   final PlaybackState state;
+
+  /// The slider's width; 0 leaves the button alone.
   final double width;
+
+  static const step = 0.05;
 
   @override
   State<VolumeControl> createState() => _VolumeControlState();
@@ -296,35 +380,55 @@ class VolumeControl extends StatefulWidget {
 class _VolumeControlState extends State<VolumeControl> {
   double _before = 1;
 
+  void _scrolled(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    final dy = event.scrollDelta.dy;
+    if (dy == 0) return;
+    // The page under the pointer doesn't scroll with it.
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+      final to = widget.player.state.value.volume + (dy < 0 ? VolumeControl.step : -VolumeControl.step);
+      widget.player.setVolume((to * 100).round() / 100);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final volume = widget.state.volume;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          tooltip: volume == 0 ? 'Unmute' : 'Mute',
-          onPressed: () {
-            if (volume > 0) _before = volume;
-            widget.player.setVolume(volume > 0 ? 0 : _before);
-          },
-          icon: Icon(
-            volume == 0
-                ? Icons.volume_off_rounded
-                : volume < 0.5
-                    ? Icons.volume_down_rounded
-                    : Icons.volume_up_rounded,
+    final mute = volume == 0 ? 'Unmute' : 'Mute';
+    return Listener(
+      onPointerSignal: _scrolled,
+      child: Row(
+        key: const Key('volume'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: widget.width > 0 ? mute : '$mute (volume ${(volume * 100).round()} %, scroll to change)',
+            onPressed: () {
+              if (volume > 0) _before = volume;
+              widget.player.setVolume(volume > 0 ? 0 : _before);
+            },
+            icon: Icon(
+              volume == 0
+                  ? Icons.volume_off_rounded
+                  : volume < 0.5
+                      ? Icons.volume_down_rounded
+                      : Icons.volume_up_rounded,
+            ),
           ),
-        ),
-        SizedBox(
-          width: widget.width,
-          child: Slider(
-            value: volume,
-            onChanged: widget.player.setVolume,
-            semanticFormatterCallback: (v) => 'Volume ${(v * 100).round()} percent',
-          ),
-        ),
-      ],
+          if (widget.width > 0)
+            SizedBox(
+              width: widget.width,
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(overlayShape: const RoundSliderOverlayShape(overlayRadius: 14)),
+                child: Slider(
+                  value: volume,
+                  onChanged: widget.player.setVolume,
+                  semanticFormatterCallback: (v) => 'Volume ${(v * 100).round()} percent',
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -428,138 +532,3 @@ class ModeToggle extends StatelessWidget {
   }
 }
 
-/// The wavy progress line: the played part waves while playing, the rest is flat.
-/// Reduce motion stops the wave. A click seeks; a drag shows where.
-class WavyProgress extends StatefulWidget {
-  const WavyProgress({required this.state, required this.onSeek, this.height = 24, super.key});
-
-  final PlaybackState state;
-  final ValueChanged<int> onSeek;
-  final double height;
-
-  @override
-  State<WavyProgress> createState() => _WavyProgressState();
-}
-
-class _WavyProgressState extends State<WavyProgress> with SingleTickerProviderStateMixin {
-  late final AnimationController _phase = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
-  double? _dragging;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _sync();
-  }
-
-  @override
-  void didUpdateWidget(WavyProgress oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _sync();
-  }
-
-  void _sync() {
-    final wave = widget.state.playing && !MediaQuery.disableAnimationsOf(context);
-    if (wave && !_phase.isAnimating) {
-      _phase.repeat();
-    } else if (!wave && _phase.isAnimating) {
-      _phase.stop();
-    }
-  }
-
-  @override
-  void dispose() {
-    _phase.dispose();
-    super.dispose();
-  }
-
-  double get _fraction {
-    final d = widget.state.durationMs;
-    if (d <= 0) return 0;
-    return (widget.state.positionMs / d).clamp(0.0, 1.0);
-  }
-
-  void _seekTo(double x, double width) {
-    final f = (x / width).clamp(0.0, 1.0);
-    widget.onSeek((widget.state.durationMs * f).round());
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final wave = widget.state.playing && !MediaQuery.disableAnimationsOf(context);
-    return LayoutBuilder(builder: (context, constraints) {
-      final width = constraints.maxWidth;
-      return Semantics(
-        slider: true,
-        label: 'Song position',
-        value: formatTime(widget.state.positionMs),
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: (d) => _seekTo(d.localPosition.dx, width),
-            onHorizontalDragUpdate: (d) => setState(() => _dragging = (d.localPosition.dx / width).clamp(0.0, 1.0)),
-            onHorizontalDragEnd: (_) {
-              final f = _dragging;
-              setState(() => _dragging = null);
-              if (f != null) _seekTo(f * width, width);
-            },
-            child: SizedBox(
-              height: widget.height,
-              width: width,
-              child: CustomPaint(
-                painter: _WavePainter(
-                  phase: _phase,
-                  fraction: _dragging ?? _fraction,
-                  wave: wave,
-                  played: scheme.primary,
-                  rest: scheme.outlineVariant,
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    });
-  }
-}
-
-class _WavePainter extends CustomPainter {
-  _WavePainter({required this.phase, required this.fraction, required this.wave, required this.played, required this.rest})
-      : super(repaint: phase);
-
-  final Animation<double> phase;
-  final double fraction;
-  final bool wave;
-  final Color played;
-  final Color rest;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final y = size.height / 2;
-    final split = size.width * fraction;
-    final stroke = Paint()
-      ..strokeWidth = 4
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-    // The rest of the song: flat.
-    if (split < size.width - 2) {
-      canvas.drawLine(Offset(min(split + 6, size.width), y), Offset(size.width, y), stroke..color = rest);
-    }
-    if (split <= 0) return;
-    final amplitude = wave ? min(3.0, size.height / 4) : 0.0;
-    const wavelength = 28.0;
-    final shift = phase.value * wavelength;
-    final path = Path()..moveTo(0, y);
-    for (double x = 0; x <= split; x += 1) {
-      path.lineTo(x, y + amplitude * sin((x - shift) / wavelength * 2 * pi));
-    }
-    canvas.drawPath(path, stroke..color = played);
-    // The handle: a short upright bar at the play position.
-    canvas.drawLine(Offset(split, y - 7), Offset(split, y + 7), stroke..color = played);
-  }
-
-  @override
-  bool shouldRepaint(_WavePainter old) =>
-      old.fraction != fraction || old.wave != wave || old.played != played || old.rest != rest;
-}

@@ -24,6 +24,58 @@ String sleepSummary(BuildContext context, SleepTimer timer) => switch (timer.mod
       SleepTimerMode.endOfAlbum => 'Music stops after this album',
     };
 
+/// Whole minutes until a timed end, rounded up; null when it ends with a song or an
+/// album.
+int? sleepMinutesLeft(SleepTimer timer, int nowUtcMs) => timer.mode == SleepTimerMode.minutes
+    ? ((timer.endsAtUtcMs - nowUtcMs) / 60000).ceil().clamp(0, 999)
+    : null;
+
+/// The moon of a running timer with what is left on it: the minutes, or a dot when
+/// it stops with a song or an album.
+class SleepIcon extends StatefulWidget {
+  const SleepIcon({required this.timer, required this.icon, super.key});
+
+  final SleepTimer timer;
+  final IconData icon;
+
+  @override
+  State<SleepIcon> createState() => _SleepIconState();
+}
+
+class _SleepIconState extends State<SleepIcon> {
+  Timer? _tick;
+  int? _shown;
+
+  int? get _left => sleepMinutesLeft(widget.timer, DateTime.now().millisecondsSinceEpoch);
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (_left != _shown) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final left = _shown = _left;
+    return Badge(
+      key: const Key('sleep-badge'),
+      backgroundColor: scheme.primary,
+      textColor: scheme.onPrimary,
+      label: left == null ? null : Text('$left'),
+      child: Icon(widget.icon),
+    );
+  }
+}
+
 /// Board 31: the sleep timer. Closing the dialog leaves a timer running.
 Future<void> showSleepTimer(BuildContext context) =>
     showDialog<void>(context: context, builder: (context) => const _SleepTimerDialog());
