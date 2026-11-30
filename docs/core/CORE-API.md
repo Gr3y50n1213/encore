@@ -580,7 +580,7 @@ All are plain records and enums. IDs and times are 64-bit signed integers (milli
 | `SleepTimer` | `mode`, `set_utc_ms`, `ends_at_utc_ms` (exact for Minutes, estimated for EndOfSong and EndOfAlbum), `stop_after_uid?` (EndOfSong and EndOfAlbum), `fade_ms` |
 | `SleepTimerSpec` / `SleepTimerMode` | `mode`, `minutes` (Minutes only) / Minutes, EndOfSong, EndOfAlbum |
 | `SleepFadePlan` / `SleepFadeAction` | `action`, `fade_from_ms`, `fade_ms` / KeepPlaying, StopAtSongEnd, FadeNow |
-| `WidgetSnapshot` | `schema` (1), `profile_id`, `privacy`, `song?`, `is_playing`, `position_ms`, `position_at_utc_ms`, `pinned_mixes`, `next_up?`, `recent_albums`, `recap?`, `reachable`, `written_at_utc_ms`; see "Widgets" (the file has the same fields in camelCase, plus `recap`) |
+| `WidgetSnapshot` | `schema` (1), `profile_id`, `privacy`, `song?`, `is_playing`, `position_ms`, `position_at_utc_ms`, `pinned_mixes`, `next_up?`, `recent_albums`, `recap?`, `reachable`, `written_at_utc_ms`; see "Widgets" (the file has the same fields in camelCase) |
 | `WidgetSong` / `WidgetMix` / `WidgetAlbum` | `song_id?`, `title`, `artist`, `album_id?`, `album_title?`, `cover?`, `palette?`, `duration_ms`, `now_playing` / `mix_id`, `title`, `cover?`, `palette?`, `pinned` / `album_id`, `title`, `artist`, `cover?`, `palette?` (`cover` is a file name in the profile's `art/` folder; `palette` is the album's colors, null until made) |
 | `WidgetPalette` | `scheme` (`PaletteScheme`), `base`, `stops` (four), `text`: `RRGGBB` hex, the album's `ArtworkPalette` without `lowest_contrast` and `sampled` |
 | `WidgetPrivacy` | Normal, Locked (a PIN), Guest |
