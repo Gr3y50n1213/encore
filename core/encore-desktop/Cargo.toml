@@ -13,9 +13,11 @@ license.workspace = true
 # Both already in the lock file (cpal, tokio). `windows` is the WinRT media controls;
 # `windows-sys` the plain Win32 calls (Credential Manager, finding the app's window).
 windows = { version = "=0.62.2", features = ["Foundation", "Media", "Storage", "Storage_Streams", "Win32_Foundation", "Win32_System_WinRT"] }
-windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_Storage_FileSystem", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+# statvfs, for the free space (MIT or Apache-2.0; already in the lock file).
+libc = "=0.2.191"
 # D-Bus in Rust (MIT), without libdbus: MPRIS, and the Secret Service below.
 zbus = { version = "=5.19.0", default-features = false, features = ["tokio"] }
 # The Secret Service client (MIT or Apache-2.0), its session encrypted in Rust.

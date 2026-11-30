@@ -1,7 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:encore_core/encore_core.dart';
-import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry;
+import 'package:flutter/foundation.dart' show LicenseEntry, LicenseEntryWithLineBreaks, LicenseRegistry;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -148,13 +149,41 @@ class AppearancePage extends ConsumerWidget {
 
 bool _licencesAdded = false;
 
-/// The bundled font and the app's own list join Flutter's licence page.
+/// The Rust crates' licence texts, written into the app's data folder by the build
+/// (tools/desktop/rust_licences.py).
+File rustLicences([String? executable]) =>
+    File('${File(executable ?? Platform.resolvedExecutable).parent.path}/data/RUST_LICENSES.txt');
+
+/// That file's entries: a "crates:" line, an empty line and a text, divided by lines
+/// of equals signs.
+List<LicenseEntry> parseRustLicences(String all) {
+  final entries = <LicenseEntry>[];
+  for (final part in all.split(RegExp(r'^={72}$', multiLine: true))) {
+    final text = part.trim();
+    if (!text.startsWith('crates: ')) continue;
+    final end = text.indexOf('
+');
+    if (end < 0) continue;
+    final names = text.substring('crates: '.length, end).split(', ');
+    entries.add(LicenseEntryWithLineBreaks(names, text.substring(end).trim()));
+  }
+  return entries;
+}
+
+/// The bundled font, the app's own lists and the core's crates join Flutter's licence
+/// page.
 void addLicences() {
   if (_licencesAdded) return;
   _licencesAdded = true;
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(const ['Inter'], await rootBundle.loadString('assets/licenses/Inter-OFL.txt'));
     yield LicenseEntryWithLineBreaks(const ['Encore'], await rootBundle.loadString('THIRD_PARTY_LICENSES.md'));
+    final crates = rustLicences();
+    if (await crates.exists()) {
+      for (final entry in parseRustLicences(await crates.readAsString())) {
+        yield entry;
+      }
+    }
   });
 }
 

@@ -19,6 +19,8 @@ Stage D3 added no Dart package. What it added is in the core (`core/THIRD_PARTY_
 
 Stage D5 added no package: saved files go to the person's own Documents and Pictures folders without a file chooser, and the network check reads the computer's own interface list.
 
+The licence texts of the Rust crates in the app's library are gathered at each build (`tools/desktop/rust_licences.py`) into `data/RUST_LICENSES.txt` inside the app, which the licence page shows. The Rust standard library is under MIT or Apache-2.0.
+
 Packages these bring along are listed, with their versions, in `pubspec.lock`; their licence texts have not been read one by one.
 
 The Windows build also carries Microsoft's Visual C++ runtime files, redistributed as Visual Studio's licence allows. The Linux build uses the system's GTK 3 and ALSA libraries and ships neither.

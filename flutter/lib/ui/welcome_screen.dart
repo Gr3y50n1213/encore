@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../core/app_controller.dart';
 import '../theme/encore_theme.dart';
 import 'material.dart';
+import 'settings/settings_pages.dart' show addLicences;
 
 /// Board 22. Dark in both themes by design; the field and the shape are decorative
 /// and hidden from screen readers, so the buttons are the only stops.
@@ -165,7 +166,10 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> with TickerProvid
                           child: Text('Privacy policy', style: type.buttonLabelSelected.copyWith(color: white.withValues(alpha: 0.9))),
                         ),
                         TextButton(
-                          onPressed: () => showLicensePage(context: context, applicationName: app.appName),
+                          onPressed: () {
+                            addLicences();
+                            showLicensePage(context: context, applicationName: app.appName);
+                          },
                           child: Text('Open-source licenses', style: type.buttonLabelSelected.copyWith(color: white.withValues(alpha: 0.9))),
                         ),
                       ],

@@ -1129,6 +1129,14 @@ class FakeBridge implements CoreBridge {
   String version() => '9.9.9';
   @override
   Directory folder() => Directory.systemTemp;
+
+  int free = 0;
+
+  @override
+  Future<int> freeSpace() async => free;
+
+  @override
+  Future<bool> online(List<String> servers) async => true;
 }
 
 /// The whole app over the stand-ins.

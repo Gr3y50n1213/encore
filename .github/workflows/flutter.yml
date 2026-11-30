@@ -106,6 +106,14 @@ jobs:
         working-directory: server
         run: cargo build --locked -p encore-server
 
+      - name: The crates' licence texts are in the bundle
+        working-directory: flutter
+        run: |
+          file="$(find build/${{ matrix.platform }} -path '*data/RUST_LICENSES.txt' | head -n 1)"
+          test -s "$file"
+          grep -c '^crates: ' "$file"
+          grep -q 'symphonia' "$file"
+
       # A session bus of its own, with a keyring unlocked on it: the Secret Service
       # and MPRIS are the real ones.
       - name: Run the app (Linux, on a virtual screen)

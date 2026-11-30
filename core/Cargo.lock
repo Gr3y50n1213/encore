@@ -750,6 +750,7 @@ dependencies = [
 name = "encore-desktop"
 version = "1.0.0"
 dependencies = [
+ "libc",
  "secret-service",
  "tokio",
  "windows",

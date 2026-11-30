@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../core/app_controller.dart';
 import '../core/downloads.dart';
 import '../library/actions.dart';
+import '../library/share.dart';
 import '../theme/encore_theme.dart';
 import 'dialogs.dart';
 import 'material.dart';
@@ -225,6 +226,7 @@ List<MenuAction> songActions(
     if (one != null) MenuAction('Start radio', () => actions.startRadio(RadioSeed.song, one.id, one.title)),
     if (albumId != null && albumId != place.albumId) MenuAction('Go to album', () => doing.open('/album/$albumId')),
     if (artistId != null) MenuAction('Go to artist', () => doing.open('/artist/$artistId')),
+    MenuAction('Share$count', () => actions.share(shareSongsText(songs))),
     if (one != null && place.chosenByApp) MenuAction('Why this song', () => showWhyThisSong(doing.host, one)),
     MenuAction(
       kept ? 'Remove download$count' : 'Download$count',
@@ -302,6 +304,7 @@ List<MenuAction> albumActions(BuildContext context, WidgetRef ref, AlbumSummary 
   return [
     ..._collection(doing, ref,
         songs: songs, seed: RadioSeed.album, id: album.id, name: album.title, from: StartedFrom.album),
+    MenuAction('Share', () => doing.actions.share(shareAlbumText(album.title, album.artist, album.year))),
     if (!onPage) MenuAction('Go to album', () => doing.open('/album/${album.id}')),
     if (artistId != null) MenuAction('Go to artist', () => doing.open('/artist/$artistId')),
     MenuAction(
@@ -318,6 +321,7 @@ List<MenuAction> artistActions(BuildContext context, WidgetRef ref, int id, Stri
   return [
     ..._collection(doing, ref,
         songs: songs, seed: RadioSeed.artist, id: id, name: name, from: StartedFrom.artist),
+    MenuAction('Share', () => doing.actions.share(name)),
     if (!onPage) MenuAction('Go to artist', () => doing.open('/artist/$id')),
     MenuAction(
       'Not interested',
@@ -338,6 +342,7 @@ List<MenuAction> playlistActions(BuildContext context, WidgetRef ref, PlaylistSu
   return [
     ..._collection(doing, ref,
         songs: songs, seed: RadioSeed.playlist, id: list.id, name: list.name, from: StartedFrom.playlist),
+    MenuAction('Share', () => doing.actions.share(shareListText(list.name, songs()))),
     if (!onPage) MenuAction('Open playlist', () => doing.open('/playlist/${list.id}')),
     MenuAction('Rename playlist', () => doing.actions.askRename(doing.host, list)),
     MenuAction(

@@ -241,6 +241,26 @@ jobs:
           dbus-run-session -- bash -c 'printf ci | gnome-keyring-daemon --unlock --components=secrets >/dev/null &&
             cargo test --locked -q -p encore-desktop -- --ignored'
 
+      # A network of the test's own: an adapter with an address and no default route
+      # (as VirtualBox, Hyper-V, WSL and Docker leave behind) reads as offline.
+      - name: The desktop app's offline check
+        working-directory: core
+        run: |
+          cargo test --locked -q -p encore-desktop --test offline --no-run --message-format=json \
+            | python3 -I -B -c 'import json,sys; [print(m["executable"]) for m in map(json.loads, sys.stdin) if m.get("executable") and m.get("target",{}).get("name") == "offline"]' > "$RUNNER_TEMP/offline-test"
+          sudo unshare --net bash -ec '
+            test_bin="$1"
+            ip link set lo up
+            ip link add virt0 type dummy
+            ip address add 192.168.56.1/24 dev virt0
+            ip link set virt0 up
+            ENCORE_EXPECT_ONLINE=0 "$test_bin"
+            ENCORE_EXPECT_ONLINE=0 ENCORE_SERVERS=http://198.51.100.7:8096 "$test_bin"
+            ENCORE_EXPECT_ONLINE=1 ENCORE_SERVERS=http://192.168.56.20:8096 "$test_bin"
+            ip route add default via 192.168.56.254
+            ENCORE_EXPECT_ONLINE=1 "$test_bin"
+          ' _ "$(head -n 1 "$RUNNER_TEMP/offline-test")"
+
       - name: Colour schemes in tokens.json match tools/palette
         run: python3 -I -B tools/palette/palette.py check design/tokens.json
 
