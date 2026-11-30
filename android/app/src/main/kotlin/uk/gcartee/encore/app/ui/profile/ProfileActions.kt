@@ -78,6 +78,7 @@ suspend fun signOutProfile(host: CoreHost, profile: ProfileSummary): Boolean = w
     // Not connected is fine; either way the sign-ins leave the Keystore below.
     runCatching { host.core.disconnectCompanion() }
     profile.credentials.forEach { host.tokens.delete(it.key) }
+    uk.gcartee.encore.app.sync.CompanionSync.resume(host.context)
     told
 }
 
@@ -89,6 +90,8 @@ suspend fun removeProfile(host: CoreHost, profile: ProfileSummary) {
     withContext(Dispatchers.IO) {
         host.core.removeProfileFromDevice(profile.profileId)
         profile.credentials.forEach { host.tokens.delete(it.key) }
+        // Its name leaves the app icon's shortcuts at once.
+        ProfileShortcuts.update(host.context, host.core.profiles())
     }
     if (profile.active) host.profileClosed()
 }

@@ -6,9 +6,11 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -69,6 +71,7 @@ class AccountPagesTest {
                 waitFor(hasText("Manage profiles"))
                 rule.onNodeWithText("Manage profiles").performScrollTo().performClick()
                 waitFor(hasText("Choose a profile", substring = true))
+                shot("20-manage-profiles")
                 // The row, not the profile's name on a tablet's rail.
                 rule.onNode(hasText("Robin") and hasText("Active")).performClick()
                 waitFor(hasText("Lock with PIN"))
@@ -77,6 +80,23 @@ class AccountPagesTest {
                 rule.onNodeWithText("Remove from this device").assertExists()
                 rule.onNodeWithText("Lock with PIN").performSemanticsAction(SemanticsActions.OnClick)
                 waitFor(hasText("Save PIN"))
+                shot("21-set-pin")
+                rule.onNodeWithText("Cancel").performClick()
+
+                // Privacy and data: the policy, how syncing stands and what is contacted.
+                rule.onNodeWithContentDescription("Back").performClick()
+                waitFor(hasContentDescription("Profiles and settings"))
+                rule.onNodeWithContentDescription("Profiles and settings").performClick()
+                waitFor(hasText("Settings"))
+                rule.onNodeWithText("Settings").performScrollTo().performClick()
+                waitFor(hasText("Privacy and data"))
+                rule.onNodeWithText("Privacy and data").performSemanticsAction(SemanticsActions.OnClick)
+                waitFor(hasText("Privacy policy"))
+                shot("22-privacy")
+                val page = rule.onNodeWithTag("page:Privacy and data")
+                page.performScrollToNode(hasText("Sync listening to my server"))
+                page.performScrollToNode(hasText("What this app connects to"))
+                page.performScrollToNode(hasText("TVs and speakers on your network"))
             }
 
             // The core keeps the PIN and refuses a wrong one.
@@ -95,6 +115,7 @@ class AccountPagesTest {
                 waitFor(hasText("Who's listening?"))
                 waitFor(hasText("Enter Robin's PIN"))
                 rule.onNodeWithText("Unlock").assertExists()
+                shot("23-who-is-listening")
             }
 
             onMain {
@@ -118,6 +139,14 @@ class AccountPagesTest {
     }
 
     private fun waitFor(matcher: androidx.compose.ui.test.SemanticsMatcher) = rule.waitUntilAtLeastOneExists(matcher, TIMEOUT)
+
+    /** A screenshot for the review; android/ci/device-check.sh pulls them. */
+    private fun shot(name: String) {
+        rule.waitForIdle()
+        Thread.sleep(800)
+        val pfd = instrumentation.uiAutomation.executeShellCommand("screencap -p /data/local/tmp/encore-shot-$name.png")
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).use { it.readBytes() }
+    }
 
     private companion object {
         const val PIN = "2468"

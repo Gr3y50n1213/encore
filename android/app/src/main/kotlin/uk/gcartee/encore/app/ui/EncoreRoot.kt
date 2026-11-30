@@ -136,7 +136,16 @@ fun EncoreRoot(host: CoreHost) {
     // removed): "Who's listening?" instead of Welcome.
     val known = remember(open) { !open && runCatching { host.core.profiles().isNotEmpty() }.getOrDefault(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(open) { if (open) adding = false }
+    LaunchedEffect(open) {
+        if (open) {
+            adding = false
+        } else {
+            // A removed or deleted profile leaves the app icon's shortcuts.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { ProfileShortcuts.update(host.context, host.core.profiles()) }
+            }
+        }
+    }
     CompositionLocalProvider(LocalToaster provides toaster) {
         when {
             open -> Shell(host, toaster)
