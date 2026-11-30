@@ -62,6 +62,7 @@ object SnippetRules {
  * focus for a short while only, so music that was playing pauses and comes back by itself.
  * Used from the main thread.
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class RecapSnippets(private val host: CoreHost) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val audio = host.context.getSystemService(AudioManager::class.java)

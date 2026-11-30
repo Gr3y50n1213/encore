@@ -101,6 +101,9 @@ object RecapSizing {
         buckets.filter { it.w <= width && it.h <= height }.maxByOrNull { it.w * it.h } ?: buckets.first()
 }
 
+/** The number with the locale's separators; a widget is drawn once, so nothing observes the locale. */
+private fun grouped(n: Long): String = NumberFormat.getIntegerInstance(Locale.getDefault()).format(n)
+
 @Composable
 private fun RecapUi(view: RecapView) {
     val context = LocalContext.current
@@ -130,7 +133,7 @@ private fun RecapUi(view: RecapView) {
             // The year's colour is deep enough for white words; the theme's until there is one.
             val colour = h.colour?.let { Color(it) }
             val text = colour?.let { ColorProvider(Color.White) } ?: GlanceTheme.colors.onSurface
-            val minutes = NumberFormat.getIntegerInstance(Locale.getDefault()).format(h.minutes)
+            val minutes = grouped(h.minutes)
             val title = context.getString(if (h.soFar) R.string.widget_recap_so_far else R.string.widget_recap_year, h.year)
             val line = if (view.stale) {
                 context.getString(R.string.widget_open_to_refresh, app)
