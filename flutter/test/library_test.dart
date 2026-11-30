@@ -124,7 +124,8 @@ void main() {
     expect(find.byKey(const Key('add-to-playlist')), findsOneWidget);
     await _tap(tester, find.byKey(const ValueKey('add-2')));
     expect(app.core.lists[2]!.songs, [1]);
-    expect(find.text('Added'), findsOneWidget);
+    // Both playlists hold it now.
+    expect(find.text('Added'), findsNWidgets(2));
     await _tap(tester, find.byKey(const ValueKey('add-2')));
     expect(app.core.lists[2]!.songs, isEmpty);
     await _tap(tester, find.text('New playlist').last);
@@ -211,12 +212,10 @@ void main() {
     await _drop(tester, gesture);
     expect(app.core.state.upNext.map((e) => e.song.id), [3]);
 
-    gesture = await _drag(
-      tester,
-      tester.getCenter(_row('Song 2')),
-      tester.getCenter(find.byKey(const Key('play-next-strip'))),
-    );
-    await tester.pump();
+    // The strip comes with the drag.
+    gesture = await _drag(tester, tester.getCenter(_row('Song 2')), const Offset(700, 450));
+    await gesture.moveTo(tester.getCenter(find.byKey(const Key('play-next-strip'))));
+    await tester.pump(const Duration(milliseconds: 50));
     await _drop(tester, gesture);
     expect(app.core.log.where((l) => l.startsWith('addTo playNext')), hasLength(2));
   });
