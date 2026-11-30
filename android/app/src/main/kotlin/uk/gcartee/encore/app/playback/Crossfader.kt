@@ -29,7 +29,7 @@ class TailPlayer(val player: ExoPlayer, val effects: EncoreAudioProcessor)
  * in. A helper player that nothing else knows about plays the end of the old song, fading out,
  * and is thrown away.
  *
- * The join is made inaudible like this. The helper starts the old song 4 s early, silent, and is
+ * The join is made inaudible like this. The helper starts the old song 5 s early, silent, and is
  * lined up with this device's player by their positions (re-seeked until within 25 ms). Then both
  * players' audio steps ([EncoreAudioProcessor]) swap the same music over a 40 ms ramp at the same
  * point in the song, by position, to the sample. This device's player is then silent, and moves
@@ -76,6 +76,8 @@ internal class Crossfader(
     private var steppedAt = 0L
     private var leadMs = 0L
     private var tries = 0
+    /** Readings of the helper's offset since its last start or seek; the median counts. */
+    private val readings = mutableListOf<Long>()
     private var fadeEndsAt = 0L
 
     /** A song this didn't manage to crossfade: left to end by itself this time. */
@@ -193,6 +195,7 @@ internal class Crossfader(
         }
         if (abs(t.player.currentPosition - pos) > ALIGN_OK_MS) t.player.seekTo(pos)
         t.player.play()
+        readings.clear()
         steppedAt = SystemClock.elapsedRealtime()
         phase = Phase.ALIGNING
         schedule(SETTLE_MS)
@@ -209,9 +212,16 @@ internal class Crossfader(
             if (t.player.playerError != null) fail("the helper player stopped") else schedule(POLL_MS)
             return
         }
-        // Positive: the helper plays later music than this player, at the same moment.
-        val delta = t.player.currentPosition - pos
-        val timeForAnother = pos + SETTLE_MS + POLL_MS * 3 < deadline
+        // Positive: the helper plays later music than this player, at the same moment. One
+        // reading can be off by a frame of the audio clock: the median of a few counts.
+        readings += t.player.currentPosition - pos
+        if (readings.size < READINGS) {
+            schedule(READING_GAP_MS)
+            return
+        }
+        val delta = readings.sorted()[readings.size / 2]
+        readings.clear()
+        val timeForAnother = pos + SETTLE_MS + READINGS * READING_GAP_MS + POLL_MS < deadline
         if (abs(delta) > ALIGN_OK_MS && tries < MAX_TRIES && timeForAnother) {
             // It starts late by about the same each time: seek that much ahead of here.
             leadMs -= delta
@@ -362,7 +372,7 @@ internal class Crossfader(
         /** The helper is made this long before the fade. */
         const val PREPARE_AHEAD_MS = 7_000L
         /** It starts playing (silently) this long before the fade. */
-        const val START_AHEAD_MS = 4_000L
+        const val START_AHEAD_MS = 5_000L
         /** Time it needs to get ready, at the least. */
         const val SETUP_MS = 600L
         /** The gates must be decided this long before the join (the audio runs up to about a second ahead of what is heard). */
@@ -372,6 +382,8 @@ internal class Crossfader(
         const val ALIGN_OK_MS = 25L
         const val MAX_DELTA_MS = 250L
         const val MAX_TRIES = 3
+        const val READINGS = 5
+        const val READING_GAP_MS = 30L
         /** The join's ramp. */
         const val OVERLAP_US = 40_000L
         const val COMMIT_MARGIN_US = 50_000L
