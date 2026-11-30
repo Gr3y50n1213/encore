@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app
 
+import androidx.compose.ui.text.style.TextOverflow
 import android.content.res.Configuration
 import android.os.ParcelFileDescriptor
 import android.view.View
@@ -80,8 +81,11 @@ class LargeTextRtlTest {
             screen("search")
             tap(hasText("Library") and hasClickAction())
             screen("library")
-            val album = host.core.albums(AlbumSort.TITLE, 0u, 50u).first { it.songCount >= 2u }
-            if (tap(hasText(album.title) and hasClickAction())) {
+            val albums = host.core.albums(AlbumSort.TITLE, 0u, 50u).filter { it.songCount >= 2u }
+            val album = albums.first()
+            // The grid shows only what fits: open whichever album is on screen.
+            val anyAlbum = albums.map { hasText(it.title) }.reduce { a, b -> a or b } and hasClickAction()
+            if (tap(anyAlbum)) {
                 screen("album")
                 back()
             }
@@ -156,10 +160,22 @@ class LargeTextRtlTest {
                 node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
                 val layout = results.firstOrNull() ?: continue
                 if (layout.lineCount == 0 || node.size.height == 0) continue
+                val text = layout.layoutInput.text.text
+                // A word broken across two lines.
+                for (line in 0 until layout.lineCount - 1) {
+                    val end = layout.getLineEnd(line)
+                    if (end in 1 until text.length && text[end - 1].isLetterOrDigit() && text[end].isLetterOrDigit()) {
+                        problems += "$name: a word is broken: \"${text.take(60)}\""
+                    }
+                }
+                // Words dropped with no ellipsis to say so.
+                if (layout.layoutInput.overflow == TextOverflow.Clip && layout.getLineEnd(layout.lineCount - 1) < text.trimEnd().length) {
+                    problems += "$name: text dropped: \"${text.take(60)}\""
+                }
                 // Judged by the room the text really got: the last line it shows must end inside it.
                 val needed = layout.getLineBottom(layout.lineCount - 1)
                 if (needed > node.size.height + SLACK_PX) {
-                    problems += "$name: text cut off: \"${layout.layoutInput.text.text.take(60)}\" needs ${needed.toInt()} px, has ${node.size.height}"
+                    problems += "$name: text cut off: \"${text.take(60)}\" needs ${needed.toInt()} px, has ${node.size.height}"
                 }
             }
         }

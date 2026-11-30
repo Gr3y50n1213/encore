@@ -285,7 +285,8 @@ private fun ColumnScope.IntroBody(env: CardEnv, d: BeatData.Intro, enter: Float)
     Display(
         env,
         d.year.toString(),
-        if (env.theme.pack == PackId.EDITORIAL) 104.sp else 92.sp,
+        // The other packs' heavy figures are wider: at 92 the year was cut to "20...".
+        if (env.theme.pack == PackId.EDITORIAL) 104.sp else 80.sp,
         modifier = Modifier.padding(top = 8.dp).graphicsLayer {
             alpha = enter
             translationY = (1f - enter) * 24.dp.toPx()

@@ -1018,7 +1018,7 @@ private fun OfflineBanner(visible: Boolean, modifier: Modifier = Modifier, onHei
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.offline(), contentDescription = null, modifier = Modifier.size(18.dp))
                     androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
-                    Text("Offline · Showing downloaded music", style = LocalEncoreType.current.body.copy(fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), maxLines = 1)
+                    Text("Offline · Showing downloaded music", style = LocalEncoreType.current.body.copy(fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), maxLines = 2)
                 }
             }
         }
@@ -1028,6 +1028,7 @@ private fun OfflineBanner(visible: Boolean, modifier: Modifier = Modifier, onHei
 
 /** Board 21, item 7: "Demo library" with "Connect a server", which adds a profile of its own. */
 @Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 private fun DemoBanner(modifier: Modifier = Modifier, onHeight: (Int) -> Unit, onConnect: () -> Unit) {
     Box(modifier.fillMaxWidth().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
         Box(Modifier.padding(horizontal = (Grid.base * 2).dp, vertical = 6.dp).onSizeChanged { onHeight(it.height) }) {
@@ -1038,10 +1039,13 @@ private fun DemoBanner(modifier: Modifier = Modifier, onHeight: (Int) -> Unit, o
                 shadowElevation = BANNER_LIFT_DP.dp,
                 modifier = Modifier.testTag("demo-banner"),
             ) {
-                Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Demo library", style = LocalEncoreType.current.body.copy(fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), maxLines = 1)
-                    androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
-                    androidx.compose.material3.TextButton(onClick = onConnect) { Text("Connect a server", maxLines = 1) }
+                // With large text the button drops to a line of its own rather than being cut.
+                androidx.compose.foundation.layout.FlowRow(
+                    Modifier.padding(start = 16.dp, end = 4.dp),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("Demo library", style = LocalEncoreType.current.body.copy(fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), maxLines = 1, modifier = Modifier.align(Alignment.CenterVertically))
+                    androidx.compose.material3.TextButton(onClick = onConnect, modifier = Modifier.align(Alignment.CenterVertically)) { Text("Connect a server") }
                 }
             }
         }

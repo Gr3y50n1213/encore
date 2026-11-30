@@ -422,7 +422,9 @@ fun NowPlayingScreen(
                         if (!dense && t.kind == uk.gcartee.encore.app.playback.tv.TvKind.ROKU) TvActions(content)
                     }
                     Spacer(Modifier.height(if (dense) (Grid.base * 1.5f).dp else (Grid.base * 3).dp))
-                    // Item 8: Lyrics, Output and Queue, one connected group.
+                    // Item 8: Lyrics, Output and Queue, one connected group. With large text the
+                    // icons make way, so each word stays whole on one line.
+                    val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale > LARGE_TEXT_SCALE
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
                         listOf(PlayerPanel.Lyrics to "Lyrics", null to "Output", PlayerPanel.Queue to "Queue").forEachIndexed { i, (p, label) ->
                             val checked = p != null && panel == p
@@ -443,19 +445,22 @@ fun NowPlayingScreen(
                                     checkedContainerColor = content.copy(alpha = 0.3f),
                                     checkedContentColor = content,
                                 ),
+                                contentPadding = if (largeText) androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp) else ToggleButtonDefaults.ContentPadding,
                                 modifier = Modifier.weight(1f),
                             ) {
-                                Icon(
-                                    when (i) {
-                                        0 -> Icons.lyrics()
-                                        1 -> Icons.output()
-                                        else -> Icons.queue()
-                                    },
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(Modifier.size(6.dp))
-                                Text(label, style = type.buttonLabel)
+                                if (!largeText) {
+                                    Icon(
+                                        when (i) {
+                                            0 -> Icons.lyrics()
+                                            1 -> Icons.output()
+                                            else -> Icons.queue()
+                                        },
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(Modifier.size(6.dp))
+                                }
+                                Text(label, style = type.buttonLabel, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -716,3 +721,6 @@ private fun rememberTouchExploration(): Boolean {
 
 private const val CONTROLS_IDLE_MS = 4_000L
 private const val CONTROLS_MOVE_MS = 300
+
+/** Above this font size, the group under the transport shows its words without icons. */
+private const val LARGE_TEXT_SCALE = 1.3f
