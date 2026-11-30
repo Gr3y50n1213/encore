@@ -4,6 +4,7 @@
 
 - **Volume normalisation** also levels songs that have no ReplayGain, from the loudness the sound analysis measured (on this device, or on another through the companion server), and Opus files on the device with their own R128 gains.
 - **Companion server:** before upgrading its database it keeps a copy of it as it was; the Docker image carries the web player (set `ENCORE_WEB_DIR=/usr/share/encore/web`); the downloads and the image carry the licence texts of the libraries built into them.
+- **Made for you:** pinned and hidden mixes sync between your devices, and a TV on its own shows the pins and leaves the hidden ones out.
 - **Pebble:** the lyric line sits at the foot of rectangular screens, as in the design.
 
 ## 1.1.0 (2026)

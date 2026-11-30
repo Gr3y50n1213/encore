@@ -42,7 +42,7 @@ fn taste_outside(spans: &[(i64, Option<i64>)]) -> String {
         .map(|(from, to)| {
             let to = to.unwrap_or(i64::MAX);
             format!(
-                " AND NOT (kind IN ('feedback', 'notInterested', 'resetSuggestions')
+                " AND NOT (kind IN ('feedback', 'notInterested', 'resetSuggestions', 'mixPin', 'mixHide')
                    AND created_utc_ms >= {from} AND created_utc_ms < {to})"
             )
         })
@@ -101,6 +101,8 @@ pub struct Applied {
     pub history_cleared: bool,
     /// Another device deleted the sound analysis: it is gone here too.
     pub sounds_cleared: bool,
+    /// Another device pinned, unpinned or hid a mix.
+    pub mixes: bool,
 }
 
 /// The songs an edit event likes or unlikes, if it is one.
@@ -503,6 +505,25 @@ impl Store {
                         if let Some(name) = e.payload["name"].as_str() {
                             a.recs |=
                                 s.apply_choice(name, &e.payload["value"], &e.hlc, &e.device_id)?;
+                        }
+                    }
+                    // A mix pinned or unpinned, with its songs (ADR core-0036).
+                    "mixPin" => {
+                        let v = &e.payload;
+                        if let (Some(id), Some(pinned)) =
+                            (v["mixId"].as_str(), v["pinned"].as_bool())
+                        {
+                            a.mixes |=
+                                s.apply_mix_pin(id, pinned, &v["mix"], &e.hlc, &e.device_id)?;
+                        }
+                    }
+                    // A mix hidden from its day's set, or shown again.
+                    "mixHide" => {
+                        let v = &e.payload;
+                        if let (Some(id), Some(hidden)) =
+                            (v["mixId"].as_str(), v["hidden"].as_bool())
+                        {
+                            a.mixes |= s.apply_mix_hide(id, hidden, &e.hlc, &e.device_id)?;
                         }
                     }
                     // Delete past recaps: a tombstone, like Clear listening history.

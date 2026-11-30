@@ -2360,6 +2360,39 @@ async fn a_tv_records_plays_and_shows_mixes_under_the_profiles_choices() {
         }
     }
 
+    // A phone hides one mix of the day and pins another with its songs: the TV follows.
+    let ids = |v: &Value| -> Vec<String> {
+        let mixes = v["mixes"].as_array().unwrap();
+        mixes
+            .iter()
+            .map(|m| m["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let shown = ids(&v);
+    let word = |id: &str, kind: &str, at: i64, payload: Value| {
+        json!({ "events": [{ "id": id, "kind": kind, "hlc": format!("{at:013}-00000"),
+            "version": 0, "created_utc_ms": at, "payload": payload }] })
+    };
+    let pin = json!({ "mixId": "mood-calm", "pinned": true, "mix": { "id": "mood-calm",
+        "slot": "mood", "title": "Calm", "subtitle": "Artist 0", "moment": null,
+        "songs": [{ "songKey": "k00-1", "exploration": false, "reasons": [] }] } });
+    let pinned = Some(word("m1", "mixPin", now - 40_000, pin));
+    call(&app, "POST", "/sync/push", Some(&phone), pinned).await;
+    let hide = json!({ "mixId": shown[0], "hidden": true });
+    let hidden = Some(word("m2", "mixHide", now - 39_000, hide));
+    call(&app, "POST", "/sync/push", Some(&phone), hidden).await;
+    let (_, v) = call(&app, "GET", "/tv/mixes?utcOffsetMinutes=0", Some(&tv), None).await;
+    let after_words = ids(&v);
+    assert_eq!(after_words[0], "mood-calm", "{v}");
+    assert_eq!(v["mixes"][0]["items"], json!(["item1"]));
+    assert_eq!(after_words[1..], shown[1..], "{v}");
+    // Made for you off: the pins stay.
+    let off_choice = json!({ "name": "mixes", "value": { "enabled": false, "refreshHour": 6 } });
+    let made_off = Some(word("m3", "profileChoice", now - 38_000, off_choice));
+    call(&app, "POST", "/sync/push", Some(&phone), made_off).await;
+    let (_, v) = call(&app, "GET", "/tv/mixes", Some(&tv), None).await;
+    assert_eq!(ids(&v), ["mood-calm"], "{v}");
+
     // Learn from my listening off: nothing more is recorded or shown.
     let off = Some(choices("c2", false, now - 30_000));
     call(&app, "POST", "/sync/push", Some(&phone), off).await;

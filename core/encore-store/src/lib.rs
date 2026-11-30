@@ -19,6 +19,7 @@ mod downloads;
 mod edits;
 mod export;
 mod mirror;
+mod mix_marks;
 mod playlog;
 mod recap;
 mod recs;
@@ -38,6 +39,7 @@ pub use downloads::{DownloadCollectionRow, DownloadCounts, DownloadSongRow};
 pub use edits::{EventRecord, OutboxRow, PlaylistItemRow, PlaylistRecord, UndoRow};
 pub use export::{EXPORT_FORMAT, EXPORT_VERSION, ExportCounts, ExportHeader};
 pub use mirror::{ApplyStats, LOCAL_ITEM_PREFIX};
+pub use mix_marks::{HIDDEN_MIXES_KEY, MIX_SET_KEY, PINNED_MIXES_KEY};
 pub use playlog::*;
 pub use recap::{
     ArtistBeforeRow, DEFAULT_REFRESH_HOUR, MIXES_CHOICE, RECAP_CHOICE, RECAPS_DELETED_KEY,

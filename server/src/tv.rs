@@ -380,8 +380,9 @@ pub(crate) async fn mixes(
         return no_mixes(why);
     }
     let (on, refresh_hour) = crate::choices::mixes(&events);
-    if !on {
-        // Made for you is off: a TV has nothing to show.
+    let pinned = crate::choices::pinned_mixes(&events);
+    if !on && pinned.is_empty() {
+        // Made for you is off and nothing is pinned: a TV has nothing to show.
         return no_mixes("ok");
     }
     let Some((_, songs)) = state.db.catalog(d.profile_id)? else {
@@ -407,8 +408,10 @@ pub(crate) async fn mixes(
     let local = now + i64::from(offset) * 60_000;
     let today = local.div_euclid(encore_recs::DAY_MS);
     let early = local.rem_euclid(encore_recs::DAY_MS) < i64::from(refresh_hour) * 3_600_000;
-    let set = match held {
-        Some(s) if s.day >= today || (early && s.day == today - 1) => s,
+    let today_set = match held {
+        // Off: the pinned mixes only, as on the devices.
+        _ if !on => Vec::new(),
+        Some(s) if s.day >= today || (early && s.day == today - 1) => s.mixes,
         _ => {
             build_home(
                 state.clone(),
@@ -417,11 +420,18 @@ pub(crate) async fn mixes(
             )
             .await?
             .set
+            .mixes
         }
     };
-    let mixes: Vec<TvMix> = set
-        .mixes
+    // Pinned first, then the day's others that no device hid.
+    let hidden = crate::choices::hidden_mixes(&events);
+    let others: Vec<_> = today_set
         .into_iter()
+        .filter(|m| !hidden.contains(&m.id) && !pinned.iter().any(|p| p.id == m.id))
+        .collect();
+    let mixes: Vec<TvMix> = pinned
+        .into_iter()
+        .chain(others)
         .map(|m| TvMix {
             items: m
                 .songs
