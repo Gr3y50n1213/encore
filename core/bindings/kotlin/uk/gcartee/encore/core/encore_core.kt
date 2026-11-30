@@ -762,6 +762,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_fetch_lyrics_ahead(
     ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_forget_device(
+    ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_genre_songs(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_genres(
@@ -954,6 +956,16 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_stop_downloads(
     ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_explicit_filter(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_set_hide_explicit(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_listening_state(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_set_learning(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_set_private_listening(
+    ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_control_only(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_dismiss_continue(
@@ -1000,6 +1012,18 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_set_local_folder_available(
     ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_online_lyrics(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_set_online_lyrics(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_cancel_profile_delete(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_delete_profile_everywhere_or_queue(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_finish_profile_delete(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_pending_profile_deletes(
+    ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_biometrics_changed(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_end_guest(
@@ -1026,7 +1050,13 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_recap(
     ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_recap_progress(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_recap_songs(
+    ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_recap_years(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_set_recap_progress(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_adventurousness(
     ): Int
@@ -1180,6 +1210,8 @@ internal object UniffiLib {
     external fun uniffi_encore_core_fn_method_encorecore_export_profile(`ptr`: Long,`profileId`: RustBuffer.ByValue,`destPath`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_fetch_lyrics_ahead(`ptr`: Long,`maxSongs`: Int,
+    ): Long
+    external fun uniffi_encore_core_fn_method_encorecore_forget_device(`ptr`: Long,`deviceId`: RustBuffer.ByValue,
     ): Long
     external fun uniffi_encore_core_fn_method_encorecore_genre_songs(`ptr`: Long,`genre`: RustBuffer.ByValue,`offset`: Int,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1373,6 +1405,16 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_encore_core_fn_method_encorecore_stop_downloads(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    external fun uniffi_encore_core_fn_method_encorecore_explicit_filter(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_set_hide_explicit(`ptr`: Long,`hide`: Byte,`pin`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_listening_state(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_set_learning(`ptr`: Long,`on`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_set_private_listening(`ptr`: Long,`on`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_control_only(`ptr`: Long,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_dismiss_continue(`ptr`: Long,`deviceId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1419,6 +1461,18 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_encore_core_fn_method_encorecore_set_local_folder_available(`ptr`: Long,`folderId`: Int,`available`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    external fun uniffi_encore_core_fn_method_encorecore_online_lyrics(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_set_online_lyrics(`ptr`: Long,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_cancel_profile_delete(`ptr`: Long,`profileId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_encore_core_fn_method_encorecore_delete_profile_everywhere_or_queue(`ptr`: Long,`profileId`: RustBuffer.ByValue,`typedName`: RustBuffer.ByValue,
+    ): Long
+    external fun uniffi_encore_core_fn_method_encorecore_finish_profile_delete(`ptr`: Long,`profileId`: RustBuffer.ByValue,`companionToken`: RustBuffer.ByValue,
+    ): Long
+    external fun uniffi_encore_core_fn_method_encorecore_pending_profile_deletes(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_biometrics_changed(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_encore_core_fn_method_encorecore_end_guest(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -1445,7 +1499,13 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_encore_core_fn_method_encorecore_recap(`ptr`: Long,`year`: Int,`packs`: RustBuffer.ByValue,`southern`: Byte,`utcOffsetMinutes`: Int,
     ): Long
+    external fun uniffi_encore_core_fn_method_encorecore_recap_progress(`ptr`: Long,`year`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_recap_songs(`ptr`: Long,`songKeys`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_recap_years(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_set_recap_progress(`ptr`: Long,`year`: Int,`card`: Int,`finished`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_adventurousness(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1737,6 +1797,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_encore_core_checksum_method_encorecore_fetch_lyrics_ahead() and 0xFFFF) != 11521) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_forget_device() and 0xFFFF) != 62412) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_genre_songs() and 0xFFFF) != 51346) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1869,7 +1932,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_encore_core_checksum_method_encorecore_restore_profile() and 0xFFFF) != 53453) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_encore_core_checksum_method_encorecore_revoke_device() and 0xFFFF) != 50148) {
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_revoke_device() and 0xFFFF) != 27169) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_search() and 0xFFFF) != 19862) {
@@ -2025,6 +2088,21 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_encore_core_checksum_method_encorecore_stop_downloads() and 0xFFFF) != 23165) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_explicit_filter() and 0xFFFF) != 15822) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_set_hide_explicit() and 0xFFFF) != 6664) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_listening_state() and 0xFFFF) != 35912) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_set_learning() and 0xFFFF) != 4835) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_set_private_listening() and 0xFFFF) != 48216) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_control_only() and 0xFFFF) != 5220) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2094,6 +2172,24 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_encore_core_checksum_method_encorecore_set_local_folder_available() and 0xFFFF) != 45237) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_online_lyrics() and 0xFFFF) != 23736) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_set_online_lyrics() and 0xFFFF) != 27574) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_cancel_profile_delete() and 0xFFFF) != 59953) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_delete_profile_everywhere_or_queue() and 0xFFFF) != 17542) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_finish_profile_delete() and 0xFFFF) != 59204) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_pending_profile_deletes() and 0xFFFF) != 2795) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_biometrics_changed() and 0xFFFF) != 25368) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2130,10 +2226,19 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_encore_core_checksum_method_encorecore_unlock_profile() and 0xFFFF) != 64461) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_encore_core_checksum_method_encorecore_recap() and 0xFFFF) != 27750) {
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_recap() and 0xFFFF) != 16657) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_recap_progress() and 0xFFFF) != 9081) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_recap_songs() and 0xFFFF) != 28264) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_recap_years() and 0xFFFF) != 23367) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_set_recap_progress() and 0xFFFF) != 11219) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_adventurousness() and 0xFFFF) != 59213) {
@@ -3264,6 +3369,14 @@ public interface EncoreCoreInterface {
      */
     suspend fun `fetchLyricsAhead`(`maxSongs`: kotlin.UInt): kotlin.UInt
     
+    /**
+     * A signed-out device (`CompanionDevice.signed_out`) may sign in again: its record
+     * goes from the list (it was found, say). Until then the companion refuses it, even
+     * with a valid media-server sign-in. `NotFound` for a device that is still signed in.
+     * Async.
+     */
+    suspend fun `forgetDevice`(`deviceId`: kotlin.String)
+    
     fun `genreSongs`(`genre`: kotlin.String, `offset`: kotlin.UInt, `limit`: kotlin.UInt): List<Song>
     
     fun `genres`(): List<GenreSummary>
@@ -3484,7 +3597,8 @@ public interface EncoreCoreInterface {
     
     /**
      * Sign one of the profile's devices out everywhere (a lost phone, plan section
-     * 12). Async.
+     * 12): its requests stop at once, its live link closes, and it can't sign itself
+     * in again until it is forgotten (`forget_device`). Async.
      */
     suspend fun `revokeDevice`(`deviceId`: kotlin.String)
     
@@ -3763,6 +3877,44 @@ public interface EncoreCoreInterface {
     fun `stopDownloads`()
     
     /**
+     * The open profile's "Hide explicit songs" setting (Settings, and the kid-profile
+     * switch), with which of its sources can mark a song explicit at all: only
+     * OpenSubsonic servers (Navidrome and others) and the device's own files do;
+     * Jellyfin, Emby and Plex have no explicit mark for songs, so nothing from them is
+     * hidden, and `note` says so for each.
+     */
+    fun `explicitFilter`(): ExplicitFilter
+    
+    /**
+     * Turn "Hide explicit songs" on or off for the open profile on this device. On takes
+     * effect at once everywhere (lists, the queue, smart picks, widgets). Off needs the
+     * profile's PIN when it has one (`pin`; a wrong one counts towards the lock-out as
+     * `unlock_profile` does): `NotAllowed` otherwise. Guest can't change it.
+     */
+    fun `setHideExplicit`(`hide`: kotlin.Boolean, `pin`: kotlin.String?): ExplicitFilter
+    
+    /**
+     * What is recorded now, for Settings ("Learn from my listening") and the Private
+     * listening badge. `ListeningChanged` brings each change, Private's end included.
+     */
+    fun `listeningState`(): ListeningState
+    
+    /**
+     * Learn from my listening, on or off, for the open profile (kept in it, on every
+     * device that opens it here, from the moment it opens). Private listening stays as
+     * it is. `NotAllowed` during Guest.
+     */
+    fun `setLearning`(`on`: kotlin.Boolean): ListeningState
+    
+    /**
+     * Private listening on or off. Off goes back to the profile's choice (learning on or
+     * off). It also ends by itself after `smartPicks.privateListeningEndsAfterHoursSilent`
+     * without a song starting, and stays on across a restart until then. `NotAllowed`
+     * during Guest.
+     */
+    fun `setPrivateListening`(`on`: kotlin.Boolean): ListeningState
+    
+    /**
      * "Control only" (board 12, Hold menu) or the "Playing on…" capsule: send
      * `RemoteState` whenever that device changes.
      */
@@ -3896,6 +4048,53 @@ public interface EncoreCoreInterface {
     fun `setLocalFolderAvailable`(`folderId`: kotlin.UInt, `available`: kotlin.Boolean)
     
     /**
+     * The open profile's "Find lyrics online" setting (Settings > Lyrics and Settings >
+     * Privacy): LRCLIB, off by default; `state` says whether it works now (it needs a
+     * companion server) and `privacy` what it sends. Synchronous.
+     */
+    fun `onlineLyrics`(): OnlineLyrics
+    
+    /**
+     * Turn "Find lyrics online" on or off for the open profile. On without a companion
+     * server is kept, with `NeedsCompanion`, and works once one is connected. Songs that
+     * had no lyrics are looked up the next time they open. `NotAllowed` in Guest.
+     */
+    fun `setOnlineLyrics`(`enabled`: kotlin.Boolean): OnlineLyrics
+    
+    /**
+     * Stop waiting to delete this profile on its companion server: its data stays there
+     * (say so before calling). Then delete the companion keychain entry.
+     */
+    fun `cancelProfileDelete`(`profileId`: kotlin.String)
+    
+    /**
+     * Board 19's "Delete profile and its data" that also works while the companion
+     * server is away: as `delete_profile_everywhere`, but when the companion can't be
+     * reached the profile still goes from this device and the server part waits
+     * (`ProfileDeletion.waiting`, the "Waiting to finish on server" row). Then delete
+     * every keychain entry of the profile except `waiting.credential_key` (the
+     * companion token, needed to finish); with `finished`, delete them all. Async.
+     */
+    suspend fun `deleteProfileEverywhereOrQueue`(`profileId`: kotlin.String, `typedName`: kotlin.String): ProfileDeletion
+    
+    /**
+     * Try to finish a waiting delete with the companion token kept under its
+     * `credential_key`: call it at launch, when the network comes back, and on Try
+     * again. `finished`: done on the server; delete that keychain entry. Otherwise the
+     * row stays (`waiting`, with the reason); when `token` is set, store it under the
+     * key in place of the old one first (the old one no longer works). `NotFound` when
+     * no delete waits for that profile. Async.
+     */
+    suspend fun `finishProfileDelete`(`profileId`: kotlin.String, `companionToken`: kotlin.String): ProfileDeletion
+    
+    /**
+     * The deletes waiting to finish on a companion server, oldest first: show each as
+     * "Waiting to finish on server" (with `reason` and Try again), or with
+     * `SignInNeeded` as "Connect <name> again to finish". Synchronous.
+     */
+    fun `pendingProfileDeletes`(): List<PendingDelete>
+    
+    /**
      * The device's biometrics changed: every PIN is needed once before biometric
      * unlock works again (board 14, States).
      */
@@ -3978,15 +4177,40 @@ public interface EncoreCoreInterface {
      * (schema 1, `docs/core/recap-engine.md`). `packs` are the design packs this app
      * draws ("editorial", "tide", "bloom", "glass"); `southern` turns the seasons
      * round; `utc_offset_minutes` (the device's now) dates a Clear listening history.
-     * A year built on or after 8 January is locked: kept and given back unchanged from
-     * then on. Async: a year of plays is read and counted off the caller's thread.
+     * With a companion server that answers, it is the server's document (every device's
+     * plays, late ones included until 8 January); otherwise built here. A year built on
+     * or after 8 January is locked: kept and given back unchanged from then on (a
+     * device's own locked copy gives way to the server's once it answers). Async.
      */
     suspend fun `recap`(`year`: kotlin.Int, `packs`: List<kotlin.String>, `southern`: kotlin.Boolean, `utcOffsetMinutes`: kotlin.Int): kotlin.String
+    
+    /**
+     * Where the profile stopped in `year`'s story (board 41: "Open it on the Mac and it
+     * resumes where the phone stopped"; resume only within `recap.taps.resumeWithinDays`
+     * of `updated_utc_ms`). Synced across the profile's devices. None: not opened yet.
+     */
+    fun `recapProgress`(`year`: kotlin.Int): RecapProgress?
+    
+    /**
+     * What song cards need to play their snippet (plan section 25, "Sound": 12 s from
+     * the line jumped to most, else 30% in): for each song key in the document (`key` of
+     * its song entries), the library's song to stream (None when it left the library or
+     * is hidden as explicit), where to start when the document gives no
+     * `snippetStartMs`, and whether it plays offline now.
+     */
+    fun `recapSongs`(`songKeys`: List<kotlin.String>): List<RecapSong>
     
     /**
      * The years with a kept (locked) recap on this device, newest first.
      */
     fun `recapYears`(): List<kotlin.Int>
+    
+    /**
+     * The card now on screen, and whether the story was finished (it stays finished, so
+     * the "new" dot clears on every device). The latest change wins on every device.
+     * Nothing is kept in Guest.
+     */
+    fun `setRecapProgress`(`year`: kotlin.Int, `card`: kotlin.UInt, `finished`: kotlin.Boolean): RecapProgress
     
     fun `adventurousness`(): Adventurousness
     
@@ -4872,6 +5096,35 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
     }
 
     
+    /**
+     * A signed-out device (`CompanionDevice.signed_out`) may sign in again: its record
+     * goes from the list (it was found, say). Until then the companion refuses it, even
+     * with a valid media-server sign-in. `NotFound` for a device that is still signed in.
+     * Async.
+     */
+    @Throws(EncoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `forgetDevice`(`deviceId`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_encore_core_fn_method_encorecore_forget_device(
+                uniffiHandle,
+                
+        FfiConverterString.lower(`deviceId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_encore_core_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_encore_core_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_encore_core_rust_future_free_void(future) },
+        // lift function
+        { },
+        
+        // Error FFI converter
+        EncoreException.ErrorHandler,
+    )
+    }
+
+    
     @Throws(EncoreException::class)override fun `genreSongs`(`genre`: kotlin.String, `offset`: kotlin.UInt, `limit`: kotlin.UInt): List<Song> {
             return FfiConverterSequenceTypeSong.lift(
     callWithHandle {
@@ -5722,7 +5975,8 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
     
     /**
      * Sign one of the profile's devices out everywhere (a lost phone, plan section
-     * 12). Async.
+     * 12): its requests stop at once, its live link closes, and it can't sign itself
+     * in again until it is forgotten (`forget_device`). Async.
      */
     @Throws(EncoreException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
@@ -6716,6 +6970,108 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
 
     
     /**
+     * The open profile's "Hide explicit songs" setting (Settings, and the kid-profile
+     * switch), with which of its sources can mark a song explicit at all: only
+     * OpenSubsonic servers (Navidrome and others) and the device's own files do;
+     * Jellyfin, Emby and Plex have no explicit mark for songs, so nothing from them is
+     * hidden, and `note` says so for each.
+     */
+    @Throws(EncoreException::class)override fun `explicitFilter`(): ExplicitFilter {
+            return FfiConverterTypeExplicitFilter.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_explicit_filter(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Turn "Hide explicit songs" on or off for the open profile on this device. On takes
+     * effect at once everywhere (lists, the queue, smart picks, widgets). Off needs the
+     * profile's PIN when it has one (`pin`; a wrong one counts towards the lock-out as
+     * `unlock_profile` does): `NotAllowed` otherwise. Guest can't change it.
+     */
+    @Throws(EncoreException::class)override fun `setHideExplicit`(`hide`: kotlin.Boolean, `pin`: kotlin.String?): ExplicitFilter {
+            return FfiConverterTypeExplicitFilter.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_set_hide_explicit(
+        it,
+        
+        FfiConverterBoolean.lower(`hide`),
+        FfiConverterOptionalString.lower(`pin`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * What is recorded now, for Settings ("Learn from my listening") and the Private
+     * listening badge. `ListeningChanged` brings each change, Private's end included.
+     */
+    @Throws(EncoreException::class)override fun `listeningState`(): ListeningState {
+            return FfiConverterTypeListeningState.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_listening_state(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Learn from my listening, on or off, for the open profile (kept in it, on every
+     * device that opens it here, from the moment it opens). Private listening stays as
+     * it is. `NotAllowed` during Guest.
+     */
+    @Throws(EncoreException::class)override fun `setLearning`(`on`: kotlin.Boolean): ListeningState {
+            return FfiConverterTypeListeningState.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_set_learning(
+        it,
+        
+        FfiConverterBoolean.lower(`on`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Private listening on or off. Off goes back to the profile's choice (learning on or
+     * off). It also ends by itself after `smartPicks.privateListeningEndsAfterHoursSilent`
+     * without a song starting, and stays on across a restart until then. `NotAllowed`
+     * during Guest.
+     */
+    @Throws(EncoreException::class)override fun `setPrivateListening`(`on`: kotlin.Boolean): ListeningState {
+            return FfiConverterTypeListeningState.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_set_private_listening(
+        it,
+        
+        FfiConverterBoolean.lower(`on`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * "Control only" (board 12, Hold menu) or the "Playing on…" capsule: send
      * `RemoteState` whenever that device changes.
      */
@@ -7204,6 +7560,144 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
 
     
     /**
+     * The open profile's "Find lyrics online" setting (Settings > Lyrics and Settings >
+     * Privacy): LRCLIB, off by default; `state` says whether it works now (it needs a
+     * companion server) and `privacy` what it sends. Synchronous.
+     */
+    @Throws(EncoreException::class)override fun `onlineLyrics`(): OnlineLyrics {
+            return FfiConverterTypeOnlineLyrics.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_online_lyrics(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Turn "Find lyrics online" on or off for the open profile. On without a companion
+     * server is kept, with `NeedsCompanion`, and works once one is connected. Songs that
+     * had no lyrics are looked up the next time they open. `NotAllowed` in Guest.
+     */
+    @Throws(EncoreException::class)override fun `setOnlineLyrics`(`enabled`: kotlin.Boolean): OnlineLyrics {
+            return FfiConverterTypeOnlineLyrics.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_set_online_lyrics(
+        it,
+        
+        FfiConverterBoolean.lower(`enabled`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Stop waiting to delete this profile on its companion server: its data stays there
+     * (say so before calling). Then delete the companion keychain entry.
+     */
+    @Throws(EncoreException::class)override fun `cancelProfileDelete`(`profileId`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_cancel_profile_delete(
+        it,
+        
+        FfiConverterString.lower(`profileId`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Board 19's "Delete profile and its data" that also works while the companion
+     * server is away: as `delete_profile_everywhere`, but when the companion can't be
+     * reached the profile still goes from this device and the server part waits
+     * (`ProfileDeletion.waiting`, the "Waiting to finish on server" row). Then delete
+     * every keychain entry of the profile except `waiting.credential_key` (the
+     * companion token, needed to finish); with `finished`, delete them all. Async.
+     */
+    @Throws(EncoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `deleteProfileEverywhereOrQueue`(`profileId`: kotlin.String, `typedName`: kotlin.String) : ProfileDeletion {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_encore_core_fn_method_encorecore_delete_profile_everywhere_or_queue(
+                uniffiHandle,
+                
+        FfiConverterString.lower(`profileId`),
+        FfiConverterString.lower(`typedName`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_encore_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_encore_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_encore_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeProfileDeletion.lift(it) },
+        // Error FFI converter
+        EncoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Try to finish a waiting delete with the companion token kept under its
+     * `credential_key`: call it at launch, when the network comes back, and on Try
+     * again. `finished`: done on the server; delete that keychain entry. Otherwise the
+     * row stays (`waiting`, with the reason); when `token` is set, store it under the
+     * key in place of the old one first (the old one no longer works). `NotFound` when
+     * no delete waits for that profile. Async.
+     */
+    @Throws(EncoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `finishProfileDelete`(`profileId`: kotlin.String, `companionToken`: kotlin.String) : ProfileDeletion {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_encore_core_fn_method_encorecore_finish_profile_delete(
+                uniffiHandle,
+                
+        FfiConverterString.lower(`profileId`),
+        FfiConverterString.lower(`companionToken`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_encore_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_encore_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_encore_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeProfileDeletion.lift(it) },
+        // Error FFI converter
+        EncoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * The deletes waiting to finish on a companion server, oldest first: show each as
+     * "Waiting to finish on server" (with `reason` and Try again), or with
+     * `SignInNeeded` as "Connect <name> again to finish". Synchronous.
+     */
+    @Throws(EncoreException::class)override fun `pendingProfileDeletes`(): List<PendingDelete> {
+            return FfiConverterSequenceTypePendingDelete.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_pending_profile_deletes(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * The device's biometrics changed: every PIN is needed once before biometric
      * unlock works again (board 14, States).
      */
@@ -7442,8 +7936,10 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
      * (schema 1, `docs/core/recap-engine.md`). `packs` are the design packs this app
      * draws ("editorial", "tide", "bloom", "glass"); `southern` turns the seasons
      * round; `utc_offset_minutes` (the device's now) dates a Clear listening history.
-     * A year built on or after 8 January is locked: kept and given back unchanged from
-     * then on. Async: a year of plays is read and counted off the caller's thread.
+     * With a companion server that answers, it is the server's document (every device's
+     * plays, late ones included until 8 January); otherwise built here. A year built on
+     * or after 8 January is locked: kept and given back unchanged from then on (a
+     * device's own locked copy gives way to the server's once it answers). Async.
      */
     @Throws(EncoreException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
@@ -7471,6 +7967,48 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
 
     
     /**
+     * Where the profile stopped in `year`'s story (board 41: "Open it on the Mac and it
+     * resumes where the phone stopped"; resume only within `recap.taps.resumeWithinDays`
+     * of `updated_utc_ms`). Synced across the profile's devices. None: not opened yet.
+     */
+    @Throws(EncoreException::class)override fun `recapProgress`(`year`: kotlin.Int): RecapProgress? {
+            return FfiConverterOptionalTypeRecapProgress.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_recap_progress(
+        it,
+        
+        FfiConverterInt.lower(`year`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * What song cards need to play their snippet (plan section 25, "Sound": 12 s from
+     * the line jumped to most, else 30% in): for each song key in the document (`key` of
+     * its song entries), the library's song to stream (None when it left the library or
+     * is hidden as explicit), where to start when the document gives no
+     * `snippetStartMs`, and whether it plays offline now.
+     */
+    @Throws(EncoreException::class)override fun `recapSongs`(`songKeys`: List<kotlin.String>): List<RecapSong> {
+            return FfiConverterSequenceTypeRecapSong.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_recap_songs(
+        it,
+        
+        FfiConverterSequenceString.lower(`songKeys`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * The years with a kept (locked) recap on this device, newest first.
      */
     @Throws(EncoreException::class)override fun `recapYears`(): List<kotlin.Int> {
@@ -7480,6 +8018,28 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
     UniffiLib.uniffi_encore_core_fn_method_encorecore_recap_years(
         it,
         _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The card now on screen, and whether the story was finished (it stays finished, so
+     * the "new" dot clears on every device). The latest change wins on every device.
+     * Nothing is kept in Guest.
+     */
+    @Throws(EncoreException::class)override fun `setRecapProgress`(`year`: kotlin.Int, `card`: kotlin.UInt, `finished`: kotlin.Boolean): RecapProgress {
+            return FfiConverterTypeRecapProgress.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_set_recap_progress(
+        it,
+        
+        FfiConverterInt.lower(`year`),
+        FfiConverterUInt.lower(`card`),
+        FfiConverterBoolean.lower(`finished`),_status)
 }
     }
     )
@@ -8702,6 +9262,11 @@ data class CoreEvent (
      * Phase 10: `SoundAnalysisChanged`'s status.
      */
     var `sound`: SoundStatus?
+    , 
+    /**
+     * API 15: for `ListeningChanged`.
+     */
+    var `listening`: ListeningState?
     
 ){
     
@@ -8736,6 +9301,7 @@ public object FfiConverterTypeCoreEvent: FfiConverterRustBuffer<CoreEvent> {
             FfiConverterOptionalString.read(buf),
             FfiConverterOptionalTypeSleepTimer.read(buf),
             FfiConverterOptionalTypeSoundStatus.read(buf),
+            FfiConverterOptionalTypeListeningState.read(buf),
         )
     }
 
@@ -8757,7 +9323,8 @@ public object FfiConverterTypeCoreEvent: FfiConverterRustBuffer<CoreEvent> {
             FfiConverterOptionalTypeDownloadProgress.allocationSize(value.`download`) +
             FfiConverterOptionalString.allocationSize(value.`widgetProfileId`) +
             FfiConverterOptionalTypeSleepTimer.allocationSize(value.`sleepTimer`) +
-            FfiConverterOptionalTypeSoundStatus.allocationSize(value.`sound`)
+            FfiConverterOptionalTypeSoundStatus.allocationSize(value.`sound`) +
+            FfiConverterOptionalTypeListeningState.allocationSize(value.`listening`)
     )
 
     override fun write(value: CoreEvent, buf: ByteBuffer) {
@@ -8779,6 +9346,7 @@ public object FfiConverterTypeCoreEvent: FfiConverterRustBuffer<CoreEvent> {
             FfiConverterOptionalString.write(value.`widgetProfileId`, buf)
             FfiConverterOptionalTypeSleepTimer.write(value.`sleepTimer`, buf)
             FfiConverterOptionalTypeSoundStatus.write(value.`sound`, buf)
+            FfiConverterOptionalTypeListeningState.write(value.`listening`, buf)
     }
 }
 
@@ -9519,6 +10087,143 @@ public object FfiConverterTypeEditResult: FfiConverterRustBuffer<EditResult> {
 
 
 /**
+ * Settings > "Hide explicit songs", for the open profile on this device.
+ */
+data class ExplicitFilter (
+    /**
+     * Songs marked explicit are hidden everywhere: lists, search, the queue, mixes,
+     * Autoplay, radio, widgets, the car, handoff and remote control.
+     */
+    var `hideExplicit`: kotlin.Boolean
+    , 
+    /**
+     * Turning it off asks for the profile's PIN (the profile has one).
+     */
+    var `pinNeededToTurnOff`: kotlin.Boolean
+    , 
+    /**
+     * Songs in this library marked explicit (hidden while it is on).
+     */
+    var `markedSongs`: kotlin.UInt
+    , 
+    /**
+     * Each source, and whether it can mark a song explicit at all.
+     */
+    var `sources`: List<ExplicitSource>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeExplicitFilter: FfiConverterRustBuffer<ExplicitFilter> {
+    override fun read(buf: ByteBuffer): ExplicitFilter {
+        return ExplicitFilter(
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterSequenceTypeExplicitSource.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ExplicitFilter) = (
+            FfiConverterBoolean.allocationSize(value.`hideExplicit`) +
+            FfiConverterBoolean.allocationSize(value.`pinNeededToTurnOff`) +
+            FfiConverterUInt.allocationSize(value.`markedSongs`) +
+            FfiConverterSequenceTypeExplicitSource.allocationSize(value.`sources`)
+    )
+
+    override fun write(value: ExplicitFilter, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`hideExplicit`, buf)
+            FfiConverterBoolean.write(value.`pinNeededToTurnOff`, buf)
+            FfiConverterUInt.write(value.`markedSongs`, buf)
+            FfiConverterSequenceTypeExplicitSource.write(value.`sources`, buf)
+    }
+}
+
+
+
+/**
+ * One source's part in the explicit filter.
+ */
+data class ExplicitSource (
+    var `sourceId`: kotlin.Long
+    , 
+    var `name`: kotlin.String
+    , 
+    /**
+     * As `ServerRow.kind`: "jellyfin", "subsonic", "emby", "plex", "local".
+     */
+    var `kind`: kotlin.String
+    , 
+    /**
+     * False for Jellyfin, Emby and Plex, which have no explicit mark for songs.
+     */
+    var `canMark`: kotlin.Boolean
+    , 
+    /**
+     * Songs this source itself marks explicit.
+     */
+    var `markedSongs`: kotlin.UInt
+    , 
+    /**
+     * A sentence to show under the switch when it can't mark songs; None when it can.
+     */
+    var `note`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeExplicitSource: FfiConverterRustBuffer<ExplicitSource> {
+    override fun read(buf: ByteBuffer): ExplicitSource {
+        return ExplicitSource(
+            FfiConverterLong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ExplicitSource) = (
+            FfiConverterLong.allocationSize(value.`sourceId`) +
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterString.allocationSize(value.`kind`) +
+            FfiConverterBoolean.allocationSize(value.`canMark`) +
+            FfiConverterUInt.allocationSize(value.`markedSongs`) +
+            FfiConverterOptionalString.allocationSize(value.`note`)
+    )
+
+    override fun write(value: ExplicitSource, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`sourceId`, buf)
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterString.write(value.`kind`, buf)
+            FfiConverterBoolean.write(value.`canMark`, buf)
+            FfiConverterUInt.write(value.`markedSongs`, buf)
+            FfiConverterOptionalString.write(value.`note`, buf)
+    }
+}
+
+
+
+/**
  * What went into an export, for the "Export finished" row and the share sheet.
  */
 data class ExportSummary (
@@ -9861,6 +10566,75 @@ public object FfiConverterTypeHttpHeader: FfiConverterRustBuffer<HttpHeader> {
     override fun write(value: HttpHeader, buf: ByteBuffer) {
             FfiConverterString.write(value.`name`, buf)
             FfiConverterString.write(value.`value`, buf)
+    }
+}
+
+
+
+/**
+ * What is recorded now: the profile's own choice (Learn from my listening) and the
+ * sessions on top of it.
+ */
+data class ListeningState (
+    /**
+     * The mode in force (Guest, then Private, then the profile's choice).
+     */
+    var `mode`: ListeningMode
+    , 
+    /**
+     * Learn from my listening, as the profile chose it (kept while Private or Guest).
+     */
+    var `learning`: kotlin.Boolean
+    , 
+    /**
+     * Private listening is on (show the badge).
+     */
+    var `privateListening`: kotlin.Boolean
+    , 
+    /**
+     * When Private listening ends unless a song starts first.
+     */
+    var `privateEndsIfIdleUtcMs`: kotlin.Long?
+    , 
+    var `guest`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeListeningState: FfiConverterRustBuffer<ListeningState> {
+    override fun read(buf: ByteBuffer): ListeningState {
+        return ListeningState(
+            FfiConverterTypeListeningMode.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalLong.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ListeningState) = (
+            FfiConverterTypeListeningMode.allocationSize(value.`mode`) +
+            FfiConverterBoolean.allocationSize(value.`learning`) +
+            FfiConverterBoolean.allocationSize(value.`privateListening`) +
+            FfiConverterOptionalLong.allocationSize(value.`privateEndsIfIdleUtcMs`) +
+            FfiConverterBoolean.allocationSize(value.`guest`)
+    )
+
+    override fun write(value: ListeningState, buf: ByteBuffer) {
+            FfiConverterTypeListeningMode.write(value.`mode`, buf)
+            FfiConverterBoolean.write(value.`learning`, buf)
+            FfiConverterBoolean.write(value.`privateListening`, buf)
+            FfiConverterOptionalLong.write(value.`privateEndsIfIdleUtcMs`, buf)
+            FfiConverterBoolean.write(value.`guest`, buf)
     }
 }
 
@@ -10766,6 +11540,64 @@ public object FfiConverterTypeNotInterestedItem: FfiConverterRustBuffer<NotInter
 
 
 /**
+ * Settings > Lyrics > "Find lyrics online" (ADR core-0027): off by default, per
+ * profile. LRCLIB only, asked by the companion server, never by the device.
+ */
+data class OnlineLyrics (
+    var `enabled`: kotlin.Boolean
+    , 
+    /**
+     * "LRCLIB".
+     */
+    var `provider`: kotlin.String
+    , 
+    var `state`: OnlineLyricsState
+    , 
+    /**
+     * What is sent and to whom, for under the switch and Settings > Privacy.
+     */
+    var `privacy`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeOnlineLyrics: FfiConverterRustBuffer<OnlineLyrics> {
+    override fun read(buf: ByteBuffer): OnlineLyrics {
+        return OnlineLyrics(
+            FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypeOnlineLyricsState.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: OnlineLyrics) = (
+            FfiConverterBoolean.allocationSize(value.`enabled`) +
+            FfiConverterString.allocationSize(value.`provider`) +
+            FfiConverterTypeOnlineLyricsState.allocationSize(value.`state`) +
+            FfiConverterString.allocationSize(value.`privacy`)
+    )
+
+    override fun write(value: OnlineLyrics, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`enabled`, buf)
+            FfiConverterString.write(value.`provider`, buf)
+            FfiConverterTypeOnlineLyricsState.write(value.`state`, buf)
+            FfiConverterString.write(value.`privacy`, buf)
+    }
+}
+
+
+
+/**
  * One row of the output picker's "Your devices" (board 12, item 5).
  */
 data class OutputDevice (
@@ -10946,6 +11778,86 @@ public object FfiConverterTypePaletteSwatch: FfiConverterRustBuffer<PaletteSwatc
     override fun write(value: PaletteSwatch, buf: ByteBuffer) {
             FfiConverterString.write(value.`colour`, buf)
             FfiConverterDouble.write(value.`share`, buf)
+    }
+}
+
+
+
+/**
+ * A profile deleted here whose data on the companion server is still to go.
+ */
+data class PendingDelete (
+    var `profileId`: kotlin.String
+    , 
+    /**
+     * The name for the row.
+     */
+    var `displayName`: kotlin.String
+    , 
+    var `serverUrl`: kotlin.String
+    , 
+    /**
+     * Where the app keeps the companion token: keep it until the delete finishes.
+     */
+    var `credentialKey`: kotlin.String
+    , 
+    var `queuedUtcMs`: kotlin.Long
+    , 
+    var `lastTryUtcMs`: kotlin.Long?
+    , 
+    /**
+     * Why it hasn't finished yet.
+     */
+    var `reason`: kotlin.String?
+    , 
+    var `state`: PendingDeleteState
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePendingDelete: FfiConverterRustBuffer<PendingDelete> {
+    override fun read(buf: ByteBuffer): PendingDelete {
+        return PendingDelete(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterOptionalLong.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterTypePendingDeleteState.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PendingDelete) = (
+            FfiConverterString.allocationSize(value.`profileId`) +
+            FfiConverterString.allocationSize(value.`displayName`) +
+            FfiConverterString.allocationSize(value.`serverUrl`) +
+            FfiConverterString.allocationSize(value.`credentialKey`) +
+            FfiConverterLong.allocationSize(value.`queuedUtcMs`) +
+            FfiConverterOptionalLong.allocationSize(value.`lastTryUtcMs`) +
+            FfiConverterOptionalString.allocationSize(value.`reason`) +
+            FfiConverterTypePendingDeleteState.allocationSize(value.`state`)
+    )
+
+    override fun write(value: PendingDelete, buf: ByteBuffer) {
+            FfiConverterString.write(value.`profileId`, buf)
+            FfiConverterString.write(value.`displayName`, buf)
+            FfiConverterString.write(value.`serverUrl`, buf)
+            FfiConverterString.write(value.`credentialKey`, buf)
+            FfiConverterLong.write(value.`queuedUtcMs`, buf)
+            FfiConverterOptionalLong.write(value.`lastTryUtcMs`, buf)
+            FfiConverterOptionalString.write(value.`reason`, buf)
+            FfiConverterTypePendingDeleteState.write(value.`state`, buf)
     }
 }
 
@@ -11318,6 +12230,62 @@ public object FfiConverterTypePowerState: FfiConverterRustBuffer<PowerState> {
 
 
 
+/**
+ * What a delete everywhere did.
+ */
+data class ProfileDeletion (
+    /**
+     * Done on the server and here: delete every keychain entry of the profile.
+     */
+    var `finished`: kotlin.Boolean
+    , 
+    /**
+     * Gone here, waiting for the server: keep `credential_key`, delete the rest.
+     */
+    var `waiting`: PendingDelete?
+    , 
+    /**
+     * `finish_profile_delete` only: the companion token rotated; store it under
+     * `credential_key` in place of the old one.
+     */
+    var `token`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeProfileDeletion: FfiConverterRustBuffer<ProfileDeletion> {
+    override fun read(buf: ByteBuffer): ProfileDeletion {
+        return ProfileDeletion(
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalTypePendingDelete.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ProfileDeletion) = (
+            FfiConverterBoolean.allocationSize(value.`finished`) +
+            FfiConverterOptionalTypePendingDelete.allocationSize(value.`waiting`) +
+            FfiConverterOptionalString.allocationSize(value.`token`)
+    )
+
+    override fun write(value: ProfileDeletion, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`finished`, buf)
+            FfiConverterOptionalTypePendingDelete.write(value.`waiting`, buf)
+            FfiConverterOptionalString.write(value.`token`, buf)
+    }
+}
+
+
+
 data class ProfileSummary (
     var `profileId`: kotlin.String
     , 
@@ -11566,6 +12534,143 @@ public object FfiConverterTypeQuickConnectStart: FfiConverterRustBuffer<QuickCon
     override fun write(value: QuickConnectStart, buf: ByteBuffer) {
             FfiConverterString.write(value.`code`, buf)
             FfiConverterUInt.write(value.`expiresInSeconds`, buf)
+    }
+}
+
+
+
+/**
+ * Where a profile stopped in a year's recap story (synced; board 41).
+ */
+data class RecapProgress (
+    var `year`: kotlin.Int
+    , 
+    /**
+     * The card on screen, from 0.
+     */
+    var `card`: kotlin.UInt
+    , 
+    /**
+     * The story was seen to the end once: no "new" dot, on any device.
+     */
+    var `finished`: kotlin.Boolean
+    , 
+    /**
+     * When it was last changed, on whichever device: resume within
+     * `recap.taps.resumeWithinDays` of it.
+     */
+    var `updatedUtcMs`: kotlin.Long
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRecapProgress: FfiConverterRustBuffer<RecapProgress> {
+    override fun read(buf: ByteBuffer): RecapProgress {
+        return RecapProgress(
+            FfiConverterInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: RecapProgress) = (
+            FfiConverterInt.allocationSize(value.`year`) +
+            FfiConverterUInt.allocationSize(value.`card`) +
+            FfiConverterBoolean.allocationSize(value.`finished`) +
+            FfiConverterLong.allocationSize(value.`updatedUtcMs`)
+    )
+
+    override fun write(value: RecapProgress, buf: ByteBuffer) {
+            FfiConverterInt.write(value.`year`, buf)
+            FfiConverterUInt.write(value.`card`, buf)
+            FfiConverterBoolean.write(value.`finished`, buf)
+            FfiConverterLong.write(value.`updatedUtcMs`, buf)
+    }
+}
+
+
+
+/**
+ * What a recap song card needs to play its snippet.
+ */
+data class RecapSong (
+    /**
+     * As the document names it (`key`).
+     */
+    var `songKey`: kotlin.String
+    , 
+    /**
+     * The library's song to stream; None when it left the library or is hidden.
+     */
+    var `song`: Song?
+    , 
+    /**
+     * Where the snippet starts when the document gives no `snippetStartMs` (30% in).
+     */
+    var `fallbackStartMs`: kotlin.Long
+    , 
+    /**
+     * How long it plays (12 s).
+     */
+    var `snippetMs`: kotlin.Long
+    , 
+    var `crossfadeMs`: kotlin.Long
+    , 
+    /**
+     * It can play now (offline: downloaded or cached). Otherwise silent, with the note.
+     */
+    var `playableNow`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRecapSong: FfiConverterRustBuffer<RecapSong> {
+    override fun read(buf: ByteBuffer): RecapSong {
+        return RecapSong(
+            FfiConverterString.read(buf),
+            FfiConverterOptionalTypeSong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: RecapSong) = (
+            FfiConverterString.allocationSize(value.`songKey`) +
+            FfiConverterOptionalTypeSong.allocationSize(value.`song`) +
+            FfiConverterLong.allocationSize(value.`fallbackStartMs`) +
+            FfiConverterLong.allocationSize(value.`snippetMs`) +
+            FfiConverterLong.allocationSize(value.`crossfadeMs`) +
+            FfiConverterBoolean.allocationSize(value.`playableNow`)
+    )
+
+    override fun write(value: RecapSong, buf: ByteBuffer) {
+            FfiConverterString.write(value.`songKey`, buf)
+            FfiConverterOptionalTypeSong.write(value.`song`, buf)
+            FfiConverterLong.write(value.`fallbackStartMs`, buf)
+            FfiConverterLong.write(value.`snippetMs`, buf)
+            FfiConverterLong.write(value.`crossfadeMs`, buf)
+            FfiConverterBoolean.write(value.`playableNow`, buf)
     }
 }
 
@@ -12639,6 +13744,12 @@ data class SongLyrics (
     var `language`: kotlin.String?
     , 
     var `fetchedUtcMs`: kotlin.Long
+    , 
+    /**
+     * The online provider the lyrics came from ("LRCLIB") when `origin` is `Provider`:
+     * show it under the lyrics. None for lyrics from the media server or the file.
+     */
+    var `provider`: kotlin.String?
     
 ){
     
@@ -12665,6 +13776,7 @@ public object FfiConverterTypeSongLyrics: FfiConverterRustBuffer<SongLyrics> {
             FfiConverterBoolean.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterLong.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
@@ -12678,7 +13790,8 @@ public object FfiConverterTypeSongLyrics: FfiConverterRustBuffer<SongLyrics> {
             FfiConverterSequenceTypeLyricGap.allocationSize(value.`gaps`) +
             FfiConverterBoolean.allocationSize(value.`instrumental`) +
             FfiConverterOptionalString.allocationSize(value.`language`) +
-            FfiConverterLong.allocationSize(value.`fetchedUtcMs`)
+            FfiConverterLong.allocationSize(value.`fetchedUtcMs`) +
+            FfiConverterOptionalString.allocationSize(value.`provider`)
     )
 
     override fun write(value: SongLyrics, buf: ByteBuffer) {
@@ -12692,6 +13805,7 @@ public object FfiConverterTypeSongLyrics: FfiConverterRustBuffer<SongLyrics> {
             FfiConverterBoolean.write(value.`instrumental`, buf)
             FfiConverterOptionalString.write(value.`language`, buf)
             FfiConverterLong.write(value.`fetchedUtcMs`, buf)
+            FfiConverterOptionalString.write(value.`provider`, buf)
     }
 }
 
@@ -14800,7 +15914,12 @@ enum class EventKind {
     /**
      * `sound` is set: sound analysis made progress, started, stopped, or its settings changed.
      */
-    SOUND_ANALYSIS_CHANGED;
+    SOUND_ANALYSIS_CHANGED,
+    /**
+     * `listening` is set: what is recorded changed (Learn from my listening, Private
+     * listening on, off or run out, Guest, a profile opening). API 15.
+     */
+    LISTENING_CHANGED;
 
     
 
@@ -15303,6 +16422,54 @@ public object FfiConverterTypeNotInterestedReason: FfiConverterRustBuffer<NotInt
 
 
 /**
+ * Whether online lyrics can be looked up now.
+ */
+
+enum class OnlineLyricsState {
+    
+    /**
+     * Turned off (the default).
+     */
+    OFF,
+    /**
+     * Turned on, but the profile has no companion server, which does the lookups:
+     * "Needs a companion server" with a way to connect one.
+     */
+    NEEDS_COMPANION,
+    /**
+     * On, through the profile's companion server.
+     */
+    READY;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeOnlineLyricsState: FfiConverterRustBuffer<OnlineLyricsState> {
+    override fun read(buf: ByteBuffer) = try {
+        OnlineLyricsState.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: OnlineLyricsState) = 4UL
+
+    override fun write(value: OnlineLyricsState, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
  * Whether handoff can be offered at all, and why not (board 12, "States").
  */
 
@@ -15390,6 +16557,50 @@ public object FfiConverterTypePaletteScheme: FfiConverterRustBuffer<PaletteSchem
     override fun allocationSize(value: PaletteScheme) = 4UL
 
     override fun write(value: PaletteScheme, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * Where a waiting delete stands (board 19).
+ */
+
+enum class PendingDeleteState {
+    
+    /**
+     * "Waiting to finish on server": it finishes once the server can be reached.
+     */
+    WAITING,
+    /**
+     * The server no longer takes this device's sign-in: connect the account to it again
+     * (which finishes it), or delete the profile from another device.
+     */
+    SIGN_IN_NEEDED;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePendingDeleteState: FfiConverterRustBuffer<PendingDeleteState> {
+    override fun read(buf: ByteBuffer) = try {
+        PendingDeleteState.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: PendingDeleteState) = 4UL
+
+    override fun write(value: PendingDeleteState, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }
@@ -16660,6 +17871,38 @@ public object FfiConverterOptionalTypeHandoffInfo: FfiConverterRustBuffer<Handof
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeListeningState: FfiConverterRustBuffer<ListeningState?> {
+    override fun read(buf: ByteBuffer): ListeningState? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeListeningState.read(buf)
+    }
+
+    override fun allocationSize(value: ListeningState?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeListeningState.allocationSize(value)
+        }
+    }
+
+    override fun write(value: ListeningState?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeListeningState.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeOutputDevice: FfiConverterRustBuffer<OutputDevice?> {
     override fun read(buf: ByteBuffer): OutputDevice? {
         if (buf.get().toInt() == 0) {
@@ -16714,6 +17957,38 @@ public object FfiConverterOptionalTypeOutputDevices: FfiConverterRustBuffer<Outp
         } else {
             buf.put(1)
             FfiConverterTypeOutputDevices.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypePendingDelete: FfiConverterRustBuffer<PendingDelete?> {
+    override fun read(buf: ByteBuffer): PendingDelete? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypePendingDelete.read(buf)
+    }
+
+    override fun allocationSize(value: PendingDelete?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypePendingDelete.allocationSize(value)
+        }
+    }
+
+    override fun write(value: PendingDelete?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypePendingDelete.write(value, buf)
         }
     }
 }
@@ -16842,6 +18117,38 @@ public object FfiConverterOptionalTypeQueueState: FfiConverterRustBuffer<QueueSt
         } else {
             buf.put(1)
             FfiConverterTypeQueueState.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeRecapProgress: FfiConverterRustBuffer<RecapProgress?> {
+    override fun read(buf: ByteBuffer): RecapProgress? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeRecapProgress.read(buf)
+    }
+
+    override fun allocationSize(value: RecapProgress?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeRecapProgress.allocationSize(value)
+        }
+    }
+
+    override fun write(value: RecapProgress?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeRecapProgress.write(value, buf)
         }
     }
 }
@@ -17708,6 +19015,34 @@ public object FfiConverterSequenceTypeDownloadedItem: FfiConverterRustBuffer<Lis
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeExplicitSource: FfiConverterRustBuffer<List<ExplicitSource>> {
+    override fun read(buf: ByteBuffer): List<ExplicitSource> {
+        val len = buf.getInt()
+        return List<ExplicitSource>(len) {
+            FfiConverterTypeExplicitSource.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ExplicitSource>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeExplicitSource.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ExplicitSource>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeExplicitSource.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeGenreSummary: FfiConverterRustBuffer<List<GenreSummary>> {
     override fun read(buf: ByteBuffer): List<GenreSummary> {
         val len = buf.getInt()
@@ -18128,6 +19463,34 @@ public object FfiConverterSequenceTypePaletteSwatch: FfiConverterRustBuffer<List
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypePendingDelete: FfiConverterRustBuffer<List<PendingDelete>> {
+    override fun read(buf: ByteBuffer): List<PendingDelete> {
+        val len = buf.getInt()
+        return List<PendingDelete>(len) {
+            FfiConverterTypePendingDelete.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PendingDelete>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePendingDelete.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PendingDelete>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePendingDelete.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypePickReason: FfiConverterRustBuffer<List<PickReason>> {
     override fun read(buf: ByteBuffer): List<PickReason> {
         val len = buf.getInt()
@@ -18286,6 +19649,34 @@ public object FfiConverterSequenceTypeQueueEntry: FfiConverterRustBuffer<List<Qu
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeQueueEntry.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeRecapSong: FfiConverterRustBuffer<List<RecapSong>> {
+    override fun read(buf: ByteBuffer): List<RecapSong> {
+        val len = buf.getInt()
+        return List<RecapSong>(len) {
+            FfiConverterTypeRecapSong.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<RecapSong>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeRecapSong.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<RecapSong>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeRecapSong.write(it, buf)
         }
     }
 }

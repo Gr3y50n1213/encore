@@ -58,6 +58,9 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
  void  biometricsChanged();
 
 
+ void  cancelProfileDelete({required String profileId });
+
+
  SleepTimer?  cancelSleepTimer();
 
 
@@ -98,6 +101,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  Future<void>  deleteProfileEverywhere({required String profileId , required String typedName });
 
 
+ Future<ProfileDeletion>  deleteProfileEverywhereOrQueue({required String profileId , required String typedName });
+
+
  int  deleteSoundAnalysis();
 
 
@@ -130,6 +136,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  Stream<CoreEvent>  events();
 
 
+ ExplicitFilter  explicitFilter();
+
+
  Future<ExportSummary>  exportProfile({required String profileId , required String destPath });
 
 
@@ -140,6 +149,12 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  void  fewerLikeThis({required PlatformInt64 songId });
+
+
+ Future<ProfileDeletion>  finishProfileDelete({required String profileId , required String companionToken });
+
+
+ Future<void>  forgetDevice({required String deviceId });
 
 
  List<Song>  genreSongs({required String genre , required int offset , required int limit });
@@ -176,6 +191,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  List<Song>  likedSongs({required int offset , required int limit });
+
+
+ ListeningState  listeningState();
 
 
  void  lyricLineTapped({required int lineIndex , required PlatformInt64 lineStartMs });
@@ -220,6 +238,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  NotInterestedItem  notInterestedSong({required PlatformInt64 songId , required NotInterestedReason reason });
 
 
+ OnlineLyrics  onlineLyrics();
+
+
  void  openProfile({required String profileId , required List<SourceToken> tokens });
 
 
@@ -230,6 +251,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  int  pendingEdits();
+
+
+ List<PendingDelete>  pendingProfileDeletes();
 
 
  void  pinMix({required String mixId , required bool pinned });
@@ -300,6 +324,18 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  Future<SignedIn>  quickConnectWait();
+
+
+ Future<String>  recap({required int year , required List<String> packs , required bool southern , required int utcOffsetMinutes });
+
+
+ RecapProgress?  recapProgress({required int year });
+
+
+ List<RecapSong>  recapSongs({required List<String> songKeys });
+
+
+ Int32List  recapYears();
 
 
  List<String>  recentSearches();
@@ -416,13 +452,28 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  void  setDownloadSettings({required DownloadSettings settings });
 
 
+ ExplicitFilter  setHideExplicit({required bool hide_ , String? pin });
+
+
+ ListeningState  setLearning({required bool on_ });
+
+
  void  setListeningMode({required ListeningMode mode });
+
+
+ OnlineLyrics  setOnlineLyrics({required bool enabled });
 
 
  void  setPlaybackCapabilities({required List<String> directPlayContainers , required TranscodeCodec transcodeCodec });
 
 
+ ListeningState  setPrivateListening({required bool on_ });
+
+
  void  setProfilePin({required String profileId , required String pin });
+
+
+ RecapProgress  setRecapProgress({required int year , required int card , required bool finished });
 
 
  QueueState  setRepeat({required RepeatMode mode });
@@ -857,15 +908,16 @@ final DownloadProgress? download;
 final String? widgetProfileId;
 final SleepTimer? sleepTimer;
 final SoundStatus? sound;
+final ListeningState? listening;
 
-                const CoreEvent({required this.kind ,this.queue ,this.nowPlaying ,this.preload ,this.syncSourceId ,required this.syncDone ,required this.syncTotal ,this.syncStatus ,this.remoteChange ,this.credential ,this.outputDevices ,this.device ,this.handoff ,this.remoteCommand ,this.download ,this.widgetProfileId ,this.sleepTimer ,this.sound ,});
+                const CoreEvent({required this.kind ,this.queue ,this.nowPlaying ,this.preload ,this.syncSourceId ,required this.syncDone ,required this.syncTotal ,this.syncStatus ,this.remoteChange ,this.credential ,this.outputDevices ,this.device ,this.handoff ,this.remoteCommand ,this.download ,this.widgetProfileId ,this.sleepTimer ,this.sound ,this.listening ,});
 
 
 
 
 
         @override
-        int get hashCode => kind.hashCode^queue.hashCode^nowPlaying.hashCode^preload.hashCode^syncSourceId.hashCode^syncDone.hashCode^syncTotal.hashCode^syncStatus.hashCode^remoteChange.hashCode^credential.hashCode^outputDevices.hashCode^device.hashCode^handoff.hashCode^remoteCommand.hashCode^download.hashCode^widgetProfileId.hashCode^sleepTimer.hashCode^sound.hashCode;
+        int get hashCode => kind.hashCode^queue.hashCode^nowPlaying.hashCode^preload.hashCode^syncSourceId.hashCode^syncDone.hashCode^syncTotal.hashCode^syncStatus.hashCode^remoteChange.hashCode^credential.hashCode^outputDevices.hashCode^device.hashCode^handoff.hashCode^remoteCommand.hashCode^download.hashCode^widgetProfileId.hashCode^sleepTimer.hashCode^sound.hashCode^listening.hashCode;
 
 
 
@@ -874,7 +926,7 @@ final SoundStatus? sound;
             identical(this, other) ||
             other is CoreEvent &&
                 runtimeType == other.runtimeType
-                && kind == other.kind&& queue == other.queue&& nowPlaying == other.nowPlaying&& preload == other.preload&& syncSourceId == other.syncSourceId&& syncDone == other.syncDone&& syncTotal == other.syncTotal&& syncStatus == other.syncStatus&& remoteChange == other.remoteChange&& credential == other.credential&& outputDevices == other.outputDevices&& device == other.device&& handoff == other.handoff&& remoteCommand == other.remoteCommand&& download == other.download&& widgetProfileId == other.widgetProfileId&& sleepTimer == other.sleepTimer&& sound == other.sound;
+                && kind == other.kind&& queue == other.queue&& nowPlaying == other.nowPlaying&& preload == other.preload&& syncSourceId == other.syncSourceId&& syncDone == other.syncDone&& syncTotal == other.syncTotal&& syncStatus == other.syncStatus&& remoteChange == other.remoteChange&& credential == other.credential&& outputDevices == other.outputDevices&& device == other.device&& handoff == other.handoff&& remoteCommand == other.remoteCommand&& download == other.download&& widgetProfileId == other.widgetProfileId&& sleepTimer == other.sleepTimer&& sound == other.sound&& listening == other.listening;
 
             }
 
@@ -1301,9 +1353,64 @@ downloadProgress,
 widgetSnapshotChanged,
 sleepTimerChanged,
 soundAnalysisChanged,
+listeningChanged,
                     ;
                     
                 }
+
+class ExplicitFilter  {
+                final bool hideExplicit;
+final bool pinNeededToTurnOff;
+final int markedSongs;
+final List<ExplicitSource> sources;
+
+                const ExplicitFilter({required this.hideExplicit ,required this.pinNeededToTurnOff ,required this.markedSongs ,required this.sources ,});
+
+
+
+
+
+        @override
+        int get hashCode => hideExplicit.hashCode^pinNeededToTurnOff.hashCode^markedSongs.hashCode^sources.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is ExplicitFilter &&
+                runtimeType == other.runtimeType
+                && hideExplicit == other.hideExplicit&& pinNeededToTurnOff == other.pinNeededToTurnOff&& markedSongs == other.markedSongs&& sources == other.sources;
+
+            }
+
+class ExplicitSource  {
+                final PlatformInt64 sourceId;
+final String name;
+final String kind;
+final bool canMark;
+final int markedSongs;
+final String? note;
+
+                const ExplicitSource({required this.sourceId ,required this.name ,required this.kind ,required this.canMark ,required this.markedSongs ,this.note ,});
+
+
+
+
+
+        @override
+        int get hashCode => sourceId.hashCode^name.hashCode^kind.hashCode^canMark.hashCode^markedSongs.hashCode^note.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is ExplicitSource &&
+                runtimeType == other.runtimeType
+                && sourceId == other.sourceId&& name == other.name&& kind == other.kind&& canMark == other.canMark&& markedSongs == other.markedSongs&& note == other.note;
+
+            }
 
 class ExportSummary  {
                 final BigInt plays;
@@ -1480,6 +1587,33 @@ learningOff,
                     ;
                     
                 }
+
+class ListeningState  {
+                final ListeningMode mode;
+final bool learning;
+final bool privateListening;
+final PlatformInt64? privateEndsIfIdleUtcMs;
+final bool guest;
+
+                const ListeningState({required this.mode ,required this.learning ,required this.privateListening ,this.privateEndsIfIdleUtcMs ,required this.guest ,});
+
+
+
+
+
+        @override
+        int get hashCode => mode.hashCode^learning.hashCode^privateListening.hashCode^privateEndsIfIdleUtcMs.hashCode^guest.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is ListeningState &&
+                runtimeType == other.runtimeType
+                && mode == other.mode&& learning == other.learning&& privateListening == other.privateListening&& privateEndsIfIdleUtcMs == other.privateEndsIfIdleUtcMs&& guest == other.guest;
+
+            }
 
 class LyricBackground  {
                 final String text;
@@ -1879,6 +2013,40 @@ wrongMoment,
                     
                 }
 
+class OnlineLyrics  {
+                final bool enabled;
+final String provider;
+final OnlineLyricsState state;
+final String privacy;
+
+                const OnlineLyrics({required this.enabled ,required this.provider ,required this.state ,required this.privacy ,});
+
+
+
+
+
+        @override
+        int get hashCode => enabled.hashCode^provider.hashCode^state.hashCode^privacy.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is OnlineLyrics &&
+                runtimeType == other.runtimeType
+                && enabled == other.enabled&& provider == other.provider&& state == other.state&& privacy == other.privacy;
+
+            }
+
+enum OnlineLyricsState {
+                    off,
+needsCompanion,
+ready,
+                    ;
+                    
+                }
+
 class OutputDevice  {
                 final String deviceId;
 final String name;
@@ -1976,6 +2144,43 @@ final double share;
                 && colour == other.colour&& share == other.share;
 
             }
+
+class PendingDelete  {
+                final String profileId;
+final String displayName;
+final String serverUrl;
+final String credentialKey;
+final PlatformInt64 queuedUtcMs;
+final PlatformInt64? lastTryUtcMs;
+final String? reason;
+final PendingDeleteState state;
+
+                const PendingDelete({required this.profileId ,required this.displayName ,required this.serverUrl ,required this.credentialKey ,required this.queuedUtcMs ,this.lastTryUtcMs ,this.reason ,required this.state ,});
+
+
+
+
+
+        @override
+        int get hashCode => profileId.hashCode^displayName.hashCode^serverUrl.hashCode^credentialKey.hashCode^queuedUtcMs.hashCode^lastTryUtcMs.hashCode^reason.hashCode^state.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is PendingDelete &&
+                runtimeType == other.runtimeType
+                && profileId == other.profileId&& displayName == other.displayName&& serverUrl == other.serverUrl&& credentialKey == other.credentialKey&& queuedUtcMs == other.queuedUtcMs&& lastTryUtcMs == other.lastTryUtcMs&& reason == other.reason&& state == other.state;
+
+            }
+
+enum PendingDeleteState {
+                    waiting,
+signInNeeded,
+                    ;
+                    
+                }
 
 class PickReason  {
                 final ReasonKind kind;
@@ -2113,6 +2318,31 @@ moved,
                     
                 }
 
+class ProfileDeletion  {
+                final bool finished;
+final PendingDelete? waiting;
+final String? token;
+
+                const ProfileDeletion({required this.finished ,this.waiting ,this.token ,});
+
+
+
+
+
+        @override
+        int get hashCode => finished.hashCode^waiting.hashCode^token.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is ProfileDeletion &&
+                runtimeType == other.runtimeType
+                && finished == other.finished&& waiting == other.waiting&& token == other.token;
+
+            }
+
 class ProfileSummary  {
                 final String profileId;
 final String displayName;
@@ -2245,6 +2475,60 @@ recentlyAdded,
                     ;
                     
                 }
+
+class RecapProgress  {
+                final int year;
+final int card;
+final bool finished;
+final PlatformInt64 updatedUtcMs;
+
+                const RecapProgress({required this.year ,required this.card ,required this.finished ,required this.updatedUtcMs ,});
+
+
+
+
+
+        @override
+        int get hashCode => year.hashCode^card.hashCode^finished.hashCode^updatedUtcMs.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is RecapProgress &&
+                runtimeType == other.runtimeType
+                && year == other.year&& card == other.card&& finished == other.finished&& updatedUtcMs == other.updatedUtcMs;
+
+            }
+
+class RecapSong  {
+                final String songKey;
+final Song? song;
+final PlatformInt64 fallbackStartMs;
+final PlatformInt64 snippetMs;
+final PlatformInt64 crossfadeMs;
+final bool playableNow;
+
+                const RecapSong({required this.songKey ,this.song ,required this.fallbackStartMs ,required this.snippetMs ,required this.crossfadeMs ,required this.playableNow ,});
+
+
+
+
+
+        @override
+        int get hashCode => songKey.hashCode^song.hashCode^fallbackStartMs.hashCode^snippetMs.hashCode^crossfadeMs.hashCode^playableNow.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is RecapSong &&
+                runtimeType == other.runtimeType
+                && songKey == other.songKey&& song == other.song&& fallbackStartMs == other.fallbackStartMs&& snippetMs == other.snippetMs&& crossfadeMs == other.crossfadeMs&& playableNow == other.playableNow;
+
+            }
 
 class RemoteChange  {
                 final Int64List likedSongIds;
@@ -2795,15 +3079,16 @@ final List<LyricGap> gaps;
 final bool instrumental;
 final String? language;
 final PlatformInt64 fetchedUtcMs;
+final String? provider;
 
-                const SongLyrics({required this.songId ,required this.syncLevel ,required this.origin ,required this.format ,required this.lines ,required this.singers ,required this.gaps ,required this.instrumental ,this.language ,required this.fetchedUtcMs ,});
+                const SongLyrics({required this.songId ,required this.syncLevel ,required this.origin ,required this.format ,required this.lines ,required this.singers ,required this.gaps ,required this.instrumental ,this.language ,required this.fetchedUtcMs ,this.provider ,});
 
 
 
 
 
         @override
-        int get hashCode => songId.hashCode^syncLevel.hashCode^origin.hashCode^format.hashCode^lines.hashCode^singers.hashCode^gaps.hashCode^instrumental.hashCode^language.hashCode^fetchedUtcMs.hashCode;
+        int get hashCode => songId.hashCode^syncLevel.hashCode^origin.hashCode^format.hashCode^lines.hashCode^singers.hashCode^gaps.hashCode^instrumental.hashCode^language.hashCode^fetchedUtcMs.hashCode^provider.hashCode;
 
 
 
@@ -2812,7 +3097,7 @@ final PlatformInt64 fetchedUtcMs;
             identical(this, other) ||
             other is SongLyrics &&
                 runtimeType == other.runtimeType
-                && songId == other.songId&& syncLevel == other.syncLevel&& origin == other.origin&& format == other.format&& lines == other.lines&& singers == other.singers&& gaps == other.gaps&& instrumental == other.instrumental&& language == other.language&& fetchedUtcMs == other.fetchedUtcMs;
+                && songId == other.songId&& syncLevel == other.syncLevel&& origin == other.origin&& format == other.format&& lines == other.lines&& singers == other.singers&& gaps == other.gaps&& instrumental == other.instrumental&& language == other.language&& fetchedUtcMs == other.fetchedUtcMs&& provider == other.provider;
 
             }
 
