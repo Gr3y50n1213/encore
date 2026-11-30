@@ -1619,6 +1619,44 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
     func setIncludedLibraries(sourceId: Int64, ids: [String]) throws 
     
     /**
+     * An artist's top songs (their page): the most played here first, then the most
+     * played in other apps, then the newest, at most `limit`.
+     */
+    func artistTopSongs(artistId: Int64, limit: UInt32) throws  -> [Song]
+    
+    /**
+     * Remove from Library (after the confirm sheet): these songs leave this profile's
+     * lists, search, smart picks and widgets on every device of the profile. Nothing on
+     * the media server changes. For an album, hand over its songs. Returns how many went.
+     * `NotAllowed` in Guest.
+     */
+    func removeFromLibrary(songIds: [Int64]) throws  -> UInt32
+    
+    /**
+     * The songs this profile removed, the latest first.
+     */
+    func removedFromLibrary() throws  -> [RemovedSong]
+    
+    /**
+     * Put removed songs back (their `song_key`s). Returns how many came back.
+     */
+    func restoreToLibrary(songKeys: [String]) throws  -> UInt32
+    
+    /**
+     * Similar artists in the library (their page), the closest first, at most `limit`:
+     * shared genres, and songs heard in the same sessions. Empty when nothing links any.
+     */
+    func similarArtists(artistId: Int64, limit: UInt32) throws  -> [ArtistSummary]
+    
+    /**
+     * Smart shuffle from the queue (board 35, hold Shuffle): only what is up next is
+     * reordered, with one suggestion after every 4 songs (`chosen_by` App, the spark
+     * mark); the song playing and the history stay. Shuffle reads on; turning it off
+     * restores the order and drops the suggestions. `NotAllowed` with nothing up next.
+     */
+    func smartShuffleUpNext() throws  -> QueueState
+    
+    /**
      * What is recorded now, for Settings ("Learn from my listening") and the Private
      * listening badge. `ListeningChanged` brings each change, Private's end included.
      */
@@ -4339,6 +4377,92 @@ open func setIncludedLibraries(sourceId: Int64, ids: [String])throws   {try rust
         FfiConverterSequenceString.lower(ids),uniffiCallStatus
     )
 }
+}
+    
+    /**
+     * An artist's top songs (their page): the most played here first, then the most
+     * played in other apps, then the newest, at most `limit`.
+     */
+open func artistTopSongs(artistId: Int64, limit: UInt32)throws  -> [Song]  {
+    return try  FfiConverterSequenceTypeSong.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_artist_top_songs(
+            self.uniffiCloneHandle(),
+        FfiConverterInt64.lower(artistId),
+        FfiConverterUInt32.lower(limit),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Remove from Library (after the confirm sheet): these songs leave this profile's
+     * lists, search, smart picks and widgets on every device of the profile. Nothing on
+     * the media server changes. For an album, hand over its songs. Returns how many went.
+     * `NotAllowed` in Guest.
+     */
+open func removeFromLibrary(songIds: [Int64])throws  -> UInt32  {
+    return try  FfiConverterUInt32.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_remove_from_library(
+            self.uniffiCloneHandle(),
+        FfiConverterSequenceInt64.lower(songIds),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The songs this profile removed, the latest first.
+     */
+open func removedFromLibrary()throws  -> [RemovedSong]  {
+    return try  FfiConverterSequenceTypeRemovedSong.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_removed_from_library(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Put removed songs back (their `song_key`s). Returns how many came back.
+     */
+open func restoreToLibrary(songKeys: [String])throws  -> UInt32  {
+    return try  FfiConverterUInt32.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_restore_to_library(
+            self.uniffiCloneHandle(),
+        FfiConverterSequenceString.lower(songKeys),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Similar artists in the library (their page), the closest first, at most `limit`:
+     * shared genres, and songs heard in the same sessions. Empty when nothing links any.
+     */
+open func similarArtists(artistId: Int64, limit: UInt32)throws  -> [ArtistSummary]  {
+    return try  FfiConverterSequenceTypeArtistSummary.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_similar_artists(
+            self.uniffiCloneHandle(),
+        FfiConverterInt64.lower(artistId),
+        FfiConverterUInt32.lower(limit),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Smart shuffle from the queue (board 35, hold Shuffle): only what is up next is
+     * reordered, with one suggestion after every 4 songs (`chosen_by` App, the spark
+     * mark); the song playing and the history stay. Shuffle reads on; turning it off
+     * restores the order and drops the suggestions. `NotAllowed` with nothing up next.
+     */
+open func smartShuffleUpNext()throws  -> QueueState  {
+    return try  FfiConverterTypeQueueState_lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_smart_shuffle_up_next(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
 }
     
     /**
@@ -11590,6 +11714,81 @@ public func FfiConverterTypeRemoteSong_lift(_ buf: RustBuffer) throws -> RemoteS
 #endif
 public func FfiConverterTypeRemoteSong_lower(_ value: RemoteSong) -> RustBuffer {
     return FfiConverterTypeRemoteSong.lower(value)
+}
+
+
+/**
+ * A song this profile removed from its library.
+ */
+public struct RemovedSong: Equatable, Hashable {
+    /**
+     * What `restore_to_library` takes.
+     */
+    public var songKey: String
+    public var title: String
+    public var artist: String
+    public var album: String?
+    public var removedUtcMs: Int64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * What `restore_to_library` takes.
+         */songKey: String, title: String, artist: String, album: String?, removedUtcMs: Int64) {
+        self.songKey = songKey
+        self.title = title
+        self.artist = artist
+        self.album = album
+        self.removedUtcMs = removedUtcMs
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension RemovedSong: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeRemovedSong: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> RemovedSong {
+        return
+            try RemovedSong(
+                songKey: FfiConverterString.read(from: &buf), 
+                title: FfiConverterString.read(from: &buf), 
+                artist: FfiConverterString.read(from: &buf), 
+                album: FfiConverterOptionString.read(from: &buf), 
+                removedUtcMs: FfiConverterInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: RemovedSong, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.songKey, into: &buf)
+        FfiConverterString.write(value.title, into: &buf)
+        FfiConverterString.write(value.artist, into: &buf)
+        FfiConverterOptionString.write(value.album, into: &buf)
+        FfiConverterInt64.write(value.removedUtcMs, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRemovedSong_lift(_ buf: RustBuffer) throws -> RemovedSong {
+    return try FfiConverterTypeRemovedSong.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRemovedSong_lower(_ value: RemovedSong) -> RustBuffer {
+    return FfiConverterTypeRemovedSong.lower(value)
 }
 
 
@@ -21108,6 +21307,31 @@ fileprivate struct FfiConverterSequenceTypeRemoteQueueItem: FfiConverterRustBuff
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeRemovedSong: FfiConverterRustBuffer {
+    typealias SwiftType = [RemovedSong]
+
+    public static func write(_ value: [RemovedSong], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeRemovedSong.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [RemovedSong] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [RemovedSong]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeRemovedSong.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeServerProblem: FfiConverterRustBuffer {
     typealias SwiftType = [ServerProblem]
 
@@ -21902,6 +22126,24 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_set_included_libraries() != 4087) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_artist_top_songs() != 29064) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_remove_from_library() != 65122) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_removed_from_library() != 22930) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_restore_to_library() != 32721) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_similar_artists() != 36310) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_smart_shuffle_up_next() != 21512) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_listening_state() != 35912) {

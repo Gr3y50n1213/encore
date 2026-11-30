@@ -312,6 +312,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected List<RemoteQueueItem> dco_decode_list_remote_queue_item(dynamic raw);
 
+@protected List<RemovedSong> dco_decode_list_removed_song(dynamic raw);
+
 @protected List<ServerProblem> dco_decode_list_server_problem(dynamic raw);
 
 @protected List<ServerRow> dco_decode_list_server_row(dynamic raw);
@@ -525,6 +527,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected RemoteQueueItem dco_decode_remote_queue_item(dynamic raw);
 
 @protected RemoteSong dco_decode_remote_song(dynamic raw);
+
+@protected RemovedSong dco_decode_removed_song(dynamic raw);
 
 @protected RepeatMode dco_decode_repeat_mode(dynamic raw);
 
@@ -918,6 +922,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected List<RemoteQueueItem> sse_decode_list_remote_queue_item(SseDeserializer deserializer);
 
+@protected List<RemovedSong> sse_decode_list_removed_song(SseDeserializer deserializer);
+
 @protected List<ServerProblem> sse_decode_list_server_problem(SseDeserializer deserializer);
 
 @protected List<ServerRow> sse_decode_list_server_row(SseDeserializer deserializer);
@@ -1131,6 +1137,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected RemoteQueueItem sse_decode_remote_queue_item(SseDeserializer deserializer);
 
 @protected RemoteSong sse_decode_remote_song(SseDeserializer deserializer);
+
+@protected RemovedSong sse_decode_removed_song(SseDeserializer deserializer);
 
 @protected RepeatMode sse_decode_repeat_mode(SseDeserializer deserializer);
 
@@ -1524,6 +1532,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 @protected void sse_encode_list_remote_queue_item(List<RemoteQueueItem> self, SseSerializer serializer);
 
+@protected void sse_encode_list_removed_song(List<RemovedSong> self, SseSerializer serializer);
+
 @protected void sse_encode_list_server_problem(List<ServerProblem> self, SseSerializer serializer);
 
 @protected void sse_encode_list_server_row(List<ServerRow> self, SseSerializer serializer);
@@ -1737,6 +1747,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 @protected void sse_encode_remote_queue_item(RemoteQueueItem self, SseSerializer serializer);
 
 @protected void sse_encode_remote_song(RemoteSong self, SseSerializer serializer);
+
+@protected void sse_encode_removed_song(RemovedSong self, SseSerializer serializer);
 
 @protected void sse_encode_repeat_mode(RepeatMode self, SseSerializer serializer);
 

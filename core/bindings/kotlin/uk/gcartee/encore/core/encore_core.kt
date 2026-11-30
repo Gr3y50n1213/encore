@@ -988,6 +988,18 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_set_included_libraries(
     ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_artist_top_songs(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_remove_from_library(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_removed_from_library(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_restore_to_library(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_similar_artists(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_smart_shuffle_up_next(
+    ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_listening_state(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_set_learning(
@@ -1481,6 +1493,18 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_encore_core_fn_method_encorecore_set_included_libraries(`ptr`: Long,`sourceId`: Long,`ids`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    external fun uniffi_encore_core_fn_method_encorecore_artist_top_songs(`ptr`: Long,`artistId`: Long,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_remove_from_library(`ptr`: Long,`songIds`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Int
+    external fun uniffi_encore_core_fn_method_encorecore_removed_from_library(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_restore_to_library(`ptr`: Long,`songKeys`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Int
+    external fun uniffi_encore_core_fn_method_encorecore_similar_artists(`ptr`: Long,`artistId`: Long,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_smart_shuffle_up_next(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_listening_state(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_set_learning(`ptr`: Long,`on`: Byte,uniffi_out_err: UniffiRustCallStatus, 
@@ -2222,6 +2246,24 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_set_included_libraries() and 0xFFFF) != 4087) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_artist_top_songs() and 0xFFFF) != 29064) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_remove_from_library() and 0xFFFF) != 65122) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_removed_from_library() and 0xFFFF) != 22930) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_restore_to_library() and 0xFFFF) != 32721) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_similar_artists() and 0xFFFF) != 36310) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_smart_shuffle_up_next() and 0xFFFF) != 21512) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_listening_state() and 0xFFFF) != 35912) {
@@ -4145,6 +4187,44 @@ public interface EncoreCoreInterface {
      * device (history stays); nothing changes on the server.
      */
     fun `setIncludedLibraries`(`sourceId`: kotlin.Long, `ids`: List<kotlin.String>)
+    
+    /**
+     * An artist's top songs (their page): the most played here first, then the most
+     * played in other apps, then the newest, at most `limit`.
+     */
+    fun `artistTopSongs`(`artistId`: kotlin.Long, `limit`: kotlin.UInt): List<Song>
+    
+    /**
+     * Remove from Library (after the confirm sheet): these songs leave this profile's
+     * lists, search, smart picks and widgets on every device of the profile. Nothing on
+     * the media server changes. For an album, hand over its songs. Returns how many went.
+     * `NotAllowed` in Guest.
+     */
+    fun `removeFromLibrary`(`songIds`: List<kotlin.Long>): kotlin.UInt
+    
+    /**
+     * The songs this profile removed, the latest first.
+     */
+    fun `removedFromLibrary`(): List<RemovedSong>
+    
+    /**
+     * Put removed songs back (their `song_key`s). Returns how many came back.
+     */
+    fun `restoreToLibrary`(`songKeys`: List<kotlin.String>): kotlin.UInt
+    
+    /**
+     * Similar artists in the library (their page), the closest first, at most `limit`:
+     * shared genres, and songs heard in the same sessions. Empty when nothing links any.
+     */
+    fun `similarArtists`(`artistId`: kotlin.Long, `limit`: kotlin.UInt): List<ArtistSummary>
+    
+    /**
+     * Smart shuffle from the queue (board 35, hold Shuffle): only what is up next is
+     * reordered, with one suggestion after every 4 songs (`chosen_by` App, the spark
+     * mark); the song playing and the history stay. Shuffle reads on; turning it off
+     * restores the order and drops the suggestions. `NotAllowed` with nothing up next.
+     */
+    fun `smartShuffleUpNext`(): QueueState
     
     /**
      * What is recorded now, for Settings ("Learn from my listening") and the Private
@@ -7637,6 +7717,122 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
 }
     }
     
+    
+
+    
+    /**
+     * An artist's top songs (their page): the most played here first, then the most
+     * played in other apps, then the newest, at most `limit`.
+     */
+    @Throws(EncoreException::class)override fun `artistTopSongs`(`artistId`: kotlin.Long, `limit`: kotlin.UInt): List<Song> {
+            return FfiConverterSequenceTypeSong.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_artist_top_songs(
+        it,
+        
+        FfiConverterLong.lower(`artistId`),
+        FfiConverterUInt.lower(`limit`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Remove from Library (after the confirm sheet): these songs leave this profile's
+     * lists, search, smart picks and widgets on every device of the profile. Nothing on
+     * the media server changes. For an album, hand over its songs. Returns how many went.
+     * `NotAllowed` in Guest.
+     */
+    @Throws(EncoreException::class)override fun `removeFromLibrary`(`songIds`: List<kotlin.Long>): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_remove_from_library(
+        it,
+        
+        FfiConverterSequenceLong.lower(`songIds`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The songs this profile removed, the latest first.
+     */
+    @Throws(EncoreException::class)override fun `removedFromLibrary`(): List<RemovedSong> {
+            return FfiConverterSequenceTypeRemovedSong.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_removed_from_library(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Put removed songs back (their `song_key`s). Returns how many came back.
+     */
+    @Throws(EncoreException::class)override fun `restoreToLibrary`(`songKeys`: List<kotlin.String>): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_restore_to_library(
+        it,
+        
+        FfiConverterSequenceString.lower(`songKeys`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Similar artists in the library (their page), the closest first, at most `limit`:
+     * shared genres, and songs heard in the same sessions. Empty when nothing links any.
+     */
+    @Throws(EncoreException::class)override fun `similarArtists`(`artistId`: kotlin.Long, `limit`: kotlin.UInt): List<ArtistSummary> {
+            return FfiConverterSequenceTypeArtistSummary.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_similar_artists(
+        it,
+        
+        FfiConverterLong.lower(`artistId`),
+        FfiConverterUInt.lower(`limit`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Smart shuffle from the queue (board 35, hold Shuffle): only what is up next is
+     * reordered, with one suggestion after every 4 songs (`chosen_by` App, the spark
+     * mark); the song playing and the history stay. Shuffle reads on; turning it off
+     * restores the order and drops the suggestions. `NotAllowed` with nothing up next.
+     */
+    @Throws(EncoreException::class)override fun `smartShuffleUpNext`(): QueueState {
+            return FfiConverterTypeQueueState.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_smart_shuffle_up_next(
+        it,
+        _status)
+}
+    }
+    )
+    }
     
 
     
@@ -13996,6 +14192,65 @@ public object FfiConverterTypeRemoteSong: FfiConverterRustBuffer<RemoteSong> {
             FfiConverterOptionalString.write(value.`album`, buf)
             FfiConverterLong.write(value.`durationMs`, buf)
             FfiConverterOptionalLong.write(value.`songId`, buf)
+    }
+}
+
+
+
+/**
+ * A song this profile removed from its library.
+ */
+data class RemovedSong (
+    /**
+     * What `restore_to_library` takes.
+     */
+    var `songKey`: kotlin.String
+    , 
+    var `title`: kotlin.String
+    , 
+    var `artist`: kotlin.String
+    , 
+    var `album`: kotlin.String?
+    , 
+    var `removedUtcMs`: kotlin.Long
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRemovedSong: FfiConverterRustBuffer<RemovedSong> {
+    override fun read(buf: ByteBuffer): RemovedSong {
+        return RemovedSong(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: RemovedSong) = (
+            FfiConverterString.allocationSize(value.`songKey`) +
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterString.allocationSize(value.`artist`) +
+            FfiConverterOptionalString.allocationSize(value.`album`) +
+            FfiConverterLong.allocationSize(value.`removedUtcMs`)
+    )
+
+    override fun write(value: RemovedSong, buf: ByteBuffer) {
+            FfiConverterString.write(value.`songKey`, buf)
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterString.write(value.`artist`, buf)
+            FfiConverterOptionalString.write(value.`album`, buf)
+            FfiConverterLong.write(value.`removedUtcMs`, buf)
     }
 }
 
@@ -21106,6 +21361,34 @@ public object FfiConverterSequenceTypeRemoteQueueItem: FfiConverterRustBuffer<Li
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeRemoteQueueItem.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeRemovedSong: FfiConverterRustBuffer<List<RemovedSong>> {
+    override fun read(buf: ByteBuffer): List<RemovedSong> {
+        val len = buf.getInt()
+        return List<RemovedSong>(len) {
+            FfiConverterTypeRemovedSong.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<RemovedSong>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeRemovedSong.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<RemovedSong>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeRemovedSong.write(it, buf)
         }
     }
 }

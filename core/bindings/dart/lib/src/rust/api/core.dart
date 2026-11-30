@@ -55,6 +55,9 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
  List<Song>  artistSongs({required PlatformInt64 artistId , required int offset , required int limit });
 
 
+ List<Song>  artistTopSongs({required PlatformInt64 artistId , required int limit });
+
+
  List<ArtistSummary>  artists({required int offset , required int limit });
 
 
@@ -395,6 +398,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  void  removeDownload({required DownloadTarget target });
 
 
+ int  removeFromLibrary({required Int64List songIds });
+
+
  EditResult  removeFromPlaylist({required PlatformInt64 playlistId , required List<int> positions });
 
 
@@ -417,6 +423,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  int  removeUnplayedDownloads();
+
+
+ List<RemovedSong>  removedFromLibrary();
 
 
  Future<void>  renameDevice({required String deviceId , required String name });
@@ -447,6 +456,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  SleepTimer  restoreSleepTimer({required SleepTimer timer });
+
+
+ int  restoreToLibrary({required List<String> songKeys });
 
 
  int  retryFailedDownloads();
@@ -564,6 +576,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  Future<bool>  signOutProfile({required String profileId , required List<SourceToken> tokens });
 
 
+ List<ArtistSummary>  similarArtists({required PlatformInt64 artistId , required int limit });
+
+
  QueueState  skipNext({required SkipOrigin origin });
 
 
@@ -580,6 +595,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  QueueState  smartShuffle({required Int64List songIds , required StartedFrom startedFrom , String? contextId });
+
+
+ QueueState  smartShuffleUpNext();
 
 
  Song  song({required PlatformInt64 songId });
@@ -2846,6 +2864,33 @@ final PlatformInt64? songId;
             other is RemoteSong &&
                 runtimeType == other.runtimeType
                 && title == other.title&& artist == other.artist&& album == other.album&& durationMs == other.durationMs&& songId == other.songId;
+
+            }
+
+class RemovedSong  {
+                final String songKey;
+final String title;
+final String artist;
+final String? album;
+final PlatformInt64 removedUtcMs;
+
+                const RemovedSong({required this.songKey ,required this.title ,required this.artist ,this.album ,required this.removedUtcMs ,});
+
+
+
+
+
+        @override
+        int get hashCode => songKey.hashCode^title.hashCode^artist.hashCode^album.hashCode^removedUtcMs.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is RemovedSong &&
+                runtimeType == other.runtimeType
+                && songKey == other.songKey&& title == other.title&& artist == other.artist&& album == other.album&& removedUtcMs == other.removedUtcMs;
 
             }
 
