@@ -147,6 +147,8 @@ sub Draw()
                     row.value.text = says.value
                 end if
             end if
+        else if setting.key = "encoreaddress" then
+            row.value.text = ""
         else
             row.value.text = setting.words[Chosen(setting)]
         end if
