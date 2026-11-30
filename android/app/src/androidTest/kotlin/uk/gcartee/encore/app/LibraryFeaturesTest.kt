@@ -1,8 +1,11 @@
 package uk.gcartee.encore.app
 
 import android.app.UiAutomation
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -49,20 +52,21 @@ class LibraryFeaturesTest {
         rule.waitUntil(TIMEOUT) { host.profileOpen.value }
         val album = host.core.albums(AlbumSort.TITLE, 0u, 200u).first { it.songCount >= 2u }
         val song = host.core.album(album.id).songs.first()
-        // Newest like first: the replay's library may hold it as a favourite already.
-        host.core.unlike(listOf(song.id))
         host.core.like(listOf(song.id))
         try {
             rule.waitUntilAtLeastOneExists(hasText("Library"), TIMEOUT)
             rule.onNodeWithText("Library").performClick()
 
-            // Liked Songs: first among the playlists, with the song just liked.
-            tap("Playlists")
+            // Liked Songs: first among the playlists, listing what the core lists. The replay
+            // keeps no favourites, so which songs those are is the core's to say.
+            shelf("Playlists")
             rule.waitUntilAtLeastOneExists(hasText("Liked Songs"), TIMEOUT)
             tap("Liked Songs")
-            step("Liked Songs lists ${song.title}; the core's first: ${host.core.likedSongs(0u, 3u).map { it.title }}") {
-                rule.onAllNodesWithText(song.title).fetchSemanticsNodes().isNotEmpty()
+            step("Liked Songs lists the newest like") {
+                val newest = host.core.likedSongs(0u, 1u).firstOrNull()?.title ?: "Nothing liked yet"
+                rule.onAllNodesWithText(newest).fetchSemanticsNodes().isNotEmpty()
             }
+            rule.waitUntilAtLeastOneExists(hasText("Shuffle"), TIMEOUT)
             shot("30-liked-songs")
 
             // Shuffle held: the choice of Smart shuffle.
@@ -75,7 +79,7 @@ class LibraryFeaturesTest {
 
             // Genres.
             rule.waitUntilAtLeastOneExists(hasText("Genres"), TIMEOUT)
-            tap("Genres")
+            shelf("Genres")
             val genre = host.core.genres().firstOrNull()
             if (genre != null) {
                 rule.waitUntilAtLeastOneExists(hasText(genre.name), TIMEOUT)
@@ -89,7 +93,7 @@ class LibraryFeaturesTest {
             val playlist = host.core.playlists(0u, 50u).firstOrNull { it.songCount > 1u }
             if (playlist != null) {
                 rule.waitUntilAtLeastOneExists(hasText("Playlists"), TIMEOUT)
-                tap("Playlists")
+                shelf("Playlists")
                 rule.waitUntilAtLeastOneExists(hasText(playlist.name), TIMEOUT)
                 rule.onAllNodesWithText(playlist.name).onFirst().performClick()
                 rule.waitUntilAtLeastOneExists(hasContentDescription("More"), TIMEOUT)
@@ -104,6 +108,13 @@ class LibraryFeaturesTest {
         } finally {
             host.core.unlike(listOf(song.id))
         }
+    }
+
+    /** Library's shelf button (a wide window's rail also says "Playlists", as a heading). */
+    private fun shelf(name: String) {
+        val button = rule.onNode(hasText(name) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+        button.performScrollTo()
+        button.performClick()
     }
 
     /** Click the first [text] that can be brought on screen (the shelves scroll sideways). */
