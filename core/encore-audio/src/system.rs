@@ -40,7 +40,6 @@ pub(crate) fn run(
     loop {
         match open(sink, sender, report) {
             Ok(stream) => {
-                said_missing = false;
                 report.available(true, None);
                 // Messages until the stream is lost.
                 match messages.recv() {
