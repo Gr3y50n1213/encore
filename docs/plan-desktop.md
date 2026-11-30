@@ -41,7 +41,7 @@ D1 to D6 are built and pass CI (docs/adr/windows-0001 to windows-0005). Left ove
 
 - A volume normalization change applies from the next song.
 - The window can't raise itself (MPRIS `CanRaise` is false), and a second copy of the app can be started.
-- The app's licence page shows `flutter/THIRD_PARTY_LICENSES.md`, Inter's licence and Flutter's own list; it does not show the Rust crates' licence texts.
+- The recap's four design packs, Windows Hello and a file chooser (docs/adr/windows-0006, "Not built").
 
 ## Only the owner can do
 

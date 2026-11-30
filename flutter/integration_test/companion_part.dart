@@ -130,6 +130,8 @@ void _companionTest() {
     await _tap(tester, find.byKey(ValueKey('output-$bId')));
     await _until(tester, () => playerB.state.value.playing && !playerA.state.value.playing, 'the music to go there', seconds: 30);
     await _see(tester, find.text('Playing on Second computer'));
+    // The toast lies over the player bar's end until it goes.
+    await _until(tester, () => find.byKey(const Key('toast')).evaluate().isEmpty, 'the toast to go', seconds: 15);
 
     // Control only: the music stays there.
     await _tap(tester, find.byKey(const Key('play-on')).first);

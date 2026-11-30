@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Windows and Linux, the rest:** Share copies a song, album or mix in words; downloads check the free space; "Play on" in the narrow player bar; profile pictures; search in Settings; recap bars and song snippets; southern-hemisphere seasons; the licence page holds the Rust crates' licence texts; being offline is noticed even with virtual network adapters.
 - **Windows and Linux downloads:** a Windows installer (for one person, no administrator rights) and a portable zip, a Linux `tar.gz` and AppImage, all with the Encore icon. How to install them: `docs/windows-linux/INSTALL.md`.
 - **Tablets, foldables and keyboards:** drag songs and albums onto playlists and the queue; fold layouts; keyboard shortcuts, right-click menus and predictive back; a touch that wakes the screen does nothing.
 - **Watch:** "Play on" from the watch, and songs the phone has downloaded can be kept on the watch and played without it.
