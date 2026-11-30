@@ -34,6 +34,7 @@ body { background: {{surface}}; color: {{onSurface}}; }
 .shade { background: rgba(0, 0, 0, 0.55); }
 .menu { background: {{surfaceContainerHigh}}; color: {{onSurface}}; }
 .choice.quiet { color: {{onSurfaceVariant}}; }
+.menu .pill.cancel { background: {{surfaceContainerHighest}}; }
 .toast { background: {{inverseSurface}}; color: {{inverseOnSurface}}; }
 /* The ring of a keyboard or a remote: a shadow, which follows rounded corners on old TV
    engines too (their outlines don't). */
@@ -46,7 +47,7 @@ body { background: {{surface}}; color: {{onSurface}}; }
 .sleep { background: #000000; color: #8f8a80; }
 .sleep-words .far { color: #24221f; }
 .sleep-words .near { color: #3f3c37; }
-.sleep-words .now { color: #8f8a80; }
+.sleep-words .now, .sleep-words .only { color: #8f8a80; }
 .sleep .song-name { color: #3f3c37; }
 .sleep .pill, .sleep .round { background: #1a1916; color: #6c675e; }
 .sleep .round.play { background: #2a2824; color: #a39d92; }

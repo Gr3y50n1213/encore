@@ -566,7 +566,8 @@ async function tvPlaylist(browser, shot) {
   await page.getByRole("heading", { name: "Recently added" }).waitFor({ timeout: 20000 });
   await page.locator('.tab[data-section="library"]').click();
   await page.getByRole("tab", { name: "Playlists" }).click();
-  await page.getByRole("button", { name: /Long Drive/ }).click();
+  // computer-look has already given it another name on this stand-in.
+  await page.getByRole("button", { name: /Long(er)? Drive/ }).click();
   await page.locator(".collection .song").first().waitFor();
   await page.locator(".rename").focus();
   await page.keyboard.press("Enter");

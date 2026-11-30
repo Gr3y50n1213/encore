@@ -36,7 +36,7 @@ export function sleepView(ctx: Context): Overlay {
   const after = h("p", { class: "near" });
   const name = marquee("div", "song-name");
   // Without words to follow, the song's name, on one line.
-  const only = marquee("p", "now only");
+  const only = marquee("p", "only");
   const play = iconButton("pause_fill", "Pause", () => player.toggle(), "round play");
   const timer = button("", "bedtime", () => player.setSleep(nextSleep(player.sleep, Date.now())), "pill timer");
   const bar = h("div", { class: "sleep-bar" }, [

@@ -13,8 +13,7 @@ export function askName(ctx: Context, card: Card, renamed: () => void): void {
   const save = h("button", { class: "pill strong", attrs: { type: "submit" } }, [h("span", {}, ["Save"])]);
   const form = h("form", { class: "form", attrs: { novalidate: "" } }, [
     input,
-    save,
-    button("Cancel", "close", () => ctx.app.close(), "pill cancel"),
+    h("div", { class: "actions" }, [save, button("Cancel", "close", () => ctx.app.close(), "pill cancel")]),
   ]);
   const panel = h("div", { class: "menu scroll", attrs: { role: "dialog", "aria-modal": "true", "aria-label": "Rename playlist" } }, [
     h("h2", {}, ["Rename playlist"]),

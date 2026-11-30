@@ -63,8 +63,9 @@ export function marquee<K extends keyof HTMLElementTagNameMap>(tag: K, cls: stri
 
   window.addEventListener("resize", check);
   // The letters may arrive after the first measuring.
-  const fonts = (document as unknown as { fonts?: { ready?: { then(run: () => void): void } } }).fonts;
-  if (fonts && fonts.ready) fonts.ready.then(check);
+  // (Chromium 38 has `ready` as a function, with nothing to wait on.)
+  const fonts = (document as unknown as { fonts?: { ready?: { then?: (run: () => void) => void } } }).fonts;
+  if (fonts && fonts.ready && fonts.ready.then) fonts.ready.then(check);
 
   return {
     el: el,
