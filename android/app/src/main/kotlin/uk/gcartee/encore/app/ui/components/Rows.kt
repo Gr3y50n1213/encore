@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.components
 
+import uk.gcartee.encore.app.ui.onboarding.reduceMotion
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -221,11 +222,11 @@ val LocalCovered = androidx.compose.runtime.compositionLocalOf { false }
 
 /**
  * Three bars that move while a song plays (board 08, item 5) and stand still while it is
- * paused or out of sight. Decorative.
+ * paused, out of sight or with animations off. Decorative.
  */
 @Composable
 fun LevelBars(colour: Color, size: Dp = 16.dp) {
-    if (LocalPlaying.current && !LocalCovered.current) MovingBars(colour, size) else Bars(colour, size, 0.6f, 1f, 0.75f)
+    if (LocalPlaying.current && !LocalCovered.current && !reduceMotion()) MovingBars(colour, size) else Bars(colour, size, 0.6f, 1f, 0.75f)
 }
 
 @Composable

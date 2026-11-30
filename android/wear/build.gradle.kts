@@ -13,6 +13,11 @@ val repoRoot: Directory = rootProject.layout.projectDirectory.dir("..")
 android {
     namespace = "uk.gcartee.encore.wear"
     compileSdk = 37
+    // Reproducible builds, as in app/build.gradle.kts.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
 
     defaultConfig {
         // The phone app's ID: the Data Layer pairs the two by it (and by the signing key).

@@ -22,6 +22,14 @@ check:
 	  lintPhoneDebug testPhoneDebugUnitTest assemblePhoneDebug assemblePhoneRelease assemblePhoneDebugAndroidTest \
 	  assembleTvRelease \
 	  :wear:lintDebug :wear:testDebugUnitTest :wear:assembleDebug :wear:assembleRelease
+	@# Every library that ships is in THIRD_PARTY_LICENSES.md at its version, under a
+	@# reviewed licence (plan section 24).
+	python3 -I -B ci/check_licences.py --self-test
+	mkdir -p build/licences
+	$(GRADLE) $(GRADLE_ARGS) -q :app:dependencies --configuration phoneReleaseRuntimeClasspath > build/licences/phone.txt
+	$(GRADLE) $(GRADLE_ARGS) -q :app:dependencies --configuration tvReleaseRuntimeClasspath > build/licences/tv.txt
+	$(GRADLE) $(GRADLE_ARGS) -q :wear:dependencies --configuration releaseRuntimeClasspath > build/licences/wear.txt
+	python3 -I -B ci/check_licences.py THIRD_PARTY_LICENSES.md "$${GRADLE_USER_HOME:-$$HOME/.gradle}" build/licences/phone.txt build/licences/tv.txt --watch build/licences/wear.txt
 	@# zipalign -P 16: every uncompressed .so in the APK starts on a 16 KB page
 	@# (developer.android.com/guide/practices/page-sizes, "Check alignment").
 	@for apk in $(APKS); do \

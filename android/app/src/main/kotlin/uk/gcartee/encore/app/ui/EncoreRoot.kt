@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -983,9 +984,9 @@ private fun NotificationPrimer(forSleepTimer: Boolean, onDone: () -> Unit) {
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) launcher.launch(android.Manifest.permission.POST_NOTIFICATIONS) else onDone()
                 },
                 shapes = androidx.compose.material3.ButtonDefaults.shapes(),
-                modifier = Modifier.fillMaxWidth().height(PRIMER_BUTTON_DP.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = PRIMER_BUTTON_DP.dp),
             ) { Text("Allow", style = type.sectionHeader) }
-            androidx.compose.material3.TextButton(onClick = onDone, modifier = Modifier.fillMaxWidth().height(PRIMER_BUTTON_DP.dp)) { Text("Not now", style = type.sectionHeader) }
+            androidx.compose.material3.TextButton(onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = PRIMER_BUTTON_DP.dp)) { Text("Not now", style = type.sectionHeader) }
             androidx.compose.foundation.layout.Spacer(Modifier.size((Grid.base * 2).dp))
         }
     }

@@ -1,0 +1,176 @@
+package uk.gcartee.encore.app
+
+import android.content.res.Configuration
+import android.os.ParcelFileDescriptor
+import android.view.View
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import uk.gcartee.encore.app.core.CoreHost
+import uk.gcartee.encore.app.core.DemoLibrary
+import uk.gcartee.encore.app.playback.PlaybackHub
+import uk.gcartee.encore.core.AlbumSort
+import uk.gcartee.encore.core.StartedFrom
+
+/**
+ * Plan section 24: 200% text and right to left on the main screens, together, with
+ * animations off (the emulators run that way, so this is Reduce Motion too). Run by
+ * android/ci/device-check.sh, which sets the system's font size and forces right to left.
+ *
+ * On each screen: no text is cut off at its bottom edge, and everything that can be tapped
+ * has words for a screen reader. Every problem on every screen is reported together, and each
+ * screen is photographed.
+ */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+class LargeTextRtlTest {
+    @get:Rule
+    val rule = createEmptyComposeRule()
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context get() = instrumentation.targetContext
+    private val problems = sortedSetOf<String>()
+
+    @Test
+    fun theMainScreensReadAtDoubleSizeRightToLeft() {
+        assumeTrue("run with -e largeTextRtl true", InstrumentationRegistry.getArguments().getString("largeTextRtl") == "true")
+        val host = CoreHost.get(context)
+        if (!host.profileOpen.value || !DemoLibrary.isDemo(host)) {
+            val signed = runBlocking { DemoLibrary.create(host) }.getOrThrow()
+            instrumentation.runOnMainSync { host.signedIn(signed) }
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity {
+                val config: Configuration = it.resources.configuration
+                assertEquals("the font size was not applied", 2f, config.fontScale, 0.01f)
+                assertEquals("right to left was not applied", View.LAYOUT_DIRECTION_RTL, config.layoutDirection)
+            }
+            await("Home", hasContentDescription("Profiles and settings"))
+            screen("home")
+
+            tap(hasText("Search") and hasClickAction())
+            screen("search")
+            tap(hasText("Library") and hasClickAction())
+            screen("library")
+            val album = host.core.albums(AlbumSort.TITLE, 0u, 50u).first { it.songCount >= 2u }
+            if (tap(hasText(album.title) and hasClickAction())) {
+                screen("album")
+                back()
+            }
+
+            val songs = host.core.album(album.id).songs
+            host.core.play(songs.map { it.id }, 0u, StartedFrom.ALBUM, null)
+            scenario.onActivity { PlaybackHub.playCurrent(it) }
+            val open = SemanticsMatcher("opens Now Playing") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open Now Playing" }
+            if (await("the mini player", open)) {
+                screen("mini-player")
+                tap(open)
+                await("Now Playing", hasContentDescription("Pause") or hasContentDescription("Play"))
+                screen("now-playing")
+                if (tap((hasText("Lyrics") or hasContentDescription("Lyrics")) and hasClickAction())) {
+                    screen("lyrics")
+                    back()
+                }
+                if (tap((hasText("Queue") or hasContentDescription("Queue")) and hasClickAction())) {
+                    screen("queue")
+                    back()
+                }
+                back()
+            }
+            instrumentation.runOnMainSync { PlaybackHub.togglePlay(context) }
+
+            tap(hasText("Home") and hasClickAction())
+            if (tap(hasContentDescription("Profiles and settings"))) {
+                screen("profiles")
+                if (tap(hasText("Settings") and hasClickAction())) {
+                    screen("settings")
+                    back()
+                }
+            }
+        }
+        assertEquals(problems.joinToString("\n"), 0, problems.size)
+    }
+
+    private fun await(what: String, matcher: SemanticsMatcher): Boolean = try {
+        rule.waitUntil(TIMEOUT) { rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+        true
+    } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
+        problems += "$what: never appeared"
+        shot("a11y-missing-${what.replace(' ', '-')}")
+        false
+    }
+
+    /** Taps by the screen reader's action, so a node need not be scrolled into view first. */
+    private fun tap(matcher: SemanticsMatcher): Boolean {
+        if (!await(matcher.description, matcher)) return false
+        rule.onAllNodes(matcher).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        return true
+    }
+
+    private fun back() {
+        Espresso.pressBack()
+        rule.waitForIdle()
+    }
+
+    private fun screen(name: String) {
+        rule.mainClock.advanceTimeBy(SETTLE_MS)
+        rule.waitForIdle()
+        shot("a11y-$name")
+        val texts = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+        instrumentation.runOnMainSync {
+            for (node in texts) {
+                val results = mutableListOf<TextLayoutResult>()
+                node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+                val layout = results.firstOrNull() ?: continue
+                if (layout.didOverflowHeight) problems += "$name: text cut off: \"${layout.layoutInput.text.text.take(60)}\""
+            }
+        }
+        for (node in rule.onAllNodes(hasClickAction()).fetchSemanticsNodes()) {
+            if (node.boundsInRoot.width > 0f && !spoken(node)) problems += "$name: a button without words at ${node.boundsInRoot}"
+        }
+    }
+
+    private fun spoken(node: SemanticsNode): Boolean {
+        val c = node.config
+        return !c.getOrNull(SemanticsProperties.ContentDescription).isNullOrEmpty() ||
+            !c.getOrNull(SemanticsProperties.Text).isNullOrEmpty() ||
+            c.getOrNull(SemanticsProperties.EditableText) != null ||
+            c.getOrNull(SemanticsActions.OnClick)?.label != null ||
+            node.children.any(::spoken)
+    }
+
+    /** A screenshot for the review; android/ci/device-check.sh pulls them. */
+    private fun shot(name: String) {
+        Thread.sleep(SHOT_MS)
+        val pfd = instrumentation.uiAutomation.executeShellCommand("screencap -p /data/local/tmp/encore-shot-$name.png")
+        ParcelFileDescriptor.AutoCloseInputStream(pfd).use { it.readBytes() }
+    }
+
+    private companion object {
+        const val TIMEOUT = 20_000L
+        const val SHOT_MS = 400L
+        const val SETTLE_MS = 800L
+    }
+}

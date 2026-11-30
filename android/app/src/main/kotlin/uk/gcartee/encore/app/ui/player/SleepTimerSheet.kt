@@ -204,7 +204,7 @@ fun SleepTimerSheet(host: CoreHost, onDismiss: () -> Unit) {
                 Button(
                     onClick = { start(pick, firstStart = true) },
                     shapes = ButtonDefaults.shapes(),
-                    modifier = Modifier.fillMaxWidth().height(START_HEIGHT_DP.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = START_HEIGHT_DP.dp),
                 ) { Text(if (pick.minutes > 0) "Start for ${pick.minutes} minutes" else "Start", style = type.sectionHeader) }
                 Text(
                     if (pick.minutes > 0) "Music pauses at ${sleepClock(context, now + pick.minutes * MS_PER_MINUTE)}" else "Music pauses when ${pick.thing} ends",
