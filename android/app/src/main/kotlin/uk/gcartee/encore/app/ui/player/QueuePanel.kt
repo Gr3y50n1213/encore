@@ -96,8 +96,7 @@ import uk.gcartee.encore.tokens.EncoreTokens.Grid
  * words, tonal tints of it for containers. [onColour] is the field's base, the glyph on a
  * toggle that is on.
  */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun QueuePanel(host: CoreHost, colour: Color, onPlayer: () -> Unit, modifier: Modifier = Modifier, onColour: Color = Color.Black) {
     val highlight = colour.copy(alpha = HIGHLIGHT_ALPHA)
