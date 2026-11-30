@@ -169,6 +169,7 @@ class CorePlayback(
 
     /** The open profile has gone (removed or deleted): drop its music without a word to the core. */
     fun forget() {
+        crossfader?.cancel("the profile closed")
         pendingSettle?.cancel()
         pendingSettle = null
         pendingPlay = false
