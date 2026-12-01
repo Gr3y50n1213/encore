@@ -25,7 +25,7 @@ const full = {
   soFar: true,
   countedThroughUtcMs: Date.UTC(2026, 10, 30, 12),
   colours: ["#2f8c8f", "#e08a5b"],
-  artist: { name: "June Avenue", plays: 248, listenedMs: hours(13), item: "s0x0", seconds: 7 },
+  artist: { name: "June Avenue", plays: 248, listenedMs: hours(13), item: "s0x0", song: "s0x0", seconds: 7 },
   songs: {
     seconds: 9,
     snippetStartMs: 6000,
@@ -37,7 +37,7 @@ const full = {
       song("s5x1", "Northern Window", "June Avenue", 33),
     ],
   },
-  album: { name: "Low Tide", artist: "June Avenue", plays: 140, listenedMs: hours(7), playThroughs: 14, item: "s0x2", seconds: 7 },
+  album: { name: "Low Tide", artist: "June Avenue", plays: 140, listenedMs: hours(7), playThroughs: 14, item: "s0x2", song: "s0x2", seconds: 7 },
   time: { minutes: 4466, peakHour: 22, peakPart: "lateNight", seconds: 7 },
   playlist: { title: "Your Top Songs 2026", items: playlist },
 };

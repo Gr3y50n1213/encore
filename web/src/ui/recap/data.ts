@@ -110,9 +110,12 @@ export class RecapData {
     const want = (item: string) => {
       if (wanted.indexOf(item) < 0) wanted.push(item);
     };
-    if (r.artist) want(r.artist.item);
+    [r.artist, r.album].forEach((part) => {
+      if (!part) return;
+      want(part.item);
+      if (part.song !== "") want(part.song);
+    });
     if (r.songs) r.songs.top.forEach((s) => want(s.item));
-    if (r.album) want(r.album.item);
     if (r.playlist) r.playlist.items.forEach(want);
     this.server.songs(wanted).then(
       (songs) => {

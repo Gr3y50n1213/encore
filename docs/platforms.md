@@ -102,7 +102,7 @@ The same player as the web one, in the TV look, used with the remote: arrows, OK
 ## Android TV and watches
 
 - **Encore TV** (Android TV, Google TV, Android projectors) is its own app with the TV look. See its [install guide](install/android-tv.md).
-- **Wear OS watches** control the phone and can keep songs the phone has downloaded. **Pebble** watches control the phone. Both follow the phone; they don't sign in to a server.
+- **Wear OS watches** control the phone, start your mixes and can keep songs the phone has downloaded. **Pebble** watches control the phone. Both follow the phone; they don't sign in to a server.
 
 ## Companion server's status page
 

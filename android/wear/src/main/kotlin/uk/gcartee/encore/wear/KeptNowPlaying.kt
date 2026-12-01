@@ -1,7 +1,6 @@
 package uk.gcartee.encore.wear
 
 import android.media.AudioManager
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,11 +10,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -23,12 +20,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -37,13 +28,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
-import androidx.wear.compose.material3.CompactButton
-import androidx.wear.compose.material3.FilledIconButton
-import androidx.wear.compose.material3.FilledTonalIconButton
+import androidx.wear.compose.foundation.requestFocusOnHierarchyActive
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.IconButton
 import androidx.wear.compose.material3.IconButtonDefaults
-import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.touchTargetAwareSize
 import kotlinx.coroutines.delay
 import uk.gcartee.encore.wearlink.KeptSong
 
@@ -59,10 +48,8 @@ fun keptProgress(positionMs: Long, durationMs: Long): Float =
 @Composable
 fun KeptNowPlaying(song: KeptSong?, playing: Boolean, locked: Boolean, player: Player, onPlayPause: () -> Unit) {
     val context = LocalContext.current
-    val focus = remember { FocusRequester() }
     val turned = remember { mutableFloatStateOf(0f) }
     val lastStep = remember { mutableLongStateOf(0L) }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val progress by produceState(0f, song?.key, playing) {
         while (true) {
             value = keptProgress(player.currentPosition, song?.durationMs ?: player.duration)
@@ -87,64 +74,38 @@ fun KeptNowPlaying(song: KeptSong?, playing: Boolean, locked: Boolean, player: P
                 }
                 true
             }
-            .focusRequester(focus)
+            .requestFocusOnHierarchyActive()
             .focusable()
             .semantics { contentDescription = volumeHint },
         contentAlignment = Alignment.Center,
     ) {
-        val label = stringResource(R.string.progress, (progress * 100).toInt())
-        val ring = MaterialTheme.colorScheme.primary
-        Canvas(Modifier.fillMaxSize().padding(4.dp).semantics { contentDescription = label }) {
-            val stroke = 4.dp.toPx()
-            val topLeft = Offset(stroke / 2, stroke / 2)
-            val arc = Size(size.width - stroke, size.height - stroke)
-            drawArc(ring.copy(alpha = 0.18f), 0f, 360f, useCenter = false, topLeft = topLeft, size = arc, style = Stroke(stroke))
-            if (progress > 0f) {
-                drawArc(ring, -90f, 360f * progress, useCenter = false, topLeft = topLeft, size = arc, style = Stroke(stroke, cap = StrokeCap.Round))
-            }
-        }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        WavyRing(progress, playing)
+        Column(Modifier.fillMaxWidth().offset(y = playerDrop()), horizontalAlignment = Alignment.CenterHorizontally) {
             if (!locked && song != null) {
-                SongName(song.artist, MaterialTheme.typography.labelSmall, MaterialTheme.colorScheme.onSurfaceVariant)
-                SongName(song.title, MaterialTheme.typography.titleMedium, MaterialTheme.colorScheme.onSurface)
+                PlayerNames(song.artist, song.title)
             } else {
-                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium)
-            }
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalIconButton(onClick = { player.seekToPrevious() }, modifier = Modifier.size(48.dp)) {
-                    Icon(painterResource(R.drawable.sym_skip_previous_fill), contentDescription = stringResource(R.string.previous))
-                }
-                FilledIconButton(
-                    onClick = onPlayPause,
-                    modifier = Modifier.size(52.dp),
-                    shapes = IconButtonDefaults.shapes(RoundedCornerShape(18.dp)),
-                ) {
-                    Icon(
-                        painterResource(if (playing) R.drawable.sym_pause_fill else R.drawable.sym_play_arrow_fill),
-                        contentDescription = stringResource(if (playing) R.string.pause else R.string.play),
-                    )
-                }
-                FilledTonalIconButton(onClick = { player.seekToNextMediaItem() }, modifier = Modifier.size(48.dp)) {
-                    Icon(painterResource(R.drawable.sym_skip_next_fill), contentDescription = stringResource(R.string.next))
-                }
+                MarkAndSentence(stringResource(R.string.app_name))
             }
             Spacer(Modifier.height(4.dp))
+            Transport(
+                playing = playing,
+                onPrevious = { player.seekToPrevious() },
+                onPlayPause = onPlayPause,
+                onNext = { player.seekToNextMediaItem() },
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val back = stringResource(R.string.back_ten)
-                val on = stringResource(R.string.on_ten)
-                CompactButton(
-                    onClick = { player.seekBack() },
-                    modifier = Modifier.semantics { contentDescription = back },
-                    label = { Text("-10 s") },
-                )
-                CompactButton(
-                    onClick = { player.seekForward() },
-                    modifier = Modifier.semantics { contentDescription = on },
-                    label = { Text("+10 s") },
-                )
+                Seek(R.drawable.sym_replay_10, stringResource(R.string.back_ten)) { player.seekBack() }
+                Seek(R.drawable.sym_forward_10, stringResource(R.string.on_ten)) { player.seekForward() }
             }
         }
+    }
+}
+
+/** Ten seconds back or on. */
+@Composable
+private fun Seek(icon: Int, label: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.touchTargetAwareSize(IconButtonDefaults.ExtraSmallButtonSize)) {
+        Icon(painterResource(icon), contentDescription = label, tint = Muted, modifier = Modifier.size(24.dp))
     }
 }
 

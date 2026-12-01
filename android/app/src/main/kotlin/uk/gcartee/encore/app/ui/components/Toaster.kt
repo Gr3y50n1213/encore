@@ -4,6 +4,9 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -19,6 +22,13 @@ import uk.gcartee.encore.tokens.EncoreTokens.Motion.Timing
 @Stable
 class Toaster(val host: SnackbarHostState, private val scope: CoroutineScope) {
     private var job: Job? = null
+
+    /**
+     * The foot of the controls near the top of Now Playing (the queue's toggles), in
+     * pixels from the window's top, or 0 when none show. A toast over Now Playing stays
+     * under it, so it covers no control (board 20).
+     */
+    var keepClearPx by mutableIntStateOf(0)
 
     fun show(message: String, undo: (() -> Unit)? = null) {
         job?.cancel()

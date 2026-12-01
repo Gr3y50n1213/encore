@@ -66,11 +66,6 @@ export function toneFor(data: RecapData, role: Role): Tones {
 
 // --- Pieces. ---
 
-/** Whether the words are in a script that takes tight lines and spacing. */
-export function tight(text: string): boolean {
-  return /^[\u0000-ԯḀ-῿ -⁯₠-⯿]*$/.test(text);
-}
-
 function ink<T extends HTMLElement>(el: T, colour: number, ground?: number): T {
   el.style.color = css(colour);
   if (ground !== undefined) el.style.backgroundColor = css(ground);
@@ -102,6 +97,8 @@ interface HeadOptions {
   /** A short name keeps to one line if a little smaller does it. */
   prefer?: boolean;
   extra?: string;
+  /** Always read from the left (the year's mark). */
+  ltr?: boolean;
 }
 
 /** The least size, of its own, at which a name is still kept to one line. */
@@ -111,9 +108,9 @@ const LINE = 1.1;
 
 /** Big words, sized once they are on screen: never cut off. */
 function headline(fits: Fit[], text: string, size: number, o: HeadOptions = {}): HTMLElement {
-  const latin = tight(text);
-  const design = latin ? size : size * 0.82;
-  const el = h(o.tag || "div", { class: "rc-head" + (latin ? "" : " rc-roomy") + (o.extra ? " " + o.extra : ""), attrs: { dir: "auto" } }, [text]);
+  const latin = words.tight(text);
+  const design = latin ? size : size * words.OTHER_SCRIPTS;
+  const el = h(o.tag || "div", { class: "rc-head" + (latin ? "" : " rc-roomy") + (o.extra ? " " + o.extra : ""), attrs: { dir: o.ltr ? "ltr" : "auto" } }, [text]);
   ink(el, o.colour === undefined ? WHITE : o.colour);
   el.style.fontSize = design / 10 + "rem";
   if (latin) el.style.letterSpacing = (size >= 80 ? -0.05 : size >= 40 ? -0.035 : -0.015) + "em";
@@ -233,10 +230,10 @@ function settle(el: HTMLElement, height: number): void {
   el.style.height = height + "px";
 }
 
-/** A small cover in a list. */
-function thumb(song: Song | undefined, t: Tones, extra: string): HTMLElement {
-  const box = h("span", { class: "rc-thumb " + extra }, [icon("music_note")]);
-  ink(box, t.text, t.containerHigh);
+/** A small cover in a list; shapes in the screen's colours where there is none. */
+function thumb(song: Song | undefined, t: Tones, variant: number, extra: string = ""): HTMLElement {
+  const box = h("span", { class: "rc-thumb " + extra });
+  box.appendChild(artwork(48, 48, 0, undefined, variant, t));
   if (song && song.art !== "") setCover(box, song.art);
   return box;
 }
@@ -316,7 +313,7 @@ function welcome(view: View): Screen {
   const art = room("rc-collage");
   const note = words.welcomeNote(r);
   const text = h("div", { class: "rc-welcome" }, [
-    headline(parts.fits, words.mark(r), 128, { colour: t.text, one: true, extra: "rc-mark" }),
+    headline(parts.fits, words.mark(r), 128, { colour: t.text, one: true, extra: "rc-mark", ltr: true }),
     headline(parts.fits, words.WELCOME_TITLE, 30, { tag: "h1" }),
     note !== "" ? para("rc-note", t.text, [note]) : null,
   ]);
@@ -359,7 +356,8 @@ function artist(view: View): Screen {
   const u = view.unit;
   const parts: Parts = { fits: [], sizes: [] };
   const art = room("rc-portrait");
-  const song = view.data.library.songs[a.item];
+  // The song it plays; with none of theirs among the year's, no card.
+  const song = a.song !== "" ? view.data.library.songs[a.song] : undefined;
   const text = h("div", { class: "rc-words-block" }, [
     headline(parts.fits, a.name, 64, { tag: "h2", smallest: 26, prefer: true }),
     enters(
@@ -377,14 +375,14 @@ function artist(view: View): Screen {
   let waves: SVGElement | null = null;
   let playing = false;
   if (song) {
-    button = squircle(a.item, song.title, t, () => view.actions.hear(a.item), "rc-small");
+    button = squircle(a.song, song.title, t, () => view.actions.hear(a.song), "rc-small");
     waves = svgNode("svg", { class: "rc-snip-wave", "aria-hidden": "true", focusable: "false" });
     line = h("div", { class: "rc-snip-line" });
     ink(line, t.text);
     snippet = enters(
       ink(
         h("div", { class: "rc-snip" }, [
-          thumb(song, t, "rc-snip-cover"),
+          thumb(song, t, 1, "rc-snip-cover"),
           h("div", { class: "rc-snip-words" }, [headline(parts.fits, song.title, 16, { smallest: 12, most: 2, extra: "rc-snip-title" }), line]),
           button.el,
         ]),
@@ -428,10 +426,10 @@ function artist(view: View): Screen {
   let seen = 0;
   let shift = 0;
   const update = (status: Status) => {
-    playing = playingNow(status, a.item);
+    playing = playingNow(status, a.song);
     if (button) button.set(playing);
     if (!line || !waves) return;
-    const note = quietNote(status, a.item);
+    const note = quietNote(status, a.song);
     if (note !== "") {
       line.textContent = note;
     } else if (!line.contains(waves)) {
@@ -483,7 +481,7 @@ function songs(view: View): Screen {
     });
     fill(row, [
       h("span", { class: "rc-rank" }, [String(i + 2)]),
-      thumb(view.data.library.songs[song.item], t, ""),
+      thumb(view.data.library.songs[song.item], t, i + 1),
       h("span", { class: "rc-row-words" }, [h("span", { class: "rc-title", attrs: { dir: "auto" } }, [song.title]), sub]),
       pause,
     ]);
@@ -535,8 +533,12 @@ function songs(view: View): Screen {
     }
     place(hero, box.x, box.y, box.w, box.h);
     const number = ink(h("div", { class: "rc-one", label: "Number 1" }, ["1"]), t.onAccent, WHITE);
+    const cover = artwork(box.w, box.h, box.shape, view.data.pictures.songs[first.item], 0, t, "rc-enter");
+    cover.removeAttribute("aria-hidden");
+    cover.setAttribute("role", "img");
+    cover.setAttribute("aria-label", "Cover of your number one song");
     fill(hero, [
-      artwork(box.w, box.h, box.shape, view.data.pictures.songs[first.item], 0, t, "rc-enter"),
+      cover,
       number,
       play.el,
     ]);
@@ -792,7 +794,7 @@ function playlist(view: View): Screen {
         key: "track-" + song.id,
       });
       const sub = h("span", { class: "rc-sub", attrs: { dir: "auto" } }, [song.artist]);
-      fill(row, [thumb(song, t, ""), h("span", { class: "rc-row-words" }, [h("span", { class: "rc-title", attrs: { dir: "auto" } }, [song.title]), ink(sub, t.text)])]);
+      fill(row, [thumb(song, t, i), h("span", { class: "rc-row-words" }, [h("span", { class: "rc-title", attrs: { dir: "auto" } }, [song.title]), ink(sub, t.text)])]);
       return row;
     }),
   );
@@ -810,7 +812,7 @@ function playlist(view: View): Screen {
     }
     place(art, 0, 0, side, side);
     art.style.left = "auto";
-    const letters = ink(h("div", { class: "rc-crest-mark" }, [mark]), t.onAccent);
+    const letters = ink(h("div", { class: "rc-crest-mark", attrs: { dir: "ltr" } }, [mark]), t.onAccent);
     letters.style.fontSize = (side / u) * 0.034 + "rem";
     letters.style.lineHeight = side + "px";
     fill(art, [blob(side, "cookie", t.accent), letters]);

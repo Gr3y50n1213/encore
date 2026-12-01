@@ -18,7 +18,7 @@ const answer = {
     soFar: true,
     countedThroughUtcMs: Date.UTC(2026, 10, 30, 12),
     colours: ["#eb77b3", "red", "#2f5b9c"],
-    artist: { name: "June Avenue", plays: 248, listenedMs: 46800000, item: "s1", seconds: 7 },
+    artist: { name: "June Avenue", plays: 248, listenedMs: 46800000, item: "s1", song: "s1", seconds: 7 },
     songs: {
       seconds: 9,
       snippetStartMs: 6000,
@@ -27,7 +27,7 @@ const answer = {
         { item: "s2", title: "Tidewater", artist: "Harbor Lights", plays: 60 },
       ],
     },
-    album: { name: "Low Tide", artist: "June Avenue", plays: 140, listenedMs: 25200000, playThroughs: 14, item: "s3", seconds: 7 },
+    album: { name: "Low Tide", artist: "June Avenue", plays: 140, listenedMs: 25200000, playThroughs: 14, item: "s3", song: "s3", seconds: 7 },
     time: { minutes: 22326, peakHour: 22, peakPart: "lateNight", seconds: 7 },
     playlist: { title: "Your Top Songs 2026", items: ["s1", "s2", "s3", "../no"] },
   },
@@ -89,6 +89,13 @@ test("a screen's song, where it starts and how loud", () => {
   assert.deepEqual(askFor(r, "songs"), { item: "s1", startMs: 6000 });
   assert.deepEqual(askFor(r, "album"), { item: "s3", startMs: -1 });
   for (const quiet of ["welcome", "minutes", "share", "playlist"] as const) assert.equal(askFor(r, quiet), null);
+  // An artist or album with none of its songs among the year's ranked ones is quiet.
+  const found = recapFrom({ recap: { year: 2026, artist: { name: "A", item: "s9" }, album: { name: "B", item: "s9", song: "a/b" } } })!;
+  assert.deepEqual([found.artist!.song, found.album!.song], ["", ""]);
+  assert.equal(askFor(found, "artist"), null);
+  assert.equal(askFor(found, "album"), null);
+  assert.equal(words.tight("June Avenue · Βήτα"), true);
+  assert.equal(words.tight("星の港"), false);
   assert.equal(words.snippetStart(6000, 30000), 6000);
   assert.equal(words.snippetStart(-1, 200000), 60000);
   assert.equal(words.snippetStart(40000, 30000), 9000);

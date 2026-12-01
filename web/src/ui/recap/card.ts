@@ -33,7 +33,7 @@ export function recapCard(ctx: Context, data: RecapData, redraw: () => void): HT
     });
   const mark = h("span", { class: "recap-mark", attrs: { "aria-hidden": "true" } });
   mark.appendChild(blob(88, "cookie", t.accent));
-  const letters = h("span", { class: "recap-mark-words" }, [words.mark(r)]);
+  const letters = h("span", { class: "recap-mark-words", attrs: { dir: "ltr" } }, [words.mark(r)]);
   letters.style.color = css(t.onAccent);
   mark.appendChild(letters);
   const fresher = h("span", { class: "recap-new" }, ["New"]);

@@ -92,7 +92,7 @@ class Block {
   /** Big words: smaller until they take `most` lines with no word cut, never under
    *  `smallest`; then wrapped over as many lines as they need. */
   headline(text: string, size: number, smallest: number, most: number, colour: number): void {
-    let s = size;
+    let s = words.tight(text) ? size : Math.max(smallest, size * words.OTHER_SCRIPTS);
     for (;;) {
       const tried = this.wrap(text, s, 900, INNER);
       if ((tried.lines.length <= most && !tried.cut) || s <= smallest) break;

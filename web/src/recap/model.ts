@@ -1,6 +1,6 @@
 // The year recap as the player shows it (ADR web-0002): what the companion server gives
 // (`GET /tv/recap/{year}`), which screens it makes, their few words and the story's rules.
-// The same as Android's RecapPages, RecapWords and RecapRules (ADR android-0019).
+// The same as Android's RecapPages, RecapWords and RecapRules (ADR android-0020).
 import { list, num, obj, str } from "../core/util";
 import { validId } from "../media/model";
 
@@ -8,8 +8,10 @@ export interface Artist {
   name: string;
   plays: number;
   listenedMs: number;
-  /** A song of theirs. */
+  /** A song of theirs, for finding them. */
   item: string;
+  /** The one the screen plays, of the year's ranked songs; "" for none. */
+  song: string;
   seconds: number;
 }
 
@@ -34,8 +36,10 @@ export interface Album {
   listenedMs: number;
   /** Times it was played start to finish; 0 when unknown or never. */
   playThroughs: number;
-  /** A song on it. */
+  /** A song on it, for finding it. */
   item: string;
+  /** The one the screen plays, of the year's ranked songs; "" for none. */
+  song: string;
   seconds: number;
 }
 
@@ -83,6 +87,11 @@ function filled(text: string): boolean {
   return /\S/.test(text);
 }
 
+function songOf(part: { [key: string]: unknown }): string {
+  const item = str(part.song);
+  return validId(item) ? item : "";
+}
+
 /** The recap in the server's answer; nothing when it holds none a screen can show. */
 export function recapFrom(data: unknown): Recap | undefined {
   const r = obj(obj(data).recap);
@@ -100,7 +109,14 @@ export function recapFrom(data: unknown): Recap | undefined {
   };
   const a = obj(r.artist);
   if (given(r.artist) && filled(str(a.name)) && validId(str(a.item))) {
-    recap.artist = { name: str(a.name), plays: whole(a.plays, 0), listenedMs: whole(a.listenedMs, 0), item: str(a.item), seconds: whole(a.seconds, 0) };
+    recap.artist = {
+      name: str(a.name),
+      plays: whole(a.plays, 0),
+      listenedMs: whole(a.listenedMs, 0),
+      item: str(a.item),
+      song: songOf(a),
+      seconds: whole(a.seconds, 0),
+    };
   }
   const s = obj(r.songs);
   const top = list(s.top)
@@ -118,6 +134,7 @@ export function recapFrom(data: unknown): Recap | undefined {
       listenedMs: whole(b.listenedMs, 0),
       playThroughs: whole(b.playThroughs, 0),
       item: str(b.item),
+      song: songOf(b),
       seconds: whole(b.seconds, 0),
     };
   }
@@ -253,13 +270,22 @@ export interface Ask {
 /** The song a screen plays by itself: the first of "Your songs", and a song of the top
  *  artist and of the top album. The other screens are quiet. */
 export function askFor(r: Recap, kind: PageKind): Ask | null {
-  if (kind === "artist" && r.artist) return { item: r.artist.item, startMs: -1 };
+  if (kind === "artist" && r.artist && r.artist.song !== "") return { item: r.artist.song, startMs: -1 };
   if (kind === "songs" && r.songs) return { item: (r.songs.top[0] as TopSong).item, startMs: r.songs.snippetStartMs };
-  if (kind === "album" && r.album) return { item: r.album.item, startMs: -1 };
+  if (kind === "album" && r.album && r.album.song !== "") return { item: r.album.song, startMs: -1 };
   return null;
 }
 
 // --- Numbers, dates and words. The player's words are English. ---
+
+/** Whether the words are in a script that takes tight lines and spacing (Latin, Greek,
+ *  Cyrillic). Others need room, and headlines in them are set smaller. */
+export function tight(text: string): boolean {
+  return /^[\u0000-\u052f\u1e00-\u1fff\u2000-\u206f\u20a0-\u2bff]*$/.test(text);
+}
+
+/** How large a headline in another script is, beside the design's size. */
+export const OTHER_SCRIPTS = 0.82;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 

@@ -2487,9 +2487,11 @@ async fn players_read_their_own_kept_recaps_under_the_profiles_choices() {
         assert_eq!(r["soFar"], true, "{v}");
         assert_eq!(r["artist"]["name"], "Artist 0", "{v}");
         assert_eq!(r["artist"]["item"], "item-k00-0", "{v}");
+        assert_eq!(r["artist"]["song"], "item-k00-0", "{v}");
         assert!(r["artist"]["seconds"].as_u64().unwrap() >= 6, "{v}");
         assert_eq!(r["album"]["name"], "Album 0", "{v}");
         assert_eq!(r["album"]["item"], "item-k00-0", "{v}");
+        assert_eq!(r["album"]["song"], "item-k00-0", "{v}");
         assert_eq!(r["songs"]["top"][0]["item"], "item-k00-0", "{v}");
         assert_eq!(r["songs"]["top"][0]["plays"], 100, "{v}");
         assert_eq!(r["songs"]["top"][1]["item"], "item-k00-1", "{v}");
@@ -2566,6 +2568,7 @@ async fn players_read_their_own_kept_recaps_under_the_profiles_choices() {
     assert!(!v.to_string().contains("item-k00-0\""), "{v}");
     assert_eq!(v["recap"]["songs"]["top"][0]["item"], "item-k00-1", "{v}");
     assert_eq!(v["recap"]["artist"]["item"], "item-k00-1", "{v}");
+    assert_eq!(v["recap"]["artist"]["song"], "item-k00-1", "{v}");
     let said = listening(true, false, false);
     tell(&app, &phone, "c5", "listeningChoices", now_ms(), said).await;
 

@@ -5,7 +5,7 @@ Status: accepted
 
 ## Context
 
-The year recap's seven screens were approved and built for Android (the Android ADR "The year recap as seven music-first screens") and asked for on the web and the TVs too. The players on their own have no listening history and no recap engine (web-0001). The companion server keeps each profile's recaps (core-0028) and already gives these players a cut-down view of the profile's mixes (android-0014).
+The year recap's seven screens were approved and built for Android (ADR android-0020) and asked for on the web and the TVs too. The players on their own have no listening history and no recap engine (web-0001). The companion server keeps each profile's recaps (core-0028) and already gives these players a cut-down view of the profile's mixes (android-0014).
 
 ## Decision
 
@@ -13,7 +13,7 @@ The year recap's seven screens were approved and built for Android (the Android 
 
 - `GET /tv/recap` gives the years kept, `GET /tv/recap/{year}` one of them. Any signed-in device may ask, as for `/tv/mixes`, and only about its own profile. The two routes are added to the ones `ENCORE_PLAYER_ORIGINS` opens; `/recap`, `/recap/{year}` and `/recap/context` stay closed to other web origins.
 - Read only. A player never causes a recap to be built: it gets what the server's hourly job (or a phone's own ask) has kept. With no recap context from any app there is nothing kept, so the player gets no years and shows nothing.
-- The answer holds only what the screens draw: the top artist, up to five top songs, the top album, the minutes with the peak hour, the playlist, the year's colours, "so far" and "since". Songs are the media server's item numbers, matched through the song list a device sends, as the mixes are. A song with no item on that server is left out, and so is an artist or album with no such song. The household card, the full top lists, the song keys and every other beat are not sent.
+- The answer holds only what the screens draw: the top artist, up to five top songs, the top album, the minutes with the peak hour, the playlist, the year's colours, "so far" and "since". Songs are the media server's item numbers, matched through the song list a device sends, as the mixes are. A song with no item on that server is left out, and so is an artist or album with no such song. The song an artist's or album's screen plays is one of the year's ranked songs, as in the apps; with none, that screen is quiet. The household card, the full top lists, the song keys and every other beat are not sent.
 - The mixes' choices come first: nothing while no device has told the listening choices (`waiting`), or with sync off, Learn from my listening off or Private listening on; explicit songs are left out when hidden. Then the recap's own, as for `/recap/{year}`: nothing while Recap is off, and a deleted year is gone. A kept copy that isn't locked and was built before listening history was cleared is held back until the next build.
 
 **Player** (`web/src/recap/`, `web/src/ui/recap/`):

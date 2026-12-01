@@ -61,6 +61,7 @@ An audit compared the plans with the code. Each item is checked again before it 
 - [x] Drag and drop; fold postures; keyboard, mouse and large-window layout; predictive back; touches just after waking (ADR android-0017, passes CI, 62f1ec9). Partly: no modifier keys while dragging, nothing from a page into Now Playing's queue, sheets don't avoid the hinge.
 - [x] Watch: "Play on" and songs kept on the watch (downloaded songs only; plays on the watch aren't recorded). Compiled and tested without a watch.
 - [x] The rest of those (ADR android-0018): names that scroll in every player, servers that are away, drag refusals and the docked pane, folds, the wake guard for sheets, and the watch's plays, removed profiles, own player and queued transfers (passes CI; not tried on a foldable or a watch).
+- [x] Watch apps, polish (30 November; ADRs android-0008 and 0009, "Refinements"): every Wear OS and Pebble screen is photographed in CI (artifacts `encore-showcase-wear`, `encore-showcase-wear-small` and `encore-pebble-pictures`). The owner approves the pictures before 1.1.0; not tried on a watch.
 
 **Tests and documents** (before the release)
 - [x] Section 24 checks that need no hardware: control states, right to left, large text, reduced motion, inset lint, swipes, recap snapshots, licences, reproducible builds (passes CI, 4a43733; most cover the main screens only).

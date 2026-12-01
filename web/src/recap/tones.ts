@@ -1,5 +1,5 @@
 // The recap's colours, the same numbers as Android's RecapColour, RecapLab, RecapSeed and
-// RecapTones (ADR android-0019): tonal roles made from each screen's own picture, at fixed
+// RecapTones (ADR android-0020): tonal roles made from each screen's own picture, at fixed
 // CIELAB lightness steps, so every pair of words and ground reads whatever the art.
 // Colours are 0xRRGGBB numbers.
 

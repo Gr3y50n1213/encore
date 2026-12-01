@@ -100,6 +100,8 @@ async function computer(browser, shot) {
   await bar.click({ position: { x: box.width / 2, y: box.height / 2 } });
   await until(async () => /^0:1[4-9]/.test(await time(page)), "the middle of the song");
   await page.locator(".controls .play").click();
+  // The last tick can still be on its way to the screen when the click returns.
+  await page.waitForTimeout(400);
   const stopped = await time(page);
   await page.waitForTimeout(1300);
   assert.equal(await time(page), stopped);

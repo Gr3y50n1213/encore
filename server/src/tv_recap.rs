@@ -155,8 +155,11 @@ struct Artist {
     name: String,
     plays: u64,
     listened_ms: u64,
-    /// A song of theirs, the best loved the list has.
+    /// A song of theirs, for finding them: the best loved of the year's, else any.
     item: String,
+    /// The best loved of the year's songs that is theirs: what the screen plays.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    song: Option<String>,
     /// Seconds on screen.
     seconds: u64,
 }
@@ -188,8 +191,11 @@ struct Album {
     listened_ms: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     play_throughs: Option<u64>,
-    /// A song on it.
+    /// A song on it, for finding it: the best loved of the year's, else any.
     item: String,
+    /// The best loved of the year's songs that is on it: what the screen plays.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    song: Option<String>,
     seconds: u64,
 }
 
@@ -249,12 +255,14 @@ fn list(v: &Value) -> &[Value] {
     v.as_array().map(Vec::as_slice).unwrap_or_default()
 }
 
-/// Whether `artist`, as the recap names one, is credited on the song.
+/// Whether the song is `artist`'s, as the apps decide it: credited as a whole or first,
+/// or the album's artist.
 fn by(song: &Listed, artist: &str) -> bool {
     let wanted = artist_key(artist);
+    let credit = artist_key(&song.artists.join(", "));
     !wanted.is_empty()
-        && (song.artists.iter().any(|a| artist_key(a) == wanted)
-            || artist_key(&song.artists.join(", ")) == wanted
+        && (credit == wanted
+            || credit.starts_with(&format!("{wanted}, "))
             || song
                 .album_artist
                 .as_deref()
@@ -309,27 +317,32 @@ impl<'a> Cut<'a> {
         keys
     }
 
-    /// The item of the best loved song that fits, else of any that does.
-    fn find(&self, fits: impl Fn(&Listed) -> bool) -> Option<String> {
-        self.ranked()
+    /// The item of the best loved of the year's songs that fits, and the item of that
+    /// one, else of any that fits.
+    fn find(&self, fits: impl Fn(&Listed) -> bool) -> Option<(String, Option<String>)> {
+        let ranked = self
+            .ranked()
             .iter()
             .filter_map(|k| self.mine.get(k))
             .find(|(_, s)| fits(s))
-            .map(|(item, _)| (*item).to_owned())
-            .or_else(|| {
-                self.songs
-                    .iter()
-                    .find(|(_, s)| fits(s))
-                    .map(|(item, _)| item.clone())
-            })
+            .map(|(item, _)| (*item).to_owned());
+        let item = ranked.clone().or_else(|| {
+            self.songs
+                .iter()
+                .find(|(_, s)| fits(s))
+                .map(|(item, _)| item.clone())
+        })?;
+        Some((item, ranked))
     }
 
     fn artist(&self) -> Option<Artist> {
         let (data, seconds) = self.beat("topArtist")?;
         let top = list(&data["top"]).first()?;
         let name = text(&top["name"]);
+        let (item, song) = self.find(|s| by(s, &name))?;
         Some(Artist {
-            item: self.find(|s| by(s, &name))?,
+            item,
+            song,
             plays: number(&top["plays"]),
             listened_ms: number(&top["listenedMs"]),
             seconds,
@@ -366,11 +379,12 @@ impl<'a> Cut<'a> {
         let top = list(&data["top"]).first()?;
         let (name, artist) = (text(&top["name"]), text(&top["artist"]));
         let wanted = artist_key(&name);
-        let item = self.find(|s| {
+        let (item, song) = self.find(|s| {
             s.album.as_deref().is_some_and(|a| artist_key(a) == wanted) && by(s, &artist)
         })?;
         Some(Album {
             item,
+            song,
             plays: number(&top["plays"]),
             listened_ms: number(&top["listenedMs"]),
             play_throughs: data["playThroughs"].as_u64(),
