@@ -229,17 +229,21 @@ class AppController extends Notifier<AppState> {
 
   /// Opens another profile, asking nothing: a locked one needs its PIN. With
   /// `keepPlaying` the queue and the music move over. Null when it worked.
-  Future<String?> switchTo(String profileId, {String? pin, bool keepPlaying = false}) async {
+  /// `verified`: the person has just passed Windows Hello, or has this profile open
+  /// already; otherwise a locked profile opens only with its PIN.
+  Future<String?> switchTo(String profileId, {String? pin, bool verified = false, bool keepPlaying = false}) async {
     final core = state.core;
     final target = profile(profileId);
     if (core == null || target == null) return "That profile isn't on this computer";
     if (profileId == state.profileId) return null;
+    if (target.locked && pin == null && !verified) return 'This profile is locked';
     final player = ref.read(playerProvider);
     final from = state.profileId;
     var left = false;
     var stopped = false;
     final problem = await attempt(() async {
-      if (target.locked) core.unlockProfile(profileId: profileId, pin: pin);
+      // No PIN tells the core that the system's own check passed.
+      if (target.locked) core.unlockProfile(profileId: profileId, pin: verified ? null : pin);
       final tokens = await ref.read(tokenStoreProvider).tokensFor(target);
       if (from == null) {
         core.openProfile(profileId: profileId, tokens: tokens);
@@ -388,7 +392,8 @@ class AppController extends Notifier<AppState> {
     }
     // The restore closed it.
     _closed();
-    return switchTo(p.profileId);
+    // It was open a moment ago.
+    return switchTo(p.profileId, verified: true);
   }
 
   /// Guest: the queue starts empty and the profile's own comes back at the end.

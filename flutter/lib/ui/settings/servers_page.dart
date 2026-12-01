@@ -10,6 +10,7 @@ import '../components.dart';
 import '../dialogs.dart';
 import '../material.dart';
 import '../menus.dart';
+import '../seen.dart';
 import 'common.dart';
 
 /// Board 18: the media servers of the profile.
@@ -217,8 +218,43 @@ class CompanionSection extends ConsumerStatefulWidget {
   ConsumerState<CompanionSection> createState() => _CompanionSectionState();
 }
 
-class _CompanionSectionState extends ConsumerState<CompanionSection> {
+class _CompanionSectionState extends ConsumerState<CompanionSection> with Seen {
   static const _search = 3000;
+
+  /// How often the Devices list is read again while the page shows.
+  static const _again = Duration(seconds: 20);
+
+  Timer? _refresh;
+  bool _reading = false;
+
+  @override
+  void seenChanged() {
+    if (!seen) {
+      _refresh?.cancel();
+      _refresh = null;
+    } else if (_refresh == null) {
+      _refresh = Timer.periodic(_again, (_) => unawaited(_reread()));
+      // Back on the page: what it shows may be old.
+      if (_devices != null) scheduleMicrotask(() => unawaited(_reread()));
+    }
+  }
+
+  /// The Devices list again, quietly: no progress line, and a failure keeps the
+  /// list that shows.
+  Future<void> _reread() async {
+    if (!mounted || _busy || _reading) return;
+    final status = tryRead(_core.syncStatus);
+    if (status == null || status.state == SyncState.notConnected) return;
+    _reading = true;
+    try {
+      final devices = await _core.companionDevices();
+      if (mounted) setState(() => _devices = devices);
+    } on ApiError {
+      // Unreachable for now; the row above says so.
+    } finally {
+      _reading = false;
+    }
+  }
 
   final _address = TextEditingController();
   List<FoundCompanion>? _found;
@@ -231,6 +267,7 @@ class _CompanionSectionState extends ConsumerState<CompanionSection> {
 
   @override
   void dispose() {
+    _refresh?.cancel();
     _address.dispose();
     super.dispose();
   }
@@ -305,6 +342,9 @@ class _CompanionSectionState extends ConsumerState<CompanionSection> {
   @override
   Widget build(BuildContext context) {
     ref.watch(companionProvider);
+    // A change to the sync or to the devices (`DevicesChanged`): the list again.
+    ref.listen(companionProvider, (_, _) => unawaited(_reread()));
+    ref.listen(handoffProvider.select((h) => h.devices), (_, _) => unawaited(_reread()));
     final status = tryRead(_core.syncStatus);
     if (status == null) return const SettingsNote('Open a profile to connect a companion server.');
     final connected = status.state != SyncState.notConnected;

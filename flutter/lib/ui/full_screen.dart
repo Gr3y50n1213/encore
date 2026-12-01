@@ -15,7 +15,9 @@ import 'components.dart';
 import 'lyrics_view.dart';
 import 'material.dart';
 import 'mini_player.dart';
+import 'scrolling_text.dart';
 import 'sleep_timer.dart';
+import 'wavy_progress.dart';
 
 /// Shows its controls when the pointer moves or a key is pressed, and hides them
 /// again after a while.
@@ -165,10 +167,23 @@ class _LyricsScreenState extends ConsumerState<LyricsScreen> {
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: type.listRowTitle.copyWith(color: scheme.onSurface)),
-                                  Text(song.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: type.caption.copyWith(color: scheme.onSurfaceVariant)),
+                                  PlayerSelect<bool>(
+                                    player: player,
+                                    select: (s) => s.playing,
+                                    builder: (context, playing) => ScrollingText(
+                                      song.title,
+                                      running: playing,
+                                      style: type.listRowTitle.copyWith(color: scheme.onSurface),
+                                    ),
+                                  ),
+                                  ScrollingText(
+                                    song.artist,
+                                    scroll: false,
+                                    style: type.caption.copyWith(color: scheme.onSurfaceVariant),
+                                  ),
                                 ],
                               ),
                             ),
@@ -212,16 +227,16 @@ class _Transport extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<PlaybackState>(
-      valueListenable: player.state,
-      builder: (context, state, _) => Padding(
+    return PlayerFaceBuilder(
+      player: player,
+      builder: (context, state) => Padding(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              WavyProgress(state: state, onSeek: player.seek),
+              WavyProgress(player: player),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Row(
@@ -302,9 +317,18 @@ class _SleepModeScreenState extends ConsumerState<SleepModeScreen> {
           builder: (context, shown) => LayoutBuilder(builder: (context, box) {
             // Sized from the window: wide or tall, the line stays whole.
             final big = min(box.maxWidth * 0.06, box.maxHeight * 0.09).clamp(24.0, 64.0);
-            return ValueListenableBuilder<PlaybackState>(
-              valueListenable: _player.state,
-              builder: (context, state, _) {
+            // Built again for a new song, a new line, or play and pause; not for
+            // every position report.
+            return PlayerSelect<(int?, bool, int)>(
+              player: _player,
+              select: (s) {
+                final id = s.current?.song.id;
+                final words = id == null ? null : ref.read(lyricsProvider(id)).value;
+                final line = words != null && lyricsFollow(words) ? lyricIndex(words, s.positionMs) : -1;
+                return (id, s.playing, line);
+              },
+              builder: (context, _) {
+                final state = _player.state.value;
                 final song = state.current?.song;
                 final lyrics = song == null ? null : ref.watch(lyricsProvider(song.id)).value;
                 final follows = lyrics != null && lyricsFollow(lyrics);

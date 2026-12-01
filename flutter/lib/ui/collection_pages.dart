@@ -6,6 +6,7 @@ import '../core/app_controller.dart';
 import '../library/actions.dart';
 import '../theme/encore_theme.dart';
 import '../theme/size_class.dart';
+import 'box_select.dart';
 import 'components.dart';
 import 'drag.dart';
 import 'material.dart';
@@ -94,8 +95,11 @@ class CollectionHeader extends StatelessWidget {
         const SizedBox(height: 4),
         Text(meta, style: type.body.copyWith(color: tint.secondary)),
         SizedBox(height: g * 2),
-        Row(
-          mainAxisSize: MainAxisSize.min,
+        // Side by side, or one under the other where there isn't room.
+        Wrap(
+          spacing: 2,
+          runSpacing: 4,
+          alignment: wide ? WrapAlignment.start : WrapAlignment.center,
           children: [
             FilledButton.icon(
               style: encoreButtonStyle(background: scheme.primary, foreground: scheme.onPrimary).copyWith(
@@ -107,7 +111,6 @@ class CollectionHeader extends StatelessWidget {
               icon: const Icon(Icons.play_arrow_rounded),
               label: const Text('Play'),
             ),
-            const SizedBox(width: 2),
             FilledButton.icon(
               style: encoreButtonStyle(background: scheme.secondaryContainer, foreground: scheme.onSecondaryContainer).copyWith(
                 shape: const WidgetStatePropertyAll(
@@ -189,13 +192,13 @@ class AlbumPage extends ConsumerWidget {
     final type = EncoreType.of(context);
     final scheme = Theme.of(context).colorScheme;
     final artistId = artistIdFor(core, album.artist);
-    void play(int i, {bool shuffle = false}) =>
-        player.playSongs(detail.songs, i, StartedFrom.album, contextId: '${album.id}', shuffle: shuffle);
-    return ListView(
-      key: PageStorageKey('album-$albumId'),
-      padding: EdgeInsets.only(bottom: EncoreSpace.grid * 2),
-      children: [
-        CollectionHeader(
+    void play(List<Song> songs, int i, {bool shuffle = false}) =>
+        player.playSongs(songs, i, StartedFrom.album, contextId: '${album.id}', shuffle: shuffle);
+    return SongScroll(
+      storageKey: PageStorageKey('album-$albumId'),
+      slivers: [
+        SliverToBoxAdapter(
+            child: CollectionHeader(
           tint: CollectionTint.of(context, palette),
           cover: DropZone(
             // Albums refuse drops and say why.
@@ -214,24 +217,28 @@ class AlbumPage extends ConsumerWidget {
           subtitle: album.artist,
           onSubtitle: artistId == null ? null : () => context.push('/artist/$artistId'),
           meta: [if (album.year != null) '${album.year}', songsCount(album.songCount), formatLength(album.durationMs)].join(' · '),
-          onPlay: detail.songs.isEmpty ? null : () => play(0),
-          onShuffle: detail.songs.isEmpty ? null : () => play(0, shuffle: true),
-        ),
+          onPlay: detail.songs.isEmpty ? null : () => play(detail.songs, 0),
+          onShuffle: detail.songs.isEmpty ? null : () => play(detail.songs, 0, shuffle: true),
+        )),
         // States: a partial album.
         if (detail.songs.length < album.songCount)
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: EncoreSpace.grid * 2),
-            child: Text(
-              '${detail.songs.length} of ${album.songCount} songs in your library',
-              style: type.caption.copyWith(color: scheme.onSurfaceVariant),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: EncoreSpace.grid * 2),
+              child: Text(
+                '${detail.songs.length} of ${album.songCount} songs in your library',
+                style: type.caption.copyWith(color: scheme.onSurfaceVariant),
+              ),
             ),
           ),
         SongList(rows: _listed(detail.songs), onPlay: play, discs: true, place: SongPlace(albumId: album.id)),
-        Padding(
-          padding: EdgeInsets.fromLTRB(EncoreSpace.grid * 3, EncoreSpace.grid * 2, EncoreSpace.grid * 3, 0),
-          child: Text(
-            [if (album.year != null) 'Released ${album.year}', '${songsCount(album.songCount)}, ${formatLength(album.durationMs)}'].join('\n'),
-            style: type.caption.copyWith(color: scheme.onSurfaceVariant),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(EncoreSpace.grid * 3, EncoreSpace.grid * 2, EncoreSpace.grid * 3, 0),
+            child: Text(
+              [if (album.year != null) 'Released ${album.year}', '${songsCount(album.songCount)}, ${formatLength(album.durationMs)}'].join('\n'),
+              style: type.caption.copyWith(color: scheme.onSurfaceVariant),
+            ),
           ),
         ),
       ],
@@ -259,23 +266,24 @@ class ArtistPage extends ConsumerWidget {
     }
     final player = ref.watch(playerProvider);
     final n = detail.albums.length;
-    void play(int i, {bool shuffle = false}) => player.playSongs(songs, i, StartedFrom.artist, contextId: '$artistId', shuffle: shuffle);
-    return ListView(
-      key: PageStorageKey('artist-$artistId'),
-      padding: EdgeInsets.only(bottom: EncoreSpace.grid * 2),
-      children: [
-        CollectionHeader(
+    void play(List<Song> shown, int i, {bool shuffle = false}) =>
+        player.playSongs(shown, i, StartedFrom.artist, contextId: '$artistId', shuffle: shuffle);
+    return SongScroll(
+      storageKey: PageStorageKey('artist-$artistId'),
+      slivers: [
+        SliverToBoxAdapter(
+            child: CollectionHeader(
           tint: CollectionTint.of(context, null),
           cover: Artwork(of: ArtworkOf.artist, id: artistId, size: collectionCoverSize(context) * 0.8, round: true),
           title: detail.artist.name,
           more: (context) => artistActions(context, ref, artistId, detail.artist.name, onPage: true),
           meta: n == 1 ? '1 album' : '$n albums',
-          onPlay: songs.isEmpty ? null : () => play(0),
-          onShuffle: songs.isEmpty ? null : () => play(0, shuffle: true),
-        ),
+          onPlay: songs.isEmpty ? null : () => play(songs, 0),
+          onShuffle: songs.isEmpty ? null : () => play(songs, 0, shuffle: true),
+        )),
         if (detail.albums.isNotEmpty) ...[
-          const SectionTitle('Albums'),
-          SizedBox(
+          const SliverToBoxAdapter(child: SectionTitle('Albums')),
+          SliverToBoxAdapter(child: SizedBox(
             height: 160 + 52,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
@@ -287,10 +295,10 @@ class ArtistPage extends ConsumerWidget {
                 return AlbumTile(album: a, onTap: () => context.push('/album/${a.id}'));
               },
             ),
-          ),
+          )),
         ],
         if (songs.isNotEmpty) ...[
-          const SectionTitle('Songs'),
+          const SliverToBoxAdapter(child: SectionTitle('Songs')),
           SongList(rows: _listed(songs), onPlay: play, numbered: false, place: SongPlace(artist: detail.artist.name)),
         ],
       ],

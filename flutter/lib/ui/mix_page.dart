@@ -9,6 +9,7 @@ import '../core/downloads.dart';
 import '../library/actions.dart';
 import '../library/share.dart';
 import '../theme/encore_theme.dart';
+import 'box_select.dart';
 import 'collection_pages.dart';
 import 'components.dart';
 import 'dialogs.dart';
@@ -122,14 +123,14 @@ class MixDetailPage extends ConsumerWidget {
     final player = ref.watch(playerProvider);
     final length = songs.fold(0, (ms, s) => ms + s.durationMs);
     final fresh = page.songs.where((s) => s.newToYou).length;
-    void play(int i, {bool shuffle = false}) =>
-        player.playSongs(songs, i, StartedFrom.mix, contextId: mix.mixId, shuffle: shuffle);
+    void play(List<Song> shown, int i, {bool shuffle = false}) =>
+        player.playSongs(shown, i, StartedFrom.mix, contextId: mix.mixId, shuffle: shuffle);
     final size = collectionCoverSize(context);
-    return ListView(
-      key: PageStorageKey('mix-$mixId'),
-      padding: EdgeInsets.only(bottom: EncoreSpace.grid * 2),
-      children: [
-        CollectionHeader(
+    return SongScroll(
+      storageKey: PageStorageKey('mix-$mixId'),
+      slivers: [
+        SliverToBoxAdapter(
+            child: CollectionHeader(
           tint: CollectionTint.of(context, null),
           cover: Mosaic(songIds: [for (final id in mix.coverSongIds) id.toInt()], size: size),
           more: (context) => mixActions(context, ref, mix, onPage: true),
@@ -141,10 +142,10 @@ class MixDetailPage extends ConsumerWidget {
             if (fresh > 0) '$fresh new to you',
             if (mix.pinned) 'Pinned',
           ].join(' · '),
-          onPlay: songs.isEmpty ? null : () => play(0),
-          onShuffle: songs.isEmpty ? null : () => play(0, shuffle: true),
-        ),
-        Padding(
+          onPlay: songs.isEmpty ? null : () => play(songs, 0),
+          onShuffle: songs.isEmpty ? null : () => play(songs, 0, shuffle: true),
+        )),
+        SliverToBoxAdapter(child: Padding(
           padding: EdgeInsets.symmetric(horizontal: EncoreSpace.grid * 2),
           child: Align(
             alignment: Alignment.centerLeft,
@@ -156,7 +157,7 @@ class MixDetailPage extends ConsumerWidget {
               label: const Text('Smart shuffle'),
             ),
           ),
-        ),
+        )),
         SongList(
           rows: [for (final s in songs) ListedSong(s.id, s)],
           onPlay: play,

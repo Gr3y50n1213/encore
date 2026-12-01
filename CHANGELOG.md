@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Windows and Linux, polish:** a cleaner wavy progress line; a player bar that never moves with a song's name, with long names scrolling; far less work while playing and idle; a table that sorts and sizes its columns, box selection, a keyboard focus ring, softer past lyric lines and lyric pictures; a mini player; the recap's four design packs; the system's file chooser. On Windows also the app's own title bar, one copy at a time, taskbar buttons, progress and Jump List, an optional notification area icon and Windows Hello for PIN profiles.
 - **Android, TV and watch:** a long song name scrolls in the players instead of being cut, and nothing moves with it.
 - **Android:** songs of a server that can't be reached are dimmed, and a tap on the server retries it; refusing drop targets dim and say why; large screens dock Up next, Lyrics and Info; foldables keep the player, sheets and dialogs off the hinge.
 - **Watch:** plays made on the watch join the history; removing a profile removes its songs from the watch; the watch's own player has a progress ring, seeking and the crown's volume; sending songs carries on with the phone app closed.

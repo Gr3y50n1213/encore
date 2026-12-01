@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/app_controller.dart';
+import '../desktop/window_control.dart';
 import '../player/player_controller.dart';
 import '../theme/encore_theme.dart';
 import 'collection_pages.dart';
@@ -17,7 +18,9 @@ import 'menus.dart';
 import 'mini_player.dart';
 import 'player_pane.dart';
 import 'queue_view.dart';
+import 'scrolling_text.dart';
 import 'sleep_timer.dart';
+import 'wavy_progress.dart';
 
 /// Now Playing: the cover on a field of its own colour, the song, its progress, the
 /// transport and the volume. From 1000 px Up next or the lyrics sit beside it; on a
@@ -40,9 +43,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
   Widget build(BuildContext context) {
     final player = ref.watch(playerProvider);
     final scheme = Theme.of(context).colorScheme;
-    return ValueListenableBuilder<PlaybackState>(
-      valueListenable: player.state,
-      builder: (context, state, _) {
+    return PlayerFaceBuilder(
+      player: player,
+      builder: (context, state) {
         final song = state.current?.song;
         final albumId = song?.albumId;
         final palette = albumId == null ? null : ref.watch(albumPaletteProvider(albumId)).value;
@@ -127,6 +130,13 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
       child: Row(
         children: [
           IconButton(tooltip: 'Close', onPressed: _close, icon: const Icon(Icons.expand_more_rounded)),
+          // Board 30, item 7: beside Close, the way to the mini player.
+          if (ref.watch(windowControlProvider).features.value.mini)
+            IconButton(
+              tooltip: 'Mini player (Ctrl+Shift+M)',
+              onPressed: () => unawaited(context.push('/mini')),
+              icon: const Icon(Icons.picture_in_picture_alt_rounded),
+            ),
           const Spacer(),
           const PlayOnButton(),
           IconButton(
@@ -155,7 +165,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
               isSelected: timer != null,
               onPressed: () => unawaited(showSleepTimer(context)),
               icon: const Icon(Icons.bedtime_outlined),
-              selectedIcon: const Icon(Icons.bedtime_rounded),
+              selectedIcon: timer == null
+                  ? const Icon(Icons.bedtime_rounded)
+                  : SleepIcon(timer: timer, icon: Icons.bedtime_rounded),
             ),
           ),
           MoreButton(
@@ -213,10 +225,9 @@ class _Player extends StatelessWidget {
                 Artwork(of: ArtworkOf.song, id: song.id, size: 44, radius: 10),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
+                  child: ScrollingText(
                     '${song.title} · ${song.artist}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    running: state.playing,
                     style: type.listRowTitle.copyWith(color: scheme.onSurface),
                   ),
                 ),
@@ -229,7 +240,7 @@ class _Player extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
             child: Column(
               children: [
-                WavyProgress(state: state, onSeek: player.seek),
+                WavyProgress(player: player),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Row(
@@ -264,11 +275,13 @@ class _Player extends StatelessWidget {
                 children: [
                   Artwork(of: ArtworkOf.song, id: song.id, size: art, radius: 28),
                   const SizedBox(height: 24),
-                  Text(
+                  // The names have lines of their own, as wide as the column: nothing
+                  // moves with what they say.
+                  ScrollingText(
                     song.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
+                    key: const Key('now-title'),
+                    centre: true,
+                    running: state.playing,
                     style: type.collectionTitle.copyWith(color: scheme.onSurface),
                   ),
                   const SizedBox(height: 4),
@@ -283,30 +296,28 @@ class _Player extends StatelessWidget {
                           },
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      child: Text(
-                        [song.artist, if (song.albumTitle case final a?) a].join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: type.sectionHeader.copyWith(color: scheme.onSurfaceVariant),
+                      // What went wrong takes the artist's line, so nothing moves.
+                      child: Semantics(
+                        liveRegion: state.problem != null,
+                        child: ScrollingText(
+                          state.problem ?? [song.artist, if (song.albumTitle case final a?) a].join(' · '),
+                          key: const Key('now-artist'),
+                          centre: true,
+                          scroll: false,
+                          style: type.sectionHeader.copyWith(
+                            color: state.problem != null ? scheme.error : scheme.onSurfaceVariant,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                  if (state.problem case final problem?)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Text(problem, textAlign: TextAlign.center, style: type.body.copyWith(color: scheme.error)),
-                      ),
-                    ),
                   const SizedBox(height: 16),
-                  WavyProgress(state: state, onSeek: player.seek),
+                  WavyProgress(player: player),
                   Row(
                     children: [
-                      Text(formatTime(state.positionMs), style: type.caption.copyWith(color: scheme.onSurfaceVariant)),
+                      PlayerTime(player: player, fixed: false),
                       const Spacer(),
-                      Text(formatTime(state.durationMs), style: type.caption.copyWith(color: scheme.onSurfaceVariant)),
+                      PlayerTime(player: player, length: true, fixed: false),
                     ],
                   ),
                   const SizedBox(height: 12),
