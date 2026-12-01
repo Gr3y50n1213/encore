@@ -524,6 +524,11 @@ void uniffi_encore_core_fn_method_encorecore_playback_started(uint64_t ptr, int6
 RustBuffer uniffi_encore_core_fn_method_encorecore_playlist(uint64_t ptr, int64_t playlist_id, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_PLAYLIST_COVER
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_PLAYLIST_COVER
+RustBuffer uniffi_encore_core_fn_method_encorecore_playlist_cover(uint64_t ptr, int64_t playlist_id, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_PLAYLIST_PALETTE
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_PLAYLIST_PALETTE
 uint64_t uniffi_encore_core_fn_method_encorecore_playlist_palette(uint64_t ptr, int64_t playlist_id
@@ -2136,6 +2141,12 @@ uint16_t uniffi_encore_core_checksum_method_encorecore_playback_started(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_PLAYLIST
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_PLAYLIST
 uint16_t uniffi_encore_core_checksum_method_encorecore_playlist(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_PLAYLIST_COVER
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_PLAYLIST_COVER
+uint16_t uniffi_encore_core_checksum_method_encorecore_playlist_cover(void
     
 );
 #endif

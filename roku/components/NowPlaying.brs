@@ -204,6 +204,7 @@ sub ShowMode(info as Dynamic)
         m.playMode = ""
     end if
     icon = "shuffle"
+    if m.playMode = "smart" then icon = "smart_shuffle"
     if m.playMode = "one" then icon = "repeat_one"
     if m.playMode = "autoplay" then icon = "autoplay"
     kind = "plain"

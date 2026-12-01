@@ -7,7 +7,7 @@ sub collect()
     for each id in m.top.ids
         request = CreateObject("roUrlTransfer")
         request.SetCertificatesFile("common:/certs/ca-bundle.crt")
-        request.SetUrl(Saved("server") + "/Playlists/" + id + "/Items?userId=" + Escaped(Saved("user")) + "&Limit=200")
+        request.SetUrl(Saved("server") + "/Playlists/" + id + "/Items?userId=" + Escaped(Saved("user")) + "&Limit=1000")
         request.AddHeader("Authorization", AuthHeader())
         request.AddHeader("Accept", "application/json")
         text = request.GetToString()
