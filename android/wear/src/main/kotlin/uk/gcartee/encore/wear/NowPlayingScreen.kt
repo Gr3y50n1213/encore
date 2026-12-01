@@ -308,6 +308,7 @@ private fun newSentence(): String? {
     var shown by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(said) {
         val heard = said
+        shown = null
         if (heard != null && heard != before) {
             shown = heard.text
             delay(SENTENCE_SHOWN_MS)

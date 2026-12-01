@@ -31,12 +31,14 @@ object PhoneLink {
             val node = phone(app)
             if (node == null) {
                 Log.w(TAG, "No phone to send ${command.wire} to")
-                WatchStore.say(app.getString(R.string.phone_away))
+                WatchStore.phoneAway(app.getString(R.string.phone_away))
                 return@launch
             }
             if (Wearable.getMessageClient(app).sendMessage(node, Paths.CMD, command.toBytes()).awaitOrNull() == null) {
                 Log.w(TAG, "Couldn't send ${command.wire}")
-                WatchStore.say(app.getString(R.string.phone_away))
+                WatchStore.phoneAway(app.getString(R.string.phone_away))
+            } else {
+                WatchStore.phoneReached()
             }
         }
     }

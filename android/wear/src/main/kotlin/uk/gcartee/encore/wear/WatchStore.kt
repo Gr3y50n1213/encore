@@ -76,6 +76,21 @@ object WatchStore {
         _notice.value = Notice(words, System.currentTimeMillis())
     }
 
+    /** The watch's "your phone isn't in reach", remembered so that [phoneReached] can take it back. */
+    @Volatile private var away: Notice? = null
+
+    fun phoneAway(words: String) {
+        say(words)
+        away = _notice.value
+    }
+
+    /** The phone answered or took a command: that sentence is no longer true. */
+    fun phoneReached() {
+        val said = away ?: return
+        away = null
+        _notice.compareAndSet(said, null)
+    }
+
     /** The debug build's screenshots (DemoActivity) invent a Play on list. */
     internal fun invent(outputs: Outputs?) {
         _outputs.value = outputs
@@ -136,6 +151,7 @@ object WatchStore {
         when (path) {
             Paths.NOW -> {
                 val now = NowCodec.decode(WearGms.values(map)) ?: return
+                phoneReached()
                 val asset = map.getAsset(NowCodec.COVER)
                 val bytes = asset?.let {
                     runCatching {
