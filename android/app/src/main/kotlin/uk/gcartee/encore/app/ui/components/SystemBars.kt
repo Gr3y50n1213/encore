@@ -59,13 +59,17 @@ fun CaptionBarStyle() {
     if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.VANILLA_ICE_CREAM) return
     val view = LocalView.current
     val dark = androidx.compose.material3.MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    DisposableEffect(view, dark) {
-        view.context.activity()?.window?.insetsController?.let {
-            val clear = android.view.WindowInsetsController.APPEARANCE_TRANSPARENT_CAPTION_BAR_BACKGROUND
-            val light = android.view.WindowInsetsController.APPEARANCE_LIGHT_CAPTION_BARS
-            it.setSystemBarsAppearance(clear or if (dark) 0 else light, clear or light)
-        }
-        onDispose { }
+    val focused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    // Again once the window has the focus: set only while the window was still being made,
+    // the buttons stayed white on a light page (Android 16 emulator).
+    androidx.compose.runtime.LaunchedEffect(view, dark, focused) {
+        androidx.compose.runtime.withFrameNanos { }
+        val window = view.context.activity()?.window ?: return@LaunchedEffect
+        val clear = android.view.WindowInsetsController.APPEARANCE_TRANSPARENT_CAPTION_BAR_BACKGROUND
+        window.insetsController?.setSystemBarsAppearance(clear, clear)
+        // The shade is set twice, the other way first, so the system hears of a change.
+        captionButtons(window, darkButtons = dark)
+        captionButtons(window, darkButtons = !dark)
     }
 }
 

@@ -312,6 +312,10 @@ if [ "${short:-0}" -ge 1500 ]; then
     sleep 3
     shot "desk-window-dark-api$sdk"
     adb shell cmd uimode night no
+    sleep 3
+    shot "desk-window-light-again-api$sdk"
+    # What the system was told about the title bar.
+    adb shell dumpsys activity activities | grep -iE "appearance|taskDescription" | head -n 20
     adb shell dumpsys window windows | grep -E -B 2 -A 12 "Window\{.*$app" | grep -E "mWindowingMode|windowingMode|captionBar|mBounds|Frames" | head -n 40
   ) 2>&1 | tee "$out/desktop-window.txt" || true
 fi
