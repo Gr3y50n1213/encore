@@ -42,7 +42,7 @@ export function playingPage(ctx: Context): Page {
   const play = iconButton("play_arrow_fill", "Play", () => player.toggle(), "round play");
   const heart = iconButton(
     "favorite",
-    "Add to favourites",
+    "Like",
     () => {
       const song = player.current();
       if (song) player.setFavourite(song.id, !song.favourite);
@@ -233,7 +233,7 @@ export function playingPage(ctx: Context): Page {
     mode.setAttribute("data-mode", m);
     toggleClass(mode, "on", m !== "off");
     fill(heart, [icon(song.favourite ? "favorite_fill" : "favorite")]);
-    heart.setAttribute("aria-label", song.favourite ? "Remove from favourites" : "Add to favourites");
+    heart.setAttribute("aria-label", song.favourite ? "Remove from Liked Songs" : "Like");
     heart.setAttribute("aria-pressed", song.favourite ? "true" : "false");
     toggleClass(heart, "on", song.favourite);
   };

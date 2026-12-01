@@ -46,4 +46,6 @@ flutter:
         - asset: assets/fonts/InterVariable.ttf
   assets:
     - assets/licenses/Inter-OFL.txt
+    # The app's icon, shown in the title bar and on the About page.
+    - linux/packaging/icons/hicolor/128x128/apps/encore.png
     - THIRD_PARTY_LICENSES.md

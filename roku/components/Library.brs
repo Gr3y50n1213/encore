@@ -3,7 +3,7 @@ sub init()
     m.tracks = m.top.FindNode("tracks")
     m.note = m.top.FindNode("note")
     holder = m.top.FindNode("tabs")
-    m.names = ["Albums", "Artists", "Playlists", "Songs", "Favourites"]
+    m.names = ["Albums", "Artists", "Playlists", "Songs", "Liked"]
     widths = [190, 190, 220, 180, 240]
     m.tabs = []
     x = 0

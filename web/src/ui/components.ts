@@ -107,11 +107,11 @@ export function itemMenu(ctx: Context, item: Item, extra: Choice[] = []): void {
   if (item.kind !== "artist" && item.kind !== "playlist") add("Add to playlist", "playlist_add", () => addToPlaylist(ctx, item));
   if (item.kind !== "mix") {
     const liked = item.favourite;
-    add(liked ? "Remove from favourites" : "Add to favourites", liked ? "favorite_fill" : "favorite", () => {
+    add(liked ? "Remove from Liked Songs" : "Like", liked ? "favorite_fill" : "favorite", () => {
       ctx.player.setFavourite(item.id, !liked).then((ok) => {
         if (!ok) return;
         item.favourite = !liked;
-        ctx.app.toast(liked ? "Removed from favourites" : "Added to favourites");
+        ctx.app.toast(liked ? "Removed from Liked Songs" : "Added to Liked Songs");
       });
     });
   }
