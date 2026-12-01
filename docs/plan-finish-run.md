@@ -22,7 +22,7 @@ Builds and tests run in CI. Work lands on the branch `finish` and is merged into
 - [x] Crossfade (Android): passes CI (7fc2405, ADR android-0011); still to be heard on a device.
 - [x] Recap leftovers: core, server (ADR core-0028) and the Android card position and snippets.
 - [x] Profile delete queued while the companion is away: core and the Android screens; not yet tried against a real companion.
-- [ ] Gaps found by the audit (below).
+- [x] Gaps found by the audit (below).
 - [ ] The companion on the owner's PC brought up to date.
 - [x] Dependabot alerts in the TV simulator's tools (b09f01b).
 - [x] The real Encore logo on the Roku tile, splash screen and waiting screen (3fdba58); on the owner's TV since 29 November.
@@ -85,9 +85,9 @@ Stages D1 to D6 of `plan-desktop.md`.
 - [x] The player never moves with a song's name; long names scroll (hold, glide, hold), "…" with animations off.
 - [x] Windows and Linux: dragged songs open a gap, Sleep mode's words glide, the full-screen play button has the phone's proportions, shuffle cycles to Smart shuffle with its symbol, and Autoplay's switch is always reachable (d2b13a4; not yet tried on the owner's PC).
 - [x] Playlist covers mix the albums in them, the same way on every version (b03eae7).
-- [ ] The year recap redesigned around the music, in Material 3 Expressive everywhere but Apple's platforms (approved mock-up, 30 November).
+- [x] The year recap redesigned around the music, in Material 3 Expressive everywhere but Apple's platforms (approved mock-up, 30 November): Android (ADR android-0020, 966c9b4), Windows and Linux (ADR windows-0009, 8ad04f5), and the web, LG and Samsung players through the companion server (ADR web-0002, 6995d14). Roku and the watches have none. Seen with real listening on one Android phone; elsewhere with made-up data.
 - [x] The Windows app runs nicely on a slow PC: on a two-core Celeron, playing uses about 18% of the processor with motion on, about 3% with it off, 1% paused; the wave and names rest behind another window.
-- [ ] Everything planned is implemented; what a platform can't do is listed with why. Windows, Linux, the web player, the LG and Samsung builds, Roku and the status page were checked on 1 December (docs/platforms.md).
+- [x] Everything planned is implemented; what a platform can't do is listed with why (docs/platforms.md; Windows, Linux, the web player, the LG and Samsung builds, Roku, the watches and the status page checked on 1 December).
 - [x] Then: a Windows on ARM build (ADR windows-0007, built, tested and packaged on GitHub's ARM runner, 5e09a2b and the runtime fix); not tried on a real ARM PC.
 - [x] Android with mouse and keyboard, in resizable desktop windows (asked for later, then now; ADR android-0019, passes CI, c3732b6). Partly: no mouse scrollbars, resizable panes, drop-down menus or pinch zoom; not tried on a Googlebook, DeX or a desktop-mode device, and the tablet emulator shows the title bar buttons white on white on light pages.
 
@@ -99,7 +99,7 @@ Version, changelog, docs, `release.yml` for every download, the GitHub release, 
 
 Store rules are checked on the stores' own pages when each guide is written.
 
-- [ ] The GitHub page: easy to understand and use without GitHub experience, and still useful to people who know their way around (README, downloads by device, install steps, docs index, contributing, security, issue forms).
+- [x] The GitHub page: easy to understand and use without GitHub experience, and still useful to people who know their way around (README, downloads by device, install steps, docs index, contributing, security, issue forms).
 - [x] A guide to publishing on Google Play (docs/publishing/google-play.md, 30 November).
 - [x] Guides for the Roku Channel Store, Samsung's and LG's TV stores, the Microsoft Store and winget, Flathub, Pebble and the other places (docs/publishing/).
 - [ ] Last: the Apple handover (iPhone, iPad, Mac, Apple TV, Watch): which boards and plans apply, what changed while building for Android that they must follow, what the owner needs, and a prompt to paste into a new session.

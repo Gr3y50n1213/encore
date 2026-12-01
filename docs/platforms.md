@@ -96,7 +96,7 @@ The same player as the web one, in the TV look, used with the remote: arrows, OK
 | --- | --- |
 | Signing in to Emby, Navidrome or Plex | The channel was written for Jellyfin. Send those from the phone. |
 | Downloads, equalizer, crossfade, volume normalization | A Roku channel plays what the server streams to it. |
-| Renaming and reordering playlists, the year recap, profiles | Kept to the phone and desktop apps. |
+| Renaming and reordering playlists, the year recap, profiles | Kept to the other apps. |
 | A Channel Store install | The channel is installed through the Roku's developer mode ([how](../roku/README.md#install-it-on-your-roku-once)). |
 
 ## Android TV and watches
