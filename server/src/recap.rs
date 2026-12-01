@@ -10,6 +10,7 @@
 //!   that were offline syncing late); from 8 January (UTC) one last build, which the engine
 //!   locks, and it is never built again. Every year stays in the archive.
 //! - `GET /recap`: the years kept.
+//! - Players on their own read the kept years only, cut down (`tv_recap.rs`).
 //!
 //! The profile's own choices come first (ADR core-0034): nothing is built, listed or
 //! given while its recap is off, and a deleted year is gone for good.
@@ -79,7 +80,7 @@ pub(crate) struct RecapReply {
 
 /// What the profile chose: whether it has a recap, and the newest deleted year, whose
 /// kept documents (and older ones) are removed here.
-fn choices_of(state: &AppState, profile: i64) -> Result<(bool, i32), ApiError> {
+pub(crate) fn choices_of(state: &AppState, profile: i64) -> Result<(bool, i32), ApiError> {
     let chosen = state.db.events_of(profile, "profileChoice")?;
     let deleted =
         crate::choices::recaps_deleted_through(&state.db.events_of(profile, "recapDelete")?);

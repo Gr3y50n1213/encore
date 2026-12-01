@@ -205,8 +205,13 @@ export class Player {
     this.startAt = atMs;
     this.loaded = true;
     this.loading = true;
-    this.parts.sound.src = this.parts.server.streamUrl(song.id, this.parts.containers, this.parts.smaller(), 0);
+    this.parts.sound.src = this.address(song.id, 0);
     this.begin();
+  }
+
+  /** Where this device plays a song from; a converted stream starting at `startMs`. */
+  address(id: string, startMs: number): string {
+    return this.parts.server.streamUrl(id, this.parts.containers, this.parts.smaller(), startMs);
   }
 
   private begin(): void {
@@ -254,6 +259,37 @@ export class Player {
     this.emit("state");
   }
 
+  /**
+   * Something else takes the sound for a moment (a recap's snippet): music that is
+   * playing stops where it is, and `resume` goes on from there. With `release` (a TV, which
+   * may play only one thing at a time) the sound lets go of the song too. True when music
+   * was playing. The song's turn isn't over: nothing is recorded as skipped.
+   */
+  hold(release: boolean): boolean {
+    if (!this.current()) return false;
+    const was = this.wanted;
+    const lets = release && this.loaded;
+    if (!was && !lets) return false;
+    const at = this.position();
+    this.wanted = false;
+    this.loading = false;
+    this.waiting = false;
+    if (was) {
+      this.parts.log.silent();
+      this.report("progress");
+      this.parts.sound.pause();
+    }
+    if (lets) {
+      this.loaded = false;
+      this.base = 0;
+      this.startAt = at;
+      this.parts.sound.removeAttribute("src");
+      this.parts.sound.load();
+    }
+    this.emit("state");
+    return was;
+  }
+
   next(): void {
     const had = this.queue.upcoming();
     if (!had) return;
@@ -293,7 +329,7 @@ export class Player {
         this.base = to;
         this.startAt = 0;
         this.loading = this.wanted;
-        this.parts.sound.src = this.parts.server.streamUrl(song.id, this.parts.containers, this.parts.smaller(), to);
+        this.parts.sound.src = this.address(song.id, to);
         if (this.wanted) this.begin();
       }
     }

@@ -4,6 +4,8 @@ import { saidBy } from "../../media/server";
 import { Context, Page } from "../app";
 import { failure, loading, note, play, tile } from "../components";
 import { cover, fill, h } from "../dom";
+import { recapCard } from "../recap/card";
+import { RecapData } from "../recap/data";
 
 const MIXES_FRESH_MS = 300000;
 
@@ -15,6 +17,7 @@ export function greeting(hour: number): string {
 
 export function homePage(ctx: Context): Page {
   const jump = h("div", { class: "jump-holder" });
+  const year = h("div", { class: "recap-holder" });
   const mixes = h("section", { class: "shelf" });
   const recent = h("section", { class: "shelf" });
   const liked = h("section", { class: "shelf" });
@@ -24,6 +27,7 @@ export function homePage(ctx: Context): Page {
     h("h1", {}, [greeting(new Date().getHours())]),
     state,
     jump,
+    year,
     mixes,
     recent,
     liked,
@@ -32,8 +36,11 @@ export function homePage(ctx: Context): Page {
   const page: Page = {
     section: "home",
     el: el,
-    first: () => el.querySelector(".jump, .tile, .failure button") as HTMLElement | null,
-    shown: () => showMixes(),
+    first: () => el.querySelector(".jump, .recap-card, .tile, .failure button") as HTMLElement | null,
+    shown: () => {
+      showMixes();
+      showRecap();
+    },
   };
 
   const shelf = (into: HTMLElement, title: string, found: Item[]) => {
@@ -142,6 +149,33 @@ export function homePage(ctx: Context): Page {
     ctx.companion.mixes(-new Date().getTimezoneOffset()).then((found) => {
       ctx.mixes = found;
       drawMixes();
+    });
+  };
+
+  const drawRecap = () => {
+    fill(year, ctx.recap ? [recapCard(ctx, ctx.recap, drawRecap)] : []);
+    if (ctx.recap) ctx.app.ready(page);
+  };
+
+  /** The year's card, while a connected companion has a recap to show. */
+  const showRecap = () => {
+    if (!ctx.companion.link()) {
+      ctx.recap = undefined;
+      drawRecap();
+      return;
+    }
+    if (Date.now() - ctx.recapAt < MIXES_FRESH_MS) {
+      drawRecap();
+      return;
+    }
+    ctx.recapAt = Date.now();
+    ctx.companion.recap().then((found) => {
+      // The same recap keeps what is already known of its songs and pictures.
+      const same = ctx.recap && found && JSON.stringify(ctx.recap.recap) === JSON.stringify(found);
+      if (!same) ctx.recap = found && new RecapData(ctx.server, found);
+      // Asked about its songs now, so the story has them as it opens.
+      if (ctx.recap) ctx.recap.load();
+      drawRecap();
     });
   };
 

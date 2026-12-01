@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
+import { recapReply, shownAs, standIn } from "./recap-standin.mjs";
 import { coverFor, wav } from "../../tools/roku/sim/fixtures.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -122,8 +123,10 @@ export function mediaServer(kind, port, log) {
     let match;
     if ((match = /^\/Items\/(\w+)\/Images\/Primary$/.exec(path))) {
       const item = everything.find((x) => x.Id === match[1]);
-      if (!item || item.artist === undefined) return empty(404);
-      const png = coverFor(artists[item.artist][1]);
+      // One artist has a photo (a drawn one); the recap's test can take all pictures away.
+      const photo = match[1] === "ar0" && item ? shownAs.photo() : null;
+      if (shownAs.noArt || (!photo && (!item || item.artist === undefined))) return empty(404);
+      const png = photo || coverFor(artists[item.artist][1]);
       return res.writeHead(200, { "Content-Type": "image/png", "Content-Length": png.length }).end(png);
     }
     if (/^\/Audio\/\w+\/universal$/.test(path)) {
@@ -222,7 +225,8 @@ export function companion(port, log) {
     if (url.pathname === "/health") return json({ status: "ok", server_version: "1.0.0", core_version: "1" });
     if (url.pathname === "/auth/exchange") return json(pair());
     if (url.pathname === "/auth/refresh") {
-      if (body?.refresh_token !== `refresh${turn}`) return res.writeHead(401).end();
+      // A test that starts connected brings the seeded key.
+      if (body?.refresh_token !== `refresh${turn}` && body?.refresh_token !== standIn.seeded) return res.writeHead(401).end();
       return json(pair());
     }
     if (req.headers.authorization !== `Bearer access${turn}`) return res.writeHead(401).end();
@@ -236,6 +240,8 @@ export function companion(port, log) {
         ],
       });
     }
+    const recap = recapReply(url.pathname);
+    if (recap) return json(recap);
     if (url.pathname === "/devices/dev1" && req.method === "DELETE") return res.writeHead(204).end();
     return res.writeHead(404).end();
   });

@@ -7,6 +7,7 @@ import { list, obj, query, str } from "../core/util";
 import { PlayLog } from "../history/playlog";
 import { validId } from "../media/model";
 import { Device, ServerError, Session } from "../media/server";
+import { Recap, recapFrom } from "../recap/model";
 
 export interface Link {
   url: string;
@@ -173,6 +174,18 @@ export class Companion {
         })
         .filter((m) => m.items.length > 0)
         .slice(0, 12);
+    });
+  }
+
+  /** The newest year recap this player may show; nothing when there is none, the profile's
+   *  choices keep it back, or the server is older. What Settings says stays as it was:
+   *  plays and mixes may be fine. */
+  recap(): Promise<Recap | undefined> {
+    if (!this.link()) return Promise.resolve(undefined);
+    return this.request("GET", "/tv/recap").then((reply) => {
+      const year = reply.ok ? Number(list(obj(reply.data).years)[0]) : NaN;
+      if (!this.link() || !(year >= 2000 && year <= 2100)) return undefined;
+      return this.request("GET", "/tv/recap/" + Math.floor(year)).then((found) => (found.ok && this.link() ? recapFrom(found.data) : undefined));
     });
   }
 

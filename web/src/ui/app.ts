@@ -8,6 +8,7 @@ import { MediaServer } from "../media/server";
 import { Player } from "../player/player";
 import { add, button, cover, empty, Extras, fill, h, icon, iconButton, logo, setCover, toggleClass, within } from "./dom";
 import { Direction, ensureVisible, focus, focusables, moveFocus } from "./focus";
+import { RecapData } from "./recap/data";
 import { volumeControl } from "./volume";
 
 export interface Settings {
@@ -56,6 +57,11 @@ export interface Overlay {
   el: HTMLElement;
   /** True when it took the key. */
   key(key: Key): boolean;
+  /** The space bar; true when it took it. With this, it never plays or pauses the music
+   *  underneath. */
+  space?: () => boolean;
+  /** A whole screen: the browser's Back closes it and stays on the page below. */
+  history?: boolean;
   closed?: () => void;
 }
 
@@ -69,6 +75,9 @@ export interface Context {
   /** The mixes last heard of. */
   mixes: Mix[];
   mixesAt: number;
+  /** The year recap last heard of, with what is known of its songs. */
+  recap?: RecapData;
+  recapAt: number;
 }
 
 export type Pages = { [section in Section]: () => Page };
@@ -101,6 +110,8 @@ export class App {
   private held: HTMLElement | null = null;
   private holding = false;
   private leaveAsked = 0;
+  /** The space bar's press went to an overlay: its release goes nowhere either. */
+  private spaced = false;
   private numbered = 0;
   private context: Context | null = null;
   private behind: HTMLElement | undefined;
@@ -317,6 +328,8 @@ export class App {
   // --- Over the page. ---
 
   open(overlay: Overlay): void {
+    const page = this.page();
+    if (overlay.history && !this.tv && this.context && page) history.pushState({ p: page.id, over: true }, "");
     this.before.push(document.activeElement as HTMLElement | null);
     this.overlays.push(overlay);
     add(this.layer, [overlay.el]);
@@ -332,6 +345,8 @@ export class App {
     const was = this.before.pop();
     if (was && within(was, document.body)) was.focus();
     else if (this.tv) this.focusPage();
+    // Closed on screen, not by the browser's Back: its entry goes too.
+    if (overlay.history && !this.tv && obj(history.state).over === true) history.back();
   }
 
   /** A list of things to do, over the page. */
@@ -434,6 +449,15 @@ export class App {
     const overlay = this.overlays[this.overlays.length - 1];
     if (!key) {
       const player = this.context && this.context.player;
+      if (code === 32 && overlay && overlay.space && !typing) {
+        // Held down, it counts once.
+        if (this.spaced && event.repeat) take();
+        else if (overlay.space()) {
+          this.spaced = true;
+          take();
+        }
+        return;
+      }
       // The space bar plays and pauses, where it doesn't press something else.
       if (code === 32 && player && !typing && (!active || active.tagName !== "BUTTON")) {
         take();
@@ -503,6 +527,12 @@ export class App {
   }
 
   private keyUp(event: KeyboardEvent): void {
+    if (this.spaced && event.keyCode === 32) {
+      // Or a focused button would be pressed by the release.
+      this.spaced = false;
+      event.preventDefault();
+      return;
+    }
     if (!this.holding || keyOf(event.keyCode, this.tv) !== "ok") return;
     event.preventDefault();
     this.holding = false;

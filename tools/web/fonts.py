@@ -14,7 +14,7 @@ from fontTools.varLib.instancer import OverlapMode, instantiateVariableFont
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "android" / "app" / "src" / "main" / "res" / "font" / "inter_variable.ttf"
 OUT = ROOT / "web" / "dist" / "fonts-made"
-WEIGHTS = {"Regular": 400, "SemiBold": 600, "ExtraBold": 800}
+WEIGHTS = {"Regular": 400, "SemiBold": 600, "ExtraBold": 800, "Black": 900}
 # Bit 6 of a simple glyph's first flags (OVERLAP_SIMPLE), bit 10 of a component's.
 OVERLAP_SIMPLE = 0x40
 OVERLAP_COMPOUND = 0x0400

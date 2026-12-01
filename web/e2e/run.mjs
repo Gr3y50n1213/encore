@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, firefox } from "playwright";
 import { focused, holdOk, KEYS, press, remote, shots, until, watched } from "./lib.mjs";
+import { recapScenarios } from "./recap.mjs";
 import { companion, files, LONG_NAME, mediaServer } from "./standin.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -617,6 +618,7 @@ const scenarios = [
   ["still-look", (s) => look(chrome, s, "still-look", { viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" })],
   ["tv-look", (s) => look(chrome, s, "tv-look", { viewport: { width: 1920, height: 1080 } })],
   ["tv-playlist", (s) => tvPlaylist(chrome, s)],
+  ...recapScenarios({ chrome, fox, allowed, asked, signedIn, app: APP, companion: COMPANION }),
 ];
 for (const [name, run] of scenarios) {
   log.length = 0;

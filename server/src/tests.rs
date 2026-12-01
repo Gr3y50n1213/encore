@@ -2329,6 +2329,293 @@ async fn web_and_tv_players_make_no_choices() {
     );
 }
 
+/// The platforms a player on its own signs in as.
+const PLAYERS: [&str; 4] = ["roku", "web", "webos", "tizen"];
+
+/// Signs a player of `platform` in as `user`: its access token and its device ID.
+async fn sign_in_player(app: &Router, user: &str, platform: &str) -> (String, String) {
+    let body = json!({ "server_id": "srv", "media_token": user, "device_id": platform,
+        "device_name": platform, "platform": platform });
+    let (s, v) = call(app, "POST", "/auth/exchange", None, Some(body)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let text = |k: &str| v[k].as_str().unwrap().to_owned();
+    (text("access_token"), text("device_id"))
+}
+
+/// One event pushed by a phone, now.
+async fn tell(app: &Router, token: &str, id: &str, kind: &str, at: i64, payload: Value) {
+    let events = json!({ "events": [{ "id": id, "kind": kind,
+        "hlc": format!("{at:013}-00000"), "version": 0, "created_utc_ms": at,
+        "payload": payload }] });
+    let (s, v) = call(app, "POST", "/sync/push", Some(token), Some(events)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+}
+
+fn listening(learning: bool, private: bool, hide_explicit: bool) -> Value {
+    json!({ "learning": learning, "private": private, "sync": true,
+        "hideExplicit": hide_explicit })
+}
+
+/// The song list of the recap test: each song's item on the media server is `item-<key>`,
+/// except that song k01-0 has none there, and k00-0 is explicit.
+fn recap_catalog() -> Value {
+    let mut list = catalog_json(4);
+    for song in list["songs"].as_array_mut().unwrap() {
+        let key = song["key"].as_str().unwrap().to_owned();
+        song["explicit"] = json!(key == "k00-0");
+        song["items"] = if key == "k01-0" {
+            json!({ "another-server": "elsewhere" })
+        } else {
+            json!({ "srv": format!("item-{key}") })
+        };
+    }
+    list
+}
+
+/// 400 finished plays from `from` on, an hour apart: k00-0 the most, then k00-1, then
+/// k01-0, so Artist 0 and Album 0 lead.
+fn recap_plays(from: i64) -> Value {
+    let events: Vec<Value> = (0..400)
+        .map(|i| {
+            let (a, t) = match i {
+                0..100 => (0, 0),
+                100..170 => (0, 1),
+                170..220 => (1, 0),
+                220..260 => (0, 2),
+                260..290 => (2, 0),
+                _ => (i % 4, 3 + i % 3),
+            };
+            let mut e = play_event(i, &format!("k{a:02}-{t}"), from + i as i64 * 3_600_000);
+            let p = &mut e["payload"];
+            p["title"] = json!(format!("Song {t} of {a}"));
+            p["artist"] = json!(format!("Artist {a}"));
+            p["album"] = json!(format!("Album {a}"));
+            p["durationMs"] = json!(200_000);
+            p["endReason"] = json!("finished");
+            e
+        })
+        .collect();
+    json!({ "events": events })
+}
+
+/// ADR web-0002: what a player on its own reads of the year recap. Only a kept year, cut
+/// to what its screens draw, as the media server's items, under the profile's choices,
+/// and never another profile's.
+#[tokio::test]
+async fn players_read_their_own_kept_recaps_under_the_profiles_choices() {
+    let (app, state) = server();
+    let signed = sign_in(&app, "good-sam", "phone").await;
+    let phone = signed["access_token"].as_str().unwrap().to_owned();
+    let profile = state
+        .db
+        .profile_of_device(signed["device_id"].as_str().unwrap())
+        .unwrap()
+        .unwrap();
+    let mut players = Vec::new();
+    for platform in PLAYERS {
+        players.push(sign_in_player(&app, "good-sam", platform).await);
+    }
+    let tv = players[0].0.clone();
+    let now = now_ms();
+    let years = async |token: &str| {
+        let (s, v) = call(&app, "GET", "/tv/recap", Some(token), None).await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+        v
+    };
+    let year = async |token: &str, y: i32| {
+        let (s, v) = call(&app, "GET", &format!("/tv/recap/{y}"), Some(token), None).await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+        v
+    };
+    let nothing = |why: &str| json!({ "state": why, "years": [] });
+
+    // No sign-in, or a made-up one.
+    for path in ["/tv/recap", "/tv/recap/2025"] {
+        for token in [None, Some("eat_made-up")] {
+            let (s, _) = call(&app, "GET", path, token, None).await;
+            assert_eq!(s, StatusCode::UNAUTHORIZED, "{path}");
+        }
+    }
+    // No device has told the choices.
+    assert_eq!(years(&tv).await, nothing("waiting"));
+    assert_eq!(year(&tv, 2025).await, json!({ "state": "waiting" }));
+    let said = listening(true, false, false);
+    tell(&app, &phone, "c1", "listeningChoices", now - 3_600_000, said).await;
+    // No song list with the media server's items.
+    assert_eq!(years(&tv).await, nothing("noList"));
+    let (s, v) = call(&app, "PUT", "/catalog", Some(&phone), Some(recap_catalog())).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    // 1 June 2025.
+    let june = 1_748_736_000_000_i64;
+    let plays = Some(recap_plays(june));
+    let (s, v) = call(&app, "POST", "/sync/push", Some(&phone), plays).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    // No app has sent a recap context, and nothing is built for a player.
+    assert_eq!(years(&tv).await, nothing("ok"));
+    assert_eq!(year(&tv, 2025).await, json!({ "state": "none" }));
+    let context = json!({ "profileId": "p1", "packs": ["editorial"], "southern": false,
+        "utcOffsetMinutes": 0 });
+    let (s, _) = call(&app, "PUT", "/recap/context", Some(&phone), Some(context)).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    assert_eq!(years(&tv).await, nothing("ok"));
+    assert_eq!(year(&tv, 2025).await, json!({ "state": "none" }));
+    assert!(state.db.recaps(profile).unwrap().is_empty());
+
+    // The server's own job keeps the year so far; every player may read it.
+    let december = encore_core::recap_input::utc_ms_of_day(2025, 12, 2);
+    crate::recap::build_and_keep(&state, profile, 2025, december)
+        .await
+        .unwrap();
+    for (token, _) in &players {
+        assert_eq!(years(token).await, json!({ "state": "ok", "years": [2025] }));
+        let v = year(token, 2025).await;
+        assert_eq!(v["state"], "ok", "{v}");
+        let r = &v["recap"];
+        assert_eq!(r["year"], 2025, "{v}");
+        assert_eq!(r["kind"], "full", "{v}");
+        assert_eq!(r["soFar"], true, "{v}");
+        assert_eq!(r["artist"]["name"], "Artist 0", "{v}");
+        assert_eq!(r["artist"]["item"], "item-k00-0", "{v}");
+        assert!(r["artist"]["seconds"].as_u64().unwrap() >= 6, "{v}");
+        assert_eq!(r["album"]["name"], "Album 0", "{v}");
+        assert_eq!(r["album"]["item"], "item-k00-0", "{v}");
+        assert_eq!(r["songs"]["top"][0]["item"], "item-k00-0", "{v}");
+        assert_eq!(r["songs"]["top"][0]["plays"], 100, "{v}");
+        assert_eq!(r["songs"]["top"][1]["item"], "item-k00-1", "{v}");
+        // The third song has no item on this media server: it is left out.
+        assert_eq!(r["songs"]["top"][2]["item"], "item-k00-2", "{v}");
+        assert_eq!(r["songs"]["top"].as_array().unwrap().len(), 4, "{v}");
+        assert!(r["time"]["minutes"].as_u64().unwrap() > 1000, "{v}");
+        let playlist = r["playlist"]["items"].as_array().unwrap();
+        assert!(playlist.len() > 3, "{v}");
+        for item in playlist {
+            assert!(item.as_str().unwrap().starts_with("item-k"), "{v}");
+            assert_ne!(item, "item-k01-0", "{v}");
+        }
+        // Nothing but what the screens draw.
+        let mut parts: Vec<&str> = r.as_object().unwrap().keys().map(String::as_str).collect();
+        parts.sort_unstable();
+        let known = [
+            "album",
+            "artist",
+            "colours",
+            "countedThroughUtcMs",
+            "kind",
+            "playlist",
+            "since",
+            "soFar",
+            "songs",
+            "time",
+            "year",
+        ];
+        assert!(parts.iter().all(|p| known.contains(p)), "{parts:?}");
+        let all = v.to_string();
+        for hidden in ["household", "detail", "songKey", "elsewhere", "logHash", "beats"] {
+            assert!(!all.contains(hidden), "{hidden}: {all}");
+        }
+    }
+    let (s, _) = call(&app, "GET", "/tv/recap/1999", Some(&tv), None).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    assert_eq!(year(&tv, 2024).await, json!({ "state": "none" }));
+
+    // Another profile of the same server sees none of it, whatever its own choices say.
+    let (other, _) = sign_in_player(&app, "good-alex", "web").await;
+    assert_eq!(years(&other).await, nothing("waiting"));
+    let alex = sign_in(&app, "good-alex", "tablet").await["access_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let said = listening(true, false, false);
+    tell(&app, &alex, "a1", "listeningChoices", now - 3_000_000, said).await;
+    let (s, v) = call(&app, "PUT", "/catalog", Some(&alex), Some(recap_catalog())).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(years(&other).await, nothing("ok"));
+    assert_eq!(year(&other, 2025).await, json!({ "state": "none" }));
+
+    // The listening choices come first, as for the mixes.
+    for (id, said, why) in [
+        ("c2", listening(false, false, false), "learningOff"),
+        ("c3", listening(true, true, false), "private"),
+    ] {
+        tell(&app, &phone, id, "listeningChoices", now_ms() - 1000, said).await;
+        assert_eq!(years(&tv).await, nothing(why));
+        assert_eq!(year(&tv, 2025).await, json!({ "state": why }));
+    }
+    // Explicit songs hidden: the explicit one is gone from every screen.
+    let said = listening(true, false, true);
+    tell(&app, &phone, "c4", "listeningChoices", now_ms(), said).await;
+    let v = year(&tv, 2025).await;
+    assert!(!v.to_string().contains("item-k00-0\""), "{v}");
+    assert_eq!(v["recap"]["songs"]["top"][0]["item"], "item-k00-1", "{v}");
+    assert_eq!(v["recap"]["artist"]["item"], "item-k00-1", "{v}");
+    let said = listening(true, false, false);
+    tell(&app, &phone, "c5", "listeningChoices", now_ms(), said).await;
+
+    // An older year that is locked, then listening history cleared: the locked year
+    // stays, the one that isn't waits for its next build.
+    let held = state.db.recap(profile, 2025).unwrap().unwrap();
+    state
+        .db
+        .put_recap(profile, 2024, &held.document, true, december, 0)
+        .unwrap();
+    assert_eq!(years(&tv).await, json!({ "state": "ok", "years": [2025, 2024] }));
+    let cleared = json!({ "beforeUtcMs": now_ms() });
+    tell(&app, &phone, "x1", "clearHistory", now_ms(), cleared).await;
+    assert_eq!(years(&tv).await, json!({ "state": "ok", "years": [2024] }));
+    assert_eq!(year(&tv, 2025).await, json!({ "state": "none" }));
+    assert_eq!(year(&tv, 2024).await["state"], "ok");
+
+    // Recap off: nothing. On again: back.
+    let off = json!({ "name": "recap", "value": { "enabled": false } });
+    tell(&app, &phone, "r1", "profileChoice", now_ms(), off).await;
+    assert_eq!(years(&tv).await, nothing("recapOff"));
+    assert_eq!(year(&tv, 2024).await, json!({ "state": "recapOff" }));
+    let on = json!({ "name": "recap", "value": { "enabled": true } });
+    tell(&app, &phone, "r2", "profileChoice", now_ms() + 1, on).await;
+    assert_eq!(years(&tv).await, json!({ "state": "ok", "years": [2024] }));
+    // Deleted: gone.
+    let delete = json!({ "throughYear": 2024 });
+    tell(&app, &phone, "d1", "recapDelete", now_ms(), delete).await;
+    assert_eq!(years(&tv).await, nothing("ok"));
+    assert_eq!(year(&tv, 2024).await, json!({ "state": "none" }));
+
+    // A player signed out from the phone reads nothing more.
+    for (token, id) in &players {
+        let path = format!("/devices/{id}");
+        let (s, _) = call(&app, "DELETE", &path, Some(&phone), None).await;
+        assert_eq!(s, StatusCode::NO_CONTENT);
+        for path in ["/tv/recap", "/tv/recap/2025"] {
+            let (s, _) = call(&app, "GET", path, Some(token), None).await;
+            assert_eq!(s, StatusCode::UNAUTHORIZED, "{path}");
+        }
+    }
+}
+
+/// ADR web-0002: another web origin reaches the player's recap routes, and none of the
+/// apps' own.
+#[tokio::test]
+async fn another_origin_reaches_only_the_players_recap_routes() {
+    let (app, _) = server();
+    let from = "https://player.example";
+    let app = with_web_player(app, None, player_origins(from).unwrap());
+    let ask = async |path: &str| {
+        let req = Request::builder()
+            .method("OPTIONS")
+            .uri(path)
+            .header("Origin", from)
+            .body(Body::empty())
+            .unwrap();
+        let reply = app.clone().oneshot(req).await.unwrap();
+        reply.headers().contains_key("access-control-allow-origin")
+    };
+    for path in ["/tv/recap", "/tv/recap/2025", "/tv/mixes"] {
+        assert!(ask(path).await, "{path}");
+    }
+    for path in ["/recap", "/recap/2025", "/recap/context", "/tv/recap/2025/more", "/catalog"] {
+        assert!(!ask(path).await, "{path}");
+    }
+}
+
 /// A TV on its own (ADR android-0014): nothing is recorded until a phone has told the
 /// profile's choices, a play is stored once as a phone would write it, the choices are
 /// followed, mixes come as the media server's items, and the TV can remove itself.

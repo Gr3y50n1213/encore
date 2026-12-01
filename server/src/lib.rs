@@ -21,6 +21,7 @@ mod sync;
 #[cfg(test)]
 mod tests;
 mod tv;
+mod tv_recap;
 mod web;
 
 use std::collections::HashMap;
@@ -379,6 +380,8 @@ pub fn app(state: Arc<AppState>) -> Router {
         .route("/recs/home", post(recs::home))
         .route("/tv/plays", post(tv::plays))
         .route("/tv/mixes", get(tv::mixes))
+        .route("/tv/recap", get(tv_recap::years))
+        .route("/tv/recap/{year}", get(tv_recap::year))
         .route("/recs/model", post(recs::model))
         .route("/sound/lookup", post(sound::lookup))
         .route("/sound/claim", post(sound::claim))

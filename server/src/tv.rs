@@ -8,6 +8,7 @@
 //!   only if the profile's devices allow it.
 //! - `GET /tv/mixes`: today's mixes as the media server's item numbers, under the same
 //!   choices.
+//! - `GET /tv/recap` and `GET /tv/recap/{year}`: the kept year recaps (`tv_recap.rs`).
 //!
 //! The choices come from the devices' `listeningChoices` events. Until one has told them,
 //! nothing is recorded and no mix is shown: the TV keeps its plays and asks again.
@@ -34,15 +35,15 @@ const PLAYER_PLATFORMS: [&str; 4] = ["roku", "web", "webos", "tizen"];
 /// The most plays in one request.
 const MOST_PLAYS: usize = 40;
 /// The kind of event a device tells its choices with.
-const CHOICES: &str = "listeningChoices";
+pub(crate) const CHOICES: &str = "listeningChoices";
 
 /// What one device last said.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-struct Choices {
+pub(crate) struct Choices {
     learning: bool,
     private: bool,
     sync: bool,
-    hide_explicit: bool,
+    pub(crate) hide_explicit: bool,
 }
 
 impl Choices {
@@ -60,7 +61,11 @@ impl Choices {
 /// The profile's choices at `at_utc_ms`: each device's latest word by then (its first
 /// word when it had said nothing yet), the most careful of them winning. None while no
 /// device has said anything.
-fn choices_at(events: &[Event], devices: &HashSet<String>, at_utc_ms: i64) -> Option<Choices> {
+pub(crate) fn choices_at(
+    events: &[Event],
+    devices: &HashSet<String>,
+    at_utc_ms: i64,
+) -> Option<Choices> {
     let mut by_device: HashMap<&str, Vec<&Event>> = HashMap::new();
     for e in events {
         if e.kind == CHOICES && devices.contains(&e.device_id) {
@@ -90,7 +95,10 @@ fn choices_at(events: &[Event], devices: &HashSet<String>, at_utc_ms: i64) -> Op
 }
 
 /// The profile's devices whose choices count: signed in, and not one of these players.
-fn choosing_devices(state: &AppState, profile_id: i64) -> Result<HashSet<String>, ApiError> {
+pub(crate) fn choosing_devices(
+    state: &AppState,
+    profile_id: i64,
+) -> Result<HashSet<String>, ApiError> {
     Ok(state
         .db
         .signed_in_clients_but(profile_id, &PLAYER_PLATFORMS)?
@@ -99,7 +107,7 @@ fn choosing_devices(state: &AppState, profile_id: i64) -> Result<HashSet<String>
 }
 
 /// Why nothing is recorded or shown, if so.
-fn refusal(c: Choices) -> Option<&'static str> {
+pub(crate) fn refusal(c: Choices) -> Option<&'static str> {
     if !c.sync {
         Some("off")
     } else if !c.learning {
@@ -344,12 +352,38 @@ pub(crate) struct MixesReply {
 
 /// A song of the stored list, with its items by media server.
 #[derive(Debug, Deserialize)]
-struct Listed {
-    key: String,
+pub(crate) struct Listed {
+    pub(crate) key: String,
+    #[serde(default)]
+    pub(crate) artists: Vec<String>,
+    #[serde(default)]
+    pub(crate) album: Option<String>,
+    #[serde(default)]
+    pub(crate) album_artist: Option<String>,
     #[serde(default)]
     explicit: bool,
     #[serde(default)]
     items: BTreeMap<String, String>,
+}
+
+/// The songs of the stored list that the profile's media server has, each after its item
+/// number there, without explicit ones when the profile hides them. None without a list.
+pub(crate) fn playable(
+    state: &AppState,
+    profile_id: i64,
+    hide_explicit: bool,
+) -> Result<Vec<(String, Listed)>, ApiError> {
+    let Some((_, songs)) = state.db.catalog(profile_id)? else {
+        return Ok(Vec::new());
+    };
+    let server = state.db.media_server_id(profile_id)?;
+    let listed: Vec<Listed> =
+        serde_json::from_str(&songs).map_err(|e| ApiError::Internal(e.to_string()))?;
+    Ok(listed
+        .into_iter()
+        .filter(|s| !(hide_explicit && s.explicit))
+        .filter_map(|mut s| s.items.remove(&server).map(|i| (i, s)))
+        .collect())
 }
 
 fn no_mixes(state: &'static str) -> Result<Json<MixesReply>, ApiError> {
@@ -385,16 +419,9 @@ pub(crate) async fn mixes(
         // Made for you is off and nothing is pinned: a TV has nothing to show.
         return no_mixes("ok");
     }
-    let Some((_, songs)) = state.db.catalog(d.profile_id)? else {
-        return no_mixes("noList");
-    };
-    let server = state.db.media_server_id(d.profile_id)?;
-    let listed: Vec<Listed> =
-        serde_json::from_str(&songs).map_err(|e| ApiError::Internal(e.to_string()))?;
-    let items: HashMap<String, String> = listed
+    let items: HashMap<String, String> = playable(&state, d.profile_id, choices.hide_explicit)?
         .into_iter()
-        .filter(|s| !(choices.hide_explicit && s.explicit))
-        .filter_map(|mut s| s.items.remove(&server).map(|i| (s.key, i)))
+        .map(|(item, s)| (s.key, item))
         .collect();
     if items.is_empty() {
         return no_mixes("noList");
