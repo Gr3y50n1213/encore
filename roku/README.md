@@ -43,7 +43,7 @@ Without a companion server nothing changes.
 
 While a Roku plays, Now Playing has **Bring it back to this phone** (also "This phone" in Play on) and **TV sleep mode**. A song chosen on the phone plays on the TV. Starting something on the TV itself hands the phone's session back, paused.
 
-**On the TV.** The menu on the left goes to Home, Library, Search, Playing and Settings. The * button opens a menu for the selected song or album (Play next, Add to queue, Add to playlist, favourites, Go to album, Go to artist, Play similar songs). In the queue, * moves a coming song up or down, or removes it. During a phone's session, Play next and Add to queue go to the phone's queue.
+**On the TV.** The menu on the left goes to Home, Library, Search, Playing and Settings. The * button opens a menu for the selected song or album (Play next, Add to queue, Add to playlist, Like, Go to album, Go to artist, Play similar songs). In the queue, * moves a coming song up or down, or removes it. During a phone's session, Play next and Add to queue go to the phone's queue.
 
 A song or artist name too long for Now Playing or Sleep mode waits two seconds, glides to its end, waits and glides back. The progress bar lies flat in a song's first moments and rises into its wave as the song goes on.
 

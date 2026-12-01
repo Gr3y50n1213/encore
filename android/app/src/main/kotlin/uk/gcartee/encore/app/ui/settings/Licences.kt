@@ -184,7 +184,7 @@ internal fun LicencesPage(onBack: () -> Unit, contentPadding: PaddingValues) {
         }
     }
 
-    Page("About and licenses", onBack, contentPadding) {
+    Page("About and licences", onBack, contentPadding) {
         item { AboutCard(context) }
         item {
             SectionLabel("Built on open source")

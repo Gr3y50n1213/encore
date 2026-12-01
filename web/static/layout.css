@@ -92,8 +92,8 @@ button > .in { display: flex; align-items: center; }
 .mosaic { display: flex; flex-wrap: wrap; border-radius: 14px; overflow: hidden; }
 .mosaic .cover { width: 50%; border-radius: 0; }
 
-.searchbar { display: flex; align-items: center; border-radius: 28px; padding: 0 18px; max-width: 640px; border: 2px solid transparent; }
-.searchbar .field { flex: 1; margin: 0; border: 0; background: transparent; }
+.searchbar { display: flex; align-items: center; border-radius: 28px; padding: 0 4px 0 18px; max-width: 640px; border: 2px solid transparent; }
+.searchbar .field { flex: 1; max-width: none; border-radius: 26px; margin: 0; border: 0; background: transparent; }
 .field { display: block; width: 100%; max-width: 440px; border-radius: 14px; padding: 13px 16px; margin: 0 0 12px; border: 2px solid transparent; }
 
 .signin { text-align: center; }

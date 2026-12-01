@@ -26,8 +26,8 @@ sub onItem()
     item = m.top.item
     m.top.FindNode("title").text = item.title
     m.top.FindNode("by").text = item.subtitle
-    heart = "Add to favourites"
-    if item.favourite = true then heart = "Remove from favourites"
+    heart = "Like"
+    if item.favourite = true then heart = "Remove from Liked Songs"
     if item.kind = "song" then
         m.choices = [["playnext", "Play next"], ["queue", "Add to queue"], ["playlist", "Add to playlist"], ["favourite", heart]]
         if item.albumId <> "" then m.choices.Push(["album", "Go to album"])

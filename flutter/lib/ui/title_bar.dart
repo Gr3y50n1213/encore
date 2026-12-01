@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../core/app_controller.dart';
 import '../desktop/window_control.dart';
 import '../theme/encore_theme.dart';
+import 'app_mark.dart';
 import 'material.dart';
 import 'shortcuts.dart' show searchAskedProvider;
 
@@ -121,12 +122,7 @@ class TitleBar extends ConsumerWidget {
                 child: IgnorePointer(
                   child: Row(
                     children: [
-                      Container(
-                        width: 24,
-                        height: 24,
-                        decoration: BoxDecoration(color: scheme.primary, borderRadius: BorderRadius.circular(7)),
-                        child: Icon(Icons.music_note_rounded, size: 16, color: scheme.onPrimary),
-                      ),
+                      const AppMark(size: 24),
                       if (width >= 480) ...[
                         const SizedBox(width: 10),
                         Text(name, style: type.caption.copyWith(color: scheme.onSurface, fontSize: 13)),
