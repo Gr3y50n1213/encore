@@ -12,7 +12,7 @@ body:
     id: version
     attributes:
       label: Encore version and file
-      placeholder: "encore-webos-1.1.0.ipk"
+      placeholder: "encore-webos-1.1.1.ipk"
     validations:
       required: true
   - type: textarea
