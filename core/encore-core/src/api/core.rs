@@ -996,6 +996,7 @@ impl Inner {
             up_next: list(v.up_next),
             autoplay: list(v.autoplay),
             shuffle: v.shuffle,
+            smart_shuffle: v.smart_shuffle,
             repeat: v.repeat.into(),
             autoplay_enabled: v.autoplay_enabled,
             can_undo,
@@ -2604,6 +2605,17 @@ impl EncoreCore {
         })
     }
 
+    /// The songs whose covers make a playlist's cover, the same on every platform:
+    /// none (an empty playlist: show the icon), one (a single album: show it whole) or
+    /// four, the cells of a 2x2 mix read left to right, top to bottom. They are the
+    /// first songs of up to four different albums in the playlist's order; two or three
+    /// albums repeat diagonally. The server's own picture is not used.
+    pub fn playlist_cover(&self, playlist_id: i64) -> Result<Vec<i64>, EncoreError> {
+        let p = self.inner.profile()?;
+        let firsts = lock(&p.store)?.playlist_album_firsts(playlist_id)?;
+        Ok(cover_cells(firsts))
+    }
+
     pub fn genres(&self) -> Result<Vec<GenreSummary>, EncoreError> {
         let p = self.inner.profile()?;
         Ok(lock(&p.store)?
@@ -4057,6 +4069,16 @@ mod servers;
 // Phase 9, WP1: the sleep timer.
 mod sleep;
 mod sync_loop;
+
+/// Up to four different covers laid out as the cells of a playlist's 2x2 mix.
+fn cover_cells(firsts: Vec<i64>) -> Vec<i64> {
+    match firsts[..] {
+        [a, b] => vec![a, b, b, a],
+        [a, b, c] => vec![a, b, c, a],
+        _ => firsts,
+    }
+}
+
 #[cfg(test)]
 mod tests;
 // Phase 9, WP2: the widget snapshot and `play_mix`.

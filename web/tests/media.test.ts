@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { embyLines, embyLyricStream, jellyfinLines, lineAt } from "../src/media/lyrics";
-import { itemsIn, songFrom, Song } from "../src/media/model";
+import { coversOf, itemsIn, songFrom, Song } from "../src/media/model";
 import { authValue, MediaServer, passwordSignIn, probe, quickPoll, quickStart, ServerInfo, Session } from "../src/media/server";
-import { coversOf } from "../src/ui/pages/collection";
 import { fakeHttp, song } from "./helpers";
 
 const device = { id: "encore-web-x1", name: "Web player (Chrome)", version: "1.0.0" };
@@ -159,9 +158,11 @@ test("a refused sign-in is reported once the server says 401", async () => {
   assert.equal(out, 1);
 });
 
-test("a playlist's cover is four albums, else one", () => {
+test("a playlist's cover mixes its albums; one album is shown whole", () => {
   const four = ["a", "b", "c", "d", "e"].map((x) => song(x, { albumId: x, art: x }));
   assert.deepEqual(coversOf(four), ["a", "b", "c", "d"]);
   assert.deepEqual(coversOf([song("1", { art: "x" }), song("2", { art: "x" })]), ["x"]);
   assert.deepEqual(coversOf([]), []);
+  assert.deepEqual(coversOf([four[0]!, four[0]!, four[1]!]), ["a", "b", "b", "a"]);
+  assert.deepEqual(coversOf(four.slice(0, 3)), ["a", "b", "c", "a"]);
 });

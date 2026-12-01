@@ -180,24 +180,28 @@ class _Notice extends StatelessWidget {
   }
 }
 
-/// A mix cover: the 2 by 2 mosaic of its songs' covers (`cover_song_ids`).
+/// A 2 by 2 mosaic of songs' covers: a mix's (`cover_song_ids`) or a playlist's
+/// (`playlist_cover`).
 class Mosaic extends StatelessWidget {
-  const Mosaic({required this.songIds, required this.size, super.key});
+  const Mosaic({required this.songIds, required this.size, this.radius, super.key});
 
   final List<int> songIds;
   final double size;
+  /// The corners; a card's when not said.
+  final double? radius;
 
   @override
   Widget build(BuildContext context) {
+    final radius = this.radius ?? EncoreSpace.card;
     final ids = songIds.take(4).toList();
     if (ids.length < 4) {
       return ids.isEmpty
-          ? Artwork(of: ArtworkOf.song, id: 0, size: size, radius: EncoreSpace.card, hasArtwork: false)
-          : Artwork(of: ArtworkOf.song, id: ids.first, size: size, radius: EncoreSpace.card);
+          ? Artwork(of: ArtworkOf.song, id: 0, size: size, radius: radius, hasArtwork: false)
+          : Artwork(of: ArtworkOf.song, id: ids.first, size: size, radius: radius);
     }
     final half = size / 2;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(EncoreSpace.card),
+      borderRadius: BorderRadius.circular(radius),
       child: SizedBox.square(
         dimension: size,
         child: Wrap(

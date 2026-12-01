@@ -10,7 +10,7 @@ sub StartLocal()
     m.lines = []
     ' Songs in a row that wouldn't play.
     m.errors = 0
-    ' "off" (in order), "shuffle", "one" (repeat the song) or "autoplay".
+    ' "off" (in order), "shuffle", "smart", "one" (repeat the song) or "autoplay".
     m.mode = "off"
     ' Words already fetched, by song.
     m.sung = {}
@@ -73,9 +73,9 @@ sub PlayList(songs as Object, from as Integer)
     ' A mix on its way for the old queue is of no use to this one.
     m.mixing = false
     m.pool_ = invalid
-    if m.mode = "shuffle" then ShuffleRest()
+    if Shuffling(m.mode) then ShuffleRest()
     PlayCurrent()
-    if m.mode = "autoplay" then Mix()
+    if m.mode = "autoplay" or m.mode = "smart" then Mix()
 end sub
 
 ' Shuffle on a page: any of its songs first, then the rest in a new order.
@@ -120,6 +120,7 @@ sub PlayCurrent()
     if m.lines = invalid then Ask("/Audio/" + song.id + "/Lyrics", "onLyrics", song.id)
     Remember()
     if m.mode = "autoplay" and m.songs.Count() - m.at - 1 < 6 then Mix()
+    if m.mode = "smart" then Mix()
 end sub
 
 ' The queue, words and mode in the shape the screens read; the next song's cover and
@@ -128,7 +129,7 @@ sub LocalInfo()
     queue = []
     for i = 0 to m.songs.Count() - 1
         song = m.songs[i]
-        queue.Push({ id: song.key, title: song.title, artist: song.artist, ms: song.ms, auto: song.pick = true })
+        queue.Push({ id: song.key, title: song.title, artist: song.artist, ms: song.ms, auto: song.pick = true, suggested: Words(song, "from") = "smartShuffle" })
     end for
     following = invalid
     upcoming = invalid

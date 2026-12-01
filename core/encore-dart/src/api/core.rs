@@ -544,6 +544,7 @@ pub struct _QueueState {
     pub up_next: Vec<QueueEntry>,
     pub autoplay: Vec<QueueEntry>,
     pub shuffle: bool,
+    pub smart_shuffle: bool,
     pub repeat: RepeatMode,
     pub autoplay_enabled: bool,
     pub can_undo: bool,
@@ -1961,6 +1962,11 @@ impl Encore {
     #[frb(sync)]
     pub fn playlist(&self, playlist_id: i64) -> Result<PlaylistDetail, ApiError> {
         Ok(self.core.playlist(playlist_id)?)
+    }
+    /// The cells of a playlist's cover: none, one or four song ids.
+    #[frb(sync)]
+    pub fn playlist_cover(&self, playlist_id: i64) -> Result<Vec<i64>, ApiError> {
+        Ok(self.core.playlist_cover(playlist_id)?)
     }
     #[frb(sync)]
     pub fn genres(&self) -> Result<Vec<GenreSummary>, ApiError> {

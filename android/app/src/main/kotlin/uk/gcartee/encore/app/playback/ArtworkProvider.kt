@@ -16,7 +16,6 @@ import java.io.File
 import uk.gcartee.encore.app.R
 import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.app.ui.components.ArtworkCache
-import uk.gcartee.encore.app.ui.library.coverSongs
 import uk.gcartee.encore.core.ArtworkOf
 import uk.gcartee.encore.tokens.EncoreTokens.Color.Accents.Iris
 
@@ -49,17 +48,16 @@ class ArtworkProvider : ContentProvider() {
             val ids = segments[1].split(',').mapNotNull(String::toLongOrNull)
             return (mosaicFile(context, ids) ?: tile(context, "mix"))?.let(::open)
         }
-        // A playlist looks as it does in the app (owner, 24 November 2026): four different
-        // albums from its songs, not the server's picture, which repeats one album.
+        // A playlist looks as it does in the app: a mix of its albums, never the server's
+        // picture, which repeats one album; an empty one has the playlist tile.
         if (segments[0] == "playlist") {
             val id = segments[1].toLongOrNull() ?: return null
-            val songs = runCatching { coverSongs(CoreHost.get(context).core.playlist(id).entries.mapNotNull { it.song }) }.getOrNull()
-            mosaicFile(context, songs.orEmpty())?.let { return open(it) }
+            val songs = runCatching { CoreHost.get(context).core.playlistCover(id) }.getOrNull()
+            return (mosaicFile(context, songs.orEmpty()) ?: tile(context, "playlist"))?.let(::open)
         }
         val of = when (segments[0]) {
             "album" -> ArtworkOf.ALBUM
             "song" -> ArtworkOf.SONG
-            "playlist" -> ArtworkOf.PLAYLIST
             "artist" -> ArtworkOf.ARTIST
             else -> return null
         }

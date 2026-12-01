@@ -183,8 +183,9 @@ export function mediaServer(kind, port, log) {
       return empty();
     }
     if (path === "/Playlists/pl1/Items" && req.method === "GET") return list(ordered);
-    // The third playlist draws on two albums (one cover); the others on many (four).
+    // Rain on Glass draws on two albums, Sunday Morning on one, Long Drive on many.
     if (path === "/Playlists/pl2/Items") return list(songs.slice(0, 14));
+    if (path === "/Playlists/pl0/Items" && req.method === "GET") return list(songs.slice(20, 26));
     if (/^\/Playlists\/\w+\/Items$/.test(path)) return list(songs.filter((_, i) => i % 7 === 0));
     if (/^\/Items\/\w+\/InstantMix$/.test(path)) return list(songs.filter((_, i) => i % 5 === 3));
     if (!emby && /^\/Audio\/\w+\/Lyrics$/.test(path)) {

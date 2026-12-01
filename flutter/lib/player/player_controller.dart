@@ -437,6 +437,17 @@ class PlayerController {
 
   void setShuffle(bool on) => _edit(() => _core.setShuffle(on_: on));
 
+  /// Off, shuffle, Smart shuffle, and off again. With nothing up next there is
+  /// nothing to be smart about, so shuffle goes straight off.
+  void cycleShuffle() {
+    final queue = _now.queue;
+    if (!(queue?.shuffle ?? false)) {
+      setShuffle(true);
+    } else if (queue!.smartShuffle || queue.upNext.isEmpty || !smartShuffleUpNext()) {
+      setShuffle(false);
+    }
+  }
+
   void setRepeat(RepeatMode mode) => _edit(() => _core.setRepeat(mode: mode));
 
   void cycleRepeat() => setRepeat(switch (_now.queue?.repeat ?? RepeatMode.off) {

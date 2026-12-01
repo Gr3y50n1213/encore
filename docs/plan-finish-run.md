@@ -81,8 +81,11 @@ Stages D1 to D6 of `plan-desktop.md`.
 
 ## Owner's notes, 30 November (after trying the Windows app)
 
-- [ ] The wavy progress bar looks right everywhere, especially at the start.
-- [ ] The player never moves with a song's name; long names scroll (hold, glide, hold), "…" with animations off.
+- [x] The wavy progress bar looks right everywhere, especially at the start: full height while playing from the first moment to the last on Windows, Linux, web and Roku (d2b13a4, b03eae7).
+- [x] The player never moves with a song's name; long names scroll (hold, glide, hold), "…" with animations off.
+- [x] Windows and Linux: dragged songs open a gap, Sleep mode's words glide, the full-screen play button has the phone's proportions, shuffle cycles to Smart shuffle with its symbol, and Autoplay's switch is always reachable (d2b13a4; not yet tried on the owner's PC).
+- [x] Playlist covers mix the albums in them, the same way on every version (b03eae7).
+- [ ] The year recap redesigned around the music, in Material 3 Expressive everywhere but Apple's platforms (approved mock-up, 30 November).
 - [x] The Windows app runs nicely on a slow PC: on a two-core Celeron, playing uses about 18% of the processor with motion on, about 3% with it off, 1% paused; the wave and names rest behind another window.
 - [ ] Everything planned is implemented; what a platform can't do is listed with why.
 - [x] Then: a Windows on ARM build (ADR windows-0007, built, tested and packaged on GitHub's ARM runner, 5e09a2b and the runtime fix); not tried on a real ARM PC.

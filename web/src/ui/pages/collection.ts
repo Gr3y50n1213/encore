@@ -2,27 +2,14 @@
 import { Card, Item, Song } from "../../media/model";
 import { Context, Page } from "../app";
 import { failure, itemMenu, loading, note, play, shuffle, songRow, sourceOf, tile, withSongs } from "../components";
+import { coverArt, keepCovers, playlistArt } from "../covers";
 import { button, cover, fill, h, iconButton } from "../dom";
 import { askName, moveChoices, moveEntry } from "../playlist";
 
-/** A playlist's cover as the phone draws it: four different albums in the playlist's
- *  order; with fewer than four, the first song's alone. */
-export function coversOf(songs: Song[]): string[] {
-  const seen: { [id: string]: boolean } = {};
-  const firsts: string[] = [];
-  for (let i = 0; i < songs.length; i++) {
-    const song = songs[i] as Song;
-    const album = "=" + (song.albumId || song.id);
-    if (seen[album]) continue;
-    seen[album] = true;
-    firsts.push(song.art);
-    if (firsts.length === 4) return firsts;
-  }
-  return songs[0] ? [songs[0].art] : [];
-}
-
 export function collectionPage(ctx: Context, card: Card): Page {
-  const art = h("div", { class: "head-art " + (card.kind === "artist" ? "round-art" : "") }, [cover(card.art)]);
+  const art = h("div", { class: "head-art " + (card.kind === "artist" ? "round-art" : "") }, [
+    card.kind === "playlist" ? playlistArt(ctx, card.id) : cover(card.art),
+  ]);
   const count = h("div", { class: "sub count" });
   let songs: Song[] = [];
 
@@ -89,20 +76,7 @@ export function collectionPage(ctx: Context, card: Card): Page {
   const show = (list: Song[]) => {
     songs = list;
     count.textContent = list.length === 1 ? "1 song" : list.length + " songs";
-    if (card.kind === "playlist") {
-      const covers = coversOf(list);
-      if (covers.length === 4) {
-        fill(art, [
-          h(
-            "div",
-            { class: "mosaic" },
-            covers.map((c) => cover(c)),
-          ),
-        ]);
-      } else if (covers.length === 1) {
-        fill(art, [cover(covers[0] as string)]);
-      }
-    }
+    if (card.kind === "playlist") fill(art, [coverArt(keepCovers(ctx, card.id, list))]);
     fill(content, [
       list.length === 0
         ? note("There are no songs in it.")

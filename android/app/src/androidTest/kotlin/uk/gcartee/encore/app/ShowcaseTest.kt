@@ -6,6 +6,7 @@ import android.view.KeyEvent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -25,6 +26,8 @@ import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.app.core.DemoLibrary
 import uk.gcartee.encore.app.playback.PlaybackHub
 import uk.gcartee.encore.app.ui.tv.isTv
+import uk.gcartee.encore.core.DropTarget
+import uk.gcartee.encore.core.DropTargetKind
 import uk.gcartee.encore.core.SongSort
 import uk.gcartee.encore.core.StartedFrom
 
@@ -88,6 +91,16 @@ class ShowcaseTest {
             fromTheTop(activity, host, ids)
             press("Queue")
             shot("06-queue")
+            // The one shuffle button: off, shuffle, Smart shuffle with its own symbol, off.
+            val shuffle = hasContentDescription("Shuffle") and androidx.compose.ui.test.hasClickAction()
+            click(shuffle)
+            rule.waitUntil(TIMEOUT) { host.core.queue().shuffle }
+            shot("06b-queue-shuffle")
+            click(shuffle)
+            rule.waitUntil(TIMEOUT) { host.core.queue().smartShuffle }
+            shot("06c-queue-smart-shuffle")
+            click(shuffle)
+            rule.waitUntil(TIMEOUT) { !host.core.queue().shuffle }
 
             fromTheTop(activity, host, ids)
             if (tv) {
@@ -107,6 +120,22 @@ class ShowcaseTest {
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
             shot("08-sleep-controls", key = false)
             activity.onActivity { PlaybackHub.togglePlay(it) }
+        }
+
+        // Playlists of three albums, two and one: their covers mix the albums.
+        val made = listOf(3, 2, 1).all { albums ->
+            val picked = DemoLibrary.albums.take(albums).flatMap { a -> a.tracks.take(2).map { title -> songs.first { it.title == title }.id } }
+            runCatching { host.core.addTo(DropTarget(DropTargetKind.NEW_PLAYLIST, null), picked, null, false) }.isSuccess
+        }
+        if (made) {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                await(hasText("Library"))
+                press("Library")
+                await(hasText("Playlists"))
+                // A wide screen also has "Playlists" as a heading, which takes no press.
+                click(hasText("Playlists") and hasClickAction())
+                shot("09-playlists")
+            }
         }
     }
 

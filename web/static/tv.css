@@ -17,6 +17,7 @@ h2 { font-size: 1.7vw; margin: 1.6vw 0 0.9vw; }
 .note { margin: 0.6vw 0; }
 
 .cover { border-radius: 1.2vw; }
+.mosaic { border-radius: 1.2vw; }
 .cover.small { width: 3.8vw; border-radius: 0.6vw; margin-right: 1.2vw; }
 .tiles { margin-right: -1.4vw; }
 .tiles:not(.line) { padding: 0.8vw; margin-left: -0.8vw; }

@@ -158,15 +158,25 @@ class PlaybackService : MediaLibraryService() {
 
             override fun takeOver(target: TvTarget, state: TvState): Boolean = switchTo(target) { corePlayback ->
                 corePlayback.takeOver(target, state.playing) {
-                    host.core.takeOverQueue(state.server, state.items, state.at.toUInt(), state.mode == "shuffle")
-                    // The mode the TV was in carries on here.
-                    state.mode?.let(::applyMode)
+                    val shuffled = state.mode == "shuffle" || state.mode == "smart"
+                    host.core.takeOverQueue(state.server, state.items, state.at.toUInt(), shuffled)
+                    // The mode the TV was in carries on here. A queue the TV mixed already
+                    // holds its suggestions, so it is not mixed a second time.
+                    state.mode?.let { applyMode(if (it == "smart") "shuffle" else it) }
                 }
             }
 
             /** The TV's one mode button, as this phone's three switches. */
             private fun applyMode(mode: String) {
-                host.core.setShuffle(mode == "shuffle")
+                val smart = host.core.queue().smartShuffle
+                if (mode == "smart") {
+                    // Refused with nothing up next: shuffle then stays as it was.
+                    if (!smart) runCatching { host.core.smartShuffleUpNext() }
+                } else {
+                    // From Smart shuffle to Shuffle: off first, so its suggestions go.
+                    if (smart) host.core.setShuffle(false)
+                    host.core.setShuffle(mode == "shuffle")
+                }
                 host.core.setRepeat(if (mode == "one") RepeatMode.ONE else RepeatMode.OFF)
                 host.core.setAutoplay(mode == "autoplay")
             }
@@ -199,7 +209,7 @@ class PlaybackService : MediaLibraryService() {
                 // On the relay's own thread, so the lyrics may be fetched while the TV waits.
                 val state = runCatching { host.core.queue() }.getOrNull()
                 val queue = state?.let { queueFrom(it, uid) }.orEmpty()
-                val mode = state?.let { tvMode(it.repeat == RepeatMode.ONE, it.shuffle, it.autoplayEnabled) }
+                val mode = state?.let { tvMode(it.repeat == RepeatMode.ONE, it.shuffle, it.autoplayEnabled, it.smartShuffle) }
                 val lyrics = runCatching { runBlocking { host.core.lyrics(songId) } }.getOrNull()
                 // A TV signed in to this song's server can fetch the queue's songs from it.
                 val origins = runCatching { host.core.songOrigins(queue.map { it.songId }) }.getOrDefault(emptyList())

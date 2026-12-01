@@ -203,16 +203,18 @@ fun QueuePanel(host: CoreHost, colour: Color, onPlayer: () -> Unit, modifier: Mo
                 Text("Queue", style = type.sheetTitle, color = colour, modifier = Modifier.weight(1f))
                 // Each glyph answers its change: Shuffle flips, Repeat and Autoplay turn once,
                 // all with a small pop, while the button morphs round <-> square (board 35).
-                val shuffleFlip = rememberTurn(q.shuffle)
+                val mode = shuffleMode(q.shuffle, q.smartShuffle)
+                val shuffleFlip = rememberTurn(mode)
                 val repeatTurn = rememberTurn(q.repeat)
                 val autoTurn = rememberTurn(q.autoplayEnabled)
-                val shufflePop = rememberPop(q.shuffle, TOGGLE_POP)
+                val shufflePop = rememberPop(mode, TOGGLE_POP)
                 val repeatPop = rememberPop(q.repeat, TOGGLE_POP)
                 val autoPop = rememberPop(q.autoplayEnabled, TOGGLE_POP)
-                StateToggle(q.shuffle, if (q.shuffle) "Shuffle on" else "Shuffle off", colour, onColour, onToggle = { on ->
-                    haptics.perform(if (on) Haptic.ToggleOn else Haptic.ToggleOff)
-                    edit(null) { host.core.setShuffle(on) }
-                }) { Icon(Icons.shuffle(), contentDescription = "Shuffle", modifier = Modifier.graphicsLayer { rotationY = shuffleFlip; scaleX = shufflePop; scaleY = shufflePop }) }
+                StateToggle(q.shuffle, mode.said, colour, onColour, onToggle = {
+                    val next = nextShuffle(mode, q.upNext.isNotEmpty())
+                    haptics.perform(if (next == ShuffleMode.OFF) Haptic.ToggleOff else Haptic.ToggleOn)
+                    if (next == ShuffleMode.SMART) actions.smartShuffleUpNext() else edit(null) { host.core.setShuffle(next == ShuffleMode.ON) }
+                }) { Icon(if (mode == ShuffleMode.SMART) Icons.smartShuffle() else Icons.shuffle(), contentDescription = "Shuffle", modifier = Modifier.graphicsLayer { rotationY = shuffleFlip; scaleX = shufflePop; scaleY = shufflePop }) }
                 StateToggle(q.repeat != RepeatMode.OFF, "Repeat ${q.repeat.name.lowercase()}", colour, onColour, onToggle = {
                     val next = when (q.repeat) {
                         RepeatMode.OFF -> RepeatMode.ALL
@@ -261,7 +263,10 @@ fun QueuePanel(host: CoreHost, colour: Color, onPlayer: () -> Unit, modifier: Mo
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(start = (Grid.base * 2).dp, end = Grid.base.dp, top = (Grid.base * 2).dp)) {
                 Text("Up next", style = type.caption, color = colour.copy(alpha = 0.72f), modifier = Modifier.weight(1f).align(Alignment.CenterVertically))
                 // Board 35: Smart shuffle reorders only what is up next.
-                if (q.upNext.isNotEmpty()) TextButton(onClick = { haptics.perform(Haptic.Soft); actions.smartShuffleUpNext() }) { Text("Smart shuffle", style = type.caption, color = colour.copy(alpha = 0.72f)) }
+                if (q.upNext.isNotEmpty()) TextButton(onClick = { haptics.perform(Haptic.Soft); actions.smartShuffleUpNext() }) {
+                    Icon(Icons.smartShuffle(), contentDescription = null, tint = colour.copy(alpha = 0.72f), modifier = Modifier.padding(end = 4.dp).size(16.dp))
+                    Text("Smart shuffle", style = type.caption, color = colour.copy(alpha = 0.72f))
+                }
                 if (q.upNext.isNotEmpty()) TextButton(onClick = { confirmClear = true }) { Text("Clear", style = type.caption, color = colour.copy(alpha = 0.72f)) }
             }
         }

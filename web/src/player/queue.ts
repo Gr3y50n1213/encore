@@ -1,23 +1,25 @@
 // The queue and the playing modes, as the Roku channel does them (roku/components/Local.brs
-// and Mix.brs). One button goes through the modes: in order, shuffle, repeat this song,
-// and Autoplay, which builds the playlist as it goes: the rest of what you were playing,
-// with songs like it and songs you like mixed in, and more of both as it runs low.
+// and Mix.brs). One button goes through the modes: in order, shuffle, Smart shuffle
+// (shuffled, with a suggestion after every four songs), repeat this song, and Autoplay,
+// which builds the playlist as it goes: the rest of what you were playing, with songs
+// like it and songs you like mixed in, and more of both as it runs low.
 import { findWhere, indexWhere, Random, shuffled } from "../core/util";
 import { Song } from "../media/model";
 
-export type Mode = "off" | "shuffle" | "one" | "autoplay";
+export type Mode = "off" | "shuffle" | "smart" | "one" | "autoplay";
 
-export const MODES: Mode[] = ["off", "shuffle", "one", "autoplay"];
+export const MODES: Mode[] = ["off", "shuffle", "smart", "one", "autoplay"];
 
 export const MODE_WORDS: { [mode in Mode]: string } = {
   off: "Playing in order",
   shuffle: "Shuffle",
+  smart: "Smart shuffle: shuffled, with suggestions",
   one: "Repeating this song",
   autoplay: "Autoplay: similar songs and ones you like",
 };
 
 /** What a play may say it was started from (the core's `StartedFrom`). */
-export type From = "album" | "playlist" | "artist" | "songs" | "search" | "mix" | "autoplay" | "queue" | "other";
+export type From = "album" | "playlist" | "artist" | "songs" | "search" | "mix" | "autoplay" | "smartShuffle" | "queue" | "other";
 
 export interface Source {
   from: From;
@@ -29,7 +31,7 @@ export interface Entry extends Song {
   key: string;
   /** Its place before any shuffling. */
   order: number;
-  /** Added by Autoplay. */
+  /** Added by Autoplay or suggested by Smart shuffle. */
   pick: boolean;
   from: From;
   context: string;
@@ -43,6 +45,13 @@ export interface Pool {
 
 /** The most picks one top-up adds. */
 const PICKS = 12;
+
+/** Smart shuffle suggests one song after every this many of yours (as the core does). */
+const SUGGEST_EVERY = 4;
+
+function shuffling(mode: Mode): boolean {
+  return mode === "shuffle" || mode === "smart";
+}
 
 export class Queue {
   songs: Entry[] = [];
@@ -87,7 +96,7 @@ export class Queue {
   play(songs: Song[], from: number, source: Source): void {
     this.songs = songs.map((s) => this.entry(s, source, false));
     this.at = from >= 0 && from < this.songs.length ? from : 0;
-    if (this.mode === "shuffle") this.shuffleRest();
+    if (shuffling(this.mode)) this.shuffleRest();
   }
 
   /** Any of the songs first, then the rest in a new order. */
@@ -106,9 +115,10 @@ export class Queue {
   setMode(wanted: Mode): void {
     const before = this.mode;
     this.mode = wanted;
-    if (before === "shuffle" && wanted !== "shuffle") this.unshuffle();
-    if (before === "autoplay" && wanted !== "autoplay") this.dropPicks();
-    if (wanted === "shuffle" && before !== "shuffle") this.shuffleRest();
+    if (before === wanted) return;
+    if (before === "autoplay" || before === "smart") this.dropPicks();
+    if (shuffling(before) && !shuffling(wanted)) this.unshuffle();
+    if (shuffling(wanted) && !shuffling(before)) this.shuffleRest();
   }
 
   nextMode(): Mode {
@@ -125,7 +135,7 @@ export class Queue {
     this.songs = this.songs.slice(0, this.at + 1).concat(rest);
   }
 
-  /** Autoplay's picks still to come leave with it. */
+  /** The picks still to come leave with the mode that added them. */
   private dropPicks(): void {
     this.songs = this.songs.filter((s, i) => i <= this.at || !s.pick);
   }
@@ -221,6 +231,53 @@ export class Queue {
       if (own.length === 0 && !chosen) break;
     }
     if (picked > 0) this.songs = this.songs.slice(0, this.at + 1).concat(mixed);
+    return picked;
+  }
+
+  /** Whether four of your songs wait in a row with no suggestion after them. */
+  wantsSuggestion(): boolean {
+    let run = 0;
+    for (let i = this.at + 1; i < this.songs.length; i++) {
+      const s = this.songs[i] as Entry;
+      run = s.pick ? 0 : run + 1;
+      if (run === SUGGEST_EVERY && !(this.songs[i + 1] && (this.songs[i + 1] as Entry).pick)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Smart shuffle: puts one suggestion after every four coming songs that has none, taking
+   * songs like this one and liked songs in turn. Returns how many.
+   */
+  suggest(pool: Pool): number {
+    const song = this.current();
+    if (!song) return 0;
+    const have: { [id: string]: boolean } = {};
+    this.songs.forEach((s) => (have["=" + s.id] = true));
+    const similar = unheard(pool.like.concat(pool.byArtist), have);
+    const liked = closest(unheard(pool.liked, have), song);
+    const waiting = this.songs.slice(this.at + 1);
+    const mixed: Entry[] = [];
+    let run = 0;
+    let picked = 0;
+    for (let i = 0; i < waiting.length; i++) {
+      const entry = waiting[i] as Entry;
+      mixed.push(entry);
+      run = entry.pick ? 0 : run + 1;
+      if (run < SUGGEST_EVERY || picked >= PICKS || (waiting[i + 1] && (waiting[i + 1] as Entry).pick)) continue;
+      const odd = picked % 2 === 1;
+      const chosen = takePick(odd ? liked : similar, odd ? similar : liked, entry.artist, have);
+      if (!chosen) continue;
+      const added = this.entry(chosen, { from: "smartShuffle", context: "" }, true);
+      // Keeps its place after this song while the order lasts.
+      added.order = entry.order + 0.5;
+      mixed.push(added);
+      run = 0;
+      picked += 1;
+    }
+    if (picked > 0) {
+      this.songs = this.songs.slice(0, this.at + 1).concat(mixed);
+    }
     return picked;
   }
 

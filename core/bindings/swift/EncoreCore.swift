@@ -1137,6 +1137,15 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
     func playlist(playlistId: Int64) throws  -> PlaylistDetail
     
     /**
+     * The songs whose covers make a playlist's cover, the same on every platform:
+     * none (an empty playlist: show the icon), one (a single album: show it whole) or
+     * four, the cells of a 2x2 mix read left to right, top to bottom. They are the
+     * first songs of up to four different albums in the playlist's order; two or three
+     * albums repeat diagonally. The server's own picture is not used.
+     */
+    func playlistCover(playlistId: Int64) throws  -> [Int64]
+    
+    /**
      * The same for a playlist's cover. Async.
      */
     func playlistPalette(playlistId: Int64) async throws  -> ArtworkPalette?
@@ -3181,6 +3190,23 @@ open func playlist(playlistId: Int64)throws  -> PlaylistDetail  {
     return try  FfiConverterTypePlaylistDetail_lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
         uniffiCallStatus in
     uniffi_encore_core_fn_method_encorecore_playlist(
+            self.uniffiCloneHandle(),
+        FfiConverterInt64.lower(playlistId),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The songs whose covers make a playlist's cover, the same on every platform:
+     * none (an empty playlist: show the icon), one (a single album: show it whole) or
+     * four, the cells of a 2x2 mix read left to right, top to bottom. They are the
+     * first songs of up to four different albums in the playlist's order; two or three
+     * albums repeat diagonally. The server's own picture is not used.
+     */
+open func playlistCover(playlistId: Int64)throws  -> [Int64]  {
+    return try  FfiConverterSequenceInt64.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_playlist_cover(
             self.uniffiCloneHandle(),
         FfiConverterInt64.lower(playlistId),uniffiCallStatus
     )
@@ -11476,6 +11502,11 @@ public struct QueueState: Equatable, Hashable {
     public var upNext: [QueueEntry]
     public var autoplay: [QueueEntry]
     public var shuffle: Bool
+    /**
+     * The shuffle on is Smart shuffle: suggestions are mixed in, and turning
+     * shuffle off drops them.
+     */
+    public var smartShuffle: Bool
     public var `repeat`: RepeatMode
     public var autoplayEnabled: Bool
     /**
@@ -11488,7 +11519,11 @@ public struct QueueState: Equatable, Hashable {
     public init(
         /**
          * Oldest first.
-         */history: [QueueEntry], current: QueueEntry?, upNext: [QueueEntry], autoplay: [QueueEntry], shuffle: Bool, `repeat`: RepeatMode, autoplayEnabled: Bool, 
+         */history: [QueueEntry], current: QueueEntry?, upNext: [QueueEntry], autoplay: [QueueEntry], shuffle: Bool, 
+        /**
+         * The shuffle on is Smart shuffle: suggestions are mixed in, and turning
+         * shuffle off drops them.
+         */smartShuffle: Bool, `repeat`: RepeatMode, autoplayEnabled: Bool, 
         /**
          * Whether `undo_queue` has something to undo (the Undo toasts, board 11).
          */canUndo: Bool) {
@@ -11497,6 +11532,7 @@ public struct QueueState: Equatable, Hashable {
         self.upNext = upNext
         self.autoplay = autoplay
         self.shuffle = shuffle
+        self.smartShuffle = smartShuffle
         self.`repeat` = `repeat`
         self.autoplayEnabled = autoplayEnabled
         self.canUndo = canUndo
@@ -11523,6 +11559,7 @@ public struct FfiConverterTypeQueueState: FfiConverterRustBuffer {
                 upNext: FfiConverterSequenceTypeQueueEntry.read(from: &buf), 
                 autoplay: FfiConverterSequenceTypeQueueEntry.read(from: &buf), 
                 shuffle: FfiConverterBool.read(from: &buf), 
+                smartShuffle: FfiConverterBool.read(from: &buf), 
                 repeat: FfiConverterTypeRepeatMode.read(from: &buf), 
                 autoplayEnabled: FfiConverterBool.read(from: &buf), 
                 canUndo: FfiConverterBool.read(from: &buf)
@@ -11535,6 +11572,7 @@ public struct FfiConverterTypeQueueState: FfiConverterRustBuffer {
         FfiConverterSequenceTypeQueueEntry.write(value.upNext, into: &buf)
         FfiConverterSequenceTypeQueueEntry.write(value.autoplay, into: &buf)
         FfiConverterBool.write(value.shuffle, into: &buf)
+        FfiConverterBool.write(value.smartShuffle, into: &buf)
         FfiConverterTypeRepeatMode.write(value.`repeat`, into: &buf)
         FfiConverterBool.write(value.autoplayEnabled, into: &buf)
         FfiConverterBool.write(value.canUndo, into: &buf)
@@ -22434,6 +22472,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_playlist() != 45960) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_playlist_cover() != 52803) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_playlist_palette() != 44263) {

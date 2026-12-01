@@ -410,12 +410,12 @@ class AutoLibrary(
     private fun songById(id: Long): Song = core.song(id)
 
     /**
-     * A playlist's cover as the app draws it (coverSongs): its address names the songs it
+     * A playlist's cover as the app draws it (`playlist_cover`): its address names the songs it
      * is made from, so the car, which keeps pictures by address, gets a new one when the
      * playlist changes (it kept showing the server's old picture otherwise).
      */
     private fun playlistCover(id: Long): android.net.Uri {
-        val songs = runCatching { uk.gcartee.encore.app.ui.library.coverSongs(core.playlist(id).entries.mapNotNull { it.song }) }.getOrNull()
+        val songs = runCatching { core.playlistCover(id) }.getOrNull()
         return songs?.let { ArtworkProvider.mosaic(context, it) } ?: ArtworkProvider.icon(context, "playlist")
     }
 
