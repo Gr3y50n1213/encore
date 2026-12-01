@@ -336,6 +336,10 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  PlaylistDetail  playlist({required PlatformInt64 playlistId });
 
 
+/// The cells of a playlist's cover: none, one or four song ids.
+ Int64List  playlistCover({required PlatformInt64 playlistId });
+
+
  Future<ArtworkPalette?>  playlistPalette({required PlatformInt64 playlistId });
 
 

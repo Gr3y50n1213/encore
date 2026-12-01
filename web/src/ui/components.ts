@@ -4,6 +4,7 @@ import { Card, Item, Song } from "../media/model";
 import { saidBy } from "../media/server";
 import { Source } from "../player/queue";
 import { Choice, Context } from "./app";
+import { playlistArt } from "./covers";
 import { button, cover, h, icon, iconButton, setMenu } from "./dom";
 import { collectionPage } from "./pages/collection";
 
@@ -144,7 +145,7 @@ export function tile(ctx: Context, card: Card): HTMLElement {
     attrs: { "data-card": card.id },
   };
   const el = h("button", props, [
-    cover(card.art),
+    card.kind === "playlist" ? playlistArt(ctx, card.id) : cover(card.art),
     h("div", { class: "title" }, [card.title]),
     h("div", { class: "sub" }, [card.subtitle]),
   ]);

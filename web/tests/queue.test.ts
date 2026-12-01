@@ -71,11 +71,40 @@ test("play next stays next to the current song, also after unshuffling", () => {
 test("the modes go round", () => {
   const q = new Queue(dice());
   const seen = [q.mode];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 5; i++) {
     q.setMode(q.nextMode());
     seen.push(q.mode);
   }
-  assert.deepEqual(seen, ["off", "shuffle", "one", "autoplay", "off"]);
+  assert.deepEqual(seen, ["off", "shuffle", "smart", "one", "autoplay", "off"]);
+});
+
+test("Smart shuffle suggests a song after every four, and takes them away again", () => {
+  const q = new Queue(dice());
+  q.play(songs(11), 0, source);
+  q.setMode("shuffle");
+  const shuffled = ids(q);
+  q.setMode("smart");
+  assert.equal(ids(q), shuffled, "the shuffled order stays");
+  assert.equal(q.wantsSuggestion(), true);
+  const pool = { like: [song("x1"), song("x2")], byArtist: [song("s3"), song("x3")], liked: [song("l1")] };
+  assert.equal(q.suggest(pool), 2);
+  assert.deepEqual(
+    q.songs.map((s) => (s.pick ? "+" : "-")).join(""),
+    "-----+----+--",
+  );
+  assert.equal(q.songs[5]!.from, "smartShuffle");
+  assert.equal(q.wantsSuggestion(), false);
+  assert.equal(q.suggest(pool), 0);
+  q.setMode("off");
+  assert.equal(ids(q), songs(11).map((s) => s.id).join(" "));
+});
+
+test("with fewer than four to come there is nothing to suggest into", () => {
+  const q = new Queue(dice());
+  q.play(songs(4), 0, source);
+  q.setMode("smart");
+  assert.equal(q.wantsSuggestion(), false);
+  assert.equal(q.suggest({ like: [song("x1")], byArtist: [], liked: [] }), 0);
 });
 
 test("Autoplay puts a pick after every two of your own, then picks alone", () => {

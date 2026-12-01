@@ -104,7 +104,9 @@ export async function startServer(port, requests) {
     }
     if (path === "/Artists/AlbumArtists") return list(people);
     if (/^\/Playlists\/[\w]+\/Items$/.test(path) && req.method === "POST") return empty();
-    // Two playlists draw on many albums (four covers); the third on two (one cover).
+    // The first playlist draws on many albums, the second on one (shown whole), the third
+    // on two (a mix of both).
+    if (path === "/Playlists/pl1/Items") return list(songs.slice(18, 23));
     if (path === "/Playlists/pl2/Items") return list(songs.slice(0, 12));
     if (/^\/Playlists\/[\w]+\/Items$/.test(path)) return list(songs.filter((_, i) => i % 7 === 0));
     if (/^\/Items\/[\w]+\/InstantMix$/.test(path)) return list(songs.filter((_, i) => i % 5 === 0));

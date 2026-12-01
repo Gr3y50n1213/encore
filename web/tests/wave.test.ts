@@ -5,24 +5,20 @@ import { waveShape } from "../src/ui/wave";
 const at = (progress: number, risen = 1) => waveShape(400, progress, 1, risen, 0);
 const numbers = (path: string) => (path.match(/-?\d+(\.\d+)?/g) || []).map(Number);
 
-test("nothing is drawn before the played part has room: no stub", () => {
-  for (const p of [0, 0.01, 0.025]) assert.equal(at(p).played, "");
+test("nothing is drawn before the first crest has room: no stub", () => {
+  for (const p of [0, 0.01, 0.025, 0.044]) assert.equal(at(p).played, "");
   assert.ok(at(0).track.startsWith("M10 16L398"));
+  assert.notEqual(at(0.05).played, "");
 });
 
-test("the wave lies flat at first and rises as the played part grows", () => {
-  const early = at(0.07);
-  assert.equal(early.amplitude, 0);
-  assert.equal(early.played, "M2 16L20 16");
-  const rising = at(0.15);
-  assert.ok(rising.amplitude > 0 && rising.amplitude < 3);
-  assert.equal(at(0.4).amplitude, 3);
+test("playing, the wave has its full height from the start to the end", () => {
+  for (const p of [0.05, 0.07, 0.15, 0.4, 0.9, 0.97, 1]) assert.equal(at(p).amplitude, 3);
+  const heights = numbers(at(0.07).played).filter((_, i) => i % 2 === 1);
+  assert.ok(Math.max(...heights) > 18 && Math.min(...heights) < 14);
 });
 
-test("it settles again before the end, and the track and dot make way", () => {
-  assert.ok(at(0.9).amplitude > 0 && at(0.9).amplitude < 3);
+test("at the end the track and dot make way", () => {
   const end = at(1);
-  assert.equal(end.amplitude, 0);
   assert.equal(end.head, 398);
   assert.equal(end.track, "");
   assert.equal(end.dot, false);

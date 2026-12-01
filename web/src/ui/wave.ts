@@ -1,9 +1,9 @@
 // The progress bar of Now Playing: the phone's wavy one (Material 3 with Encore's tall
 // handle, ui/player/ScrubBar.kt and the Roku's WaveBar). The wave stops a gap short of
-// the handle and the faint track starts a gap after it, ending in a dot. It lies flat in
-// a song's first moments, rises as the played part grows, and settles again before the
-// end, so there is never a stub of a wave at either side. Pausing flattens it; with
-// reduced motion it stays flat.
+// the handle and the faint track starts a gap after it, ending in a dot. While playing it
+// has its full height from the first crest to the song's end; nothing of it is drawn
+// until there is room for that crest. Pausing flattens it; with reduced motion it stays
+// flat.
 import { within } from "./dom";
 
 export interface WaveShape {
@@ -17,11 +17,6 @@ export interface WaveShape {
   dot: boolean;
   /** The wave's height above and below the middle. */
   amplitude: number;
-}
-
-function smooth(t: number): number {
-  const x = Math.max(0, Math.min(1, t));
-  return x * x * (3 - 2 * x);
 }
 
 function px(n: number): string {
@@ -42,10 +37,10 @@ export function waveShape(width: number, progress: number, unit: number, risen: 
   // The line's ends, whose round caps reach 2 further: 4 clear of the handle.
   const from = 2 * u;
   const to = head - 8 * u;
-  const eased = smooth((to - from - length / 2) / (length * 1.5)) * smooth((width - 2 * u - head) / (length * 1.5));
-  const amplitude = 3 * u * Math.max(0, Math.min(1, risen)) * eased;
+  const amplitude = 3 * u * Math.max(0, Math.min(1, risen));
   let played = "";
-  if (to - from >= 6 * u) {
+  // A quarter of a wave, the first crest: anything shorter reads as a stub.
+  if (to - from >= length / 4) {
     const at = (x: number) => middle + amplitude * Math.sin((2 * Math.PI * (x + shift * u)) / length);
     if (amplitude < 0.05) {
       played = "M" + px(from) + " " + px(middle) + "L" + px(to) + " " + px(middle);

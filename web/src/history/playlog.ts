@@ -90,7 +90,7 @@ export class PlayLog {
       utcOffsetMinutes: this.clock.utcOffsetMinutes(),
       listenedMs: 0,
       endReason: "endedBySystem",
-      startedFrom: entry.pick ? "autoplay" : entry.from,
+      startedFrom: entry.pick && entry.from !== "smartShuffle" ? "autoplay" : entry.from,
       contextId: entry.context,
       chosenBy: entry.pick || entry.from === "mix" ? "app" : "user",
     };

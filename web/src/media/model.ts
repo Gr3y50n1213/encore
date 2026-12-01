@@ -96,10 +96,34 @@ export function itemFrom(raw: unknown, cover: Cover): Item {
     id: id,
     title: str(item.Name),
     subtitle: kind === "artist" ? "Artist" : kind === "playlist" ? "Playlist" : str(item.AlbumArtist),
-    art: cover(id, 400),
+    // A playlist is drawn from its songs' covers; the server's picture of it often
+    // repeats one album.
+    art: kind === "playlist" ? "" : cover(id, 400),
     favourite: obj(item.UserData).IsFavorite === true,
     artistId: firstArtistId(item),
   };
+}
+
+/**
+ * A playlist's cover, as every Encore draws it: the first songs' covers of up to four
+ * different albums in the playlist's order. Four cells of a 2x2 mix (two albums give
+ * a b / b a, three a b / c a); one album's cover whole; none for an empty playlist.
+ */
+export function coversOf(songs: Song[]): string[] {
+  const seen: { [id: string]: boolean } = {};
+  const firsts: string[] = [];
+  for (let i = 0; i < songs.length && firsts.length < 4; i++) {
+    const song = songs[i] as Song;
+    const album = "=" + (song.albumId || song.id);
+    if (seen[album]) continue;
+    seen[album] = true;
+    firsts.push(song.art);
+  }
+  const a = firsts[0] as string;
+  const b = firsts[1] as string;
+  if (firsts.length === 2) return [a, b, b, a];
+  if (firsts.length === 3) return firsts.concat(a);
+  return firsts;
 }
 
 /** The items of a reply: `{Items: [...]}` or a bare list. Items without a usable ID are left out. */

@@ -163,14 +163,30 @@ function TileFrom(item as Object) as Object
     else if kind = "Playlist" then
         tile.kind = "playlist"
         tile.subtitle = "Playlist"
+        ' Drawn from its songs' covers; the server's picture often repeats one album.
+        tile.art = ""
     end if
     return tile
 end function
 
-' A playlist's cover as the phone draws it (ui/library/PlaylistTools.kt coverSongs): four
-' different albums in the playlist's order; with fewer than four, the first song's alone.
-' (The server's own picture is often one album four times.)
+' A playlist's cover, as every Encore draws it: the first songs' covers of up to four
+' different albums in the playlist's order. Four cells of a 2x2 mix (two albums give
+' a b / b a, three a b / c a); one album's cover whole; none for an empty playlist.
 function CoversOf(songs as Object) as Object
+    firsts = FirstCovers(songs)
+    if firsts.Count() = 2 then return [firsts[0], firsts[1], firsts[1], firsts[0]]
+    if firsts.Count() = 3 then firsts.Push(firsts[0])
+    return firsts
+end function
+
+' A mix's cover, as the phone draws it: four albums in quarters, else the first alone.
+function MixCovers(songs as Object) as Object
+    firsts = FirstCovers(songs)
+    if firsts.Count() = 4 or firsts.Count() = 0 then return firsts
+    return [firsts[0]]
+end function
+
+function FirstCovers(songs as Object) as Object
     seen = {}
     firsts = []
     for each song in songs
@@ -179,11 +195,10 @@ function CoversOf(songs as Object) as Object
         if not seen.DoesExist(album) then
             seen[album] = true
             firsts.Push(song.art)
-            if firsts.Count() = 4 then return firsts
+            if firsts.Count() = 4 then exit for
         end if
     end for
-    if songs.Count() > 0 then return [songs[0].art]
-    return []
+    return firsts
 end function
 
 ' The reply's items as tiles; an empty list when there is none.
