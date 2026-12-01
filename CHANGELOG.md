@@ -3,7 +3,7 @@
 ## Unreleased
 
 - **Web, LG and Samsung:** short messages ("Picture saved to your downloads", a mode's name, "Connected") show in a strip at the top that pages never reach, so they no longer cover buttons, queue rows or mix names. A narrow screen gives a long one two lines.
-- **Web player in Firefox:** in a small computer window the four buttons under the player stay on one line.
+- **Web player in a narrow window:** the queue beside the player keeps room for the song names, which were cut to a few letters or run over by their own buttons. In a window 840 to 1199 px wide, moving a song up or down is in its menu, as on a phone; below 1000 px removing it is too. In Firefox the four buttons under the player stay on one line.
 
 ## 1.1.0 (2026)
 

@@ -459,7 +459,8 @@ async function television(browser, shot, target, viewport) {
   await w.done();
 }
 
-/** The short messages, in one look: each mode's, over the queue and then over Home. */
+/** The short messages and the queue, in one look: each mode's message, over the queue and
+ *  then over Home. */
 async function messages(browser, shot, name, options, target = "web") {
   const w = await watched(browser, { name, allowed, ...options });
   const { page } = w;
@@ -474,6 +475,9 @@ async function messages(browser, shot, name, options, target = "web") {
   await playing(page);
   await page.locator(".show-queue").click();
   await page.locator(".panel .row").first().waitFor();
+  // The queue's names keep room to be read.
+  const room = await page.evaluate(() => Math.min(...Array.from(document.querySelectorAll(".panel .row .title"), (e) => e.clientWidth)));
+  assert.ok(room >= 80, `a name in the queue has ${room} px`);
   const said = [
     ["shuffle", "Shuffle"],
     ["smart", "Smart shuffle: shuffled, with suggestions"],

@@ -208,6 +208,21 @@ button > .in { display: flex; align-items: center; }
   .app.web .extras .chip > .in { padding: 8px 4px; }
 }
 
+/* A queue with little room keeps it for the names. A song's menu still moves it, and what
+   is left out comes back in a wider window. */
+@media (min-width: 840px) and (max-width: 1199px) {
+  .app.web .panel .round.small.up, .app.web .panel .round.small.down { display: none; }
+}
+@media (min-width: 840px) and (max-width: 1099px) {
+  .app.web .panel .song .length { display: none; }
+}
+@media (min-width: 840px) and (max-width: 999px) {
+  .app.web .panel .round.small, .app.web .panel .song .cover, .app.web .panel .song .icon-favorite_fill { display: none; }
+}
+@media (max-width: 359px) {
+  .app.web .panel .song .length, .app.web .panel .song .icon-favorite_fill { display: none; }
+}
+
 /* A tablet: the menu is narrow. */
 @media (max-width: 839px) {
   .rail { width: 88px; padding: 16px 6px; align-items: center; }
