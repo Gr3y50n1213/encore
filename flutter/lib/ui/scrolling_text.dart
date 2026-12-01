@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'frame_clock.dart';
 import 'material.dart';
 import 'seen.dart';
 
@@ -120,11 +121,10 @@ class Marquee extends StatefulWidget {
 enum _Leg { atStart, forward, atEnd, back }
 
 class MarqueeState extends State<Marquee> with Seen {
-  static const _frame = Duration(milliseconds: 33);
-
   /// How far the name has moved from its start.
   final offset = ValueNotifier<double>(0);
   Timer? _timer;
+  bool _gliding = false;
   _Leg _leg = _Leg.atStart;
   bool _hovered = false;
 
@@ -141,9 +141,15 @@ class MarqueeState extends State<Marquee> with Seen {
     _sync();
   }
 
-  void _rest() {
+  void _stop() {
     _timer?.cancel();
     _timer = null;
+    _gliding = false;
+    FrameClock.remove(_step);
+  }
+
+  void _rest() {
+    _stop();
     _leg = _Leg.atStart;
     offset.value = 0;
   }
@@ -151,15 +157,15 @@ class MarqueeState extends State<Marquee> with Seen {
   void _sync() {
     if (!_moves) {
       // Called while building: the notifier is only listened to by painting.
-      if (_timer != null || offset.value != 0) _rest();
-    } else if (_timer == null) {
+      if (_timer != null || _gliding || offset.value != 0) _rest();
+    } else if (_timer == null && !_gliding) {
       _next();
     }
   }
 
   /// Starts the leg the name is on: a rest is one timer, a glide a frame at a time.
   void _next() {
-    _timer?.cancel();
+    _stop();
     switch (_leg) {
       case _Leg.atStart || _Leg.atEnd:
         _timer = Timer(ScrollingText.hold, () {
@@ -167,13 +173,14 @@ class MarqueeState extends State<Marquee> with Seen {
           _next();
         });
       case _Leg.forward || _Leg.back:
-        _timer = Timer.periodic(_frame, (_) => _step());
+        _gliding = true;
+        FrameClock.add(_step);
     }
   }
 
   void _step() {
     final forward = _leg == _Leg.forward;
-    final by = ScrollingText.speed * _frame.inMilliseconds / 1000;
+    final by = ScrollingText.speed * FrameClock.frame.inMilliseconds / 1000;
     final to = forward ? min(widget.overflow, offset.value + by) : max(0.0, offset.value - by);
     offset.value = to;
     if (to == (forward ? widget.overflow : 0.0)) {
@@ -184,7 +191,7 @@ class MarqueeState extends State<Marquee> with Seen {
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _stop();
     offset.dispose();
     super.dispose();
   }
@@ -207,25 +214,11 @@ class MarqueeState extends State<Marquee> with Seen {
             valueListenable: offset,
             child: widget.child,
             builder: (context, at, child) {
-              final left = widget.fromRight ? widget.overflow - at : at;
-              // The edge with more name behind it fades out.
-              return ShaderMask(
-                blendMode: BlendMode.dstIn,
-                shaderCallback: (bounds) {
-                  final edge = bounds.width <= 0 ? 0.0 : min(0.25, 16 / bounds.width);
-                  const solid = Color(0xFF000000);
-                  const clear = Color(0x00000000);
-                  return LinearGradient(
-                    colors: [left > 0.5 ? clear : solid, solid, solid, left < widget.overflow - 0.5 ? clear : solid],
-                    stops: [0, edge, 1 - edge, 1],
-                  ).createShader(bounds);
-                },
-                child: OverflowBox(
-                  alignment: side,
-                  minWidth: widget.textWidth,
-                  maxWidth: widget.textWidth,
-                  child: Transform.translate(offset: Offset(widget.fromRight ? at : -at, 0), child: child),
-                ),
+              return OverflowBox(
+                alignment: side,
+                minWidth: widget.textWidth,
+                maxWidth: widget.textWidth,
+                child: Transform.translate(offset: Offset(widget.fromRight ? at : -at, 0), child: child),
               );
             },
           ),

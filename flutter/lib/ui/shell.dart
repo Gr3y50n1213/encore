@@ -82,24 +82,27 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     final size = SizeClass.of(context);
     final scheme = Theme.of(context).colorScheme;
+    // Each part keeps its own picture, so a frame of the moving line or a gliding name
+    // doesn't draw the page and the rail again.
     final page = Column(
       children: [
         const _Notice(),
         const OfflineBanner(),
-        Expanded(child: widget.child),
+        Expanded(child: RepaintBoundary(child: widget.child)),
         const HandoffBars(),
-        const MiniPlayer(),
+        const RepaintBoundary(child: MiniPlayer()),
       ],
     );
     final body = switch (size) {
       SizeClass.compact => page,
-      SizeClass.medium => Row(children: [_Rail(tab: _tab, onTab: _go), Expanded(child: page)]),
-      SizeClass.expanded => Row(children: [_ExpandedRail(tab: _tab, onTab: _go), Expanded(child: page)]),
+      SizeClass.medium => Row(children: [RepaintBoundary(child: _Rail(tab: _tab, onTab: _go)), Expanded(child: page)]),
+      SizeClass.expanded =>
+        Row(children: [RepaintBoundary(child: _ExpandedRail(tab: _tab, onTab: _go)), Expanded(child: page)]),
       SizeClass.large => Row(
           children: [
-            _ExpandedRail(tab: _tab, onTab: _go),
+            RepaintBoundary(child: _ExpandedRail(tab: _tab, onTab: _go)),
             Expanded(child: page),
-            const _SidePane(),
+            const RepaintBoundary(child: _SidePane()),
           ],
         ),
     };
