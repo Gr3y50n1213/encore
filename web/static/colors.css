@@ -39,7 +39,8 @@ body { background: {{surface}}; color: {{onSurface}}; }
 /* The ring of a keyboard or a remote: a shadow, which follows rounded corners on old TV
    engines too (their outlines don't). */
 .keys :focus { box-shadow: 0 0 0 {{ringGap}} {{surface}}, 0 0 0 {{ringEnd}} {{focus}}; }
-.keys .searchbar .field:focus { box-shadow: 0 0 0 {{ringGap}} {{focus}}; }
+.keys .searchbar .field:focus { box-shadow: none; }
+.keys .searchbar .field:focus + .ring { box-shadow: 0 0 0 {{ringGap}} {{surface}}, 0 0 0 {{ringEnd}} {{focus}}; }
 .tab:hover, .song:hover, .choice:hover { background: {{surfaceContainerHigh}}; }
 .menu .choice:hover { background: {{surfaceContainerHighest}}; }
 .tab.on:hover { background: {{secondaryContainer}}; }

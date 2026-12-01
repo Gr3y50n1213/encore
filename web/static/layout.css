@@ -95,8 +95,11 @@ button > .in { display: flex; align-items: center; }
 .mosaic { display: flex; flex-wrap: wrap; border-radius: 14px; overflow: hidden; }
 .mosaic .cover { width: 50%; border-radius: 0; }
 
-.searchbar { display: flex; align-items: center; border-radius: 28px; padding: 0 4px 0 18px; max-width: 640px; border: 2px solid transparent; }
+.searchbar { position: relative; display: flex; align-items: center; border-radius: 28px; padding: 0 4px 0 18px; max-width: 640px; border: 2px solid transparent; }
 .searchbar .field { flex: 1; max-width: none; border-radius: 26px; margin: 0; border: 0; background: transparent; }
+/* The focus ring goes round the whole box, magnifier and all: it is drawn by an empty
+   element after the field (colors.css), which old engines can pick out. */
+.searchbar .ring { position: absolute; top: -2px; right: -2px; bottom: -2px; left: -2px; border-radius: inherit; pointer-events: none; }
 .field { display: block; width: 100%; max-width: 440px; border-radius: 14px; padding: 13px 16px; margin: 0 0 12px; border: 2px solid transparent; }
 
 .signin { text-align: center; }
@@ -269,4 +272,81 @@ button > .in { display: flex; align-items: center; }
   .round.small.up, .round.small.down { display: none; }
   .code { font-size: 42px; }
   .controls > button { margin: 0 3px; }
+}
+
+/* The narrowest phones: smaller pictures on the four chips, then none, so they stay on one
+   line. */
+@media (max-width: 389px) {
+  .app.web .extras .chip .icon { width: 18px; height: 18px; margin-right: 3px; }
+  .app.web .extras .chip > .in { padding: 8px 5px; }
+}
+@media (max-width: 359px) {
+  .app.web .extras .chip .icon { display: none; }
+  .app.web .extras .chip > .in { padding: 8px; }
+}
+
+/* A phone on its side, or a window as low: the menu stands narrow at the side, and Now
+   Playing puts a smaller cover beside the song's name, with the words or the queue at the
+   full height next to them. The cover's size follows the height, so all of it fits. */
+@media (max-height: 500px) and (min-width: 520px) and (orientation: landscape) {
+  .app.web { flex-direction: row; }
+  .app.web .rail { order: 0; flex-direction: column; justify-content: center; align-items: center; width: 72px; height: auto; padding: 4px; }
+  .app.web .brand { display: none; }
+  .app.web .tab { flex: none; width: 100%; margin: 0 0 2px; }
+  .app.web .tab > .in { flex-direction: column; justify-content: center; padding: 5px 0; font-size: 11px; }
+  .app.web .tab .icon { margin: 0 0 2px; }
+  .app.web .page { padding: 0 16px 24px; }
+  .app.web .mini { left: 72px; bottom: 0; height: 64px; padding: 0 12px; }
+  .app.web.has-mini:not(.on-playing) .page { padding-bottom: 88px; }
+  .app.web .playing { padding: 0 12px 4px; }
+  .app.web .playing .np { flex-direction: row; height: 100%; }
+  .app.web .np-left { position: relative; width: 48%; max-width: 460px; min-width: 0; height: 100%; margin: 0 16px 0 0; }
+  .app.web .np-left .big { position: absolute; top: 0; left: 0; width: 34vh; max-width: none; border-radius: 16px; }
+  /* The name and the artist, together as tall as the cover beside them. */
+  .app.web .np-left .title { align-self: flex-start; width: calc(100% - 34vh - 14px); margin: calc(17vh - 24px) 0 0 calc(34vh + 14px); font-size: 20px; text-align: left; }
+  .app.web .np-left .sub { align-self: flex-start; width: calc(100% - 34vh - 14px); margin: 0 0 calc(17vh - 23px) calc(34vh + 14px); text-align: left; }
+  .app.web .scrub { margin-top: 4px; }
+  .app.web .controls { margin-top: 4px; }
+  .app.web .controls .round.play { width: 56px; height: 56px; }
+  .app.web .np-left .volume { margin-top: 2px; }
+  .app.web .extras { margin-top: 6px; }
+  .app.web .extras .chip { margin: 0 1px; font-size: 13px; }
+  .app.web .extras .chip .icon { width: 18px; height: 18px; margin-right: 3px; }
+  .app.web .extras .chip > .in { padding: 8px 5px; }
+  .app.web .np-right { flex: 1; height: auto; margin-top: 0; }
+  .app.web .panel { padding: 0 4px; }
+  .app.web .panel .round.small.up, .app.web .panel .round.small.down { display: none; }
+  .app.web .lyrics .line { font-size: 20px; margin-bottom: 12px; }
+  .app.web .lyrics.still .line { font-size: 16px; margin-bottom: 6px; }
+  .app.web .sleep { padding-bottom: 104px; }
+  .app.web .sleep-words p { margin: 4px 0; }
+  .app.web .sleep-words .far { font-size: 15px; }
+  .app.web .sleep-words .near { font-size: 17px; }
+  .app.web .sleep-words .now, .app.web .sleep-words .only { font-size: 26px; }
+  .app.web .sleep .song-name { bottom: 84px; }
+  .app.web .sleep-bar { bottom: 10px; }
+  .app.web .sleep-bar > button { margin: 4px 5px; }
+  .app.web .sleep-bar .round.play { width: 56px; height: 56px; }
+}
+@media (max-height: 500px) and (min-width: 520px) and (max-width: 799px) and (orientation: landscape) {
+  .app.web .controls > button { margin: 0 2px; }
+  .app.web .controls .round { width: 40px; height: 40px; }
+  .app.web .controls .round.play { width: 52px; height: 52px; }
+  .app.web .extras .chip { font-size: 12px; }
+  .app.web .extras .chip .icon { display: none; }
+  .app.web .panel .song .length, .app.web .panel .song .icon-favorite_fill { display: none; }
+}
+@media (max-height: 500px) and (min-width: 520px) and (max-width: 639px) and (orientation: landscape) {
+  .app.web .np-left { width: 50%; }
+  .app.web .controls > button { margin: 0 1px; }
+  .app.web .panel .round.small, .app.web .panel .song .cover { display: none; }
+}
+@media (max-height: 500px) and (min-width: 520px) and (max-width: 599px) and (orientation: landscape) {
+  .app.web .controls .round { width: 36px; height: 36px; }
+  .app.web .controls .round.play { width: 48px; height: 48px; }
+}
+/* The lowest screens leave the volume to the phone's own buttons. */
+@media (max-height: 359px) and (min-width: 520px) and (orientation: landscape) {
+  .app.web .np-left .volume { display: none; }
+  .app.web .controls .round.play { width: 52px; height: 52px; }
 }

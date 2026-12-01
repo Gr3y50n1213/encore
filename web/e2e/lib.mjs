@@ -79,6 +79,16 @@ export async function messageClear(page, what) {
   assert.deepEqual(wrong, [], `the message on ${what}`);
 }
 
+/** Waits until every entrance and fade on the page has finished, so a picture doesn't
+ *  catch one halfway. What turns or bobs for ever doesn't count. */
+export async function arrived(page) {
+  await page.waitForFunction(
+    () => document.getAnimations().every((a) => a.playState !== "running" || a.effect.getComputedTiming().iterations === Infinity),
+    null,
+    { timeout: 10000 },
+  );
+}
+
 /** Waits until `test` (run here, not in the page) answers true. */
 export async function until(test, what, ms = 15000) {
   const end = Date.now() + ms;
