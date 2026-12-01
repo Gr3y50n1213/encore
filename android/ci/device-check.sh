@@ -42,9 +42,10 @@ shot() { # name
   adb exec-out screencap -p > "$out/$1.png"
 }
 
-# The API 37 image reports "booted" while its package service is still settling: an
-# install right away failed with "Failure calling service package: Broken pipe" (run
-# 43058504996). Wait for the package service to answer, then retry an install a few times.
+# An emulator can report "booted" while its package service is still settling: wait for
+# the package service to answer, then retry an install a few times. (First seen on API 37,
+# whose installs failed with "Failure calling service package: Broken pipe" because the
+# system kept restarting: a wrongly made virtual device, see .github/workflows/android.yml.)
 wait_for_packages() {
   ready=0
   for _ in $(seq 1 60); do
@@ -66,10 +67,8 @@ wait_for_packages() {
   echo "the package service never answered" >&2
   return 1
 }
-# On the API 37 image a streamed install broke ("Failure calling service package: Broken
-# pipe") three times running on every run of 26 November 2026, while the package service
-# answered: after the first failure the APK is copied over first and installed from there
-# (--no-streaming).
+# After a first failure the APK is copied over first and installed from there
+# (--no-streaming), in case it is the streaming that broke.
 install() { # apk
   for attempt in 1 2 3; do
     wait_for_packages

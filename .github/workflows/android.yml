@@ -155,7 +155,6 @@ jobs:
     runs-on: ubuntu-24.04
     # The oldest Android takes over half an hour for all the device checks.
     timeout-minutes: 55
-    continue-on-error: ${{ matrix.experimental == true }}
     strategy:
       fail-fast: false
       matrix:
@@ -170,20 +169,11 @@ jobs:
             profile: pixel_7
           # Android 17 (API 37.0): the newest, where Live Updates are promoted. The image
           # package is system-images;android-37.0;google_apis;x86_64. Settings copy the API 36 row.
+          # It needs newer command-line tools than the runner carries (see the step below).
           - api: "37.0"
             target: google_apis
             profile: pixel_7
-            # With swiftshader_indirect its SurfaceFlinger aborted ("Assertion failed:
-            # !rcEnc->featureInfo()->hasReadColorBufferDma") and the system restarted under
-            # the tests (run 43065949636); with swangle_indirect adb failed right after boot
-            # (run 43072792728). guest renders inside the image, without that host path.
-            gpu: guest
-            # Not yet proven in CI: its failure is reported but doesn't fail the run, so the
-            # three proven emulators decide. Remove once it has passed a few times.
-            # 26 November 2026: the image's SurfaceFlinger aborts (SIGABRT in RegionSampling)
-            # and restarts the system during or right after boot on every run, before the
-            # app is involved (runs 45910097614, 45918097446, 45922326298).
-            experimental: true
+            cmdline_tools: "22.0"
           # Board 29: a tablet, for the rail, the panes and the player bar.
           - api: 36
             target: google_apis
@@ -202,6 +192,25 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # The runner's own command-line tools (12.0) can't read a "major.minor" platform
+      # such as android-37.0: their avdmanager writes target=android-0 into the virtual
+      # device, the emulator then sets up its graphics wrongly, and Android's SurfaceFlinger
+      # aborts every few seconds ("Assertion failed:
+      # !rcEnc->featureInfo()->hasReadColorBufferDma"), so no app can even be installed.
+      # That was this job's failure until 1 December 2026, whatever the renderer (runs
+      # 43065949636, 45910097614 and 46635438201); run 46650299394 shows the two tools side
+      # by side on the same build. emulator-runner uses whatever is in cmdline-tools/latest.
+      - name: Newer command-line tools
+        if: ${{ matrix.cmdline_tools }}
+        env:
+          VERSION: ${{ matrix.cmdline_tools }}
+        run: |
+          tools="$ANDROID_HOME/cmdline-tools"
+          yes | "$tools/latest/bin/sdkmanager" --install "cmdline-tools;$VERSION" > /dev/null
+          rm -rf "$tools/latest"
+          mv "$tools/$VERSION" "$tools/latest"
+          "$tools/latest/bin/sdkmanager" --version
+
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -215,7 +224,10 @@ jobs:
           # ("Requested internal only, but not enough space", run 43055425796).
           disk-size: 6G
           disable-animations: true
-          emulator-options: -no-window -gpu ${{ matrix.gpu || 'swiftshader_indirect' }} -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          # Fails the job, saying why, if the tools misread the platform (see above).
+          pre-emulator-launch-script: |
+            if grep -qx 'target=android-0' "$HOME/.android/avd/test.ini"; then echo "::error::The virtual device says target=android-0: these command-line tools can't read this platform. Give this row a newer cmdline_tools."; exit 1; fi
           script: bash android/ci/device-check.sh apks
 
       - name: Upload screenshots and logs
