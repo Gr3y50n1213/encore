@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.1.1 (2026)
+
+The release notes are `docs/releases/v1.1.1.md`. Update over 1.1.0; nothing is converted.
+
 - **Companion server:** the sign-in of a browser, LG, Samsung or Roku player now opens only what a player does: sending what it played, reading the day's mixes and the year recap, and signing itself out. Everything else, the listening history, other devices and deleting the profile among it, is refused. Apps are unchanged, and players already signed in are covered. The player itself says what it is when it signs in, so a lost one should still be signed out on the media server too (ADR server-0003).
 - **Windows and Linux:** sound analysis runs only while the computer is plugged in and battery saver (on Linux, the power saver profile) is off, and says when it waits. A computer with no battery counts as plugged in.
 - **Windows and Linux:** Home offers the year recap as the Android app does, a card from 1 December to 8 January with a New dot until the story is finished and, in January, the plays that arrived since you last looked.
