@@ -181,6 +181,7 @@ void main() {
       upNext: [core.entry(songs[1])],
       autoplay: const [],
       shuffle: false,
+      smartShuffle: false,
       repeat: RepeatMode.off,
       autoplayEnabled: false,
       canUndo: false,

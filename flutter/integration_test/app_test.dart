@@ -94,10 +94,10 @@ Future<void> _until(WidgetTester tester, bool Function() done, String what, {int
 Future<void> _see(WidgetTester tester, Finder finder, {int seconds = 40}) =>
     _until(tester, () => finder.evaluate().isNotEmpty, '$finder', seconds: seconds);
 
-Future<void> _shot(WidgetTester tester, String name) async {
+Future<void> _shot(WidgetTester tester, String name, {bool atOnce = false}) async {
   if (_shots.isEmpty) return;
-  // Covers arrive in their own time.
-  await _frames(tester, 1500);
+  // Covers arrive in their own time; a picture of something moving can't wait.
+  if (!atOnce) await _frames(tester, 1500);
   final boundary = _shotKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
   final image = await boundary.toImage();
   final data = await image.toByteData(format: ui.ImageByteFormat.png);

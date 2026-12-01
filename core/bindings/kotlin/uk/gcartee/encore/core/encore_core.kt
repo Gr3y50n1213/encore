@@ -14257,6 +14257,12 @@ data class QueueState (
     , 
     var `shuffle`: kotlin.Boolean
     , 
+    /**
+     * The shuffle on is Smart shuffle: suggestions are mixed in, and turning
+     * shuffle off drops them.
+     */
+    var `smartShuffle`: kotlin.Boolean
+    , 
     var `repeat`: RepeatMode
     , 
     var `autoplayEnabled`: kotlin.Boolean
@@ -14286,6 +14292,7 @@ public object FfiConverterTypeQueueState: FfiConverterRustBuffer<QueueState> {
             FfiConverterSequenceTypeQueueEntry.read(buf),
             FfiConverterSequenceTypeQueueEntry.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
             FfiConverterTypeRepeatMode.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
@@ -14298,6 +14305,7 @@ public object FfiConverterTypeQueueState: FfiConverterRustBuffer<QueueState> {
             FfiConverterSequenceTypeQueueEntry.allocationSize(value.`upNext`) +
             FfiConverterSequenceTypeQueueEntry.allocationSize(value.`autoplay`) +
             FfiConverterBoolean.allocationSize(value.`shuffle`) +
+            FfiConverterBoolean.allocationSize(value.`smartShuffle`) +
             FfiConverterTypeRepeatMode.allocationSize(value.`repeat`) +
             FfiConverterBoolean.allocationSize(value.`autoplayEnabled`) +
             FfiConverterBoolean.allocationSize(value.`canUndo`)
@@ -14309,6 +14317,7 @@ public object FfiConverterTypeQueueState: FfiConverterRustBuffer<QueueState> {
             FfiConverterSequenceTypeQueueEntry.write(value.`upNext`, buf)
             FfiConverterSequenceTypeQueueEntry.write(value.`autoplay`, buf)
             FfiConverterBoolean.write(value.`shuffle`, buf)
+            FfiConverterBoolean.write(value.`smartShuffle`, buf)
             FfiConverterTypeRepeatMode.write(value.`repeat`, buf)
             FfiConverterBoolean.write(value.`autoplayEnabled`, buf)
             FfiConverterBoolean.write(value.`canUndo`, buf)

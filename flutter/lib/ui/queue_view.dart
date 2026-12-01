@@ -67,6 +67,12 @@ class QueueView extends ConsumerWidget {
       );
     }
 
+    String words(DragLoad load, int line, int? after) {
+      if (Dragging.toEnd) return 'Add to the end';
+      if (upNext.any((e) => e.uid == load.queueUid)) return '';
+      return after == null ? 'Insert first' : 'Insert after ${upNext[after].song.title}\nAlt: add to end instead';
+    }
+
     Widget label(String text, {Widget? trailing}) => SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 12, 4),
@@ -99,7 +105,10 @@ class QueueView extends ConsumerWidget {
         children: [
           ValueListenableBuilder<DragLoad?>(
             valueListenable: dragging.load,
-            builder: (context, load, _) => load == null || load.current || current == null
+            // An entry of Up next moves along it, and a strip above would shift the
+            // rows under the pointer.
+            builder: (context, load, _) =>
+                load == null || load.current || current == null || upNext.any((e) => e.uid == load.queueUid)
                 ? const SizedBox.shrink()
                 : Padding(
                     padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -117,121 +126,141 @@ class QueueView extends ConsumerWidget {
           ),
           Expanded(
             child: DragScroll(
-              builder: (controller) => CustomScrollView(
-                key: const Key('queue'),
-                controller: controller,
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(onBack == null ? 20 : 8, 16, 12, 0),
-                      child: Row(
-                        children: [
-                          if (onBack != null)
-                            IconButton(tooltip: 'Back', onPressed: onBack, icon: const Icon(Icons.arrow_back_rounded)),
-                          Expanded(
-                            child: Semantics(
-                              header: true,
-                              child: Text('Queue', style: type.sectionHeader.copyWith(color: scheme.onSurface)),
-                            ),
-                          ),
-                          if (queue?.canUndo ?? false) TextButton(onPressed: player.undo, child: const Text('Undo')),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (current == null) line('Nothing is playing. Pick something from your library.'),
-                  if (shown.isNotEmpty) ...[
-                    label('History'),
-                    SliverList.list(
-                      children: [
-                        for (final e in shown)
-                          _QueueRow(key: ValueKey('history-${e.uid}'), entry: e, dim: true, onTap: () => player.replay(e.uid)),
-                      ],
-                    ),
-                  ],
-                  if (current != null) ...[
-                    label('Now playing'),
-                    SliverToBoxAdapter(child: _QueueRow(entry: current, playing: true, onTap: player.togglePlayPause)),
-                    label(
-                      'Up next',
-                      trailing: upNext.isEmpty ? null : TextButton(onPressed: player.clearUpNext, child: const Text('Clear')),
-                    ),
-                    if (upNext.isEmpty) line("Nothing queued. Autoplay continues with songs you'll like."),
-                    // Built as they come into view: Up next can hold hundreds.
-                    SliverList.builder(
-                      itemCount: upNext.length,
-                      itemBuilder: (context, i) => InsertZone(
-                        key: ValueKey('next-${upNext[i].uid}'),
-                        index: i,
-                        wrap: (row) => FlashRow(place: NewRows.queue, songId: upNext[i].song.id, child: row),
-                        tip: (load, at) => Dragging.toEnd
-                            ? 'Add to the end'
-                            : at == 0
-                                ? 'Insert first'
-                                : 'Insert after ${upNext[at - 1].song.title}\nAlt: add to end instead',
-                        onDrop: (load, at) => into(context, load, at),
-                        child: _QueueRow(
-                          entry: upNext[i],
-                          moves: true,
-                          onTap: () => player.jumpTo(upNext[i].uid),
-                          onRemove: () => player.remove(upNext[i].uid),
-                          trailing: [
-                            IconButton(
-                              tooltip: 'Remove ${upNext[i].song.title}',
-                              onPressed: () => player.remove(upNext[i].uid),
-                              icon: Icon(Icons.close_rounded, size: 18, color: scheme.onSurfaceVariant),
-                            ),
-                            MouseRegion(
-                              cursor: SystemMouseCursors.grab,
-                              child: Padding(
-                                padding: const EdgeInsets.all(8),
-                                child: Icon(
-                                  Icons.drag_handle_rounded,
-                                  size: 20,
-                                  color: scheme.onSurfaceVariant,
-                                  semanticLabel: 'Drag to move ${upNext[i].song.title}',
-                                ),
+              builder: (controller) => GapList(
+                count: upNext.length,
+                lifts: (load) => {
+                  for (var i = 0; i < upNext.length; i++)
+                    if (upNext[i].uid == load.queueUid) i,
+                },
+                toEnd: () => Dragging.toEnd,
+                child: CustomScrollView(
+                  key: const Key('queue'),
+                  controller: controller,
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(onBack == null ? 20 : 8, 16, 12, 0),
+                        child: Row(
+                          children: [
+                            if (onBack != null)
+                              IconButton(tooltip: 'Back', onPressed: onBack, icon: const Icon(Icons.arrow_back_rounded)),
+                            Expanded(
+                              child: Semantics(
+                                header: true,
+                                child: Text('Queue', style: type.sectionHeader.copyWith(color: scheme.onSurface)),
                               ),
                             ),
+                            if (queue?.canUndo ?? false) TextButton(onPressed: player.undo, child: const Text('Undo')),
+                            if (queue != null)
+                              MergeSemantics(
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text('Autoplay', style: type.caption.copyWith(color: scheme.onSurfaceVariant)),
+                                    const SizedBox(width: 4),
+                                    Switch(
+                                      key: const Key('autoplay'),
+                                      value: queue.autoplayEnabled,
+                                      onChanged: player.setAutoplay,
+                                    ),
+                                  ],
+                                ),
+                              ),
                           ],
                         ),
                       ),
                     ),
-                    label(
-                      'Autoplay',
-                      trailing: Switch(
-                        value: queue?.autoplayEnabled ?? false,
-                        onChanged: player.setAutoplay,
-                      ),
-                    ),
-                    if ((queue?.autoplayEnabled ?? false) && autoplay.isNotEmpty)
+                    if (current == null) line('Nothing is playing. Pick something from your library.'),
+                    if (shown.isNotEmpty) ...[
+                      label('History'),
                       SliverList.list(
                         children: [
-                          for (final e in autoplay)
-                            _QueueRow(
-                              key: ValueKey('auto-${e.uid}'),
-                              entry: e,
+                          for (final e in shown)
+                            _QueueRow(key: ValueKey('history-${e.uid}'), entry: e, dim: true, onTap: () => player.replay(e.uid)),
+                        ],
+                      ),
+                    ],
+                    if (current != null) ...[
+                      label('Now playing'),
+                      SliverToBoxAdapter(child: _QueueRow(entry: current, playing: true, onTap: player.togglePlayPause)),
+                      label(
+                        'Up next',
+                        trailing: upNext.isEmpty ? null : TextButton(onPressed: player.clearUpNext, child: const Text('Clear')),
+                      ),
+                      if (upNext.isEmpty) line("Nothing queued. Autoplay continues with songs you'll like."),
+                      // Built as they come into view: Up next can hold hundreds.
+                      SliverList.builder(
+                        itemCount: upNext.length,
+                        itemBuilder: (context, i) => GapSlot(
+                          key: ValueKey('next-${upNext[i].uid}'),
+                          index: i,
+                          tip: words,
+                          onDrop: (load, at) => into(context, load, at),
+                          child: FlashRow(
+                            place: NewRows.queue,
+                            songId: upNext[i].song.id,
+                            child: _QueueRow(
+                              entry: upNext[i],
                               moves: true,
-                              onTap: () => player.jumpTo(e.uid),
-                              onRemove: () => player.remove(e.uid),
+                              onTap: () => player.jumpTo(upNext[i].uid),
+                              onRemove: () => player.remove(upNext[i].uid),
                               trailing: [
                                 IconButton(
-                                  tooltip: 'Add ${e.song.title} to Up next',
-                                  onPressed: () => player.move(e.uid, upNext.length),
-                                  icon: Icon(Icons.playlist_add_rounded, size: 20, color: scheme.onSurfaceVariant),
-                                ),
-                                IconButton(
-                                  tooltip: 'Remove ${e.song.title}',
-                                  onPressed: () => player.remove(e.uid),
+                                  tooltip: 'Remove ${upNext[i].song.title}',
+                                  onPressed: () => player.remove(upNext[i].uid),
                                   icon: Icon(Icons.close_rounded, size: 18, color: scheme.onSurfaceVariant),
+                                ),
+                                MouseRegion(
+                                  cursor: SystemMouseCursors.grab,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(8),
+                                    child: Icon(
+                                      Icons.drag_handle_rounded,
+                                      size: 20,
+                                      color: scheme.onSurfaceVariant,
+                                      semanticLabel: 'Drag to move ${upNext[i].song.title}',
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
-                        ],
+                          ),
+                        ),
                       ),
+                      SliverToBoxAdapter(
+                        child: GapTail(index: upNext.length, tip: words, onDrop: (load, at) => into(context, load, at)),
+                      ),
+                      label('Autoplay'),
+                      if (!(queue?.autoplayEnabled ?? false)) line('Off. The music stops after Up next.'),
+                      if ((queue?.autoplayEnabled ?? false) && autoplay.isNotEmpty)
+                        SliverList.list(
+                          children: [
+                            for (final e in autoplay)
+                              _QueueRow(
+                                key: ValueKey('auto-${e.uid}'),
+                                entry: e,
+                                moves: true,
+                                onTap: () => player.jumpTo(e.uid),
+                                onRemove: () => player.remove(e.uid),
+                                trailing: [
+                                  IconButton(
+                                    tooltip: 'Add ${e.song.title} to Up next',
+                                    onPressed: () => player.move(e.uid, upNext.length),
+                                    icon: Icon(Icons.playlist_add_rounded, size: 20, color: scheme.onSurfaceVariant),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Remove ${e.song.title}',
+                                    onPressed: () => player.remove(e.uid),
+                                    icon: Icon(Icons.close_rounded, size: 18, color: scheme.onSurfaceVariant),
+                                  ),
+                                ],
+                              ),
+                          ],
+                        ),
+                    ],
+                    const SliverToBoxAdapter(child: SizedBox(height: 16)),
                   ],
-                  const SliverToBoxAdapter(child: SizedBox(height: 16)),
-                ],
+                ),
               ),
             ),
           ),
@@ -282,9 +311,11 @@ class _QueueRow extends ConsumerWidget {
         return KeyEventResult.ignored;
       },
       child: DragSource(
+        row: true,
         load: () => DragLoad(
           songs: () => [song],
           label: song.title,
+          subtitle: song.artist,
           art: (of: ArtworkOf.song, id: song.id),
           queueUid: moves ? entry.uid : null,
         ),
