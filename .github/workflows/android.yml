@@ -153,7 +153,8 @@ jobs:
     name: "Emulator, API ${{ matrix.api }}, ${{ matrix.profile }}: sign in, browse, play, screenshots"
     needs: check
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    # The oldest Android takes over half an hour for all the device checks.
+    timeout-minutes: 55
     continue-on-error: ${{ matrix.experimental == true }}
     strategy:
       fail-fast: false
