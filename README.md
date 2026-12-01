@@ -47,7 +47,7 @@ Everything is on the **[Releases page](https://github.com/Gr3y50n1213/encore/rel
 
 There are **no iPhone, iPad, Mac or Apple TV apps** yet ([roadmap](docs/ROADMAP.md)). Encore is not in any app store; you install it from these files.
 
-**Not tried on real hardware yet** includes the LG and Samsung TV apps (no such TV was available), the Pebble watchapp, Google Cast, the Wear OS app, the Linux app and the Windows on ARM app. The full list is in [the release notes](docs/releases/v1.1.0.md#not-yet-tried).
+**Not tried on real hardware yet** includes the LG and Samsung TV apps (no such TV was available), the Pebble watchapp, Google Cast, the Wear OS app, foldable layouts, the Linux app and the Windows on ARM app. The full list is in [the release notes](docs/releases/v1.1.0.md#not-yet-tried).
 
 **Checking a download (optional):** `SHA256SUMS`, on the same page, lists a fingerprint for every file. On Windows run `Get-FileHash <file>` in PowerShell; on Linux `sha256sum <file>`; on macOS `shasum -a 256 <file>`. The result should match the file's line (capital letters don't matter).
 

@@ -1,21 +1,23 @@
 # Changelog
 
-## Unreleased
-
-- **Small look fixes:** on a TV pages end above the mini player, with smaller album covers; full-screen lyrics on Windows and Linux fade out at the edges; the welcome screen there shows the app's mark with the name centred under it; the web player's button reads Sleep mode and the Roku queue panel is titled Queue.
-- **Volume normalisation** also levels songs that have no ReplayGain, from the loudness the sound analysis measured (on this device, or on another through the companion server), and Opus files on the device with their own R128 gains.
-- **Companion server:** before upgrading its database it keeps a copy of it as it was; the Docker image carries the web player (set `ENCORE_WEB_DIR=/usr/share/encore/web`); the downloads and the image carry the licence texts of the libraries built into them.
-- **Made for you:** pinned and hidden mixes sync between your devices, and a TV on its own shows the pins and leaves the hidden ones out.
-- **Pebble:** the lyric line sits at the foot of rectangular screens, as in the design.
-- **Windows and Linux, polish:** a cleaner wavy progress line; a player bar that never moves with a song's name, with long names scrolling; far less work while playing and idle; a table that sorts and sizes its columns, box selection, a keyboard focus ring, softer past lyric lines and lyric pictures; a mini player; the recap's four design packs; the system's file chooser. On Windows also the app's own title bar, one copy at a time, taskbar buttons, progress and Jump List, an optional notification area icon and Windows Hello for PIN profiles.
-- **Android, TV and watch:** a long song name scrolls in the players instead of being cut, and nothing moves with it.
-- **Android:** songs of a server that can't be reached are dimmed, and a tap on the server retries it; refusing drop targets dim and say why; large screens dock Up next, Lyrics and Info; foldables keep the player, sheets and dialogs off the hinge.
-- **Watch:** plays made on the watch join the history; removing a profile removes its songs from the watch; the watch's own player has a progress ring, seeking and the crown's volume; sending songs carries on with the phone app closed.
-
 ## 1.1.0 (2026)
 
 The release notes are `docs/releases/v1.1.0.md`. Upgrading from 1.0.0: `docs/install/upgrading.md`.
 
+- **Small look fixes:** on a TV pages end above the mini player, with smaller album covers; full-screen lyrics on Windows and Linux fade out at the edges; the welcome screen there shows the app's mark with the name centred under it; the web player's button reads Sleep mode and the Roku queue panel is titled Queue.
+- **Volume normalization** also levels songs that have no ReplayGain, from the loudness the sound analysis measured (on this device, or on another through the companion server), and Opus files on the device with their own R128 gains.
+- **Companion server:** before upgrading its database it keeps a copy of it as it was; the Docker image carries the web player (set `ENCORE_WEB_DIR=/usr/share/encore/web`); the downloads and the image carry the licence texts of the libraries built into them.
+- **Made for you:** pinned and hidden mixes sync between your devices, and a TV on its own shows the pins and leaves the hidden ones out.
+- **Pebble:** the lyric line sits at the foot of rectangular screens, as in the design.
+- **Windows and Linux, polish:** a cleaner wavy progress line; a player bar that never moves with a song's name, with long names scrolling; far less work while playing and idle; a table that sorts and sizes its columns, box selection, a keyboard focus ring, softer past lyric lines and lyric pictures; a mini player; the recap's four design packs; the system's file chooser; a Motion choice under Appearance. On Windows also the app's own title bar, one copy at a time, taskbar buttons, progress and Jump List, an optional notification area icon and Windows Hello for PIN profiles.
+- **Android, TV and watch:** a long song name scrolls in the players instead of being cut, and nothing moves with it.
+- **Android:** songs of a server that can't be reached are dimmed, and a tap on the server retries it; refusing drop targets dim and say why; large screens dock Up next, Lyrics and Info; foldables keep the player, sheets and dialogs off the hinge.
+- **Web, LG and Samsung, polish:** a wavy progress bar, scrolling names, volume in a browser, cover colours, and playlist renaming and (on Jellyfin) reordering.
+- **Roku, polish:** long names glide, the progress wave eases in and out, the Encore server's address can be typed, and the tile, splash and waiting screens carry the Encore logo.
+- **Android TV:** Sleep mode after a while untouched (off until chosen).
+- **One look and wording:** the web player and Roku say Like and Liked Songs, as the apps do; the desktop title bar and About show the app's sign; the server's status page fits a phone screen.
+- **Licences:** the Apache 2.0 text ships beside the Material icons.
+- **Watch:** plays made on the watch join the history; removing a profile removes its songs from the watch; the watch's own player has a progress ring, seeking and the crown's volume; sending songs carries on with the phone app closed.
 - **Windows and Linux, the rest:** Share copies a song, album or mix in words; downloads check the free space; "Play on" in the narrow player bar; profile pictures; search in Settings; recap bars and song snippets; southern-hemisphere seasons; the licence page holds the Rust crates' licence texts; being offline is noticed even with virtual network adapters.
 - **Play on a TV:** Chromecast and Google TV, Roku and DLNA players, from the phone.
 - **Roku channel, Wear OS app and Pebble watchapp.**
