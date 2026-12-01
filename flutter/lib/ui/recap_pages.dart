@@ -366,7 +366,7 @@ class _RecapStoryState extends ConsumerState<RecapStory> {
 
   /// The profile's name, on the opening card.
   late final String _name =
-      tryRead(() => ref.read(coreProvider).profiles().where((p) => p.active).firstOrNull?.displayName) ?? '';
+      tryRead<String?>(() => ref.read(coreProvider).profiles().where((p) => p.active).firstOrNull?.displayName) ?? '';
   int _at = 0;
   late bool _sound = ref.read(preferencesProvider).recapSound;
   late final RecapSnippet _snippet;
