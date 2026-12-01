@@ -1,7 +1,6 @@
 // The recap's screens (the Android app's ui/recap/RecapScreens.kt), laid out for a
 // window.
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:encore_core/encore_core.dart';
 import 'package:flutter/foundation.dart';

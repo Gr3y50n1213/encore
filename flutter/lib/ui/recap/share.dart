@@ -2,7 +2,6 @@
 // screens, in a carousel, saved to a file this computer's person chooses. Nothing is
 // sent anywhere.
 import 'dart:math';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';

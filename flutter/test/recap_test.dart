@@ -3,7 +3,6 @@
 // over the stand-in core, at window sizes and text sizes from the smallest up.
 
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:encore/app.dart';
 import 'package:encore/core/app_controller.dart';
