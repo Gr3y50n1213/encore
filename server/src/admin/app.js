@@ -17,6 +17,21 @@ const size = (bytes) => {
   return `${u ? n.toFixed(1) : n} ${units[u]}`;
 };
 
+// Platforms as people know them, in the apps' own words; anything else is shown as sent.
+const PLATFORMS = {
+  android: "Android",
+  "android-tv": "Android TV",
+  ios: "iPhone",
+  ipados: "iPad",
+  macos: "Mac",
+  windows: "Windows",
+  linux: "Linux",
+  roku: "Roku",
+  web: "Web",
+  webos: "LG TV",
+  tizen: "Samsung TV",
+};
+
 function row(cells) {
   const tr = document.createElement("tr");
   for (const cell of cells) {
@@ -83,7 +98,10 @@ async function load() {
             `Let "${d.name}" sign in again?`)
         : action("Sign out", `/admin/devices/${id}/sign-out`,
             `Sign "${d.name}" out? It stays out until you choose Forget.`);
-      return row([d.user_name, d.name, d.platform, when(d.last_seen_utc_ms),
+      const platform = Object.prototype.hasOwnProperty.call(PLATFORMS, d.platform)
+        ? PLATFORMS[d.platform]
+        : d.platform;
+      return row([d.user_name, d.name, platform, when(d.last_seen_utc_ms),
         d.signed_out ? "Signed out" : "Signed in", button]);
     }),
   );

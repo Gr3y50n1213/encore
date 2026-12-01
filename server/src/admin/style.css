@@ -7,3 +7,15 @@ table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
 input, button { font: inherit; padding: 6px 12px; min-height: 40px; }
 .hint { opacity: 0.75; }
+/* A phone is too narrow for six columns: each device becomes a short block, so its
+   state and its button are always in view. */
+@media (max-width: 40rem) {
+  .devices, .devices tbody { display: block; }
+  .devices thead { display: none; }
+  .devices tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; padding: 8px 0; border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+  .devices td { padding: 0; border: 0; }
+  .devices td:nth-child(2) { order: -1; flex-basis: 100%; font-weight: 600; }
+  .devices td:nth-child(4) { flex-basis: 100%; }
+  .devices td:nth-child(4)::before { content: "Last seen "; }
+  .devices td:last-child { margin-left: auto; }
+}

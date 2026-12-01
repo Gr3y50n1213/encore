@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/app_controller.dart';
 import '../../desktop/window_control.dart';
+import '../app_mark.dart';
 import '../components.dart';
 import '../material.dart';
 import '../sleep_timer.dart';
@@ -293,7 +294,7 @@ class AboutPage extends ConsumerWidget {
     return SettingsPage(
       title: 'About',
       children: [
-        SettingsRow(app.appName, line: 'Core version ${app.coreVersion}', icon: Icons.music_note_rounded),
+        SettingsRow(app.appName, line: 'Core version ${app.coreVersion}', leading: const AppMark(size: 24)),
         SettingsRow(
           'Licences',
           line: 'The open-source software in this app',

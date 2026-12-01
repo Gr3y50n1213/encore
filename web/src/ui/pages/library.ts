@@ -10,7 +10,7 @@ const TABS: Array<[Tab, string]> = [
   ["artists", "Artists"],
   ["playlists", "Playlists"],
   ["songs", "Songs"],
-  ["favourites", "Favourites"],
+  ["favourites", "Liked"],
 ];
 
 export function libraryPage(ctx: Context): Page {
@@ -50,7 +50,7 @@ export function libraryPage(ctx: Context): Page {
         const first = found.length === 0;
         found = found.concat(next.items);
         total = next.items.length === 0 ? found.length : next.total;
-        if (found.length === 0) fill(content, [note(tab === "favourites" ? "Nothing is marked as a favourite yet." : "Nothing here yet.")]);
+        if (found.length === 0) fill(content, [note(tab === "favourites" ? "No liked albums or songs yet." : "Nothing here yet.")]);
         else if (tab === "favourites" || first) fill(content, [items(ctx, found, onSong)]);
         else append(next.items);
         fill(more, found.length < total ? [button("Show more", "expand_more", load, "pill more-button")] : []);

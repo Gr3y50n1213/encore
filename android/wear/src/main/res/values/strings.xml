@@ -9,7 +9,7 @@
     <string name="previous">Previous song</string>
     <string name="like">Like</string>
     <string name="liked">Liked</string>
-    <string name="unlike">Remove from Liked songs</string>
+    <string name="unlike">Remove from Liked Songs</string>
     <string name="up_next">Up next</string>
     <string name="cover">Album cover</string>
     <string name="progress">%1$d%% through the song</string>

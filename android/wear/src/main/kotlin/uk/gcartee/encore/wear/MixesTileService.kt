@@ -109,7 +109,6 @@ class MixesTileService : TileService() {
             )
             TileChip.Liked -> Triple(getString(R.string.tile_liked), LIKED, INK)
         }
-        val label = if (title.length > MAX_LABEL) title.take(MAX_LABEL - 1).trimEnd() + "…" else title
         return LayoutElementBuilders.Box.Builder()
             .setWidth(dp(CHIP_W))
             .setHeight(dp(CHIP_H))
@@ -132,8 +131,11 @@ class MixesTileService : TileService() {
             )
             .addContent(
                 LayoutElementBuilders.Text.Builder()
-                    .setText(label)
-                    .setMaxLines(1)
+                    .setText(title)
+                    // A mix's name takes two lines before it is cut short.
+                    .setMaxLines(2)
+                    .setOverflow(LayoutElementBuilders.TEXT_OVERFLOW_ELLIPSIZE_END)
+                    .setMultilineAlignment(LayoutElementBuilders.TEXT_ALIGN_CENTER)
                     .setFontStyle(
                         LayoutElementBuilders.FontStyle.Builder()
                             .setSize(sp(11f))
@@ -159,7 +161,6 @@ class MixesTileService : TileService() {
     private companion object {
         const val RESOURCES_VERSION = "1"
         const val SAME_TAP_MS = 2_000L
-        const val MAX_LABEL = 10
         // Mock-up 50, screen 5: 62 by 40 there; 48 high here, the smallest touch target.
         const val CHIP_W = 64f
         const val CHIP_H = 48f
