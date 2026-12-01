@@ -2284,7 +2284,7 @@ async fn a_plex_sign_in_is_checked_on_its_trusted_server_and_never_on_an_open_on
 /// the profile's choices counts for nothing, and a phone's word counts as for a Roku.
 #[tokio::test]
 async fn web_and_tv_players_make_no_choices() {
-    let (app, _) = server();
+    let (app, state) = server();
     let now = now_ms();
     let choices = |id: &str| {
         json!({ "events": [{ "id": id, "kind": "listeningChoices",
@@ -2300,14 +2300,15 @@ async fn web_and_tv_players_make_no_choices() {
         let (s, v) = call(&app, "POST", "/auth/exchange", None, Some(body)).await;
         assert_eq!(s, StatusCode::OK, "{v}");
         let token = v["access_token"].as_str().unwrap().to_owned();
-        call(
-            &app,
-            "POST",
-            "/sync/push",
-            Some(&token),
-            Some(choices(platform)),
-        )
-        .await;
+        let said = Some(choices(platform));
+        let (s, _) = call(&app, "POST", "/sync/push", Some(&token), said).await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "a player can't push events");
+        // What a player pushed before it was refused is still in the log, and still
+        // counts for nothing.
+        let player = state.db.authed(&token, now_ms()).unwrap().unwrap();
+        let events: Vec<Event> =
+            serde_json::from_value(choices(platform)["events"].clone()).unwrap();
+        state.db.push(&player, &events, now).unwrap();
         tokens.push(token);
     }
     for token in &tokens {
@@ -2776,4 +2777,227 @@ async fn a_tv_records_plays_and_shows_mixes_under_the_profiles_choices() {
     let (s, _) = call(&app, "GET", "/tv/mixes", Some(&tv), None).await;
     assert_eq!(s, StatusCode::UNAUTHORIZED);
     sign_in(&app, "good-sam", "tv").await;
+}
+
+// ---- What a player's sign-in opens (ADR server-0003) ----
+
+/// Every route `app` declares, read from its source, so a route added there is walked
+/// below without anyone adding it here.
+fn declared_routes() -> Vec<String> {
+    include_str!("lib.rs")
+        .split(".route(")
+        .skip(1)
+        .map(|after| {
+            let after = after
+                .trim_start()
+                .strip_prefix('"')
+                .expect("a route's path");
+            after.split('"').next().unwrap().to_owned()
+        })
+        .collect()
+}
+
+/// The routes that ask for no device sign-in: open to anyone, or the status page with its
+/// own two locks. A route not named here must ask for one.
+const NO_DEVICE_SIGN_IN: [&str; 10] = [
+    "/health",
+    "/auth/exchange",
+    "/auth/refresh",
+    "/admin",
+    "/admin/app.js",
+    "/admin/style.css",
+    "/admin/status",
+    "/admin/overview",
+    "/admin/devices/{id}/sign-out",
+    "/admin/devices/{id}/forget",
+];
+
+/// Everything else a player's sign-in opens.
+const PLAYER_ROUTES: [(&str, &str); 5] = [
+    ("POST", "/tv/plays"),
+    ("GET", "/tv/mixes"),
+    ("GET", "/tv/recap"),
+    ("GET", "/tv/recap/{year}"),
+    ("DELETE", "/devices/{id}"),
+];
+
+const METHODS: [&str; 6] = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"];
+
+/// A new server with one device of `platform`: the router, its access token and its ID.
+async fn one_device(platform: &str) -> (Router, String, String) {
+    let (app, _) = server();
+    let (token, id) = sign_in_player(&app, "good-sam", platform).await;
+    (app, token, id)
+}
+
+/// Every route, by every method, with an app's sign-in and with each player's.
+#[tokio::test]
+async fn a_players_sign_in_opens_only_what_a_player_calls() {
+    let routes = declared_routes();
+    assert!(routes.len() >= 30, "{routes:?}");
+    let listed = PLAYER_ROUTES.iter().map(|(_, route)| route);
+    for route in listed.chain(NO_DEVICE_SIGN_IN.iter()) {
+        assert!(routes.iter().any(|r| r == route), "{route}");
+    }
+    let path_for = |route: &str, id: &str, method: &str| {
+        let path = route.replace("{id}", id).replace("{year}", "2025");
+        // The player's Sign out, as the players send it.
+        if method == "DELETE" && route == "/devices/{id}" {
+            path + "?leave=true"
+        } else {
+            path
+        }
+    };
+    let mut refused = 0;
+    for route in &routes {
+        let open = NO_DEVICE_SIGN_IN.contains(&route.as_str());
+        for method in METHODS {
+            for player in PLAYERS {
+                let what = format!("{player}: {method} {route}");
+                // Each call on a server of its own: some of them delete things.
+                let (app, token, id) = one_device("android").await;
+                let path = path_for(route, &id, method);
+                let (as_app, body) = call(&app, method, &path, Some(&token), None).await;
+                assert_ne!(
+                    body["reason"],
+                    crate::tv::PLAYERS_ONLY,
+                    "an app is never held to the players' list: {what}"
+                );
+                let (app, token, id) = one_device(player).await;
+                let path = path_for(route, &id, method);
+                // Without a sign-in first, which changes nothing: it tells whether the
+                // route takes this method at all, since a route that asks for a sign-in
+                // refuses before it looks at anything else.
+                let (nobody, _) = call(&app, method, &path, None, None).await;
+                let (as_player, body) = call(&app, method, &path, Some(&token), None).await;
+                if open || nobody == StatusCode::METHOD_NOT_ALLOWED {
+                    assert_eq!(as_player, as_app, "{what}");
+                    continue;
+                }
+                assert_eq!(nobody, StatusCode::UNAUTHORIZED, "no sign-in: {what}");
+                assert_ne!(as_app, StatusCode::UNAUTHORIZED, "{what}");
+                assert_ne!(as_app, StatusCode::FORBIDDEN, "{what}");
+                if PLAYER_ROUTES.contains(&(method, route.as_str())) {
+                    assert_eq!(as_player, as_app, "{what}: {body}");
+                } else {
+                    assert_eq!(as_player, StatusCode::FORBIDDEN, "{what}");
+                    // A HEAD answer has no body to read.
+                    if method != "HEAD" {
+                        assert_eq!(body["error"], "forbidden", "{what}: {body}");
+                        assert_eq!(body["reason"], crate::tv::PLAYERS_ONLY, "{what}");
+                    }
+                    refused += 1;
+                }
+            }
+        }
+    }
+    assert!(refused > 100, "{refused}");
+}
+
+/// A player signs out itself and nobody else, only the way the players do it; refreshed
+/// tokens are held to the same list; and a refused call changes nothing.
+#[tokio::test]
+async fn a_player_signs_out_only_itself_and_refreshing_changes_nothing() {
+    for platform in PLAYERS {
+        let (app, state) = server();
+        let phone = sign_in(&app, "good-sam", "phone").await;
+        let phone_token = phone["access_token"].as_str().unwrap().to_owned();
+        let phone_id = phone["device_id"].as_str().unwrap().to_owned();
+        let body = json!({ "server_id": "srv", "media_token": "good-sam", "device_id": "tv",
+            "device_name": "TV", "platform": platform });
+        let (s, signed) = call(&app, "POST", "/auth/exchange", None, Some(body)).await;
+        assert_eq!(s, StatusCode::OK, "{signed}");
+        let id = signed["device_id"].as_str().unwrap().to_owned();
+        let refresh = json!({ "refresh_token": signed["refresh_token"] });
+        let (s, renewed) = call(&app, "POST", "/auth/refresh", None, Some(refresh)).await;
+        assert_eq!(s, StatusCode::OK, "{renewed}");
+        let token = renewed["access_token"].as_str().unwrap().to_owned();
+
+        for (method, path) in [
+            ("GET", "/devices".to_owned()),
+            ("GET", "/sync/pull?cursor=0".to_owned()),
+            ("DELETE", "/profile".to_owned()),
+            ("DELETE", format!("/devices/{phone_id}")),
+            ("DELETE", format!("/devices/{phone_id}?leave=true")),
+            ("DELETE", format!("/devices/{phone_id}?forget=true")),
+            ("DELETE", format!("/devices/{id}")),
+            ("DELETE", format!("/devices/{id}?leave=false")),
+            ("DELETE", format!("/devices/{id}?forget=true")),
+            // Renaming, the only change a device can ask for to a device's record.
+            ("PATCH", format!("/devices/{id}")),
+        ] {
+            let renamed = (method == "PATCH").then(|| json!({ "name": "New name" }));
+            let (s, v) = call(&app, method, &path, Some(&token), renamed).await;
+            assert_eq!(s, StatusCode::FORBIDDEN, "{platform} {method} {path}");
+            assert_eq!(v["reason"], crate::tv::PLAYERS_ONLY, "{v}");
+        }
+        // Nothing changed: both are still signed in, under their own names.
+        let (s, v) = call(&app, "GET", "/devices", Some(&phone_token), None).await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+        let devices = v["devices"].as_array().unwrap();
+        assert_eq!(devices.len(), 2, "{v}");
+        for d in devices {
+            assert_eq!(d["revoked"], false, "{v}");
+            assert_ne!(d["name"], "New name", "{v}");
+        }
+        assert_eq!(state.db.status().unwrap().profiles, 1);
+
+        let own = format!("/devices/{id}?leave=true");
+        let (s, _) = call(&app, "DELETE", &own, Some(&token), None).await;
+        assert_eq!(s, StatusCode::NO_CONTENT);
+        let (s, _) = call(&app, "GET", "/tv/mixes", Some(&token), None).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED);
+        let (_, v) = call(&app, "GET", "/devices", Some(&phone_token), None).await;
+        assert_eq!(v["devices"].as_array().unwrap().len(), 1, "{v}");
+    }
+}
+
+/// The platform is the device's own word at sign-in. A player signed in before the rule
+/// is held to it at once (its record already says what it is). Only a new sign-in, which
+/// needs the media server's sign-in, can say something else (ADR server-0003).
+#[tokio::test]
+async fn the_limit_follows_what_the_device_last_signed_in_as() {
+    let (app, state) = server();
+    sign_in(&app, "good-sam", "phone").await;
+    let profile = state.db.profile_names().unwrap()[0].0;
+    // A record and a token as an older server left them.
+    let (_, old) = state
+        .db
+        .sign_in_device(profile, "old-tv", "TV", "webos", now_ms(), state.ttl())
+        .unwrap();
+    let (s, _) = call(&app, "GET", "/devices", Some(&old.access), None).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    let (s, _) = call(&app, "GET", "/tv/mixes", Some(&old.access), None).await;
+    assert_eq!(s, StatusCode::OK);
+
+    // The same install signing in as an app: a new pair, and the old one stops.
+    let again = sign_in(&app, "good-sam", "old-tv").await;
+    let token = again["access_token"].as_str().unwrap().to_owned();
+    let (s, _) = call(&app, "GET", "/devices", Some(&token), None).await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, _) = call(&app, "GET", "/tv/mixes", Some(&old.access), None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+}
+
+/// The live link refuses a player before the socket opens; an app's opens.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_player_opens_no_live_link() {
+    let (app, state) = server();
+    let addr = serve(&state).await;
+    for platform in PLAYERS {
+        let (token, _) = sign_in_player(&app, "good-sam", platform).await;
+        match connect(addr, &token).await {
+            Err(tungstenite::Error::Http(reply)) => {
+                assert_eq!(reply.status().as_u16(), 403, "{platform}");
+            }
+            other => panic!("{platform}: {other:?}"),
+        }
+    }
+    let phone = sign_in(&app, "good-sam", "phone").await;
+    let mut ws = connect(addr, phone["access_token"].as_str().unwrap())
+        .await
+        .unwrap();
+    let welcome = next_of(&mut ws, "welcome", SOON).await.unwrap();
+    // No player is on the link.
+    assert_eq!(welcome["devices"], json!([]), "{welcome}");
 }

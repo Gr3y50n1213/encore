@@ -287,7 +287,8 @@ jobs:
     name: "TV build in ${{ matrix.name }}"
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Room for old.sh's three tries at getting the browser up.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -320,6 +321,9 @@ jobs:
           unzip -q chrome.zip && unzip -q driver.zip && chmod +x chromedriver
 
       # As above: e2e/old.sh. The driver starts once the screen it draws on is there.
+      # Ubuntu 14.04's packages come from the mirror beside GitHub's machines, the
+      # security ones too (the public hosts can time out from there), with a time limit
+      # and retries; a container that can't get them stops, and old.sh tries a fresh one.
       - name: Run the TV build in it
         working-directory: web
         env:
@@ -327,9 +331,11 @@ jobs:
         run: |
           bash e2e/old.sh "${{ matrix.name }}" --network host --shm-size=1g -v "$RUNNER_TEMP/old:/old:ro" \
             ubuntu:14.04@sha256:64483f3496c1373bfd55348e88694d1c4d0c9b660dee6bfef5e12f43b9933b30 bash -c '
+              sed -i -r "s#http://(archive|security)\.ubuntu\.com/ubuntu/?#http://azure.archive.ubuntu.com/ubuntu/#" /etc/apt/sources.list
+              printf "Acquire::http::Timeout \"30\";\nAcquire::Retries \"4\";\n" > /etc/apt/apt.conf.d/80-ci
               apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
                 xvfb libgconf-2-4 libnss3 libnspr4 libgtk2.0-0 libxss1 libasound2 libxtst6 libgcrypt11 libnotify4 \
-                libcups2 libdbus-1-3 libudev1 fonts-dejavu-core > /dev/null
+                libcups2 libdbus-1-3 libudev1 fonts-dejavu-core > /dev/null || exit 1
               ln -sf /lib/x86_64-linux-gnu/libudev.so.1 /lib/x86_64-linux-gnu/libudev.so.0
               Xvfb :99 -screen 0 1280x720x24 -nolisten tcp > /dev/null 2>&1 &
               for i in $(seq 100); do [ -e /tmp/.X11-unix/X99 ] && break; sleep 0.1; done

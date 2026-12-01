@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { shots, until, watched } from "./lib.mjs";
+import { arrived, shots, until, watched } from "./lib.mjs";
 import { files } from "./standin.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -207,6 +207,7 @@ async function recap(page, shot, media) {
   await page.getByRole("button", { name: "Play my year" }).click();
   await page.locator('.recap[data-page="artist"] .rc-snip').waitFor({ timeout: 30000 });
   await until(async () => (await page.locator(".recap").getAttribute("data-sound")) === "playing", "a real song's snippet", 30000);
+  await arrived(page);
   await shot(page, "recap-artist");
   await page.keyboard.press("ArrowRight");
   await page.locator('.recap[data-page="songs"] .rc-row').first().waitFor();

@@ -15,6 +15,14 @@ info:
 
     Apps on the home network find the server with an SSDP-shaped search over UDP 8097
     (core-0032; not an HTTP route).
+
+    **Players** are devices that signed in with the platform `roku`, `web`, `webos` or
+    `tizen` (docs/adr/server-0003). Their sign-in opens only `POST /tv/plays`,
+    `GET /tv/mixes`, `GET /tv/recap`, `GET /tv/recap/{year}` and
+    `DELETE /devices/{their own id}?leave=true` (`/health`, `/auth/exchange` and
+    `/auth/refresh` ask for no device sign-in). Every other route that takes a device's
+    sign-in, the live link among them, answers them 403 `forbidden`. The platform is the
+    device's own word at sign-in.
 servers:
   - url: http://encore:8097
     description: The default port. Plain http only on the home network.
@@ -23,7 +31,7 @@ components:
     access:
       type: http
       scheme: bearer
-      description: An access token (`eat_...`) from /auth/exchange or /auth/refresh. 1 hour.
+      description: An access token (`eat_...`) from /auth/exchange or /auth/refresh. 1 hour. A player's token opens only the players' routes and is answered 403 elsewhere (see the description above).
   schemas:
     Household:
       type: object
@@ -133,7 +141,7 @@ paths:
                 media_token: { type: string, maxLength: 1024 }
                 device_id: { type: string, maxLength: 128 }
                 device_name: { type: string, maxLength: 100 }
-                platform: { type: string, maxLength: 20 }
+                platform: { type: string, maxLength: 20, description: "`roku`, `web`, `webos` and `tizen` make the device a player, whose sign-in opens only the players' routes (server-0003)." }
       responses:
         "200":
           description: Signed in.
@@ -201,14 +209,16 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
     delete:
-      summary: Sign one of the profile's devices out everywhere, or (`forget=true`) forget a signed-out one so it may sign in again.
+      summary: Sign one of the profile's devices out everywhere, or (`forget=true`) forget a signed-out one so it may sign in again, or (`leave=true`, on its own ID) sign out leaving no record. A player may only do the last.
       security: [{ access: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
         - { name: forget, in: query, required: false, schema: { type: boolean } }
+        - { name: leave, in: query, required: false, schema: { type: boolean }, description: "With the caller's own ID: signed out, nothing of the sign-in kept, so the same install may sign in again." }
       responses:
         "204": { description: Revoked. }
         "401": { $ref: "#/components/responses/Error" }
+        "403": { description: A player asking for anything but its own sign-out with leave=true. }
         "404": { $ref: "#/components/responses/Error" }
   /profile:
     delete:
@@ -489,6 +499,78 @@ paths:
       responses:
         "204": { description: Kept. }
         "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /tv/plays:
+    post:
+      summary: Finished plays from a player on its own, as the media server describes them; stored only where the profile's listening choices allow (android-0014).
+      security: [{ access: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plays]
+              properties:
+                plays:
+                  type: array
+                  maxItems: 40
+                  items:
+                    type: object
+                    required: [id, itemId, title, artist, durationMs, startedS, listenedMs, endReason]
+                    properties:
+                      id: { type: string, maxLength: 48, description: "The player's own name for this play (letters, digits, -), so sending it twice stores it once." }
+                      itemId: { type: string, maxLength: 64 }
+                      title: { type: string, maxLength: 1000 }
+                      artist: { type: string, maxLength: 1000 }
+                      album: { type: string, maxLength: 1000 }
+                      mbid: { type: string, maxLength: 64 }
+                      durationMs: { type: integer }
+                      startedS: { type: integer, description: Seconds since 1970. }
+                      startedMilli: { type: integer }
+                      utcOffsetMinutes: { type: integer }
+                      listenedMs: { type: integer }
+                      endReason: { type: string, enum: [finished, skipped, error, endedBySystem, handedOff] }
+                      startedFrom: { type: string }
+                      contextId: { type: string, maxLength: 200 }
+                      chosenBy: { type: string, enum: [user, app] }
+      responses:
+        "200":
+          description: What to forget and what became of it.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accepted: { type: array, items: { type: string } }
+                  stored: { type: integer }
+                  state: { type: string, enum: [ok, waiting, "off", learningOff, private] }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /tv/mixes:
+    get:
+      summary: Today's mixes as the media server's item numbers, under the profile's listening choices (android-0014).
+      security: [{ access: [] }]
+      parameters:
+        - { name: utcOffsetMinutes, in: query, required: false, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  state: { type: string, enum: [ok, waiting, "off", learningOff, private, noList] }
+                  mixes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        title: { type: string }
+                        subtitle: { type: string }
+                        items: { type: array, items: { type: string } }
         "401": { $ref: "#/components/responses/Error" }
   /tv/recap:
     get:

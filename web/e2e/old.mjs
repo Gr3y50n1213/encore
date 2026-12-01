@@ -3,8 +3,9 @@
 //
 //   node e2e/old.mjs <name>      with WebDriver on port 4444
 //
-// It ends with 75 when the browser never answered while being started; old.sh, which CI
-// runs, then tries again in a fresh container.
+// It ends with 75 when the browser never came up, or never answered while being started;
+// old.sh, which CI runs, then tries again in a fresh container. Nothing of the player has
+// run by then.
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -31,7 +32,12 @@ async function call(method, path, body, ms) {
 }
 
 // A container may still be installing what the browser needs.
-await until(async () => (await fetch(`${driver}/status`, { signal: AbortSignal.timeout(10000) }).catch(() => null))?.ok, "the old browser", 300000);
+try {
+  await until(async () => (await fetch(`${driver}/status`, { signal: AbortSignal.timeout(10000) }).catch(() => null))?.ok, "the old browser", 300000);
+} catch (error) {
+  console.log(`the browser never came up: ${error.message}`);
+  process.exit(75);
+}
 const options = { args: ["--window-size=1280,720", "--disable-gpu"] };
 if (process.env.CHROME_BINARY) {
   options.binary = process.env.CHROME_BINARY;
