@@ -94,6 +94,9 @@ class RecapStoryState extends ConsumerState<RecapStory> with Seen {
   double get progress => _progress;
   bool get ticking => _ticking;
 
+  /// How high Share's buttons and dots reach.
+  static const _overShare = 120.0;
+
   Encore get _core => ref.read(coreProvider);
 
   RecapPage? get _page => _view == null || _view!.pages.isEmpty ? null : _view!.pages[_index];
@@ -134,11 +137,11 @@ class RecapStoryState extends ConsumerState<RecapStory> with Seen {
     super.dispose();
   }
 
-  /// A message at the window's foot: there is no player bar here, and it floats
-  /// above the screens' own buttons.
-  void _say(String message, {Duration duration = Toaster.stays}) {
+  /// A message at the window's foot: there is no player bar here. [above] lifts it
+  /// clear of buttons that stay at the foot (Share's).
+  void _say(String message, {Duration duration = Toaster.stays, double above = 0}) {
     _toast
-      ..under = 120
+      ..under = above
       ..show(message, duration: duration);
   }
 
@@ -442,7 +445,7 @@ class RecapStoryState extends ConsumerState<RecapStory> with Seen {
     try {
       final png = await capture();
       if (png == null) {
-        _say("Couldn't make the picture");
+        _say("Couldn't make the picture", above: _overShare);
         return;
       }
       final saved = await saver.save('$app ${view.recap.label} ${kind.name}.png', png);
@@ -451,9 +454,10 @@ class RecapStoryState extends ConsumerState<RecapStory> with Seen {
       _say(
         saved.chosen ? 'Picture saved' : 'Saved to ${saved.path}',
         duration: saved.chosen ? Toaster.stays : const Duration(seconds: 12),
+        above: _overShare,
       );
     } on IOException {
-      _say("Couldn't save the picture");
+      _say("Couldn't save the picture", above: _overShare);
     } finally {
       _savingPicture = false;
     }
