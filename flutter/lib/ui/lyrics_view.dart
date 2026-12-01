@@ -50,10 +50,14 @@ LyricGap? gapAt(SongLyrics lyrics, int positionMs) {
 
 /// Board 10: the lyrics of the song playing.
 class LyricsView extends ConsumerWidget {
-  const LyricsView({this.large = false, super.key});
+  const LyricsView({this.large = false, this.edge, super.key});
 
   /// The full-window size.
   final bool large;
+
+  /// The solid colour behind the lines, when they should fade into it at the top
+  /// and bottom rather than be cut there.
+  final Color? edge;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -83,12 +87,13 @@ class LyricsView extends ConsumerWidget {
               song: song,
               lines: [for (final line in l.lines) line.text],
               builder: (context, picked, hold, toggle) => !lyricsFollow(l)
-                  ? _Plain(lyrics: l, large: large, picked: picked, hold: hold, toggle: toggle)
+                  ? _Plain(lyrics: l, large: large, edge: edge, picked: picked, hold: hold, toggle: toggle)
                   : _Synced(
                       key: ValueKey(song.id),
                       player: player,
                       lyrics: l,
                       large: large,
+                      edge: edge,
                       picked: picked,
                       hold: hold,
                       toggle: toggle,
@@ -210,10 +215,11 @@ class _Instrumental extends StatelessWidget {
 
 /// Unsynced: a plain scroll, no highlight, and a "Not synced" tag.
 class _Plain extends StatelessWidget {
-  const _Plain({required this.lyrics, required this.large, required this.picked, required this.hold, required this.toggle});
+  const _Plain({required this.lyrics, required this.large, required this.edge, required this.picked, required this.hold, required this.toggle});
 
   final SongLyrics lyrics;
   final bool large;
+  final Color? edge;
   final Set<int>? picked;
   final void Function(int) hold;
   final void Function(int) toggle;
@@ -223,32 +229,67 @@ class _Plain extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final type = EncoreType.of(context);
     final style = _lineStyle(context, large).copyWith(color: scheme.onSurface, fontSize: large ? 28 : 20);
-    return ListView(
-      key: const Key('lyrics'),
-      padding: const EdgeInsets.all(24),
-      children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(8)),
-            child: Text('Not synced', style: type.caption.copyWith(color: scheme.onSurfaceVariant)),
-          ),
-        ),
-        const SizedBox(height: 12),
-        for (final (i, l) in lyrics.lines.indexed)
-          Material(
-            color: (picked?.contains(i) ?? false) ? scheme.secondaryContainer : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onLongPress: () => hold(i),
-              onSecondaryTap: () => hold(i),
-              onTap: picked == null ? null : () => toggle(i),
-              child: Padding(padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4), child: Text(l.text, style: style)),
+    return _Edges(
+      edge,
+      ListView(
+        key: const Key('lyrics'),
+        padding: const EdgeInsets.all(24),
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(8)),
+              child: Text('Not synced', style: type.caption.copyWith(color: scheme.onSurfaceVariant)),
             ),
           ),
-        if (lyrics.provider case final p?) _From(p),
+          const SizedBox(height: 12),
+          for (final (i, l) in lyrics.lines.indexed)
+            Material(
+              color: (picked?.contains(i) ?? false) ? scheme.secondaryContainer : Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onLongPress: () => hold(i),
+                onSecondaryTap: () => hold(i),
+                onTap: picked == null ? null : () => toggle(i),
+                child: Padding(padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4), child: Text(l.text, style: style)),
+              ),
+            ),
+          if (lyrics.provider case final p?) _From(p),
+        ],
+      ),
+    );
+  }
+}
+
+/// Lines fading out at the top and bottom: two still gradients of the background's
+/// own colour painted over them. A mask over the lines themselves would need an
+/// off-screen layer redrawn on every frame.
+class _Edges extends StatelessWidget {
+  const _Edges(this.colour, this.child);
+
+  static const _top = 40.0;
+  static const _bottom = 72.0;
+
+  final Color? colour;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = colour;
+    if (c == null) return child;
+    Widget fade(Alignment from, Alignment to) => IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(gradient: LinearGradient(begin: from, end: to, colors: [c, c.withValues(alpha: 0)])),
+          ),
+        );
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        child,
+        Positioned(top: 0, left: 0, right: 0, height: _top, child: fade(Alignment.topCenter, Alignment.bottomCenter)),
+        Positioned(bottom: 0, left: 0, right: 0, height: _bottom, child: fade(Alignment.bottomCenter, Alignment.topCenter)),
       ],
     );
   }
@@ -314,6 +355,7 @@ class _Synced extends StatefulWidget {
     required this.player,
     required this.lyrics,
     required this.large,
+    required this.edge,
     required this.picked,
     required this.hold,
     required this.toggle,
@@ -323,6 +365,7 @@ class _Synced extends StatefulWidget {
   final PlayerController player;
   final SongLyrics lyrics;
   final bool large;
+  final Color? edge;
 
   /// The lines picked for a picture, or null.
   final Set<int>? picked;
@@ -473,7 +516,7 @@ class _SyncedState extends State<_Synced> with Seen {
         );
     return Stack(
       children: [
-        LayoutBuilder(builder: (context, box) {
+        _Edges(widget.edge, LayoutBuilder(builder: (context, box) {
           return ScrollConfiguration(
             behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
             child: NotificationListener<UserScrollNotification>(
@@ -524,7 +567,7 @@ class _SyncedState extends State<_Synced> with Seen {
             ),
             ),
           );
-        }),
+        })),
         if (_back case final back?)
           Positioned(
             bottom: 12,

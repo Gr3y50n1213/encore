@@ -283,8 +283,10 @@ private fun AlbumsList(host: CoreHost, sort: AlbumSort, grid: Boolean, generatio
     if (grid) {
         val state = rememberLazyGridState()
         LoadMore(state, pager)
+        val tv = uk.gcartee.encore.app.ui.tv.LocalTv.current
         LazyVerticalGrid(
-            columns = AtLeastTwo,
+            // Smaller on a TV, so a row's names show above the mini player.
+            columns = if (tv) TvTiles else AtLeastTwo,
             state = state,
             contentPadding = PaddingValues(start = (Grid.base * 2).dp, end = (Grid.base * 2).dp, top = Grid.base.dp, bottom = padding.calculateBottomPadding() + (Grid.base * 2).dp),
             horizontalArrangement = Arrangement.spacedBy((Grid.base * 1.5f).dp),
@@ -293,7 +295,7 @@ private fun AlbumsList(host: CoreHost, sort: AlbumSort, grid: Boolean, generatio
             itemsIndexed(pager.items, key = { _, a -> a.id }) { _, album ->
                 // Board 06, item 4: a long press opens the album's sheet.
                 var menu by remember { mutableStateOf(false) }
-                AlbumTile(album, onClick = { onOpen(Route.Album(album.id)) }, onLongClick = { menu = true }, card = true)
+                AlbumTile(album, onClick = { onOpen(Route.Album(album.id)) }, onLongClick = { menu = true }, card = !tv)
                 if (menu) AlbumSheet(host, album) { menu = false }
             }
         }
@@ -452,9 +454,13 @@ private const val EMPTY_RADIUS_DP = 24
 private const val TILE_MIN_DP = 150
 
 /** As many album tiles as fit at their least width, and never one alone in a narrow list pane. */
-private val AtLeastTwo = object : GridCells {
+private val AtLeastTwo = atLeastTwo(TILE_MIN_DP)
+private val TvTiles = atLeastTwo(TV_TILE_MIN_DP)
+private const val TV_TILE_MIN_DP = 108
+
+private fun atLeastTwo(minDp: Int) = object : GridCells {
     override fun androidx.compose.ui.unit.Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
-        val count = maxOf(2, (availableSize + spacing) / (TILE_MIN_DP.dp.roundToPx() + spacing))
+        val count = maxOf(2, (availableSize + spacing) / (minDp.dp.roundToPx() + spacing))
         val room = availableSize - spacing * (count - 1)
         return List(count) { room / count + if (it < room % count) 1 else 0 }
     }
