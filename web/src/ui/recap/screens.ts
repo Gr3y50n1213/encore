@@ -803,7 +803,7 @@ function playlist(view: View): Screen {
     const tall = holder.clientHeight;
     let side: number;
     if (view.wide) {
-      const rest = title.offsetHeight + (buttons as HTMLElement).offsetHeight + again.offsetHeight + 62 * u;
+      const rest = title.offsetHeight + (buttons as HTMLElement).offsetHeight + again.offsetHeight + 74 * u;
       side = Math.max(110 * u, Math.min(w * 0.8, 320 * u, tall - rest));
     } else {
       side = Math.max(150 * u, Math.min(w - 78 * u, tall * 0.44, 340 * u));
