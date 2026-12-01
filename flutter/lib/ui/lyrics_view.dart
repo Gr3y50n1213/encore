@@ -231,7 +231,7 @@ class _Plain extends StatelessWidget {
     final style = _lineStyle(context, large).copyWith(color: scheme.onSurface, fontSize: large ? 28 : 20);
     return _Edges(
       edge,
-        ListView(
+      ListView(
         key: const Key('lyrics'),
         padding: const EdgeInsets.all(24),
         children: [
@@ -258,7 +258,7 @@ class _Plain extends StatelessWidget {
             ),
           if (lyrics.provider case final p?) _From(p),
         ],
-        ),
+      ),
     );
   }
 }
