@@ -259,9 +259,7 @@ mod tests {
     fn a_hidden_mix_is_listed_and_goes_back_where_it_was() {
         let (s, _) = store_with_source();
         let mix = |id: &str| json!({ "id": id, "songs": [] });
-        let set = |ids: &[&str]| {
-            json!({ "day": 7, "mixes": ids.iter().map(|i| mix(i)).collect::<Vec<_>>() })
-        };
+        let set = |ids: &[&str]| json!({ "day": 7, "mixes": ids.iter().map(|i| mix(i)).collect::<Vec<_>>() });
         let keep = |v: Value| {
             s.set_recs_state(MIX_SET_KEY, Some(&v.to_string())).unwrap();
         };
