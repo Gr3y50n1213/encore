@@ -192,7 +192,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> with TickerProvid
                             addLicences();
                             showLicensePage(context: context, applicationName: app.appName);
                           },
-                          child: Text('Open-source licenses', style: type.buttonLabelSelected.copyWith(color: white.withValues(alpha: 0.9))),
+                          child: Text('Open-source licences', style: type.buttonLabelSelected.copyWith(color: white.withValues(alpha: 0.9))),
                         ),
                       ],
                     ),

@@ -2,7 +2,7 @@ sub init()
     for each id in ["page", "greeting", "jump", "jumpRing", "jumpArt", "jumpTitle", "jumpBy", "shelves", "empty", "glide", "glideStep"]
         m[id + "Node"] = m.top.FindNode(id)
     end for
-    m.names = ["Made for you", "Recently added", "Favourite albums", "Playlists"]
+    m.names = ["Made for you", "Recently added", "Liked albums", "Playlists"]
     m.shelves = []
     for i = 0 to m.names.Count() - 1
         shelf = m.shelvesNode.CreateChild("Group")

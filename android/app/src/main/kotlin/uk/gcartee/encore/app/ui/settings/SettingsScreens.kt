@@ -332,7 +332,7 @@ fun CheckSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
 
 private const val BACK_RADIUS_DP = 12
 
-/** The licences page on its own (Welcome's Open-source licenses link). */
+/** The licences page on its own (Welcome's Open-source licences link). */
 @Composable
 fun LicencesScreen(onBack: () -> Unit) = LicencesPage(onBack, PaddingValues())
 
@@ -406,7 +406,7 @@ private fun SettingsHome(host: CoreHost, onBack: () -> Unit, onProfiles: () -> U
                     if (on) haptics.perform(Haptic.ToggleOn)
                 })
             }),
-            Row0("About and licenses", right = versionName(context)) { actions.open(Route.Settings("licences")) },
+            Row0("About and licences", right = versionName(context)) { actions.open(Route.Settings("licences")) },
         ),
     )
     Page("Settings", onBack, contentPadding) {

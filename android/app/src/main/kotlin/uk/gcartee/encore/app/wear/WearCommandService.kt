@@ -210,5 +210,5 @@ internal object WearCommands {
     }
 
     private val LIKED_LIMIT = 5000u
-    private const val LIKED_LABEL = "Liked songs"
+    private const val LIKED_LABEL = "Liked Songs"
 }

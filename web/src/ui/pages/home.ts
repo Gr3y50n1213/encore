@@ -154,7 +154,7 @@ export function homePage(ctx: Context): Page {
         fill(state, empty ? [note("There is no music on the server yet.")] : []);
         if (last) jumpCard(last);
         shelf(recent, "Recently added", found[1]);
-        shelf(liked, "Favourite albums", found[2]);
+        shelf(liked, "Liked albums", found[2]);
         shelf(lists, "Playlists", found[3]);
         ctx.app.ready(page);
       },
