@@ -128,7 +128,7 @@ class MarqueeState extends State<Marquee> with Seen {
   _Leg _leg = _Leg.atStart;
   bool _hovered = false;
 
-  bool get _moves => seen && (widget.running || _hovered);
+  bool get _moves => (front && widget.running) || (seen && _hovered);
 
   @override
   void seenChanged() => _sync();

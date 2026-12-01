@@ -178,12 +178,13 @@ class WavyProgressState extends State<WavyProgress> with Seen {
     if (mounted && _words(_state.positionMs) != _said) setState(() {});
   }
 
-  /// Frames only while something moves and can be seen.
+  /// Frames only while something moves in the window in use; behind another window the
+  /// wave stays, still.
   void _run() {
-    if (_still || !seen) {
+    if (_still || !front) {
       _waving = _target;
     }
-    final moving = !_still && seen && (_target > 0 || _waving > 0);
+    final moving = !_still && front && (_target > 0 || _waving > 0);
     _ticking = moving;
     if (moving) {
       FrameClock.add(_tick);
