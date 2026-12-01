@@ -21,8 +21,8 @@
     "ctl": "{relay}/ctl"
    }
   },
-  { "wait": 2200 },
-  { "shot": "01-holding", "shows": [[368, 560, "#f6f3fd"], [390, 560, "#f6f3fd"], [377, 586, "#f6f3fd"]] },
+  { "wait": 500 },
+  { "shot": "01-holding", "within": 8000, "shows": [[368, 560, "#f6f3fd"], [390, 560, "#f6f3fd"], [377, 586, "#f6f3fd"]] },
   { "wait": 5000 },
   { "shot": "02-gliding" },
   { "key": "Up" },
