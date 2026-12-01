@@ -660,8 +660,8 @@ class _Songs extends StatelessWidget {
         largest: min(width - 48, 420),
         art: LayoutBuilder(
           builder: (context, room) => Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: SizedBox(height: room.maxHeight, child: hero),
+            padding: const EdgeInsets.fromLTRB(24, 6, 24, 0),
+            child: SizedBox(height: room.maxHeight - 6, child: hero),
           ),
         ),
         words: Column(

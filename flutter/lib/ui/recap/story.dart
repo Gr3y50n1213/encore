@@ -106,7 +106,7 @@ class RecapStoryState extends ConsumerState<RecapStory> with Seen {
     // No player bar here: messages float just above the screens' own buttons.
     _toast = ref.read(toastProvider);
     _toastUnder = _toast.under;
-    _toast.under = 84;
+    _toast.under = 120;
     unawaited(_load());
   }
 

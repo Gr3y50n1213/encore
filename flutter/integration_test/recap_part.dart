@@ -125,8 +125,11 @@ Future<void> _recapGallery(WidgetTester tester) async {
   app.container.read(motionProvider.notifier).set('on');
 
   Future<void> open({int? month}) async {
-    router.go('/home');
+    // Another recap first, so the story starts afresh without passing the app's
+    // own pages (Home is not made for the large text tried below).
+    router.go(recapPath(2025, 1));
     await _frames(tester, 500);
+    app.container.read(toastProvider).messenger.currentState?.clearSnackBars();
     router.go(recapPath(2026, month));
     await _frames(tester, 1500);
     // A runner's window may not be the one in use.
@@ -171,14 +174,15 @@ Future<void> _recapGallery(WidgetTester tester) async {
   }
   await _frames(tester, 1000);
   for (final (i, kind) in SharePictureKind.values.indexed) {
+    app.container.read(toastProvider).messenger.currentState?.clearSnackBars();
+    await _frames(tester, 500);
     await tester.tap(find.byKey(Key('recap-dot-${kind.name}')));
     await _frames(tester, 900);
-    if (i == 1) await _shot(tester, '70-recap-wide-6-share-second');
-    app.container.read(toastProvider).messenger.currentState?.clearSnackBars();
-    await _frames(tester, 400);
+    if (i == 1) await _shot(tester, '70-recap-wide-6-share-second', atOnce: true);
     await tester.tap(find.text('Save'));
     await _until(tester, () => saver.saved == i + 1, 'the ${kind.name} picture');
-    await _frames(tester, 200);
+    await _frames(tester, 400);
+    if (i == 3) await _shot(tester, '70-recap-wide-6-share-saved', atOnce: true);
   }
 
   give(app.core, RecapDemo(suffix: recapLong));

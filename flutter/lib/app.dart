@@ -78,6 +78,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       page(
         '/recap/story',
         (state) => RecapStory(
+          // Another recap is another story, from its own start.
+          key: ValueKey(state.uri.query),
           year: int.tryParse(state.uri.queryParameters['year'] ?? '') ?? DateTime.now().year,
           month: int.tryParse(state.uri.queryParameters['month'] ?? ''),
         ),
