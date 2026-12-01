@@ -810,6 +810,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_playlist(
     ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_playlist_cover(
+    ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_playlist_palette(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_playlists(
@@ -1340,6 +1342,8 @@ internal object UniffiLib {
     external fun uniffi_encore_core_fn_method_encorecore_playback_started(`ptr`: Long,`uid`: Long,`utcOffsetMinutes`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_encore_core_fn_method_encorecore_playlist(`ptr`: Long,`playlistId`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_playlist_cover(`ptr`: Long,`playlistId`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_playlist_palette(`ptr`: Long,`playlistId`: Long,
     ): Long
@@ -2031,6 +2035,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_playlist() and 0xFFFF) != 45960) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_playlist_cover() and 0xFFFF) != 52803) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_playlist_palette() and 0xFFFF) != 44263) {
@@ -3797,6 +3804,15 @@ public interface EncoreCoreInterface {
     fun `playbackStarted`(`uid`: kotlin.Long, `utcOffsetMinutes`: kotlin.Int)
     
     fun `playlist`(`playlistId`: kotlin.Long): PlaylistDetail
+    
+    /**
+     * The songs whose covers make a playlist's cover, the same on every platform:
+     * none (an empty playlist: show the icon), one (a single album: show it whole) or
+     * four, the cells of a 2x2 mix read left to right, top to bottom. They are the
+     * first songs of up to four different albums in the playlist's order; two or three
+     * albums repeat diagonally. The server's own picture is not used.
+     */
+    fun `playlistCover`(`playlistId`: kotlin.Long): List<kotlin.Long>
     
     /**
      * The same for a playlist's cover. Async.
@@ -6152,6 +6168,28 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
     callWithHandle {
     uniffiRustCallWithError(EncoreException) { _status ->
     UniffiLib.uniffi_encore_core_fn_method_encorecore_playlist(
+        it,
+        
+        FfiConverterLong.lower(`playlistId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The songs whose covers make a playlist's cover, the same on every platform:
+     * none (an empty playlist: show the icon), one (a single album: show it whole) or
+     * four, the cells of a 2x2 mix read left to right, top to bottom. They are the
+     * first songs of up to four different albums in the playlist's order; two or three
+     * albums repeat diagonally. The server's own picture is not used.
+     */
+    @Throws(EncoreException::class)override fun `playlistCover`(`playlistId`: kotlin.Long): List<kotlin.Long> {
+            return FfiConverterSequenceLong.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_playlist_cover(
         it,
         
         FfiConverterLong.lower(`playlistId`),_status)

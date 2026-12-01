@@ -105,7 +105,7 @@ sub BeginPlay()
     if from = "" then from = "songs"
     chosen = "user"
     if song.pick = true then
-        from = "autoplay"
+        if from <> "smartShuffle" then from = "autoplay"
         chosen = "app"
     else if from = "mix" then
         chosen = "app"

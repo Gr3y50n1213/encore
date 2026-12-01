@@ -26,6 +26,7 @@ ICONS = {
     "library": "sym_library_music_fill", "search": "sym_search", "settings": "sym_settings",
     "repeat_one": "sym_repeat_one",
     "autoplay": "sym_autoplay",
+    "smart_shuffle": "sym_auto_awesome",
 }
 SAMPLES = 4  # per pixel, each way
 

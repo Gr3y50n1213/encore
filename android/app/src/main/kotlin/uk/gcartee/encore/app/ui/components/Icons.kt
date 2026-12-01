@@ -58,6 +58,9 @@ object Icons {
     @Composable fun pin(filled: Boolean): Painter =
         painterResource(if (filled) R.drawable.sym_push_pin_fill else R.drawable.sym_push_pin)
     @Composable fun spark(): Painter = painterResource(R.drawable.sym_auto_awesome)
+
+    /** Smart shuffle's symbol, the same on every version: the button's third state and its menu items. */
+    @Composable fun smartShuffle(): Painter = painterResource(R.drawable.sym_auto_awesome)
     @Composable fun playNext(): Painter = painterResource(R.drawable.sym_queue_play_next)
     @Composable fun remove(): Painter = painterResource(R.drawable.sym_remove)
     @Composable fun personAdd(): Painter = painterResource(R.drawable.sym_person_add)

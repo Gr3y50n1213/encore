@@ -12,7 +12,13 @@ import { marquee } from "../marquee";
 import { volumeControl } from "../volume";
 import { waveBar } from "../wave";
 
-const MODE_ICONS: { [mode in Mode]: string } = { off: "repeat", shuffle: "shuffle", one: "repeat_one", autoplay: "autoplay" };
+const MODE_ICONS: { [mode in Mode]: string } = {
+  off: "repeat",
+  shuffle: "shuffle",
+  smart: "auto_awesome",
+  one: "repeat_one",
+  autoplay: "autoplay",
+};
 
 /** Which side panel was last chosen. */
 let panelChoice: "lyrics" | "queue" = "lyrics";
@@ -162,7 +168,7 @@ export function playingPage(ctx: Context): Page {
     }
     const row = songRow(ctx, entry, {
       onPlay: () => player.jump(entry.key),
-      mark: entry.pick ? "Autoplay" : undefined,
+      mark: entry.pick ? (entry.from === "smartShuffle" ? "Suggested" : "Autoplay") : undefined,
       extra: extra,
       menu: () => itemMenu(ctx, entry, moves),
     });

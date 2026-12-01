@@ -237,6 +237,14 @@ class FakeCore implements Encore {
   }
 
   @override
+  Int64List playlistCover({required int playlistId}) {
+    final ids = <int>[
+      for (final id in lists[playlistId]?.songs ?? const <int?>[]) ?id,
+    ];
+    return Int64List.fromList(ids.isEmpty ? ids : [ids.first]);
+  }
+
+  @override
   PlaylistDetail playlist({required int playlistId}) {
     final list = lists[playlistId];
     if (list == null) throw const ApiError(kind: ErrorKind.notFound, message: 'No such playlist');

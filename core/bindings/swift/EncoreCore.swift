@@ -1137,6 +1137,15 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
     func playlist(playlistId: Int64) throws  -> PlaylistDetail
     
     /**
+     * The songs whose covers make a playlist's cover, the same on every platform:
+     * none (an empty playlist: show the icon), one (a single album: show it whole) or
+     * four, the cells of a 2x2 mix read left to right, top to bottom. They are the
+     * first songs of up to four different albums in the playlist's order; two or three
+     * albums repeat diagonally. The server's own picture is not used.
+     */
+    func playlistCover(playlistId: Int64) throws  -> [Int64]
+    
+    /**
      * The same for a playlist's cover. Async.
      */
     func playlistPalette(playlistId: Int64) async throws  -> ArtworkPalette?
@@ -3181,6 +3190,23 @@ open func playlist(playlistId: Int64)throws  -> PlaylistDetail  {
     return try  FfiConverterTypePlaylistDetail_lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
         uniffiCallStatus in
     uniffi_encore_core_fn_method_encorecore_playlist(
+            self.uniffiCloneHandle(),
+        FfiConverterInt64.lower(playlistId),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The songs whose covers make a playlist's cover, the same on every platform:
+     * none (an empty playlist: show the icon), one (a single album: show it whole) or
+     * four, the cells of a 2x2 mix read left to right, top to bottom. They are the
+     * first songs of up to four different albums in the playlist's order; two or three
+     * albums repeat diagonally. The server's own picture is not used.
+     */
+open func playlistCover(playlistId: Int64)throws  -> [Int64]  {
+    return try  FfiConverterSequenceInt64.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_playlist_cover(
             self.uniffiCloneHandle(),
         FfiConverterInt64.lower(playlistId),uniffiCallStatus
     )
@@ -22446,6 +22472,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_playlist() != 45960) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_playlist_cover() != 52803) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_playlist_palette() != 44263) {

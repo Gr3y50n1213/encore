@@ -1781,12 +1781,23 @@ fn swipes_headsets_and_interruptions_through_the_api() {
 }
 
 #[test]
+fn a_playlist_cover_mixes_its_albums_the_same_way_everywhere() {
+    assert_eq!(cover_cells(vec![]), Vec::<i64>::new());
+    assert_eq!(cover_cells(vec![1]), [1]);
+    assert_eq!(cover_cells(vec![1, 2]), [1, 2, 2, 1]);
+    assert_eq!(cover_cells(vec![1, 2, 3]), [1, 2, 3, 1]);
+    assert_eq!(cover_cells(vec![1, 2, 3, 4]), [1, 2, 3, 4]);
+}
+
+#[test]
 fn playlist_drops_likes_and_undo_through_the_api() {
     let dir = temp_dir("edits");
     let (core, _) = core_on_recording(&dir);
     signed_in(&core);
     block(core.sync_library()).unwrap();
     let playlist = core.playlists(0, 1).unwrap()[0].clone();
+    let cover = core.playlist_cover(playlist.id).unwrap();
+    assert!(cover.len() == 1 || cover.len() == 4, "{cover:?}");
     let in_playlist: Vec<i64> = core
         .playlist(playlist.id)
         .unwrap()

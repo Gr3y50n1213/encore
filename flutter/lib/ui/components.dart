@@ -13,6 +13,7 @@ import 'avatar.dart';
 import 'drag.dart';
 import 'material.dart';
 import 'menus.dart';
+import 'playlist_cover.dart';
 
 export 'song_list.dart' show SongRow;
 
@@ -156,6 +157,8 @@ class Artwork extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Never the server's picture of a playlist, which often repeats one album.
+    if (of == ArtworkOf.playlist) return PlaylistCover(playlistId: id, size: size, radius: radius);
     final scheme = Theme.of(context).colorScheme;
     final shape = round ? BorderRadius.circular(size / 2) : BorderRadius.circular(radius);
     final placeholder = DecoratedBox(
