@@ -1009,8 +1009,13 @@ mod tests {
         let first = entries[0].track.as_ref().unwrap().id;
         assert_eq!(s.playlist_album_firsts(pl).unwrap(), vec![first]);
         // Songs with no album each count as their own.
-        s.conn.execute("UPDATE tracks SET album_id = NULL", []).unwrap();
-        let both: Vec<i64> = entries.iter().map(|e| e.track.as_ref().unwrap().id).collect();
+        s.conn
+            .execute("UPDATE tracks SET album_id = NULL", [])
+            .unwrap();
+        let both: Vec<i64> = entries
+            .iter()
+            .map(|e| e.track.as_ref().unwrap().id)
+            .collect();
         assert_eq!(s.playlist_album_firsts(pl).unwrap(), both);
         // A song that left the library gives no cover.
         s.apply_delta(

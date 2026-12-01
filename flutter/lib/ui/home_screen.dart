@@ -183,14 +183,16 @@ class _Notice extends StatelessWidget {
 /// A 2 by 2 mosaic of songs' covers: a mix's (`cover_song_ids`) or a playlist's
 /// (`playlist_cover`).
 class Mosaic extends StatelessWidget {
-  const Mosaic({required this.songIds, required this.size, this.radius = EncoreSpace.card, super.key});
+  const Mosaic({required this.songIds, required this.size, this.radius, super.key});
 
   final List<int> songIds;
   final double size;
-  final double radius;
+  /// The corners; a card's when not said.
+  final double? radius;
 
   @override
   Widget build(BuildContext context) {
+    final radius = this.radius ?? EncoreSpace.card;
     final ids = songIds.take(4).toList();
     if (ids.length < 4) {
       return ids.isEmpty
