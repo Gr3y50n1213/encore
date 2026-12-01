@@ -165,8 +165,10 @@ internal fun Header(
             Spacer(Modifier.weight(1f))
             trailing?.invoke()
         }
-        Box(Modifier.align(Alignment.CenterHorizontally).widthIn(max = COVER_DP.dp).fillMaxWidth(0.72f)) { cover() }
-        Spacer(Modifier.height((Grid.base * 3).dp))
+        // A TV is only 540 dp tall: a small cover keeps the title above the mini player.
+        val tv = uk.gcartee.encore.app.ui.tv.LocalTv.current
+        Box(Modifier.align(Alignment.CenterHorizontally).widthIn(max = (if (tv) TV_COVER_DP else COVER_DP).dp).fillMaxWidth(0.72f)) { cover() }
+        Spacer(Modifier.height((Grid.base * if (tv) 1.5f else 3f).dp))
         Text(title, style = type.collectionTitle, color = tint.content, modifier = Modifier.semantics { heading() })
         subtitle?.let {
             // Item 3: the artist link, the full text width plus 8 dp of padding.
@@ -836,6 +838,7 @@ fun SectionTitle(text: String, colour: Color = MaterialTheme.colorScheme.onSurfa
 }
 
 private const val COVER_DP = 280
+private const val TV_COVER_DP = 104
 private const val COVER_RADIUS_DP = 28
 private const val BUTTON_DP = 56
 private const val ROW_TILE_DP = TILE_ART_DP * 3 / 4

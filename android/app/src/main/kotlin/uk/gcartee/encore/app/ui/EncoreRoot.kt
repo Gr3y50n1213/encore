@@ -547,7 +547,10 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                     // Board 08: the page runs behind the mini player, which floats over it, so a
                     // tinted album page reaches the bar. Pages pad their lists by its height.
                     Box(Modifier.weight(1f).onGloballyPositioned { pageArea = it.boundsInWindow() }) {
-                        val inner = PaddingValues(bottom = with(LocalDensity.current) { miniHeight.toDp() })
+                        // On a TV the pages end above the bar instead: there is no finger to pull a
+                        // covered title out from under it, and the remote's focus stops at the page's edge.
+                        val barHeight = with(LocalDensity.current) { miniHeight.toDp() }
+                        val inner = PaddingValues(bottom = if (tv) 0.dp else barHeight)
                         val top = nav.top
                         CompositionLocalProvider(
                             uk.gcartee.encore.app.ui.components.LocalPlaying provides player.isPlaying,
@@ -563,7 +566,7 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                             // Owner, 24 November 2026: a field near the bottom (the companion
                             // server's address) was typed into behind the keyboard. Pages end
                             // above the keyboard, so the focused field scrolls into view.
-                            modifier = Modifier.padding(end = if (docked) (DOCKED_PANE_DP + PANE_GAP_DP).dp else 0.dp).imePadding().then(backPreview.modifier()),
+                            modifier = Modifier.padding(end = if (docked) (DOCKED_PANE_DP + PANE_GAP_DP).dp else 0.dp, bottom = if (tv) barHeight else 0.dp).imePadding().then(backPreview.modifier()),
                         ) { (tab, route) ->
                             // Board 29, item 10, and board 36: in book posture the list is on one
                             // side of the hinge and the detail, or the player, on the other.
