@@ -13,6 +13,7 @@ import 'package:encore/core/preferences.dart';
 import 'package:encore/core/token_store.dart';
 import 'package:encore/desktop/media_bridge.dart';
 import 'package:encore/player/audio_backend.dart';
+import 'package:encore/recap/saver.dart';
 import 'package:encore/ui/material.dart';
 import 'package:encore_core/encore_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -486,8 +487,11 @@ class FakeCore implements Encore {
   @override
   Future<ArtworkPalette?> albumPalette({required int albumId}) async => null;
   @override
-  ArtworkRequest artwork({required ArtworkOf of, required int id, required int sizePx}) =>
-      throw const ApiError(kind: ErrorKind.notFound, message: 'No picture');
+  ArtworkRequest artwork({required ArtworkOf of, required int id, required int sizePx}) {
+    final file = artworkFile?.call(of, id);
+    if (file == null) throw const ApiError(kind: ErrorKind.notFound, message: 'No picture');
+    return ArtworkRequest(url: Uri.file(file).toString(), headers: const []);
+  }
   @override
   SearchResults search({required String query}) => SearchResults(
         songs: [
@@ -495,10 +499,16 @@ class FakeCore implements Encore {
             if (s.title.toLowerCase().contains(query.toLowerCase())) s,
         ],
         albums: const [],
-        artists: const [],
+        artists: [
+          for (final a in foundArtists)
+            if (a.name.toLowerCase().contains(query.toLowerCase())) a,
+        ],
         playlists: const [],
         lyrics: const [],
       );
+
+  /// The artists a search finds.
+  List<ArtistSummary> foundArtists = const [];
   @override
   List<String> recentSearches() => const [];
 
@@ -648,13 +658,20 @@ class FakeCore implements Encore {
         for (final key in songKeys)
           RecapSong(
             songKey: key,
-            song: songsList.first,
+            song: recapLibrary == null ? songsList.first : recapLibrary![key],
             fallbackStartMs: 3000,
             snippetMs: 12000,
             crossfadeMs: 400,
-            playableNow: true,
+            playableNow: recapPlayable,
           ),
       ];
+
+  /// The library's songs by recap key; null: every key is the first song.
+  Map<String, Song>? recapLibrary;
+  bool recapPlayable = true;
+
+  /// A picture file for a cover; null: there is none.
+  String? Function(ArtworkOf of, int id)? artworkFile;
   @override
   void recordConnection({required String url}) {}
   @override
@@ -996,7 +1013,17 @@ class FakeCore implements Encore {
   }) async =>
       recapJson;
   @override
-  RecapProgress? recapProgress({required int year}) => null;
+  Future<String> recapMonth({
+    required int year,
+    required int month,
+    required List<String> packs,
+    required bool southern,
+    required int utcOffsetMinutes,
+  }) async =>
+      recapJson;
+  @override
+  RecapProgress? recapProgress({required int year}) => recapPlace;
+  RecapProgress? recapPlace;
   @override
   RecapProgress setRecapProgress({required int year, required int card, required bool finished}) {
     log.add('recapProgress $year $card $finished');
@@ -1272,7 +1299,7 @@ class FakeBridge implements CoreBridge {
 
 /// The whole app over the stand-ins.
 class Harness {
-  Harness({bool signedIn = false, bool brokenKeyring = false, bool brokenCore = false})
+  Harness({bool signedIn = false, bool brokenKeyring = false, bool brokenCore = false, RecapSaver? saver})
       : core = FakeCore(signedInAlready: signedIn),
         secrets = FakeSecrets(broken: brokenKeyring) {
     if (signedIn) secrets.kept['p1/1'] = 'made-up-token';
@@ -1286,6 +1313,7 @@ class Harness {
         networkProbeProvider.overrideWithValue(null),
         foldersProvider.overrideWithValue(UserFolders(base: Directory.systemTemp)),
         urlOpenerProvider.overrideWithValue((url) async => opened.add(url)),
+        if (saver != null) recapSaverProvider.overrideWithValue(saver),
       ],
     );
   }

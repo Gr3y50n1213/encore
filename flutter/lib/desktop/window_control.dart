@@ -184,6 +184,11 @@ class WindowControl {
   Future<String?> chooseFile(String title, {required String kind, required List<String> extensions}) =>
       _ask<String>('chooseFile', {'title': title, 'kind': kind, 'extensions': extensions.join(';')});
 
+  /// The system's "save as" box, offering [name]; the path to write, or null. It
+  /// asks before a file there is replaced. Offered where [WindowFeatures.chooser].
+  Future<String?> saveFile(String title, {required String name, required String kind, required String extension}) =>
+      _ask<String>('saveFile', {'title': title, 'name': name, 'kind': kind, 'extensions': extension});
+
   Future<T?> _ask<T>(String method, [Object? argument]) async {
     try {
       return await channel.invokeMethod<T>(method, argument);
