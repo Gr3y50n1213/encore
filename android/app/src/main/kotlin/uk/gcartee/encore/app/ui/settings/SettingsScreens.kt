@@ -563,6 +563,8 @@ private fun SuggestionsPage(host: CoreHost, onBack: () -> Unit, contentPadding: 
     val notInterested = remember(version) { runCatching { host.core.notInterestedList() }.getOrDefault(emptyList()) }
     var confirmReset by remember { mutableStateOf(false) }
     var confirmClearList by remember { mutableStateOf(false) }
+    var shown by remember { mutableIntStateOf(0) }
+    val hidden = remember(shown) { runCatching { host.core.hiddenMixes() }.getOrDefault(emptyList()) }
     val sound by uk.gcartee.encore.app.ui.sound.rememberSoundStatus(host)
     val context = LocalContext.current
     Page("Mixes and suggestions", onBack, contentPadding) {
@@ -577,6 +579,15 @@ private fun SuggestionsPage(host: CoreHost, onBack: () -> Unit, contentPadding: 
         if (!uk.gcartee.encore.app.ui.tv.isTv(context)) group(null, listOf(Row0("Sound analysis", "What your songs sound like, for better suggestions", { Icons.spark() }, right = uk.gcartee.encore.app.ui.sound.soundSummary(sound)) {
             actions.open(Route.Settings("sound"))
         }))
+        group("Hidden mixes", hidden.map { mix ->
+            Row0(mix.title, mix.subtitle, { Icons.spark() }, trailing = {
+                TextButton(onClick = {
+                    runCatching { host.core.unhideMix(mix.mixId) }
+                        .onSuccess { shown++; haptics.perform(Haptic.Confirm); actions.toaster.show("Back in today's mixes") }
+                        .onFailure { actions.toaster.show(it.userMessage()) }
+                }) { Text("Show again") }
+            })
+        })
         // Board 38, note 7.
         group(null, listOf(Row0("How suggestions are doing", "The last 4 weeks, on this device only", { Icons.info() }) {
             actions.open(Route.Settings("suggestion-stats"))

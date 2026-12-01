@@ -13,7 +13,28 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 /// Every migration, oldest first. Append only.
-const MIGRATIONS: &[&str] = &[V1, V2, V3, V4, V5];
+const MIGRATIONS: &[&str] = &[V1, V2, V3, V4, V5, V6];
+
+/// The event log's identity (ADR core-0037): one row per start of the server, with the
+/// highest sequence number the log held as it began. A database restored from any backup,
+/// or set up anew, lacks the later rows, or holds less than a device saw during one.
+const V6: &str = r#"
+CREATE TABLE log_runs (
+    n                INTEGER PRIMARY KEY AUTOINCREMENT,
+    id               TEXT    NOT NULL UNIQUE,
+    after_seq        INTEGER NOT NULL,
+    started_utc_ms   INTEGER NOT NULL
+);
+"#;
+
+/// The highest sequence number the event log ever held.
+fn highest_seq(c: &Connection) -> Result<i64> {
+    c.query_row(
+        "SELECT coalesce((SELECT seq FROM sqlite_sequence WHERE name = 'events'), 0)",
+        [],
+        |r| r.get(0),
+    )
+}
 
 /// The year recap's archive (plan section 5: "Recap data by year"; ADR core-0028): one
 /// document per profile and year, exactly as the engine wrote it, whether it is locked,
@@ -968,6 +989,54 @@ impl Db {
         Ok((accepted, changed))
     }
 
+    /// A new run of the log begins: the server is starting (not a command that only
+    /// reads or copies the database, which may happen while it runs).
+    pub(crate) fn begin_log_run(&self, now: i64) -> Result<()> {
+        let mut bytes = [0u8; 16];
+        getrandom::fill(&mut bytes).expect("the operating system's random source");
+        let id: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+        let c = self.conn();
+        let highest = highest_seq(&c)?;
+        c.execute(
+            "INSERT INTO log_runs (id, after_seq, started_utc_ms) VALUES (?1, ?2, ?3)",
+            params![id, highest, now],
+        )?;
+        Ok(())
+    }
+
+    /// The current run's ID (none before the first start) and the log's highest
+    /// sequence number.
+    pub(crate) fn log_position(&self) -> Result<(Option<String>, i64)> {
+        let c = self.conn();
+        let id = c
+            .query_row("SELECT id FROM log_runs ORDER BY n DESC LIMIT 1", [], |r| {
+                r.get(0)
+            })
+            .optional()?;
+        Ok((id, highest_seq(&c)?))
+    }
+
+    /// Whether this log holds everything up to `seen` as it was during run `id`. Not so
+    /// when it never had that run (an older backup, or a new database), or the run ended
+    /// here before `seen` (a backup taken during it).
+    pub(crate) fn log_holds(&self, id: &str, seen: i64) -> Result<bool> {
+        let c = self.conn();
+        // A run ended where the next one began; the current one, at the highest.
+        let end: Option<Option<i64>> = c
+            .query_row(
+                "SELECT (SELECT after_seq FROM log_runs WHERE n > r.n ORDER BY n LIMIT 1)
+                 FROM log_runs r WHERE id = ?1",
+                [id],
+                |r| r.get(0),
+            )
+            .optional()?;
+        Ok(match end {
+            None => false,
+            Some(Some(end)) => seen <= end,
+            Some(None) => seen <= highest_seq(&c)?,
+        })
+    }
+
     /// Events after `cursor` written by other devices, oldest first, at most
     /// `limit`; and the new cursor (past this device's own events too) and whether
     /// more are waiting.
@@ -980,11 +1049,7 @@ impl Db {
         let c = self.conn();
         // A cursor past anything this log ever held comes from before it was restored
         // from a backup or set up anew: start over, and the device sees it went back.
-        let highest: i64 = c.query_row(
-            "SELECT coalesce((SELECT seq FROM sqlite_sequence WHERE name = 'events'), 0)",
-            [],
-            |r| r.get(0),
-        )?;
+        let highest = highest_seq(&c)?;
         let cursor = if cursor > highest { 0 } else { cursor };
         let mut st = c.prepare_cached(
             "SELECT seq, id, device_id, kind, hlc, version, payload, created_utc_ms
@@ -1669,6 +1734,55 @@ mod tests {
         let s = db.status().unwrap();
         assert_eq!((s.profiles, s.devices, s.events), (1, 1, 0));
         assert!(db.authed("anything", 1).unwrap().is_none());
+    }
+
+    #[test]
+    fn a_log_restored_from_a_backup_no_longer_holds_what_devices_saw() {
+        let dir = std::env::temp_dir().join(format!("encore-server-log-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("encore-server.sqlite");
+        let backup = dir.join("backup.sqlite");
+
+        let db = Db::open(&file).unwrap();
+        assert_eq!(db.log_position().unwrap(), (None, 0));
+        db.begin_log_run(1).unwrap();
+        let (phone, _) = signed_in(&db, "phone");
+        db.push(&phone, &[event("e1", 0)], 1).unwrap();
+        db.backup_to(&backup).unwrap();
+        let (run, at_backup) = db.log_position().unwrap();
+        let run = run.unwrap();
+        db.push(&phone, &[event("e2", 0)], 2).unwrap();
+        let (_, seen) = db.log_position().unwrap();
+        assert!(db.log_holds(&run, seen).unwrap());
+        assert!(!db.log_holds(&run, seen + 1).unwrap());
+        drop(db);
+
+        // A plain restart keeps everything, however far the new run gets.
+        let db = Db::open(&file).unwrap();
+        db.begin_log_run(3).unwrap();
+        assert!(db.log_holds(&run, seen).unwrap());
+        let later = db.log_position().unwrap().0.unwrap();
+        assert_ne!(later, run);
+        drop(db);
+
+        // Restored: another device pushes past the phone's cursor before it looks.
+        let db = Db::open(&backup).unwrap();
+        db.begin_log_run(4).unwrap();
+        let (mac, _) = signed_in(&db, "mac");
+        db.push(&mac, &[event("m1", 0), event("m2", 0), event("m3", 0)], 5)
+            .unwrap();
+        assert!(db.log_position().unwrap().1 > seen);
+        assert!(!db.log_holds(&run, seen).unwrap(), "e2 is gone");
+        assert!(db.log_holds(&run, at_backup).unwrap(), "nothing lost");
+        assert!(!db.log_holds(&later, at_backup).unwrap(), "never had it");
+
+        // A new database holds nothing of another's.
+        let fresh = Db::open_in_memory();
+        fresh.begin_log_run(6).unwrap();
+        assert!(!fresh.log_holds(&run, 0).unwrap());
+        drop(db);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

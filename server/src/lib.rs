@@ -98,6 +98,8 @@ impl AppState {
             .map_err(|e| format!("can't make {}: {e}", config.data_dir.display()))?;
         let path = config.data_dir.join(DB_FILE);
         let db = db::Db::open(&path).map_err(|e| format!("can't open {}: {e}", path.display()))?;
+        db.begin_log_run(now_ms())
+            .map_err(|e| format!("can't open {}: {e}", path.display()))?;
         let key = admin::ensure_key(&config.data_dir)?;
         let mut state = AppState::with_db(db, config, check);
         state.admin_key = key;

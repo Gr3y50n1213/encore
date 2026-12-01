@@ -15,7 +15,7 @@ use flutter_rust_bridge::frb;
 
 pub use encore_core::api::{
     Adventurousness, ArtworkPalette, CompanionDevice, DropPreview, DropRefusal, DropTarget,
-    DropTargetKind, EditResult, ExportSummary, GuestSession, Home, InterruptionKind,
+    DropTargetKind, EditResult, ExportSummary, GuestSession, HiddenMix, Home, InterruptionKind,
     LyricBackground, LyricGap, LyricLine, LyricMatch, LyricSide, LyricWord, LyricsFormat,
     LyricsOrigin, LyricsSync, MixKind, MixPage, MixShelf, MixSong, MixState, MixSummary, MoodTile,
     NotInterestedItem, NotInterestedReason, PaletteScheme, PaletteSwatch, PickReason, RadioSeed,
@@ -340,6 +340,14 @@ pub struct _MixSong {
 pub struct _MixPage {
     pub summary: MixSummary,
     pub songs: Vec<MixSong>,
+}
+
+#[frb(mirror(HiddenMix))]
+pub struct _HiddenMix {
+    pub mix_id: String,
+    pub title: String,
+    pub subtitle: String,
+    pub song_count: u32,
 }
 
 #[frb(mirror(MoodTile))]
@@ -1684,6 +1692,14 @@ impl Encore {
     #[frb(sync)]
     pub fn hide_mix(&self, mix_id: String) -> Result<(), ApiError> {
         Ok(self.core.hide_mix(mix_id)?)
+    }
+    #[frb(sync)]
+    pub fn hidden_mixes(&self) -> Result<Vec<HiddenMix>, ApiError> {
+        Ok(self.core.hidden_mixes()?)
+    }
+    #[frb(sync)]
+    pub fn unhide_mix(&self, mix_id: String) -> Result<(), ApiError> {
+        Ok(self.core.unhide_mix(mix_id)?)
     }
     #[frb(sync)]
     pub fn not_in_this_mix(&self, mix_id: String, song_id: i64) -> Result<(), ApiError> {
