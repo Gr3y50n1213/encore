@@ -16,6 +16,7 @@ import '../player/recap_snippet.dart';
 import '../theme/encore_theme.dart';
 import 'dialogs.dart';
 import 'material.dart';
+import 'recap_cards.dart';
 import 'recap_charts.dart';
 import 'recap_look.dart';
 import 'settings/common.dart';
@@ -47,7 +48,15 @@ class RecapCard {
     this.snippet,
     this.layout = 0,
     this.seed = 0,
+    this.data = const {},
+    this.seconds = 0,
   });
+
+  /// The beat's own numbers, which its layout draws.
+  final Map<String, dynamic> data;
+
+  /// How long the story means to show it.
+  final int seconds;
 
   /// Which of the beat's layouts this year and person got: it turns the grounds.
   final int layout;
@@ -88,7 +97,11 @@ class Recap {
     this.cards = const [],
     this.pack,
     this.colours = const [],
+    this.since,
   });
+
+  /// "Since Mar 2", when counting began part way through.
+  final String? since;
 
   /// The document's design pack.
   final String? pack;
@@ -116,7 +129,9 @@ class Recap {
     final palette = _map(doc['palette']);
     final lead = palette['lead'];
     final colours = [for (final c in _list(palette['colours'])) '$c'];
+    final since = _map(doc['since'])['day'];
     return Recap(
+      since: since is String ? 'Since ${recapDay(since)}' : null,
       pack: _map(doc['pack'])['id'] as String?,
       colours: [if (colours.isEmpty && lead is String) lead else ...colours],
       kind: doc['kind'] as String? ?? 'none',
@@ -190,6 +205,8 @@ class Recap {
     };
     return RecapCard(
       id: id,
+      data: data,
+      seconds: beat['seconds'] is int ? beat['seconds'] as int : 0,
       title: _titles[id] ?? 'Your year',
       headline: headline,
       text: beat['text'] as String? ?? '',
@@ -346,6 +363,10 @@ class _RecapStoryState extends ConsumerState<RecapStory> {
   GlobalKey _picture = GlobalKey();
   Recap? _recap;
   String? _problem;
+
+  /// The profile's name, on the opening card.
+  late final String _name =
+      tryRead(() => ref.read(coreProvider).profiles().where((p) => p.active).firstOrNull?.displayName) ?? '';
   int _at = 0;
   late bool _sound = ref.read(preferencesProvider).recapSound;
   late final RecapSnippet _snippet;
@@ -422,6 +443,17 @@ class _RecapStoryState extends ConsumerState<RecapStory> {
     tryRead(() => ref.read(coreProvider).setRecapProgress(year: widget.year, card: to, finished: to == cards - 1));
   }
 
+  Future<void> _math(RecapCard card) => showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('How this was counted'),
+          content: SingleChildScrollView(
+            child: Text([...card.counts, card.rule].where((l) => l.isNotEmpty).join('\n')),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close'))],
+        ),
+      );
+
   void _close() => context.canPop() ? context.pop() : context.go('/home');
 
   /// The card as it shows, saved as a PNG in the Pictures folder. Nothing is sent.
@@ -431,7 +463,8 @@ class _RecapStoryState extends ConsumerState<RecapStory> {
     final boundary = _picture.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (boundary == null) return;
     try {
-      final image = await boundary.toImage(pixelRatio: 2);
+      // 1080 across, whatever size the window shows it.
+      final image = await boundary.toImage(pixelRatio: 4);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
       if (data == null) return;
@@ -500,36 +533,43 @@ class _RecapStoryState extends ConsumerState<RecapStory> {
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: LinearProgressIndicator(value: (at + 1) / recap.cards.length),
           ),
-          if (look.fallback)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text('Shown in a simpler look on this device', style: type.caption.copyWith(color: scheme.onSurfaceVariant)),
-            ),
           Expanded(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                // Editorial wipes the next card in from the left; the others
-                // cross-fade.
-                child: AnimatedSwitcher(
-                  duration: Duration(milliseconds: MediaQuery.disableAnimationsOf(context) ? 120 : 500),
-                  transitionBuilder: (child, animation) =>
-                      look.pack == RecapPack.editorial && !MediaQuery.disableAnimationsOf(context)
-                          ? AnimatedBuilder(
-                              animation: animation,
-                              child: child,
-                              builder: (context, child) => ClipRect(
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  widthFactor: Curves.easeInOut.transform(animation.value),
-                                  child: child,
-                                ),
-                              ),
-                            )
-                          : FadeTransition(opacity: animation, child: child),
-                  child: RepaintBoundary(
-                    key: _picture,
-                    child: _Card(card: card, recap: recap, look: look, what: what),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Center(
+                // The card at its design size, as large as the window allows up to
+                // twice that.
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: recapCardSize.width * 2, maxHeight: recapCardSize.height * 2),
+                  child: FittedBox(
+                    child: SizedBox.fromSize(
+                      size: recapCardSize,
+                      // Editorial wipes the next card in from the start side; the
+                      // others cross-fade.
+                      child: AnimatedSwitcher(
+                        duration: Duration(milliseconds: MediaQuery.disableAnimationsOf(context) ? 120 : 500),
+                        transitionBuilder: (child, animation) =>
+                            look.pack == RecapPack.editorial && !MediaQuery.disableAnimationsOf(context)
+                                ? ClipRect(
+                                    clipper: _Wipe(animation, rtl: Directionality.of(context) == TextDirection.rtl),
+                                    child: child,
+                                  )
+                                : FadeTransition(opacity: animation, child: child),
+                        child: RepaintBoundary(
+                          key: _picture,
+                          child: RecapBeatCard(
+                            card: card,
+                            recap: recap,
+                            look: look,
+                            what: what,
+                            number: recap.cards.first.id == 'intro' ? at : at + 1,
+                            count: recap.cards.length,
+                            monthly: widget.month != null,
+                            profileName: _name,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -554,6 +594,12 @@ class _RecapStoryState extends ConsumerState<RecapStory> {
                   onPressed: at == recap.cards.length - 1 ? null : () => _go(at + 1),
                   icon: const Icon(Icons.chevron_right_rounded),
                 ),
+                if (card.counts.isNotEmpty || card.rule.isNotEmpty)
+                  TextButton.icon(
+                    onPressed: () => unawaited(_math(card)),
+                    icon: const Icon(Icons.calculate_outlined),
+                    label: const Text('How this was counted'),
+                  ),
                 TextButton.icon(
                   onPressed: () => unawaited(_share()),
                   icon: const Icon(Icons.image_outlined),
@@ -603,110 +649,19 @@ class _RecapStoryState extends ConsumerState<RecapStory> {
   }
 }
 
-/// One card in the pack's ground, type and shapes.
-class _Card extends StatelessWidget {
-  const _Card({required this.card, required this.recap, required this.look, required this.what});
+/// Editorial's wipe: the next card shows from the start side as it comes in.
+class _Wipe extends CustomClipper<Rect> {
+  _Wipe(this.shown, {required this.rtl}) : super(reclip: shown);
 
-  final RecapCard card;
-  final Recap recap;
-  final RecapLook look;
-  final String what;
-
-  /// The cards about one song, artist or album carry a cover.
-  static const _covered = {'topSong', 'topArtist', 'topAlbum', 'comeback', 'mostReplayedDay', 'householdDeepCut'};
+  final Animation<double> shown;
+  final bool rtl;
 
   @override
-  Widget build(BuildContext context) {
-    final ground = look.ground(RecapLook.groundFor(card.id, card.layout));
-    final words = card.title.toUpperCase();
-    final label = [what, card.title, if (recap.soFar) 'So far'].join(' · ');
-    final headline = card.headline;
-    final size = headline == null
-        ? 40.0
-        : headline.length <= 6
-            ? 76.0
-            : headline.length <= 18
-                ? 48.0
-                : headline.length <= 40
-                    ? 34.0
-                    : 26.0;
-    Widget lines = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (i, line) in card.lines.take(6).indexed)
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 5),
-            // Editorial rules its lists with hairlines.
-            decoration: look.pack == RecapPack.editorial && i > 0
-                ? BoxDecoration(border: Border(top: BorderSide(color: ground.text.withValues(alpha: 0.28))))
-                : null,
-            child: Text(line, style: look.body(ground, 14)),
-          ),
-      ],
-    );
-    // A frosted cream card in Bloom, a lens in Glass.
-    if (card.lines.isNotEmpty && (look.pack == RecapPack.bloom || look.pack == RecapPack.glass)) {
-      final glass = look.pack == RecapPack.glass;
-      lines = Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          color: glass ? Colors.white.withValues(alpha: RecapLook.lensWhite) : ground.top.withValues(alpha: 0.82),
-          borderRadius: BorderRadius.circular(24),
-          border: glass ? Border.all(color: Colors.white.withValues(alpha: 0.38)) : null,
-        ),
-        child: lines,
-      );
-    }
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 480, minHeight: 560, minWidth: 320),
-      child: ClipRRect(
-        key: Key('recap-${card.id}'),
-        borderRadius: BorderRadius.circular(28),
-        child: RecapGround(
-          look: look,
-          beat: card.id,
-          layout: card.layout,
-          seed: card.seed,
-          child: Padding(
-            padding: const EdgeInsets.all(32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Semantics(
-                  label: label,
-                  excludeSemantics: true,
-                  child: Text(
-                    look.capitals ? '${what.toUpperCase()} · $words' : label,
-                    style: look.label(ground),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                if (_covered.contains(card.id)) ...[
-                  Align(
-                    alignment: look.pack == RecapPack.editorial ? Alignment.centerLeft : Alignment.center,
-                    child: RecapCover(look: look, ground: ground, motif: card.seed.abs() % 4),
-                  ),
-                  const SizedBox(height: 20),
-                ],
-                if (headline != null) Text(headline, style: look.display(ground, size)),
-                const SizedBox(height: 16),
-                Text(card.text, style: look.body(ground, 17)),
-                const SizedBox(height: 16),
-                lines,
-                for (final chart in card.charts) ...[
-                  const SizedBox(height: 16),
-                  RecapBars(chart: chart, look: look, ground: ground),
-                ],
-                const SizedBox(height: 24),
-                if (card.counts.isNotEmpty) Text(card.counts.take(3).join('\n'), style: look.body(ground, 12)),
-                if (card.rule.isNotEmpty) Text(card.rule, style: look.body(ground, 12)),
-                if (recap.counted case final counted?) Text(counted, style: look.body(ground, 12)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+  Rect getClip(Size size) {
+    final width = size.width * Curves.easeInOut.transform(shown.value);
+    return Rect.fromLTWH(rtl ? size.width - width : 0, 0, width, size.height);
   }
+
+  @override
+  bool shouldReclip(_Wipe old) => old.shown != shown || old.rtl != rtl;
 }

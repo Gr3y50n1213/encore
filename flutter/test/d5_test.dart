@@ -284,9 +284,12 @@ void main() {
     await app.pump(tester);
     app.container.read(routerProvider).go('/recap/story?year=2026');
     await Harness.settle(tester);
-    expect(find.text('4466'), findsOneWidget);
+    expect(find.text('4,466'), findsOneWidget);
     await _tap(tester, find.byTooltip('Next card'));
-    expect(find.text('Song 1 by The Examples · 82 plays'), findsOneWidget);
+    expect(find.text('Song 1'), findsOneWidget);
+    await _tap(tester, find.text('How this was counted'));
+    expect(find.text('Ranked by plays.'), findsOneWidget);
+    await _tap(tester, find.text('Close'));
     expect(app.core.log, contains('recapProgress 2026 1 true'));
     expect(find.byType(RecapStory), findsOneWidget);
   });

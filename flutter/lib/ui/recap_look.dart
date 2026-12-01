@@ -452,7 +452,10 @@ class _RecapGroundState extends State<RecapGround> with Seen {
 /// Offline or not, the cards draw covers as shapes: a sunset, waves under a moon, an
 /// arch or a ball, in the year's colours and the pack's own frame.
 class RecapCover extends StatelessWidget {
-  const RecapCover({required this.look, required this.ground, required this.motif, this.size = 150, super.key});
+  const RecapCover({required this.look, required this.ground, required this.motif, this.size = 150, this.block = true, super.key});
+
+  /// Editorial's spot-colour block behind the cover.
+  final bool block;
 
   final RecapLook look;
   final Ground ground;
@@ -476,12 +479,16 @@ class RecapCover extends StatelessWidget {
     return ExcludeSemantics(
       child: switch (look.pack) {
         // A square with a spot-colour block behind it.
+        RecapPack.editorial when !block => SizedBox.square(
+            dimension: size,
+            child: ClipRRect(borderRadius: BorderRadius.circular(6), child: art),
+          ),
         RecapPack.editorial => SizedBox.square(
             dimension: size * 1.1,
             child: Stack(
               children: [
-                Positioned(
-                  left: size * 0.1,
+                PositionedDirectional(
+                  start: size * 0.1,
                   top: size * 0.1,
                   child: Container(
                     width: size,

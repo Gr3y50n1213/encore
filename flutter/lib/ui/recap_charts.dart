@@ -180,7 +180,33 @@ class RecapChart {
 /// A chart in its pack's shapes, growing in over half a second unless animations
 /// are off.
 class RecapBars extends StatelessWidget {
-  const RecapBars({required this.chart, required this.look, required this.ground, super.key});
+  const RecapBars({
+    required this.chart,
+    required this.look,
+    required this.ground,
+    this.height = 110,
+    this.width,
+    this.lettered = true,
+    this.valued = false,
+    this.colours,
+    this.cell = 12,
+    this.cap = 120,
+    super.key,
+  });
+
+  final double height;
+  final double? width;
+
+  /// The letters under the chart, and each bar's number over it.
+  final bool lettered;
+  final bool valued;
+
+  /// The stream's colours, in place of the ground's.
+  final List<Color>? colours;
+
+  /// A ledger's mark size and the most marks it draws.
+  final double cell;
+  final int cap;
 
   final RecapChart chart;
   final RecapLook look;
@@ -190,12 +216,6 @@ class RecapBars extends StatelessWidget {
   Widget build(BuildContext context) {
     final words = look.body(ground, 11).copyWith(color: ground.text.withValues(alpha: 0.75));
     final still = MediaQuery.disableAnimationsOf(context);
-    final height = switch (chart.kind) {
-      ChartKind.clock => look.pack == RecapPack.editorial ? 96.0 : 190.0,
-      ChartKind.ledger => 110.0,
-      ChartKind.ring => 130.0,
-      _ => 110.0,
-    };
     final labels = chart.kind == ChartKind.clock && look.pack == RecapPack.editorial
         ? const ['0', '6', '12', '18', '24']
         : chart.labels;
@@ -205,20 +225,39 @@ class RecapBars extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(chart.title, style: words),
-          const SizedBox(height: 8),
+          if (valued) ...[
+            Row(
+              children: [
+                for (final v in chart.values)
+                  Expanded(
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Text('${v.round()}', style: words.copyWith(fontSize: 9))),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 2),
+          ],
           SizedBox(
             height: height,
+            width: width,
             child: TweenAnimationBuilder<double>(
               tween: Tween(begin: still ? 1 : 0, end: 1),
               duration: still ? Duration.zero : const Duration(milliseconds: 500),
               curve: Curves.easeOutCubic,
               builder: (context, grown, _) => CustomPaint(
-                painter: ChartPainter(chart, look.pack, ground, grown, mirrored: Directionality.of(context) == TextDirection.rtl),
+                painter: ChartPainter(
+                  chart,
+                  look.pack,
+                  ground,
+                  grown,
+                  mirrored: Directionality.of(context) == TextDirection.rtl,
+                  colours: colours,
+                  cell: cell,
+                  cap: cap,
+                ),
               ),
             ),
           ),
-          if (labels.isNotEmpty) ...[
+          if (lettered && labels.isNotEmpty) ...[
             const SizedBox(height: 4),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -240,7 +279,12 @@ class RecapBars extends StatelessWidget {
 }
 
 class ChartPainter extends CustomPainter {
-  ChartPainter(this.chart, this.pack, this.ground, this.grown, {this.mirrored = false});
+  ChartPainter(this.chart, this.pack, this.ground, this.grown,
+      {this.mirrored = false, this.colours, this.cell = 12, this.cap = 120});
+
+  final List<Color>? colours;
+  final double cell;
+  final int cap;
 
   /// Right to left: the art runs the way the words under it do.
   final bool mirrored;
@@ -434,7 +478,8 @@ class ChartPainter extends CustomPainter {
     final genres = months.fold(0, (n, row) => max(n, row.length));
     if (genres == 0) return;
     final step = months.length > 1 ? size.width / (months.length - 1) : size.width;
-    final colours = [_mark, ...ground.shapes, ground.text.withValues(alpha: 0.5)];
+    final own = this.colours;
+    final colours = own ?? [_mark, ...ground.shapes, ground.text.withValues(alpha: 0.5)];
     var below = List<double>.filled(months.length, size.height);
     // Bottom up: each genre stacked on the last.
     for (var k = 0; k < genres; k++) {
@@ -450,7 +495,7 @@ class ChartPainter extends CustomPainter {
         path.lineTo(i * step, below[i]);
       }
       path.close();
-      canvas.drawPath(path, _fill(colours[k % colours.length].withValues(alpha: max(0.35, 1 - 0.12 * k))));
+      canvas.drawPath(path, _fill(colours[k % colours.length].withValues(alpha: own != null ? 1 : max(0.35, 1 - 0.12 * k))));
       below = above;
     }
   }
@@ -490,10 +535,9 @@ class ChartPainter extends CustomPainter {
   }
 
   void _ledger(Canvas canvas, Size size) {
-    const cell = 12.0;
-    const gap = 4.0;
+    final gap = cell * 0.35;
     final across = max(1, ((size.width + gap) / (cell + gap)).floor());
-    final shown = (min(chart.values.first, 120) * grown).floor();
+    final shown = (min(chart.values.first, cap) * grown).floor();
     final colour = pack == RecapPack.editorial ? ground.text : _mark;
     for (var i = 0; i < shown; i++) {
       final box = Rect.fromLTWH((i % across) * (cell + gap), (i ~/ across) * (cell + gap), cell, cell);
