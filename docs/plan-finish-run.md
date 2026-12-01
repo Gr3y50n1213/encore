@@ -65,7 +65,7 @@ An audit compared the plans with the code. Each item is checked again before it 
 **Tests and documents** (before the release)
 - [x] Section 24 checks that need no hardware: control states, right to left, large text, reduced motion, inset lint, swipes, recap snapshots, licences, reproducible builds (passes CI, 4a43733; most cover the main screens only).
 - [x] Recap card layouts the snapshots showed: names broken mid-word, text overlapped or clipped, faint lines in the Glass pack, right-to-left mirroring of the story, snapshot cases for every card kind (passes CI, c18a59e).
-- [ ] README, CHANGELOG, PRIVACY and SECURITY cover TVs, watches and Roku; `release.yml` builds every download; stale notes.
+- [x] README, CHANGELOG, PRIVACY and SECURITY cover TVs, watches and Roku; `release.yml` builds every download (a dry run built all 18 files and their checksums, run 46563835207, cd0936a).
 
 **Left out unless the owner wants them:** a Postgres option, optional server-side encryption, MusicBrainz lookups (they send song details to an outside service).
 
