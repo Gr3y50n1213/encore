@@ -8,6 +8,9 @@
 //   { "wait": ms } · { "key": "Play" } · { "input": {parameters} } · { "shot": "name" }
 //   { "hold": "Fwd", "ms": 1500 } · { "phone": "gone" } or "back" (the phone stops or
 //   starts answering again)
+// A shot may say what it must show: "shows": [[x, y, "#rrggbb"], ...], colours at points
+// of the 1920x1080 picture. The run fails when one is off. With "within": ms the picture
+// is taken again until it matches, for as long as that.
 // "/info/own<n>" is a song's details as a phone with the same music server sends them.
 // "never" lists pieces of requests that must not have been made, "unsaid" messages the
 // channel must not have printed.
@@ -24,6 +27,7 @@ import { fileURLToPath } from "node:url";
 import { cover, songs, wav } from "./fixtures.mjs";
 import { startCompanion } from "./companion.mjs";
 import { startServer } from "./jellyfin.mjs";
+import { near, pixels } from "./png.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const [zip, outArg, scenarioArg] = process.argv.slice(2);
@@ -123,15 +127,37 @@ const ecp = async (route) => {
   }
 };
 const shots = [];
-const shot = async (name) => {
+/** Saves the screen as `<name>.png`; false when the simulator gave no picture. */
+const take = async (name) => {
   rmSync(snapshot, { force: true });
   child.stdin.write("\x13");
   for (let i = 0; i < 40 && !existsSync(snapshot); i++) await sleep(100);
   await sleep(300);
-  if (existsSync(snapshot)) {
-    renameSync(snapshot, path.join(out, `${name}.png`));
+  if (!existsSync(snapshot)) return false;
+  renameSync(snapshot, path.join(out, `${name}.png`));
+  return true;
+};
+/** Which of the scenario's colours the saved picture doesn't have. */
+const wrong = (name, shows) => {
+  const at = pixels(readFileSync(path.join(out, `${name}.png`)));
+  return shows.map(([x, y, colour]) => ({ x, y, colour, found: at(x, y) })).filter((p) => !near(p.found, p.colour));
+};
+const shot = async (name, shows = [], within = 0) => {
+  const until = Date.now() + within;
+  for (;;) {
+    if (!(await take(name))) return console.log(`no picture for ${name}`);
+    const off = wrong(name, shows);
+    if (off.length && Date.now() < until) {
+      await sleep(100);
+      continue;
+    }
     shots.push(name);
-  } else console.log(`no picture for ${name}`);
+    for (const { x, y, colour, found } of off) {
+      console.log(`WRONG PICTURE: ${name} at ${x},${y} should be ${colour}, is ${found}`);
+      process.exitCode = 1;
+    }
+    return;
+  }
 };
 
 await sleep(6000);
@@ -145,7 +171,7 @@ for (const step of scenario.steps ?? []) {
     await ecp(`keyup/${step.hold}`);
   } else if (step.phone) gone = step.phone === "gone";
   else if (step.input) await ecp(`input?${new URLSearchParams(fill(step.input))}`);
-  else if (step.shot) await shot(step.shot);
+  else if (step.shot) await shot(step.shot, step.shows, step.within);
 }
 
 try {

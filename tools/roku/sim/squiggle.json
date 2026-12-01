@@ -38,7 +38,7 @@
       "wait": 150
     },
     {
-      "shot": "03-flattening"
+      "shot": "03-pause-pressed"
     },
     {
       "wait": 1200
@@ -185,7 +185,7 @@
       "wait": 700
     },
     {
-      "shot": "14-playing-middle"
+      "shot": "14-playing-at-27-percent"
     },
     {
       "input": {

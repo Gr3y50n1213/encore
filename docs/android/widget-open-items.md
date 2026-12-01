@@ -17,7 +17,11 @@ Branch `widgets-redesign` (based on `phase9`; neither merged). Last green CI: ru
 5. **Release-only problems are invisible to CI.** The R8 class merge passed every emulator test because they run
    the debug build; today only `WidgetKeepRulesTest` reads the rule's text. Run the widget device tests against
    the minified release APK once in `device-check.sh`.
-6. **API 37.0 emulator job fails** (allowed, cause not looked into since Phase 9).
+6. **API 37.0 emulator job: fixed on 1 December 2026.** The runner's command-line tools (12.0) made the virtual
+   device with `target=android-0`, and Android's SurfaceFlinger then aborted over and over before anything could be
+   installed. The job now uses command-line tools 22.0, says so if the target is misread, and its failure fails the
+   run like the other emulators'. The app was not at fault: every device check passed on Android 17 (run
+   46650299394).
 
 Done and confirmed in CI (commits 1854160 and 6a4eb86, run 43322617742; the screenshots show the centered strips): a short strip of tiles is centered (the gallery has a one-mix and
 two-album library); the gallery fails on a stretched field picture; `collections-play` waits up to a minute for the
