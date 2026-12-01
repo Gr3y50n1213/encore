@@ -50,7 +50,7 @@ runs:
         sudo apt-get install -y -qq --no-install-recommends \
           clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libasound2-dev \
           xvfb xauth libgl1-mesa-dri gnome-keyring dbus openbox wmctrl xdotool \
-          desktop-file-utils >/dev/null
+          desktop-file-utils fonts-noto-cjk >/dev/null
 
     # Flutter 3.50.1 (revision ae9b586f34a8443573f82ef57c3bf914a908cbf7).
     - name: Flutter

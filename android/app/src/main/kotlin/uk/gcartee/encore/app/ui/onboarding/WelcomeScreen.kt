@@ -176,7 +176,7 @@ fun WelcomeScreen(onGetStarted: () -> Unit, onExistingProfile: (() -> Unit)?) {
             // policy says in plain words what the app does with data.
             Row(Modifier.align(Alignment.CenterHorizontally), horizontalArrangement = Arrangement.Center) {
                 TextButton(onClick = { info = Info.Privacy }) { Text("Privacy policy", style = type.buttonLabelSelected, color = Color.White.copy(alpha = LINK_ALPHA)) }
-                TextButton(onClick = { info = Info.Licences }) { Text("Open-source licenses", style = type.buttonLabelSelected, color = Color.White.copy(alpha = LINK_ALPHA)) }
+                TextButton(onClick = { info = Info.Licences }) { Text("Open-source licences", style = type.buttonLabelSelected, color = Color.White.copy(alpha = LINK_ALPHA)) }
             }
         }
     }
