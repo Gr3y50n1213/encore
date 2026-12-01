@@ -8,7 +8,7 @@ Encore is a free, open-source music player for **your own music**. It plays from
 - A profile for each person, "Play on" to move music to another device or a TV, and a year-end recap.
 - Nothing is sent to the project: no ads, no analytics, no crash reports ([PRIVACY.md](PRIVACY.md)).
 
-Not every app has every feature: the TV, watch, web and desktop apps do less than the Android phone app. "Encore" is a placeholder name.
+Not every app has every feature: the TV, watch, web and desktop apps do less than the Android phone app ([what works where](docs/platforms.md)). "Encore" is a placeholder name.
 
 ## What you need
 

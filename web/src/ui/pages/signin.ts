@@ -113,7 +113,7 @@ export function signInPage(options: SignIn): Page {
           return;
         }
         const other = button("Use a password instead", "lock", () => passwordStep(info, true), "pill use-password");
-        const said = h("p", { class: "note problem", attrs: { role: "status" } }, ["Waiting for you to approve it…"]);
+        const said = h("p", { class: "note", attrs: { role: "status" } }, ["Waiting for you to approve it…"]);
         fill(step, [
           h("p", { class: "note" }, ["Sign in to " + info.name + " with Quick Connect:"]),
           h("div", { class: "code" }, [quick.code]),
@@ -136,6 +136,7 @@ export function signInPage(options: SignIn): Page {
                 if (error instanceof ServerError && (error.status === 404 || error.status === 400)) quickStep(info);
                 else {
                   said.textContent = saidBy(error);
+                  said.className = "note problem";
                   wait();
                 }
               },

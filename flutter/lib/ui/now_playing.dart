@@ -246,11 +246,11 @@ class _Player extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      TransportArrow(previous: true, onPressed: player.previous),
+                      TransportArrow(previous: true, onPressed: player.previous, player: player),
                       const SizedBox(width: 8),
                       PlayButton.wide(playing: state.playing, loading: state.loading, onPressed: player.togglePlayPause),
                       const SizedBox(width: 8),
-                      TransportArrow(previous: false, onPressed: player.next),
+                      TransportArrow(previous: false, onPressed: player.next, player: player),
                     ],
                   ),
                 ),
@@ -328,7 +328,7 @@ class _Player extends StatelessWidget {
                       children: [
                         ShuffleToggle(player: player, queue: queue),
                         const SizedBox(width: 12),
-                        TransportArrow(previous: true, onPressed: player.previous),
+                        TransportArrow(previous: true, onPressed: player.previous, player: player),
                         const SizedBox(width: 8),
                         PlayButton.wide(
                           playing: state.playing,
@@ -336,7 +336,7 @@ class _Player extends StatelessWidget {
                           onPressed: player.togglePlayPause,
                         ),
                         const SizedBox(width: 8),
-                        TransportArrow(previous: false, onPressed: player.next),
+                        TransportArrow(previous: false, onPressed: player.next, player: player),
                         const SizedBox(width: 12),
                         ModeToggle(
                           tooltip: switch (repeat) {

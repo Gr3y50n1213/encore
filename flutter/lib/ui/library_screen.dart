@@ -1,27 +1,35 @@
+import 'dart:async';
+
 import 'package:encore_core/encore_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/app_controller.dart';
+import '../core/downloads.dart';
 import '../library/actions.dart';
 import '../theme/encore_theme.dart';
 import '../theme/size_class.dart';
 import 'box_select.dart';
 import 'collection_rows.dart';
 import 'components.dart';
+import 'downloads_page.dart' show itemWords;
 import 'drag.dart';
 import 'material.dart';
+import 'mix_page.dart' show mixPath;
 import 'playlist_pages.dart';
+import 'settings/common.dart' show tryRead;
 import 'song_list.dart';
 
-/// Board 06's shelves, in the Android app's order. Downloaded comes with stage D5.
-enum Shelf { albums, playlists, artists, songs }
+/// Board 06's shelves, in the Android app's order.
+enum Shelf { albums, playlists, artists, songs, genres, downloaded }
 
 const _shelfLabels = {
   Shelf.albums: 'Albums',
   Shelf.playlists: 'Playlists',
   Shelf.artists: 'Artists',
   Shelf.songs: 'Songs',
+  Shelf.genres: 'Genres',
+  Shelf.downloaded: 'Downloaded',
 };
 
 /// Board 06's sort menu, limited to the orders the core offers.
@@ -30,7 +38,9 @@ enum SortChoice {
   title('Title', AlbumSort.title, SongSort.title),
   artist('Artist', AlbumSort.artist, SongSort.artist),
   year('Year', AlbumSort.year, null),
-  album('Album', null, SongSort.album);
+  album('Album', null, SongSort.album),
+  mostPlayed('Most played', AlbumSort.mostPlayed, SongSort.mostPlayed),
+  fewestSkips('Fewest skips', AlbumSort.fewestSkips, SongSort.fewestSkips);
 
   const SortChoice(this.label, this.albums, this.songs);
 
@@ -85,7 +95,7 @@ class LibraryScreen extends ConsumerWidget {
         PageTitleRow(title: 'Library', showProfile: compact),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: EncoreSpace.grid * 2, vertical: EncoreSpace.grid),
-          // Item 1: Albums, Playlists, Artists, Songs as one connected group.
+          // Item 1: the shelves as one connected group.
           child: Align(
             alignment: Alignment.centerLeft,
             child: ChoiceGroup<Shelf>(
@@ -155,6 +165,8 @@ class LibraryScreen extends ConsumerWidget {
             Shelf.albums => AlbumsView(key: ValueKey('albums-${prefs.albumSort}-${prefs.grid}-$generation'), sort: prefs.albumSort.albums!, grid: prefs.grid),
             Shelf.playlists => _PlaylistsView(key: ValueKey('playlists-$generation-${ref.watch(playlistsProvider)}')),
             Shelf.artists => _ArtistsView(key: ValueKey('artists-$generation')),
+            Shelf.genres => _GenresView(key: ValueKey('genres-$generation')),
+            Shelf.downloaded => _DownloadedView(onBrowse: () => set(prefs.copyWith(shelf: Shelf.albums))),
             Shelf.songs => _SongsView(
                 key: ValueKey('songs-${prefs.songSort}-$generation'),
                 sort: prefs.songSort.songs!,
@@ -279,6 +291,104 @@ class _ArtistsViewState extends ConsumerState<_ArtistsView> {
         final a = items[i];
         return artistRow(a, () => context.push('/artist/${a.id}'));
       },
+    );
+  }
+}
+
+/// A genre's page: its name goes in the query, as it may hold any character.
+String genrePath(String name) => Uri(path: '/genre', queryParameters: {'name': name}).toString();
+
+class _GenresView extends ConsumerWidget {
+  const _GenresView({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final core = ref.watch(coreProvider);
+    final genres = tryRead(core.genres) ?? const <GenreSummary>[];
+    if (genres.isEmpty) {
+      return const EmptyState('Nothing here yet', 'Genres appear when your songs are tagged with them.');
+    }
+    final scheme = Theme.of(context).colorScheme;
+    return ListView.builder(
+      itemCount: genres.length,
+      itemBuilder: (context, i) {
+        final genre = genres[i];
+        return EncoreRow(
+          title: genre.name,
+          subtitle: songsCount(genre.songCount),
+          leading: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(color: scheme.secondaryContainer, borderRadius: BorderRadius.circular(8)),
+            child: Icon(Icons.library_music_outlined, color: scheme.onSecondaryContainer),
+          ),
+          onTap: () => unawaited(context.push(genrePath(genre.name))),
+        );
+      },
+    );
+  }
+}
+
+/// What is saved on this computer, the newest first; managing it is on Downloads.
+class _DownloadedView extends ConsumerWidget {
+  const _DownloadedView({required this.onBrowse});
+
+  final VoidCallback onBrowse;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Read again as downloads come and go.
+    ref.watch(downloadsProvider);
+    final core = ref.watch(coreProvider);
+    final items = [...?tryRead(core.downloadsOverview)?.items]..sort((a, b) => b.addedUtcMs.compareTo(a.addedUtcMs));
+    if (items.isEmpty) {
+      return ListView(
+        children: [
+          EmptyState(
+            'Nothing downloaded yet',
+            'Download an album or playlist to play it without a connection.',
+            action: FilledButton.tonal(onPressed: onBrowse, child: const Text('Browse albums')),
+          ),
+        ],
+      );
+    }
+    final player = ref.watch(playerProvider);
+    Widget rowFor(DownloadedItem item) {
+      final target = item.target;
+      final song = target.kind == DownloadKind.song ? tryRead(() => core.song(songId: target.id)) : null;
+      final VoidCallback open = switch (target.kind) {
+        DownloadKind.album => () => unawaited(context.push('/album/${target.id}')),
+        DownloadKind.playlist => () => unawaited(context.push('/playlist/${target.id}')),
+        DownloadKind.mix when target.mixId != null => () => unawaited(context.push(mixPath(target.mixId!))),
+        DownloadKind.likedSongs => () => unawaited(context.push('/liked')),
+        DownloadKind.song when song != null => () => player.playSongs([song], 0, StartedFrom.other),
+        _ => () => unawaited(context.push('/downloads')),
+      };
+      return EncoreRow(
+        key: ValueKey('saved-${target.kind.name}-${target.id}-${target.mixId}'),
+        title: item.title,
+        subtitle: itemWords(item),
+        leading: switch (target.kind) {
+          DownloadKind.album => Artwork(of: ArtworkOf.album, id: target.id, size: 48, radius: 8),
+          DownloadKind.playlist => Artwork(of: ArtworkOf.playlist, id: target.id, size: 48, radius: 8),
+          DownloadKind.song => Artwork(of: ArtworkOf.song, id: target.id, size: 48, radius: 8),
+          DownloadKind.likedSongs => const LikedCover(size: 48),
+          _ => const Icon(Icons.download_done_rounded, size: 32),
+        },
+        onTap: open,
+      );
+    }
+
+    return ListView(
+      key: const Key('downloaded-shelf'),
+      children: [
+        for (final item in items) rowFor(item),
+        EncoreRow(
+          title: 'Manage downloads',
+          leading: const SizedBox(width: 48, child: Icon(Icons.tune_rounded)),
+          onTap: () => unawaited(context.push('/downloads')),
+        ),
+      ],
     );
   }
 }

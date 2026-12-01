@@ -179,6 +179,8 @@ button > .in { display: flex; align-items: center; }
 
 .toasts { position: absolute; left: 0; right: 0; bottom: 100px; display: flex; justify-content: center; pointer-events: none; z-index: 9; }
 .toast { border-radius: 28px; padding: 11px 20px; margin: 0 16px; font-weight: 600; }
+/* Now Playing has its buttons at the foot: a browser says things above the cover there. */
+.app.web.on-playing .toasts { bottom: auto; top: 12px; }
 
 .sleep { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 8vw; }
 .sleep-words p { margin: 12px 0; font-weight: 600; }

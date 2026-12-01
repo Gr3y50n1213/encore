@@ -1003,6 +1003,96 @@ class FakeCore implements Encore {
     return RecapProgress(year: year, card: card, finished: finished, updatedUtcMs: 0);
   }
 
+  // Sound analysis, moods, genres and the artist page.
+  bool soundOn = false;
+  int analysed = 0;
+  List<MoodTile> moodTiles = const [];
+  List<GenreSummary> genreList = const [];
+  List<ArtistSummary> similar = const [];
+  int lyricsToKeep = 0;
+
+  @override
+  SoundSettings soundSettings() => SoundSettings(enabled: soundOn, wifiOnly: true, chargingOnly: false);
+  @override
+  void setSoundSettings({required SoundSettings settings}) {
+    soundOn = settings.enabled;
+    log.add('sound $soundOn');
+  }
+
+  @override
+  SoundStatus soundStatus() => SoundStatus(
+        settings: soundSettings(),
+        songs: songsList.length,
+        analysed: analysed,
+        unavailable: 0,
+        running: false,
+        modelLoaded: true,
+        bytesEstimate: BigInt.zero,
+        minutesEstimate: 0,
+      );
+  @override
+  Future<SoundRun> runSoundAnalysis({required Network network, required PowerState power}) async {
+    log.add('analyse');
+    return const SoundRun(analysed: 0, unreadable: 0, remaining: 0, stop: SoundStop.done);
+  }
+
+  @override
+  void stopSoundAnalysis() {}
+  @override
+  int deleteSoundAnalysis() {
+    log.add('deleteSound');
+    final n = analysed;
+    analysed = 0;
+    return n;
+  }
+
+  @override
+  List<MoodTile> moods() => moodTiles;
+  @override
+  Future<bool> trainRankerIfDue() async {
+    log.add('train');
+    return false;
+  }
+
+  @override
+  Future<int> fetchLyricsAhead({required int maxSongs}) async {
+    log.add('lyricsAhead');
+    final n = lyricsToKeep < maxSongs ? lyricsToKeep : maxSongs;
+    lyricsToKeep -= n;
+    return n;
+  }
+
+  @override
+  GuestSession? guestSession() => guest ? const GuestSession(startedUtcMs: 0, endsIfIdleUtcMs: 0) : null;
+  @override
+  List<GenreSummary> genres() => genreList;
+  @override
+  List<Song> genreSongs({required String genre, required int offset, required int limit}) =>
+      offset == 0 && genreList.any((g) => g.name == genre) ? songsList : const [];
+  @override
+  ArtistDetail artist({required int artistId}) => const ArtistDetail(
+        artist: ArtistSummary(id: 1, name: 'The Examples', albumCount: 1),
+        albums: [_album],
+      );
+  @override
+  List<Song> artistSongs({required int artistId, required int offset, required int limit}) =>
+      offset == 0 ? songsList : const [];
+  @override
+  List<Song> artistTopSongs({required int artistId, required int limit}) => songsList.reversed.take(limit).toList();
+  @override
+  List<ArtistSummary> similarArtists({required int artistId, required int limit}) => similar;
+  @override
+  SearchResults searchDownloaded({required String query}) {
+    final found = search(query: query);
+    return SearchResults(
+      songs: [for (final s in found.songs) if (savedSongs.contains(s.id)) s],
+      albums: const [],
+      artists: const [],
+      playlists: const [],
+      lyrics: const [],
+    );
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

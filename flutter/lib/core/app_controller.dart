@@ -122,6 +122,7 @@ class AppController extends Notifier<AppState> {
         core: core,
       );
       _events = core.events().listen(_onEvent);
+      _giveSoundModel(core);
       // CORE-API "Starting up": open last_active_profile at launch, with its tokens.
       String? opened;
       final last = _tryRead(core.lastActiveProfile);
@@ -144,6 +145,18 @@ class AppController extends Notifier<AppState> {
       );
     } finally {
       _starting = false;
+    }
+  }
+
+  /// The model the sound analysis reads songs with ships beside the app (core-0019).
+  /// A build without it plays all the same, and analyses nothing.
+  static void _giveSoundModel(Encore core) {
+    final model = soundModelFile();
+    if (!model.existsSync()) return;
+    try {
+      core.setSoundModel(path: model.path);
+    } on ApiError {
+      // A damaged file: the analysis says it has no model.
     }
   }
 
@@ -274,6 +287,7 @@ class AppController extends Notifier<AppState> {
     ref.read(handoffProvider.notifier).stopControl();
     ref.read(handoffProvider.notifier).profileClosed();
     ref.read(downloadsProvider.notifier).profileClosed();
+    ref.read(soundProvider.notifier).stop();
   }
 
   /// No profile is open any more.
@@ -489,6 +503,8 @@ class AppController extends Notifier<AppState> {
         ref.read(handoffProvider.notifier).refresh();
       case EventKind.listeningChanged:
         ref.read(listeningProvider.notifier).bump();
+      case EventKind.soundAnalysisChanged:
+        ref.read(soundProvider.notifier).changed(e.sound);
       case EventKind.remoteChange:
         // Another device's likes and playlist edits.
         ref.read(likesProvider.notifier).bump();
@@ -506,6 +522,7 @@ class AppController extends Notifier<AppState> {
     final core = state.core;
     if (core == null || state.profileId == null) return;
     ref.read(downloadsProvider.notifier).profileClosed();
+    ref.read(soundProvider.notifier).stop();
     ref.read(playerProvider).shutdown();
     try {
       core.closeProfile();
@@ -615,6 +632,9 @@ class SyncUi {
 }
 
 class SyncController extends Notifier<SyncUi> {
+  static const _lyricsBatch = 25;
+  bool _tidying = false;
+
   @override
   SyncUi build() => const SyncUi();
 
@@ -625,8 +645,28 @@ class SyncController extends Notifier<SyncUi> {
     try {
       await core.syncLibrary();
       state = SyncUi(generation: state.generation + 1);
+      unawaited(_afterSync(core));
     } on ApiError catch (e) {
       state = SyncUi(problem: e.message, generation: state.generation + 1);
+    }
+  }
+
+  /// What waits for a synced library, quietly (CORE-API): the suggestions learn from
+  /// the plays, lyrics are kept so search finds songs by their words before they are
+  /// opened, and the sound analysis carries on when it is on.
+  Future<void> _afterSync(Encore core) async {
+    unawaited(ref.read(soundProvider.notifier).run());
+    if (_tidying) return;
+    _tidying = true;
+    try {
+      await core.trainRankerIfDue();
+      for (var batch = 0; batch < 2000 && ref.mounted; batch++) {
+        if (await core.fetchLyricsAhead(maxSongs: _lyricsBatch) == 0) break;
+      }
+    } on Object {
+      // The profile closed or the server went away: the next sync tries again.
+    } finally {
+      _tidying = false;
     }
   }
 
@@ -646,6 +686,82 @@ class SyncController extends Notifier<SyncUi> {
 }
 
 final syncProvider = NotifierProvider<SyncController, SyncUi>(SyncController.new);
+
+/// Where the app's build puts the sound model (flutter/encore_core.cmake).
+File soundModelFile([String? executable]) =>
+    File('${File(executable ?? Platform.resolvedExecutable).parent.path}/data/yamnet-v1.bin');
+
+/// Sound analysis (Phase 10; ADR core-0019): what the songs sound like, for moods and
+/// even volume. The core does the work, one song at a time, while the app is open. The
+/// state is what the core last said, or null before it was asked.
+class SoundController extends Notifier<SoundStatus?> {
+  @override
+  SoundStatus? build() => null;
+
+  void changed(SoundStatus? status) {
+    if (status != null) {
+      state = status;
+    } else {
+      refresh();
+    }
+  }
+
+  void refresh() {
+    final core = ref.read(coreSlotProvider);
+    if (core == null) return;
+    try {
+      state = core.soundStatus();
+    } on ApiError {
+      state = null;
+    }
+  }
+
+  /// Carries on with what waits, when the person turned it on.
+  Future<void> run() async {
+    final core = ref.read(coreSlotProvider);
+    if (core == null) return;
+    try {
+      if (!core.soundSettings().enabled) return;
+      // A computer has no battery rule here: it runs while the app is open.
+      await core.runSoundAnalysis(
+        network: Network.wifi,
+        power: const PowerState(charging: true, batterySaver: false, hot: false),
+      );
+    } on Object {
+      // No profile now, or the server went away: the next sync tries again.
+    }
+    if (ref.mounted) refresh();
+  }
+
+  void stop() {
+    try {
+      ref.read(coreSlotProvider)?.stopSoundAnalysis();
+    } on Object {
+      // Stopping is best effort.
+    }
+    state = null;
+  }
+
+  /// Null when it worked, else the core's sentence.
+  Future<String?> setEnabled(bool on) async {
+    final core = ref.read(coreSlotProvider);
+    if (core == null) return null;
+    final problem = await AppController.attempt(
+      () => core.setSoundSettings(settings: SoundSettings(enabled: on, wifiOnly: true, chargingOnly: false)),
+    );
+    if (problem == null) {
+      if (on) {
+        unawaited(run());
+      } else {
+        core.stopSoundAnalysis();
+      }
+    }
+    refresh();
+    return problem;
+  }
+}
+
+final soundProvider = NotifierProvider<SoundController, SoundStatus?>(SoundController.new);
 
 /// Goes up when something it names changed here or on another device, so what shows it
 /// reads again without the rest of the library doing so.

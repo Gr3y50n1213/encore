@@ -16,7 +16,7 @@ enum PaneTab { upNext, lyrics }
 
 class PaneTabs extends Notifier<PaneTab> {
   @override
-  PaneTab build() => PaneTab.upNext;
+  PaneTab build() => ref.read(preferencesProvider).lyricsByDefault ? PaneTab.lyrics : PaneTab.upNext;
 
   void show(PaneTab tab) => state = tab;
 }
