@@ -8,16 +8,28 @@ tools/ci/check_licences.py.
 Each <tree> is the output of `gradlew <module>:dependencies --configuration <...RuntimeClasspath>`.
 Phone and TV libraries each need a table row "| group:artifact | version |", and every row must
 still ship. The watch's libraries may instead be named in the watch section's text. Licences come
-from the POMs in the Gradle cache (following <parent> when a POM declares none).
+from the POMs in the Gradle cache (following <parent> when a POM declares none). A POM the
+cache doesn't hold (GitHub's cache cleanup drops files a run didn't read) is fetched from the
+public repositories instead.
 Standard library only.
 """
 
 import pathlib
 import re
 import sys
+import time
+import urllib.error
+import urllib.request
 import xml.etree.ElementTree as ET
 
 WATCH_HEADING = "## In the watch APK"
+# Where the libraries come from (the build's repositories), for a POM the cache lacks.
+REPOSITORIES = (
+    "https://dl.google.com/dl/android/maven2",
+    "https://repo.maven.apache.org/maven2",
+    # Where android/settings.gradle.kts gets rustls-platform-verifier.
+    "https://github.com/rustls/rustls-platform-verifier/raw/maven-archive/android-release-support/maven",
+)
 # What a POM may call a reviewed licence.
 REVIEWED = [
     r"apache.*2(\.0)?",
@@ -92,12 +104,32 @@ def compare(doc, apps, watch):
     return problems
 
 
+def fetch_pom(group, artifact, version):
+    """The POM's text from the public repositories, or None (a 404 in each, or no network)."""
+    path = f"{group.replace('.', '/')}/{artifact}/{version}/{artifact}-{version}.pom"
+    for repository in REPOSITORIES:
+        for attempt in range(3):
+            try:
+                with urllib.request.urlopen(f"{repository}/{path}", timeout=30) as answer:
+                    return answer.read()
+            except urllib.error.HTTPError as error:
+                if error.code == 404:
+                    break
+            except OSError:
+                pass
+            time.sleep(2)
+    return None
+
+
 def pom_names(cache, module, version, depth=0):
     group, artifact = module.split(":")
     pom = next((cache / group / artifact / version).glob(f"*/{artifact}-{version}.pom"), None)
-    if pom is None or depth > 4:
+    if depth > 4:
         return None if depth == 0 else []
-    root = ET.parse(pom).getroot()
+    data = pom.read_bytes() if pom is not None else fetch_pom(group, artifact, version)
+    if data is None:
+        return None if depth == 0 else []
+    root = ET.fromstring(data)
     ns = {"m": root.tag.split("}")[0].strip("{")} if root.tag.startswith("{") else {"m": ""}
     q = (lambda t: f"m:{t}") if ns["m"] else (lambda t: t)
     names = [n.text.strip() for n in root.findall(f"{q('licenses')}/{q('license')}/{q('name')}", ns) if n.text]
@@ -130,6 +162,15 @@ def self_test():
     doc = "| a.b:one | 1.0 | x |\n| a.b:gone | 1 | x |\n## In the watch APK\n`two`\n"
     problems = compare(doc, {"a.b:one": "1.1", "a.b:new": "1"}, {"a.b:two-android": "2", "a.b:other": "1"})
     assert len(problems) == 4, problems
+    # A POM missing from the cache is read from the repositories instead.
+    global fetch_pom
+    real = fetch_pom
+    try:
+        fetch_pom = lambda g, a, v: b"<project><licenses><license><name>The Apache Software License, Version 2.0</name></license></licenses></project>" if a == "here" else None
+        assert pom_names(pathlib.Path("/no/such/cache"), "a.b:here", "1") == ["The Apache Software License, Version 2.0"]
+        assert pom_names(pathlib.Path("/no/such/cache"), "a.b:nowhere", "1") is None
+    finally:
+        fetch_pom = real
     print("check_licences: self-test passed")
 
 
