@@ -564,6 +564,14 @@ void main() {
       }
     }
 
+    testWidgets('the smallest window shows the way in and Save without scrolling', (tester) async {
+      const smallest = Size(360, 432);
+      await _open(tester, size: smallest);
+      expect(tester.getBottomLeft(find.text('Play my year')).dy, lessThan(smallest.height));
+      await _to(tester, 5);
+      expect(tester.getBottomLeft(find.text('Save')).dy, lessThan(smallest.height));
+    });
+
     testWidgets('two panes in a wide window, one column in a narrow one', (tester) async {
       await _open(tester);
       await _to(tester, 1);

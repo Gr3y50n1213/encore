@@ -317,39 +317,44 @@ class _Welcome extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final recap = s.view.recap;
     final note = RecapWords.welcomeNote(recap, RecapFormat.countedThrough(recap));
-    final words = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Headline(RecapWords.mark(recap), 128, color: scheme.onSurfaceVariant, oneLine: true),
-        const SizedBox(height: 2),
-        Headline(RecapWords.welcomeTitle(recap), 30, heading: true),
-        if (note != null) Padding(padding: const EdgeInsets.only(top: 8), child: Words(note, 15, 600)),
-      ],
-    );
+    Widget words(double mark) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Headline(RecapWords.mark(recap), mark, color: scheme.onSurfaceVariant, oneLine: true),
+            const SizedBox(height: 2),
+            Headline(RecapWords.welcomeTitle(recap), 30, heading: true),
+            if (note != null) Padding(padding: const EdgeInsets.only(top: 8), child: Words(note, 15, 600)),
+          ],
+        );
     final play = RecapPill(RecapWords.welcomeButton(recap), s.actions.next, icon: Icons.play_arrow_rounded, height: 64);
     final collage = _Collage(s.view, s.status.still);
     if (wide) {
       return Panes(
         artFirst: false,
         art: (width, height) => collage,
-        words: (_, _) => [words, const SizedBox(height: 32), Align(alignment: Alignment.centerLeft, child: play)],
+        words: (_, _) => [words(128), const SizedBox(height: 32), Align(alignment: Alignment.centerLeft, child: play)],
       );
     }
-    return Narrow(
-      middle: (width, height) => ArtGivesWay(
-        height: height,
-        smallest: 150,
-        largest: 560,
-        wordsAtFoot: true,
-        art: LayoutBuilder(builder: (context, room) => SizedBox(height: room.maxHeight, child: collage)),
-        words: Padding(padding: const EdgeInsets.symmetric(horizontal: 28), child: words),
-      ),
-      foot: Padding(
-        padding: const EdgeInsets.fromLTRB(28, 16, 28, 24),
-        child: Align(alignment: Alignment.centerLeft, heightFactor: 1, child: play),
-      ),
-    );
+    return LayoutBuilder(builder: (context, constraints) {
+      // In a short window the mark and the shapes make room, so the way in shows.
+      final short = constraints.maxHeight < shortUnder;
+      return Narrow(
+        keepFoot: _growth(context) < 1.4,
+        middle: (width, height) => ArtGivesWay(
+          height: height,
+          smallest: short ? 84 : 150,
+          largest: 560,
+          wordsAtFoot: true,
+          art: LayoutBuilder(builder: (context, room) => SizedBox(height: room.maxHeight, child: collage)),
+          words: Padding(padding: const EdgeInsets.symmetric(horizontal: 28), child: words(short ? 80 : 128)),
+        ),
+        foot: Padding(
+          padding: EdgeInsets.fromLTRB(28, short ? 10 : 16, 28, short ? 14 : 24),
+          child: Align(alignment: Alignment.centerLeft, heightFactor: 1, child: play),
+        ),
+      );
+    });
   }
 }
 

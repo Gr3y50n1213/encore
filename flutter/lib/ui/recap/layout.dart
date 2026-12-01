@@ -12,7 +12,7 @@ const paneGap = 48.0;
 
 /// Under the top row, a single column with less than this keeps nothing fixed at its
 /// foot: it all scrolls together.
-const _shortUnder = 470.0;
+const shortUnder = 470.0;
 
 /// How much larger than designed everything is drawn: from 1 to 1.35 times, on a
 /// window 600 or more both ways (the Android app's tablets).
@@ -129,15 +129,18 @@ class Foot extends StatelessWidget {
 /// does not fit (large text, a small window); the buttons stay at the foot, unless
 /// the window is so short that they scroll with the rest.
 class Narrow extends StatelessWidget {
-  const Narrow({required this.middle, this.foot, super.key});
+  const Narrow({required this.middle, this.foot, this.keepFoot = false, super.key});
 
   final Widget Function(double width, double height) middle;
   final Widget? foot;
 
+  /// A foot small enough to stay put in a short window too.
+  final bool keepFoot;
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final short = constraints.maxHeight < _shortUnder;
+        final short = constraints.maxHeight < shortUnder && !keepFoot;
         Widget scroll(double height, Widget? after) => SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

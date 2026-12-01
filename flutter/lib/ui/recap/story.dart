@@ -441,7 +441,11 @@ class RecapStoryState extends ConsumerState<RecapStory> with Seen {
       }
       final saved = await saver.save('$app ${view.recap.label} ${kind.name}.png', png);
       if (saved == null) return;
-      _toast.show(saved.chosen ? 'Picture saved' : 'Saved to ${saved.path}', duration: const Duration(seconds: 12));
+      // A path takes longer to read.
+      _toast.show(
+        saved.chosen ? 'Picture saved' : 'Saved to ${saved.path}',
+        duration: saved.chosen ? Toaster.stays : const Duration(seconds: 12),
+      );
     } on IOException {
       _toast.show("Couldn't save the picture");
     } finally {

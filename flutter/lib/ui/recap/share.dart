@@ -129,13 +129,13 @@ class _ShareScreenState extends ConsumerState<ShareScreen> with SingleTickerProv
         : Foot(children: [SizedBox(width: double.infinity, child: save), onward]);
 
     return LayoutBuilder(builder: (context, constraints) {
-      final short = constraints.maxHeight - 150 * growth < 230;
+      final short = constraints.maxHeight - 150 * growth < 190;
       final carousel = _carousel(context, brand);
       if (short) {
         return SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [SizedBox(height: 300, child: carousel), foot],
+            children: [SizedBox(height: 260, child: carousel), foot],
           ),
         );
       }
