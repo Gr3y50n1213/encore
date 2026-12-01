@@ -912,7 +912,7 @@ impl EncoreCore {
             })
             .collect();
         lock(&p.playback)?.radio_seed = None;
-        Ok(self.inner.with_queue(|pb, _| pb.queue.play(items, 0))?.1)
+        Ok(self.inner.with_queue(|pb, _| pb.queue.play_smart(items))?.1)
     }
 
     /// Why this song (board 38): one or two reasons and up to two "sounds like".
