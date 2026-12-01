@@ -8,6 +8,8 @@
 //   { "wait": ms } · { "key": "Play" } · { "input": {parameters} } · { "shot": "name" }
 //   { "hold": "Fwd", "ms": 1500 } · { "phone": "gone" } or "back" (the phone stops or
 //   starts answering again)
+// A shot may say what it must show: "shows": [[x, y, "#rrggbb"], ...], colours at points
+// of the 1920x1080 picture. The run fails when one is off.
 // "/info/own<n>" is a song's details as a phone with the same music server sends them.
 // "never" lists pieces of requests that must not have been made, "unsaid" messages the
 // channel must not have printed.
@@ -24,6 +26,7 @@ import { fileURLToPath } from "node:url";
 import { cover, songs, wav } from "./fixtures.mjs";
 import { startCompanion } from "./companion.mjs";
 import { startServer } from "./jellyfin.mjs";
+import { near, pixels } from "./png.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const [zip, outArg, scenarioArg] = process.argv.slice(2);
@@ -123,7 +126,17 @@ const ecp = async (route) => {
   }
 };
 const shots = [];
-const shot = async (name) => {
+/** The picture must have the scenario's colours where it says, or the run fails. */
+const check = (name, shows) => {
+  const at = pixels(readFileSync(path.join(out, `${name}.png`)));
+  for (const [x, y, colour] of shows) {
+    const found = at(x, y);
+    if (near(found, colour)) continue;
+    console.log(`WRONG PICTURE: ${name} at ${x},${y} should be ${colour}, is ${found}`);
+    process.exitCode = 1;
+  }
+};
+const shot = async (name, shows = []) => {
   rmSync(snapshot, { force: true });
   child.stdin.write("\x13");
   for (let i = 0; i < 40 && !existsSync(snapshot); i++) await sleep(100);
@@ -131,6 +144,7 @@ const shot = async (name) => {
   if (existsSync(snapshot)) {
     renameSync(snapshot, path.join(out, `${name}.png`));
     shots.push(name);
+    check(name, shows);
   } else console.log(`no picture for ${name}`);
 };
 
@@ -145,7 +159,7 @@ for (const step of scenario.steps ?? []) {
     await ecp(`keyup/${step.hold}`);
   } else if (step.phone) gone = step.phone === "gone";
   else if (step.input) await ecp(`input?${new URLSearchParams(fill(step.input))}`);
-  else if (step.shot) await shot(step.shot);
+  else if (step.shot) await shot(step.shot, step.shows);
 }
 
 try {

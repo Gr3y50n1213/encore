@@ -1,15 +1,27 @@
 {
  "start": {
-  "url": "{relay}/song/1",
-  "title": "The Longest Evening on the Water When Every Lantern Came Home Again (Extended Reprise)",
-  "artist": "Harbor Lights and The Quiet Fields with the Northern Window Chamber Ensemble",
-  "album": "Harbor Songs for the Whole Long Winter",
-  "art": "{relay}/art/1",
-  "info": "{relay}/info/1",
+  "url": "{relay}/song/0",
+  "title": "Paper Lanterns",
+  "artist": "June Avenue",
+  "album": "Low Tide",
+  "art": "{relay}/art/0",
+  "info": "{relay}/info/0",
   "ctl": "{relay}/ctl",
   "from": "Sam's phone"
  },
  "steps": [
+  {
+   "input": {
+    "url": "{relay}/song/1",
+    "title": "The Longest Evening on the Water When Every Lantern Came Home Again (Extended Reprise)",
+    "artist": "Harbor Lights and The Quiet Fields with the Northern Window Chamber Ensemble",
+    "album": "Harbor Songs for the Whole Long Winter",
+    "art": "{relay}/art/1",
+    "info": "{relay}/info/1",
+    "ctl": "{relay}/ctl"
+   }
+  },
+  { "wait": 1000 },
   { "shot": "01-holding" },
   { "wait": 5000 },
   { "shot": "02-gliding" },
