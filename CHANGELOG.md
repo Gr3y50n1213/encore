@@ -14,6 +14,7 @@ The release notes are `docs/releases/v1.1.0.md`. Upgrading from 1.0.0: `docs/ins
 - **Web, LG and Samsung, polish:** a wavy progress bar, scrolling names, volume in a browser, cover colours, and playlist renaming and (on Jellyfin) reordering.
 - **Roku, polish:** long names glide, the progress wave eases in and out, the Encore server's address can be typed, and the tile, splash and waiting screens carry the Encore logo.
 - **Android TV:** Sleep mode after a while untouched (off until chosen).
+- **One look and wording:** the web player and Roku say Like and Liked Songs, as the apps do; the desktop title bar and About show the app's sign; the server's status page fits a phone screen.
 - **Licences:** the Apache 2.0 text ships beside the Material icons.
 - **Watch:** plays made on the watch join the history; removing a profile removes its songs from the watch; the watch's own player has a progress ring, seeking and the crown's volume; sending songs carries on with the phone app closed.
 - **Windows and Linux, the rest:** Share copies a song, album or mix in words; downloads check the free space; "Play on" in the narrow player bar; profile pictures; search in Settings; recap bars and song snippets; southern-hemisphere seasons; the licence page holds the Rust crates' licence texts; being offline is noticed even with virtual network adapters.
