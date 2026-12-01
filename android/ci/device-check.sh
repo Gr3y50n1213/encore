@@ -274,7 +274,11 @@ echo "device-check: passed on API $sdk ($abi)"
 # Pictures of real desktop windows (their title bar over the app), for the review, on the
 # tablet only. Best effort, after everything is judged: it needs Android's freeform
 # windows, which take a restart to switch on.
-if adb shell getprop ro.build.characteristics | grep -q tablet; then
+# A tablet by its screen: the shorter side is at least 1500 pixels (the emulator doesn't
+# call itself one in ro.build.characteristics).
+short="$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | head -n 1 | tr x '
+' | sort -n | head -n 1)"
+if [ "${short:-0}" -ge 1500 ]; then
   echo "== 4. Desktop windows on the tablet (best effort)"
   (
     set +e
