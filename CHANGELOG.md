@@ -7,6 +7,10 @@
 - **Windows and Linux:** Home offers the year recap as the Android app does, a card from 1 December to 8 January with a New dot until the story is finished and, in January, the plays that arrived since you last looked.
 - **Windows and Linux:** a second press of Play, Previous or Next inside 200 ms is ignored, and a song that can't be played or a wrong password gives a small shake (none with Motion off).
 - **Windows:** the app's title bar takes the year recap's colours while the story is open.
+- **Android, sheets:** every sheet opens as tall as what it holds, and scrolls where the screen is too small. "Who's listening?" opened half way, its Settings button under the gesture bar.
+- **Android, wide windows:** the rows of Settings and its pages keep a readable width, in the middle of the window.
+- **Windows and Linux, welcome:** "I already have a profile" can always be pressed, as on Android. With no profile on the computer yet it opens sign-in, instead of being a button too faint to see.
+- **Windows and Linux, year recap:** each screen's main button (Next, Play, Save) stays whole at the foot in the smallest window and with large text. Where a screen is cut, its edge fades and the scroll bar shows.
 - **Windows and Linux, small fixes:** a button that can't be pressed yet, such as Sign in before a name is typed, can be seen; in the recap, "Picture saved" no longer covers the dots under the pictures.
 - **Web, LG and Samsung:** short messages ("Picture saved to your downloads", a mode's name, "Connected") show in a strip at the top that pages never reach, so they no longer cover buttons, queue rows or mix names. A narrow screen gives a long one two lines.
 - **Web player in a narrow window:** the queue beside the player keeps room for the song names, which were cut to a few letters or run over by their own buttons. In a window 840 to 1199 px wide, moving a song up or down is in its menu, as on a phone; below 1000 px removing it is too. In Firefox the four buttons under the player stay on one line.

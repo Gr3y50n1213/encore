@@ -102,6 +102,8 @@ class SleepTimerSheetTest {
 
     /** A screenshot for the review, taken by the shell (device-check.sh pulls them). */
     private fun shot(name: String) {
+        // As after a finger tap: no keyboard focus ring in the picture.
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
         rule.waitForIdle()
         Thread.sleep(SETTLE_MS)
         val pfd = automation.executeShellCommand("screencap -p /data/local/tmp/encore-shot-$name.png")

@@ -168,6 +168,8 @@ class LibraryFeaturesTest {
 
     /** A screenshot for the review; android/ci/device-check.sh pulls them. */
     private fun shot(name: String) {
+        // As after a finger tap: no keyboard focus ring in the picture.
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
         rule.mainClock.advanceTimeBy(SETTLE_MS)
         rule.waitForIdle()
         Thread.sleep(SHOT_MS)

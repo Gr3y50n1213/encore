@@ -141,5 +141,9 @@ class PanesAndNamesTest {
         ParcelFileDescriptor.AutoCloseInputStream(pfd).use { it.readBytes() }
     }
 
-    private fun shot(name: String) = shell("screencap -p /data/local/tmp/encore-shot-$name.png")
+    private fun shot(name: String) {
+        // As after a finger tap: no keyboard focus ring in the picture.
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        shell("screencap -p /data/local/tmp/encore-shot-$name.png")
+    }
 }

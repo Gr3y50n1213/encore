@@ -111,47 +111,67 @@ class _ShareScreenState extends ConsumerState<ShareScreen> with SingleTickerProv
     final hasPlaylist = widget.view.page<PlaylistPageData>() != null;
     final growth = max(1.0, MediaQuery.textScalerOf(context).scale(100) / 100);
 
-    final save = RecapGroup([
-      GroupButton(
-        label: 'Save',
-        container: scheme.primary,
-        content: scheme.onPrimary,
-        onPressed: widget.view.pictures.ready
-            ? () {
-                final kind = pictures[_chosen.clamp(0, pictures.length - 1).toInt()];
-                widget.actions.savePicture(kind, () => _capture(kind), _clearOfDots);
-              }
-            : null,
-      ),
-    ]);
+    Widget save(bool oneRow) => RecapGroup(oneRow: oneRow, [
+          GroupButton(
+            label: 'Save',
+            container: scheme.primary,
+            content: scheme.onPrimary,
+            onPressed: widget.view.pictures.ready
+                ? () {
+                    final kind = pictures[_chosen.clamp(0, pictures.length - 1).toInt()];
+                    widget.actions.savePicture(kind, () => _capture(kind), _clearOfDots);
+                  }
+                : null,
+          ),
+        ]);
     final words = hasPlaylist ? RecapWords.playlistButton(widget.view.recap) : 'Watch again';
     final onward = TextButton(
       onPressed: hasPlaylist ? widget.actions.toPlaylist : widget.actions.restart,
       style: TextButton.styleFrom(foregroundColor: scheme.onSurfaceVariant, minimumSize: const Size(48, 48)),
       child: Text(words, textAlign: TextAlign.center, style: recapStyle(15, 800, scheme.onSurfaceVariant)),
     );
-    final Widget foot = widget.wide && growth < 1.4
-        ? Padding(
-            padding: const EdgeInsets.fromLTRB(40, 12, 40, 16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [SizedBox(width: 320, child: save), const SizedBox(width: 24), Flexible(child: onward)],
-            ),
-          )
-        : Foot(children: [SizedBox(width: double.infinity, child: save), onward]);
+    final beside = widget.wide && growth < 1.4;
+    final onwardTall = max(48.0, 24 * growth + 16);
+    final footTall = RecapGroup.height * (growth < 1.4 ? 1 : min(growth, 1.6)) + onwardTall + 32;
 
     return LayoutBuilder(builder: (context, constraints) {
-      final short = constraints.maxHeight - 150 * growth < 190;
-      final carousel = _carousel(context, brand);
-      if (short) {
-        return SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [SizedBox(height: 260, child: carousel), foot],
+      // Save is always whole at the foot. In a short window the way onward leaves
+      // the foot for the room above, which scrolls when it must.
+      final short = !beside && constraints.maxHeight - footTall < 190;
+      final Widget foot = beside
+          ? Padding(
+              padding: const EdgeInsets.fromLTRB(40, 12, 40, 16),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [SizedBox(width: 320, child: save(false)), const SizedBox(width: 24), Flexible(child: onward)],
+              ),
+            )
+          : Foot(children: [SizedBox(width: double.infinity, child: save(short)), if (!short) onward]);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, room) => RecapScroll(
+                builder: (controller) => SingleChildScrollView(
+                  controller: controller,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        height: max(180.0, room.maxHeight - (short ? onwardTall : 0)),
+                        child: _carousel(context, brand),
+                      ),
+                      if (short) Center(child: onward),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
-        );
-      }
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: carousel), foot]);
+          foot,
+        ],
+      );
     });
   }
 

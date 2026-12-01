@@ -169,6 +169,8 @@ class ShowcaseTest {
     private fun press(text: String) = click(hasText(text))
 
     private fun shot(name: String, key: Boolean = true) {
+        // As after a finger tap: no keyboard focus ring in the picture (a TV keeps its ring).
+        if (!tv) instrumentation.setInTouchMode(true)
         rule.mainClock.advanceTimeBy(SETTLE_MS)
         rule.waitForIdle()
         if (tv && key) {

@@ -340,14 +340,14 @@ class _Welcome extends StatelessWidget {
       return Panes(
         artFirst: false,
         art: (width, height) => collage,
-        words: (_, _) => [words(128), const SizedBox(height: 32), Align(alignment: Alignment.centerLeft, child: play)],
+        words: (_, _) => [words(128)],
+        foot: (_, _) => Align(alignment: Alignment.centerLeft, child: play),
       );
     }
     return LayoutBuilder(builder: (context, constraints) {
       // In a short window the mark and the shapes make room, so the way in shows.
       final short = constraints.maxHeight < shortUnder;
       return Narrow(
-        keepFoot: _growth(context) < 1.4,
         middle: (width, height) => ArtGivesWay(
           height: height,
           smallest: short ? 84 : 150,
@@ -459,23 +459,23 @@ class _Artist extends StatelessWidget {
         ),
       ],
     );
-    final foot = [
-      if (key != null && song != null)
-        Entrance(still: s.status.still, after: 260, child: _SnippetCard(s, key, song)),
-      _Next(s.actions.next),
-    ];
+    final card = key != null && song != null
+        ? Entrance(still: s.status.still, after: 260, child: _SnippetCard(s, key, song))
+        : null;
+    final next = _Next(s.actions.next);
     if (wide) {
       return Panes(
         artFirst: true,
         art: (width, height) => picture(min(width, height)),
         words: (_, _) => [
           words,
-          const SizedBox(height: 32),
-          for (final (i, w) in foot.indexed) ...[if (i > 0) const SizedBox(height: 12), Center(child: w)],
+          if (card != null) ...[const SizedBox(height: 32), Center(child: card)],
         ],
+        foot: (_, _) => Center(child: next),
+        gap: card == null ? 32 : 12,
       );
     }
-    return Narrow(
+    return WhenShort(builder: (context, short) => Narrow(
       middle: (width, height) => ArtGivesWay(
         height: height,
         smallest: 178,
@@ -488,8 +488,11 @@ class _Artist extends StatelessWidget {
         ),
         words: Padding(padding: const EdgeInsets.fromLTRB(28, 0, 28, 4), child: words),
       ),
-      foot: Foot(children: foot),
-    );
+      extra: short && card != null
+          ? Padding(padding: const EdgeInsets.fromLTRB(24, 4, 24, 8), child: Center(child: card))
+          : null,
+      foot: Foot(children: [if (!short) ?card, next]),
+    ));
   }
 }
 
@@ -647,22 +650,27 @@ class _Songs extends StatelessWidget {
           final across = max(min(width, 300.0), min(width, height - 110 * _growth(context)));
           return SizedBox(
             width: across,
-            child: SingleChildScrollView(
-              child: ArtGivesWay(
-                height: height,
-                smallest: 150,
-                largest: across,
-                fill: false,
-                art: LayoutBuilder(builder: (context, room) => SizedBox(height: room.maxHeight, child: hero)),
-                words: name(4),
-                overlay: play,
-                overlayInset: 12,
-                overlayDrop: 38,
+            child: RecapScroll(
+              builder: (controller) => SingleChildScrollView(
+                controller: controller,
+                child: ArtGivesWay(
+                  height: height,
+                  smallest: 150,
+                  largest: across,
+                  fill: false,
+                  art: LayoutBuilder(builder: (context, room) => SizedBox(height: room.maxHeight, child: hero)),
+                  words: name(4),
+                  overlay: play,
+                  overlayInset: 12,
+                  overlayDrop: 38,
+                ),
               ),
             ),
           );
         },
-        words: (_, _) => [rows, const SizedBox(height: 24), Center(child: _Next(s.actions.next))],
+        words: (_, _) => [rows],
+        foot: (_, _) => Center(child: _Next(s.actions.next)),
+        gap: 24,
       );
     }
     return Narrow(
@@ -816,25 +824,26 @@ class _Album extends StatelessWidget {
       ],
     );
     final library = s.view.library;
-    final buttons = RecapGroup([
-      if (!library.ready || library.albumSongs.isNotEmpty)
-        GroupButton(
-          label: 'Play album',
-          container: scheme.primary,
-          content: scheme.onPrimary,
-          weight: 2.05,
-          onPressed: library.albumSongs.isEmpty ? null : s.actions.playAlbum,
-        ),
-      GroupButton(label: 'Next', container: scheme.primaryContainer, content: scheme.onPrimaryContainer, onPressed: s.actions.next),
-    ]);
+    Widget buttons(bool oneRow) => RecapGroup(oneRow: oneRow, [
+          if (!library.ready || library.albumSongs.isNotEmpty)
+            GroupButton(
+              label: 'Play album',
+              container: scheme.primary,
+              content: scheme.onPrimary,
+              weight: 2.05,
+              onPressed: library.albumSongs.isEmpty ? null : s.actions.playAlbum,
+            ),
+          GroupButton(label: 'Next', container: scheme.primaryContainer, content: scheme.onPrimaryContainer, onPressed: s.actions.next),
+        ]);
     if (wide) {
       return Panes(
         artFirst: true,
         art: (width, height) => art(min(width - 24, height - 48)),
-        words: (_, _) => [words, const SizedBox(height: 32), buttons],
+        words: (_, _) => [words],
+        foot: (_, height) => buttons(height < shortUnder),
       );
     }
-    return Narrow(
+    return WhenShort(builder: (context, short) => Narrow(
       middle: (width, height) => ArtGivesWay(
         height: height,
         smallest: 214,
@@ -848,8 +857,8 @@ class _Album extends StatelessWidget {
         ),
         words: Padding(padding: const EdgeInsets.fromLTRB(28, 0, 28, 4), child: words),
       ),
-      foot: Foot(children: [buttons]),
-    );
+      foot: Foot(children: [buttons(short)]),
+    ));
   }
 }
 
@@ -885,7 +894,8 @@ class _Minutes extends StatelessWidget {
       return Panes(
         artFirst: false,
         art: (width, height) => SizedBox(height: max(0, min(height - 24, width * 0.86)), child: mosaic),
-        words: (_, _) => [words, const SizedBox(height: 32), Align(alignment: Alignment.centerLeft, child: next)],
+        words: (_, _) => [words],
+        foot: (_, _) => Align(alignment: Alignment.centerLeft, child: next),
       );
     }
     return Narrow(
@@ -1005,7 +1015,7 @@ class _Playlist extends StatelessWidget {
       ),
     );
     final can = tracks.isNotEmpty;
-    final buttons = RecapGroup([
+    Widget buttons(bool oneRow) => RecapGroup(oneRow: oneRow, [
       GroupButton(
         label: 'Play',
         container: scheme.primary,
@@ -1073,44 +1083,59 @@ class _Playlist extends StatelessWidget {
           children: [
             Expanded(
               child: LayoutBuilder(builder: (context, constraints) {
-                final height = max(0.0, constraints.maxHeight - 16);
                 final across = min(constraints.maxWidth * 0.8, 320.0);
-                return CentredScroll(
-                  height: height,
+                final short = constraints.maxHeight < shortUnder;
+                // The art and the title scroll if they must; Play stays under them.
+                return Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    ArtGivesWay(
-                      height: height,
-                      smallest: 134,
-                      largest: across + 14,
-                      fill: false,
-                      art: LayoutBuilder(
-                        builder: (context, room) => Padding(
-                          padding: const EdgeInsets.only(bottom: 14),
-                          child: Center(heightFactor: 1, child: art(max(100, min(room.maxHeight - 14, across)))),
+                    Flexible(
+                      child: LayoutBuilder(
+                        builder: (context, above) => RecapScroll(
+                          builder: (controller) => SingleChildScrollView(
+                            controller: controller,
+                            child: ArtGivesWay(
+                              height: above.maxHeight,
+                              smallest: short ? 100 : 134,
+                              largest: across + 14,
+                              fill: false,
+                              art: LayoutBuilder(
+                                builder: (context, room) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 14),
+                                  child: Center(heightFactor: 1, child: art(max(80, min(room.maxHeight - 14, across)))),
+                                ),
+                              ),
+                              words: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  title,
+                                  if (short) ...[const SizedBox(height: 14), Center(child: again)],
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
                       ),
-                      words: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          title,
-                          const SizedBox(height: 14),
-                          buttons,
-                          const SizedBox(height: 14),
-                          Center(child: again),
-                        ],
-                      ),
                     ),
+                    const SizedBox(height: 14),
+                    buttons(short),
+                    if (!short) ...[const SizedBox(height: 14), Center(child: again)],
+                    const SizedBox(height: 16),
                   ],
                 );
               }),
             ),
             const SizedBox(width: paneGap),
             Expanded(
-              child: ListView.builder(
-                padding: const EdgeInsets.only(top: 8, bottom: 24),
-                itemCount: tracks.length,
-                itemBuilder: row,
+              child: RecapScroll(
+                builder: (controller) => ListView.builder(
+                  controller: controller,
+                  padding: const EdgeInsets.only(top: 8, bottom: 24),
+                  itemCount: tracks.length,
+                  itemBuilder: row,
+                ),
               ),
             ),
           ],
@@ -1118,34 +1143,47 @@ class _Playlist extends StatelessWidget {
       );
     }
     return LayoutBuilder(builder: (context, constraints) {
-      final size = max(150.0, min(min(constraints.maxWidth - 78, constraints.maxHeight * 0.44), 340.0));
-      final short = constraints.maxHeight < 470;
-      final list = CustomScrollView(
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                children: [
-                  Center(child: art(size)),
-                  const SizedBox(height: 14),
-                  title,
-                  const SizedBox(height: 20),
-                  Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: buttons),
-                  const SizedBox(height: 20),
-                ],
+      final height = constraints.maxHeight;
+      final size = max(150.0, min(min(constraints.maxWidth - 78, height * 0.44), 340.0));
+      final growth = _growth(context);
+      // Whether Play would be below the fold under the art: then it takes the foot,
+      // and "Watch again" follows the songs.
+      final pinned = size + 100 + 80 * growth + (growth < 1.4 ? 64 : 172) + 48 * growth + 24 > height;
+      final list = RecapScroll(
+        builder: (controller) => CustomScrollView(
+          controller: controller,
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  children: [
+                    Center(child: art(size)),
+                    const SizedBox(height: 14),
+                    title,
+                    const SizedBox(height: 20),
+                    if (!pinned) ...[
+                      Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: buttons(false)),
+                      const SizedBox(height: 20),
+                    ],
+                  ],
+                ),
               ),
             ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            sliver: SliverList.builder(itemCount: tracks.length, itemBuilder: row),
-          ),
-          if (short) SliverToBoxAdapter(child: Foot(children: [again])),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              sliver: SliverList.builder(itemCount: tracks.length, itemBuilder: row),
+            ),
+            if (pinned) SliverToBoxAdapter(child: Foot(children: [again])),
+          ],
+        ),
+      );
+      return Column(
+        children: [
+          Expanded(child: list),
+          Foot(children: [if (pinned) SizedBox(width: double.infinity, child: buttons(true)) else again]),
         ],
       );
-      if (short) return list;
-      return Column(children: [Expanded(child: list), Foot(children: [again])]);
     });
   }
 }

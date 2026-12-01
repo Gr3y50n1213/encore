@@ -10,8 +10,8 @@ const wideMax = 1120.0;
 const columnMax = 600.0;
 const paneGap = 48.0;
 
-/// Under the top row, a single column with less than this keeps nothing fixed at its
-/// foot: it all scrolls together.
+/// Under the top row, a screen with less room than this keeps only its main button
+/// fixed at its foot (more room is needed with large text).
 const shortUnder = 470.0;
 
 /// How much larger than designed everything is drawn: from 1 to 1.35 times, on a
@@ -54,33 +54,91 @@ class Zoomed extends StatelessWidget {
       });
 }
 
-/// [child] centred in [height], scrolling when it is taller.
-class CentredScroll extends StatelessWidget {
-  const CentredScroll({required this.height, required this.children, super.key});
+/// A scroll view of the recap whose cut is plain to see: the cut edge fades out
+/// and the scroll bar stays while there is more to scroll to.
+class RecapScroll extends StatefulWidget {
+  const RecapScroll({required this.builder, super.key});
 
-  final double height;
-  final List<Widget> children;
+  /// The scroll view, which takes the [ScrollController].
+  final Widget Function(ScrollController controller) builder;
+
+  static const fade = 32.0;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: max(0, height)),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: children,
+  State<RecapScroll> createState() => _RecapScrollState();
+}
+
+class _RecapScrollState extends State<RecapScroll> {
+  final _controller = ScrollController();
+  bool _above = false;
+  bool _below = false;
+
+  bool _read(ScrollMetrics metrics, int depth) {
+    if (depth != 0 || metrics.axis != Axis.vertical) return false;
+    final above = metrics.extentBefore > 0.5;
+    final below = metrics.extentAfter > 0.5;
+    if (mounted && (above != _above || below != _below)) {
+      setState(() {
+        _above = above;
+        _below = below;
+      });
+    }
+    return false;
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => NotificationListener<ScrollMetricsNotification>(
+        onNotification: (n) => _read(n.metrics, n.depth),
+        child: NotificationListener<ScrollUpdateNotification>(
+          onNotification: (n) => _read(n.metrics, n.depth),
+          child: Scrollbar(
+            controller: _controller,
+            thumbVisibility: _above || _below,
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (bounds) {
+                  final edge = bounds.height <= 0 ? 0.0 : (RecapScroll.fade / bounds.height).clamp(0.0, 0.5).toDouble();
+                  return LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      _above ? Colors.transparent : Colors.black,
+                      Colors.black,
+                      Colors.black,
+                      _below ? Colors.transparent : Colors.black,
+                    ],
+                    stops: [0, edge, 1 - edge, 1],
+                  ).createShader(bounds);
+                },
+                child: widget.builder(_controller),
+              ),
+            ),
           ),
         ),
       );
 }
 
 /// The wide layout: the picture in one half, the words and buttons in the other.
+/// The [words] scroll when they are taller than the window; the [foot] under them
+/// stays.
 class Panes extends StatelessWidget {
-  const Panes({required this.artFirst, required this.art, required this.words, super.key});
+  const Panes({required this.artFirst, required this.art, required this.words, required this.foot, this.gap = 32, super.key});
 
   final bool artFirst;
   final Widget Function(double width, double height) art;
   final List<Widget> Function(double width, double height) words;
+  final Widget Function(double width, double height) foot;
+
+  /// Between the words and the foot.
+  final double gap;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -89,7 +147,30 @@ class Panes extends StatelessWidget {
           final half = max(0.0, (constraints.maxWidth - paneGap) / 2);
           final height = constraints.maxHeight;
           final picture = SizedBox(width: half, height: height, child: Center(child: art(half, height)));
-          final text = SizedBox(width: half, height: height, child: CentredScroll(height: height, children: words(half, height)));
+          final text = SizedBox(
+            width: half,
+            height: height,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Flexible(
+                  child: RecapScroll(
+                    builder: (controller) => SingleChildScrollView(
+                      controller: controller,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: words(half, height),
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(height: gap),
+                foot(half, height),
+              ],
+            ),
+          );
           return Row(
             children: [
               artFirst ? picture : text,
@@ -125,37 +206,59 @@ class Foot extends StatelessWidget {
       );
 }
 
+/// Whether [height] is short for the text's size: then a screen keeps only its main
+/// button at its foot, and the rest scrolls.
+bool recapShort(BuildContext context, double height) {
+  final growth = max(1.0, MediaQuery.textScalerOf(context).scale(100) / 100);
+  return height < shortUnder + 170 * (growth - 1);
+}
+
+/// [builder] told whether its room is [recapShort].
+class WhenShort extends StatelessWidget {
+  const WhenShort({required this.builder, super.key});
+
+  final Widget Function(BuildContext context, bool short) builder;
+
+  @override
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, constraints) => builder(context, recapShort(context, constraints.maxHeight)));
+}
+
 /// The single column: the middle gets the room left and scrolls only when its content
-/// does not fit (large text, a small window); the buttons stay at the foot, unless
-/// the window is so short that they scroll with the rest.
+/// does not fit (large text, a small window); the main button stays at the foot,
+/// always whole.
 class Narrow extends StatelessWidget {
-  const Narrow({required this.middle, this.foot, this.keepFoot = false, super.key});
+  const Narrow({required this.middle, required this.foot, this.extra, super.key});
 
   final Widget Function(double width, double height) middle;
-  final Widget? foot;
+  final Widget foot;
 
-  /// A foot small enough to stay put in a short window too.
-  final bool keepFoot;
+  /// Scrolls after the middle: what a short window has no room for at the foot.
+  final Widget? extra;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final short = constraints.maxHeight < shortUnder && !keepFoot;
-        Widget scroll(double height, Widget? after) => SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ConstrainedBox(constraints: BoxConstraints(minHeight: height), child: middle(width, height)),
-                  ?after,
-                ],
-              ),
-            );
-        if (short) return scroll(constraints.maxHeight, foot);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: LayoutBuilder(builder: (context, room) => scroll(room.maxHeight, null))),
-            ?foot,
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, room) => RecapScroll(
+                  builder: (controller) => SingleChildScrollView(
+                    controller: controller,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ConstrainedBox(constraints: BoxConstraints(minHeight: room.maxHeight), child: middle(width, room.maxHeight)),
+                        ?extra,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            foot,
           ],
         );
       });

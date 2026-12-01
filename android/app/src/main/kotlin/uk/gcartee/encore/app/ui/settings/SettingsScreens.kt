@@ -12,6 +12,7 @@ import androidx.compose.foundation.combinedClickable
 import uk.gcartee.encore.app.ui.input.onRightClick
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -272,34 +273,42 @@ internal fun Page(title: String, onBack: (() -> Unit)?, contentPadding: PaddingV
     val type = LocalEncoreType.current
     // The tag names the page, so a test can scroll this page's list on a tablet, where the
     // Settings root list sits beside it.
-    LazyColumn(Modifier.fillMaxSize().testTag("page:$title"), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + (Grid.base * 3).dp)) {
-        item {
-            Column(Modifier.topBarsPadding().padding(horizontal = (Grid.base * 2).dp)) {
-                Row(Modifier.fillMaxWidth().padding(top = (Grid.base * 2).dp, bottom = Grid.base.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (onBack != null) FilledTonalIconButton(
-                        onClick = onBack,
-                        shapes = androidx.compose.material3.IconButtonDefaults.shapes(RoundedCornerShape(BACK_RADIUS_DP.dp), RoundedCornerShape(50)),
-                        modifier = Modifier.size(48.dp),
-                    ) { Icon(Icons.back(), contentDescription = "Back") }
-                    Spacer(Modifier.weight(1f))
-                    action?.let { (label, run) ->
-                        androidx.compose.material3.FilledTonalButton(onClick = run, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text(label, style = type.sectionHeader.copy(fontSize = 16.sp))
+    // In a wide window the rows keep a readable width, in the middle. The list itself stays
+    // as wide as the window, so a swipe or the wheel scrolls it from the margins too.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val side = ((maxWidth - PAGE_MAX_DP.dp) / 2).coerceAtLeast(0.dp)
+        LazyColumn(Modifier.fillMaxSize().testTag("page:$title"), contentPadding = PaddingValues(start = side, end = side, bottom = contentPadding.calculateBottomPadding() + (Grid.base * 3).dp)) {
+            item {
+                Column(Modifier.topBarsPadding().padding(horizontal = (Grid.base * 2).dp)) {
+                    Row(Modifier.fillMaxWidth().padding(top = (Grid.base * 2).dp, bottom = Grid.base.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (onBack != null) FilledTonalIconButton(
+                            onClick = onBack,
+                            shapes = androidx.compose.material3.IconButtonDefaults.shapes(RoundedCornerShape(BACK_RADIUS_DP.dp), RoundedCornerShape(50)),
+                            modifier = Modifier.size(48.dp),
+                        ) { Icon(Icons.back(), contentDescription = "Back") }
+                        Spacer(Modifier.weight(1f))
+                        action?.let { (label, run) ->
+                            androidx.compose.material3.FilledTonalButton(onClick = run, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text(label, style = type.sectionHeader.copy(fontSize = 16.sp))
+                            }
                         }
                     }
+                    // Android: a large top app bar title.
+                    Text(
+                        title,
+                        style = if (title.length > LONG_TITLE) type.pageTitle.copy(fontSize = LONG_TITLE_SP.sp, lineHeight = (LONG_TITLE_SP + 6).sp) else type.pageTitle,
+                        modifier = Modifier.padding(top = Grid.base.dp, bottom = if (subtitle == null) Grid.base.dp else 0.dp).semantics { heading() },
+                    )
+                    subtitle?.let { Text(it, style = rowValue(), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = Grid.base.dp)) }
                 }
-                // Android: a large top app bar title.
-                Text(
-                    title,
-                    style = if (title.length > LONG_TITLE) type.pageTitle.copy(fontSize = LONG_TITLE_SP.sp, lineHeight = (LONG_TITLE_SP + 6).sp) else type.pageTitle,
-                    modifier = Modifier.padding(top = Grid.base.dp, bottom = if (subtitle == null) Grid.base.dp else 0.dp).semantics { heading() },
-                )
-                subtitle?.let { Text(it, style = rowValue(), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = Grid.base.dp)) }
             }
+            content()
         }
-        content()
     }
 }
+
+/** The widest a settings page's rows grow, as the search field does on Search. */
+private const val PAGE_MAX_DP = 720
 
 /** Boards 18 and 38: a group's label, small, uppercase and quiet, centered over its rows. */
 @Composable
