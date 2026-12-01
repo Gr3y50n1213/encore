@@ -5,13 +5,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/app_controller.dart';
+import '../core/downloads.dart';
 import '../theme/encore_theme.dart';
 import '../theme/size_class.dart';
 import 'collection_rows.dart';
 import 'components.dart';
 import 'library_screen.dart';
 import 'material.dart';
+import 'mix_page.dart' show mixPath;
 import 'player_pane.dart';
+import 'settings/common.dart' show tryRead;
 import 'shortcuts.dart';
 
 /// The query, kept while the window resizes or the tab changes.
@@ -23,6 +26,16 @@ class SearchQuery extends Notifier<String> {
 }
 
 final searchQueryProvider = NotifierProvider<SearchQuery, String>(SearchQuery.new);
+
+/// Board 07's scopes: everything, or what plays without a connection.
+class SearchDownloaded extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool only) => state = only;
+}
+
+final searchDownloadedProvider = NotifierProvider<SearchDownloaded, bool>(SearchDownloaded.new);
 
 /// Board 07: results as you type (`search`, synchronous, under 50 ms), recent
 /// searches and Browse when the field is empty.
@@ -66,10 +79,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final scheme = Theme.of(context).colorScheme;
     final compact = SizeClass.of(context) == SizeClass.compact;
     final q = query.trim();
+    final downloaded = ref.watch(searchDownloadedProvider);
+    if (downloaded) ref.watch(downloadsProvider);
     SearchResults? results;
     if (q.isNotEmpty) {
       try {
-        results = core.search(query: q);
+        results = downloaded ? core.searchDownloaded(query: q) : core.search(query: q);
       } on ApiError {
         results = null;
       }
@@ -116,6 +131,20 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ),
         ),
         SizedBox(height: EncoreSpace.grid),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: EncoreSpace.grid * 2),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: ChoiceGroup<bool>(
+              key: const Key('search-scope'),
+              height: 36,
+              options: const [(false, 'All'), (true, 'Downloaded')],
+              selected: downloaded,
+              onSelect: ref.read(searchDownloadedProvider.notifier).set,
+            ),
+          ),
+        ),
+        SizedBox(height: EncoreSpace.grid),
         Expanded(
           child: q.isEmpty
               ? _Start(onPick: (s) {
@@ -123,7 +152,19 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   _set(s);
                 })
               : (results == null || _isEmpty(results))
-                  ? ListView(children: [EmptyState('Nothing matches “$q”', 'Check the spelling, or try fewer words.')])
+                  ? ListView(children: [
+                      downloaded
+                          // Board 20, item 6: every source, when only downloads were searched.
+                          ? EmptyState(
+                              'Nothing downloaded matches “$q”',
+                              'Downloads are only part of your library.',
+                              action: FilledButton.tonal(
+                                onPressed: () => ref.read(searchDownloadedProvider.notifier).set(false),
+                                child: const Text('Search all'),
+                              ),
+                            )
+                          : EmptyState('Nothing matches “$q”', 'Check the spelling, or try fewer words.'),
+                    ])
                   : _Results(results: results, type: type, scheme: scheme),
         ),
       ],
@@ -176,6 +217,9 @@ class _StartState extends ConsumerState<_Start> {
       ('Playlists', scheme.secondaryContainer, scheme.onSecondaryContainer, () => library(Shelf.playlists)),
       ('Artists', scheme.tertiaryContainer, scheme.onTertiaryContainer, () => library(Shelf.artists)),
     ];
+    // From how the songs sound (sound analysis); empty until enough are analysed.
+    ref.watch(soundProvider.select((s) => (s?.analysed ?? 0) ~/ 50));
+    final moods = tryRead(core.moods) ?? const <MoodTile>[];
     return ListView(
       children: [
         if (recent.isNotEmpty) ...[
@@ -238,7 +282,78 @@ class _StartState extends ConsumerState<_Start> {
             ],
           ),
         ),
+        if (moods.isNotEmpty) ...[
+          const SectionTitle('Browse by mood'),
+          Padding(
+            padding: EdgeInsets.fromLTRB(EncoreSpace.grid * 2, 0, EncoreSpace.grid * 2, EncoreSpace.grid),
+            child: Text(
+              'Made from how your songs sound, not from their tags.',
+              style: type.body.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(EncoreSpace.grid * 2, 0, EncoreSpace.grid * 2, EncoreSpace.grid * 2),
+            child: Wrap(
+              spacing: EncoreSpace.grid,
+              runSpacing: EncoreSpace.grid,
+              children: [
+                for (final (i, m) in moods.indexed)
+                  _MoodTile(
+                    m,
+                    colours: [
+                      (scheme.primaryContainer, scheme.onPrimaryContainer),
+                      (scheme.secondaryContainer, scheme.onSecondaryContainer),
+                      (scheme.tertiaryContainer, scheme.onTertiaryContainer),
+                      (scheme.surfaceContainerHighest, scheme.onSurface),
+                    ][i % 4],
+                  ),
+              ],
+            ),
+          ),
+        ],
       ],
+    );
+  }
+}
+
+/// A mood opens its mix.
+class _MoodTile extends StatelessWidget {
+  const _MoodTile(this.mood, {required this.colours});
+
+  final MoodTile mood;
+  final (Color, Color) colours;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = EncoreType.of(context);
+    final (background, foreground) = colours;
+    return SizedBox(
+      width: 200,
+      height: 96,
+      child: Material(
+        color: background,
+        borderRadius: BorderRadius.circular(EncoreSpace.card),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => unawaited(context.push(mixPath(mood.mixId))),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Text(
+                  mood.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: type.listRowTitle.copyWith(color: foreground),
+                ),
+                Text(songsCount(mood.songCount), style: type.caption.copyWith(color: foreground)),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

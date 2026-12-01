@@ -99,6 +99,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           page('/artist/:id', (s) => ArtistPage(artistId: id(s))),
           page('/playlist/:id', (s) => PlaylistPage(playlistId: id(s))),
           page('/liked', (_) => const LikedPage()),
+          page('/genre', (s) => GenrePage(name: s.uri.queryParameters['name'] ?? '')),
           page('/mix/:id', (s) => MixDetailPage(mixId: s.pathParameters['id'] ?? '')),
           page('/downloads', (_) => const DownloadsPage()),
           page('/recap', (_) => const RecapPage()),

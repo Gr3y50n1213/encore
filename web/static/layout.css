@@ -179,6 +179,8 @@ button > .in { display: flex; align-items: center; }
 
 .toasts { position: absolute; left: 0; right: 0; bottom: 100px; display: flex; justify-content: center; pointer-events: none; z-index: 9; }
 .toast { border-radius: 28px; padding: 11px 20px; margin: 0 16px; font-weight: 600; }
+/* Now Playing has its buttons at the foot: a browser says things above the cover there. */
+.app.web.on-playing .toasts { bottom: auto; top: 12px; }
 
 .sleep { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 8vw; }
 .sleep-words p { margin: 12px 0; font-weight: 600; }
@@ -194,6 +196,13 @@ button > .in { display: flex; align-items: center; }
 .sleep-bar > button { margin: 4px 8px; }
 .sleep.quiet .sleep-bar { opacity: 0; }
 .sleep.quiet { cursor: none; }
+
+/* A small computer window: the four chips under the player stay on one line. */
+@media (min-width: 840px) and (max-width: 1199px) {
+  .app.web .np-left { width: 46%; min-width: 330px; margin-right: 24px; }
+  .app.web .extras .chip { margin: 0 1px 8px; font-size: 13px; }
+  .app.web .extras .chip > .in { padding: 8px 6px; }
+}
 
 /* A tablet: the menu is narrow. */
 @media (max-width: 839px) {

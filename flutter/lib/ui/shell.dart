@@ -19,6 +19,7 @@ import 'menus.dart';
 import 'mini_player.dart';
 import 'mix_page.dart' show mixActions, mixPath;
 import 'player_pane.dart';
+import 'settings/common.dart' show say, tryRead;
 import 'toast.dart';
 
 /// The four destinations, in the Android app's order.
@@ -87,10 +88,17 @@ class _AppShellState extends ConsumerState<AppShell> {
     final page = Column(
       children: [
         const _Notice(),
+        const _GuestBanner(),
         const OfflineBanner(),
         Expanded(child: RepaintBoundary(child: widget.child)),
-        const HandoffBars(),
-        const RepaintBoundary(child: MiniPlayer()),
+        // A toast floats above these, whatever their height is just now.
+        HeightReport(
+          onHeight: (height) => ref.read(toastProvider).under = height,
+          child: const Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [HandoffBars(), RepaintBoundary(child: MiniPlayer())],
+          ),
+        ),
       ],
     );
     final body = switch (size) {
@@ -587,6 +595,42 @@ class _DragPlaylistsState extends ConsumerState<_DragPlaylists> {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Guest (board 14, item 5): over every page, that nothing is saved, and the way out.
+class _GuestBanner extends ConsumerWidget {
+  const _GuestBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(listeningProvider);
+    ref.watch(syncProvider.select((s) => s.generation));
+    if (tryRead(ref.watch(coreProvider).guestSession) == null) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      key: const Key('guest-banner'),
+      color: scheme.tertiaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+        child: Row(
+          children: [
+            Icon(Icons.person_outline_rounded, size: 18, color: scheme.onTertiaryContainer),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Guest, nothing is saved',
+                style: EncoreType.of(context).body.copyWith(color: scheme.onTertiaryContainer),
+              ),
+            ),
+            TextButton(
+              onPressed: () async => say(ref, await ref.read(appProvider.notifier).setGuest(false)),
+              child: Text('End Guest', style: TextStyle(color: scheme.onTertiaryContainer)),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
