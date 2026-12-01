@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,16 +25,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.wear.compose.foundation.requestFocusOnHierarchyActive
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.IconButton
 import androidx.wear.compose.material3.IconButtonDefaults
-import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.touchTargetAwareSize
 import kotlinx.coroutines.delay
 import uk.gcartee.encore.wearlink.KeptSong
@@ -82,15 +80,9 @@ fun KeptNowPlaying(song: KeptSong?, playing: Boolean, locked: Boolean, player: P
         contentAlignment = Alignment.Center,
     ) {
         WavyRing(progress, playing)
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().offset(y = playerDrop()), horizontalAlignment = Alignment.CenterHorizontally) {
             if (!locked && song != null) {
-                SongName(song.artist, MaterialTheme.typography.labelSmall, Muted, Modifier.fillMaxWidth(ARTIST_WIDTH))
-                SongName(
-                    song.title,
-                    MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    Words,
-                    Modifier.fillMaxWidth(TITLE_WIDTH).semantics { heading() },
-                )
+                PlayerNames(song.artist, song.title)
             } else {
                 MarkAndSentence(stringResource(R.string.app_name))
             }
@@ -117,8 +109,6 @@ private fun Seek(icon: Int, label: String, onClick: () -> Unit) {
     }
 }
 
-private const val ARTIST_WIDTH = 0.58f
-private const val TITLE_WIDTH = 0.7f
 private const val TICK_MS = 500L
 private const val STEP_PX = 48f
 private const val STEP_GAP_MS = 120L

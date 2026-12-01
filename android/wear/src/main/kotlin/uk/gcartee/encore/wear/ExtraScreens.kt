@@ -24,6 +24,7 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.foundation.pager.VerticalPager
 import androidx.wear.compose.foundation.pager.rememberPagerState
 import androidx.wear.compose.material3.AnimatedPage
@@ -44,7 +45,7 @@ fun PlayOnScreen(locked: Boolean, send: (WearCommand) -> Unit) {
     LaunchedEffect(locked) { if (!locked) send(WearCommand.ListOutputs) }
     val again = stringResource(R.string.look_again)
     WatchList(
-        edge = if (locked) null else { { FootButton(again) { send(WearCommand.ListOutputs) } } },
+        edge = if (locked) null else { { FootButton(R.drawable.sym_refresh, again) { send(WearCommand.ListOutputs) } } },
     ) { spec ->
         item { Heading(spec, stringResource(R.string.play_on)) }
         if (locked) {
@@ -194,7 +195,10 @@ private fun KeptList(
 ) {
     var removingAll by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<String?>(null) }
-    WatchList { spec ->
+    val state = rememberTransformingLazyColumnState()
+    // "Connect headphones" comes in at the top: bring it into view (the second item).
+    LaunchedEffect(needsHeadphones) { if (needsHeadphones) state.scrollToItem(1) }
+    WatchList(state = state) { spec ->
         item { Heading(spec, stringResource(R.string.on_this_watch)) }
         if (needsHeadphones) {
             item { Sentence(stringResource(R.string.connect_headphones), Words) }

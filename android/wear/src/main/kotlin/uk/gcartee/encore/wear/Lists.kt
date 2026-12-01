@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonColors
@@ -26,7 +27,6 @@ import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ListHeader
-import androidx.wear.compose.material3.ListSubHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SurfaceTransformation
@@ -45,10 +45,10 @@ import uk.gcartee.encore.wearlink.WearCommand
  */
 @Composable
 internal fun WatchList(
+    state: TransformingLazyColumnState = rememberTransformingLazyColumnState(),
     edge: (@Composable BoxScope.() -> Unit)? = null,
     content: TransformingLazyColumnScope.(TransformationSpec) -> Unit,
 ) {
-    val state = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
     val list: @Composable BoxScope.(PaddingValues) -> Unit = { padding ->
         TransformingLazyColumn(
@@ -65,10 +65,12 @@ internal fun WatchList(
     }
 }
 
-/** The one button at the foot of a list. */
+/** The one button at the foot of a list: an icon, so that no text size cuts a word short. */
 @Composable
-internal fun FootButton(label: String, onClick: () -> Unit) {
-    EdgeButton(onClick = onClick) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+internal fun FootButton(icon: Int, label: String, onClick: () -> Unit) {
+    EdgeButton(onClick = onClick) {
+        Icon(painterResource(icon), contentDescription = label, modifier = Modifier.size(ButtonDefaults.LargeIconSize))
+    }
 }
 
 /** A list's title. */
@@ -137,12 +139,7 @@ internal fun TransformingLazyColumnScope.mixItems(
     send: (WearCommand) -> Unit,
 ) {
     if (mixes.mixes.isEmpty() && !mixes.likedSongs) return
-    item {
-        ListSubHeader(
-            modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
-            transformation = SurfaceTransformation(spec),
-        ) { Text(stringResource(R.string.mixes)) }
-    }
+    item { Heading(spec, stringResource(R.string.mixes)) }
     mixes.mixes.distinctBy { it.id }.forEach { mix ->
         item(key = "mix:" + mix.id) { MixButton(spec, mix, onClick = { send(WearCommand.PlayMix(mix.id)) }) }
     }

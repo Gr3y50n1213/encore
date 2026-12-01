@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,15 +38,12 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -227,16 +226,9 @@ private fun NowPlayingPage(n: NowPlaying, showSong: Boolean, send: (WearCommand)
         contentAlignment = Alignment.Center,
     ) {
         WavyRing(progressOf(n), n.isPlaying)
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().offset(y = playerDrop()), horizontalAlignment = Alignment.CenterHorizontally) {
             if (showSong) {
-                // Each line is as wide as the round screen is at its height.
-                SongName(n.artist, MaterialTheme.typography.labelSmall, Muted, Modifier.fillMaxWidth(ARTIST_WIDTH))
-                SongName(
-                    n.title,
-                    MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    Words,
-                    Modifier.fillMaxWidth(TITLE_WIDTH).semantics { heading() },
-                )
+                PlayerNames(n.artist, n.title)
                 if (n.line.isNotBlank()) LyricLine(n.line)
             } else {
                 // Locked: the name and the controls only.
@@ -265,7 +257,7 @@ private fun NowPlayingPage(n: NowPlaying, showSong: Boolean, send: (WearCommand)
 /** The line being sung, in two lines; one on a small watch with large text. */
 @Composable
 private fun LyricLine(line: String) {
-    val tight = smallWatch() && LocalDensity.current.fontScale > LARGE_TEXT
+    val tight = smallWatch() && largeText()
     Text(
         "“$line”",
         style = MaterialTheme.typography.bodySmall,
@@ -281,12 +273,12 @@ private fun LyricLine(line: String) {
 /** A short answer over the top of Now Playing: a volume step, or a sentence from the phone. */
 @Composable
 private fun BoxScope.Pill(text: String, icon: Int? = null) {
-    val top = LocalConfiguration.current.screenHeightDp * PILL_TOP
+    val screen = LocalConfiguration.current
     Row(
         Modifier
             .align(Alignment.TopCenter)
-            .padding(top = top.dp)
-            .fillMaxWidth(PILL_WIDTH)
+            .padding(top = (screen.screenHeightDp * PILL_TOP).dp)
+            .widthIn(max = (screen.screenWidthDp * PILL_WIDTH).dp)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(24.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.Center,
@@ -337,9 +329,6 @@ private fun progressOf(n: NowPlaying): Float {
     return n.progressAt(nowMs)
 }
 
-private const val ARTIST_WIDTH = 0.58f
-private const val TITLE_WIDTH = 0.7f
 private const val LINE_WIDTH = 0.76f
-private const val PILL_WIDTH = 0.68f
+private const val PILL_WIDTH = 0.74f
 private const val PILL_TOP = 0.1f
-private const val LARGE_TEXT = 1.1f

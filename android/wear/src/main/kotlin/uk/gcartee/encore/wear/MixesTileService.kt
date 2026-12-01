@@ -16,6 +16,7 @@ import androidx.wear.protolayout.material3.primaryLayout
 import androidx.wear.protolayout.material3.text
 import androidx.wear.protolayout.material3.textButton
 import androidx.wear.protolayout.modifiers.clickable
+import androidx.wear.protolayout.modifiers.padding
 import androidx.wear.protolayout.types.argb
 import androidx.wear.protolayout.types.layoutString
 import androidx.wear.tiles.RequestBuilders
@@ -60,15 +61,16 @@ open class MixesTileService : TileService() {
             ),
         ) {
             val showMixes = WatchPrivacy.showMixes(isLocked) && chips.isNotEmpty()
-            // A small watch gives the hint's room to the chips.
-            val hint = showMixes && device.screenHeightDp >= HINT_FROM_DP
+            val small = device.screenWidthDp < SMALL_DP
+            // A small watch, or large text, gives the hint's room to the chips.
+            val hint = showMixes && !small && resources.configuration.fontScale <= LARGE_TEXT
             primaryLayout(
                 titleSlot = { text(name.layoutString) },
                 mainSlot = {
                     when {
                         !WatchPrivacy.showMixes(isLocked) -> message(getString(R.string.tile_locked))
                         chips.isEmpty() -> message(getString(R.string.tile_empty, name))
-                        else -> grid(chips)
+                        else -> grid(chips, small)
                     }
                 },
                 bottomSlot = if (hint) {
@@ -113,7 +115,7 @@ open class MixesTileService : TileService() {
         )
 
     /** Two to a row; a row with one chip gives it the whole width. */
-    private fun MaterialScope.grid(chips: List<TileChip>): LayoutElementBuilders.LayoutElement {
+    private fun MaterialScope.grid(chips: List<TileChip>, small: Boolean): LayoutElementBuilders.LayoutElement {
         val column = LayoutElementBuilders.Column.Builder()
             .setWidth(expand())
             .setHeight(expand())
@@ -121,14 +123,14 @@ open class MixesTileService : TileService() {
             if (row > 0) column.addContent(DEFAULT_SPACER_BETWEEN_BUTTON_GROUPS)
             column.addContent(
                 buttonGroup {
-                    pair.forEachIndexed { i, chip -> buttonGroupItem { mixChip(chip, row * 2 + i) } }
+                    pair.forEachIndexed { i, chip -> buttonGroupItem { mixChip(chip, row * 2 + i, small) } }
                 },
             )
         }
         return column.build()
     }
 
-    private fun MaterialScope.mixChip(chip: TileChip, index: Int): LayoutElementBuilders.LayoutElement {
+    private fun MaterialScope.mixChip(chip: TileChip, index: Int, small: Boolean): LayoutElementBuilders.LayoutElement {
         val (title, colour, ink) = when (chip) {
             is TileChip.Mix -> Triple(
                 chip.mix.title.ifBlank { getString(R.string.tile_label) },
@@ -143,11 +145,14 @@ open class MixesTileService : TileService() {
             height = expand(),
             shape = shapes.large,
             colors = ButtonColors(containerColor = colour.argb, labelColor = ink.argb),
+            contentPadding = padding(CHIP_PADDING_DP),
             labelContent = {
                 text(
                     title.layoutString,
-                    typography = Typography.LABEL_SMALL,
-                    // A mix's name takes two lines before it is cut short.
+                    typography = if (small) Typography.BODY_EXTRA_SMALL else Typography.LABEL_SMALL,
+                    // A chip can't grow, so its words keep their size: a name stays readable
+                    // in two lines before it is cut short.
+                    scalable = false,
                     maxLines = 2,
                 )
             },
@@ -167,7 +172,9 @@ open class MixesTileService : TileService() {
     private companion object {
         const val RESOURCES_VERSION = "1"
         const val SAME_TAP_MS = 2_000L
-        const val HINT_FROM_DP = 210
+        const val SMALL_DP = 210
+        const val LARGE_TEXT = 1.1f
+        const val CHIP_PADDING_DP = 2f
         const val INK = 0xFF2A1A73.toInt()
         const val INK_ON_CHIP = 0xFF1B1530.toInt()
         const val HINT = 0xFFB9B2CF.toInt()

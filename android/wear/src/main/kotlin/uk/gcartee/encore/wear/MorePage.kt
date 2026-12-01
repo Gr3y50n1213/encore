@@ -85,7 +85,8 @@ internal fun MorePage(
 /** The song these actions are for: its cover and its name. */
 @Composable
 private fun SongHead(cover: ImageBitmap?, title: String) {
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    // Clear of the time at the top, whatever the text size.
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (cover != null) {
             Image(
                 cover,
