@@ -25,20 +25,22 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uk.gcartee.encore.app.core.CoreHost
 
-/** Which song a card plays, and where the document says to start it (null: the fallback). */
+/** Which song a screen plays, and where the document says to start it (null: the fallback). */
 data class SnippetAsk(val songKey: String, val startMs: Long?)
 
-/** What the story's sound is doing, for the note under the top bar and for tests. */
+/** What the story's sound is doing, for the snippet card, the rows and tests. */
 enum class SnippetState { SILENT, PLAYING, OFFLINE, GONE }
 
 object SnippetRules {
-    /** The song cards (board 39, item 5). The season card plays its first season's song. */
-    fun ask(data: BeatData): SnippetAsk? = when (data) {
-        is BeatData.TopSong -> data.top.firstOrNull()?.let { SnippetAsk(it.key, data.snippetStartMs) }
-        is BeatData.SongOfEachSeason -> data.seasons.firstOrNull()?.let { SnippetAsk(it.song.key, null) }
-        is BeatData.MostReplayedDay -> SnippetAsk(data.song.key, null)
-        is BeatData.MostSungLine -> SnippetAsk(data.song.key, data.lineStartMs)
-        is BeatData.HouseholdDeepCut -> SnippetAsk(data.song.key, null)
+    /**
+     * The song a screen plays by itself (board 39, item 5): the first of "Your songs", and
+     * a song of the top artist and of the top album when one is known ([artistSong],
+     * [albumSong]). The other screens are quiet.
+     */
+    fun ask(page: RecapPage, artistSong: String?, albumSong: String?): SnippetAsk? = when (page) {
+        is RecapPage.Artist -> artistSong?.let { SnippetAsk(it, null) }
+        is RecapPage.Songs -> page.top.firstOrNull()?.let { SnippetAsk(it.key, page.snippetStartMs) }
+        is RecapPage.Album -> albumSong?.let { SnippetAsk(it, null) }
         else -> null
     }
 
@@ -58,7 +60,7 @@ object SnippetRules {
 }
 
 /**
- * The story's own small player: 12 s of a card's song with a 400 ms fade in and out. It is
+ * The story's own small player: 12 s of a screen's song with a 400 ms fade in and out. It is
  * apart from the app's player, so a snippet is never a play in the history. It takes audio
  * focus for a short while only, so music that was playing pauses and comes back by itself.
  * Used from the main thread.
@@ -78,6 +80,10 @@ class RecapSnippets(private val host: CoreHost) {
     private val _state = MutableStateFlow(SnippetState.SILENT)
     val state: StateFlow<SnippetState> = _state.asStateFlow()
 
+    private val _progress = MutableStateFlow(0f)
+    /** How far through the snippet's 12 s the sound is, 0 to 1. */
+    val progress: StateFlow<Float> = _progress.asStateFlow()
+
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build(),
@@ -85,7 +91,10 @@ class RecapSnippets(private val host: CoreHost) {
         .setOnAudioFocusChangeListener { change -> if (change < 0) lostFocus() }
         .build()
 
-    /** Plays [ask]'s snippet, or fades to silence when null (a card with no song). */
+    /**
+     * Plays [ask]'s snippet, or fades to silence when null (a screen with no song). Asking
+     * again for a snippet that has finished plays it again.
+     */
     fun show(ask: SnippetAsk?) {
         if (ask != null && ask == currentAsk) return
         silence(keepFocus = ask != null)
@@ -141,15 +150,18 @@ class RecapSnippets(private val host: CoreHost) {
                     volume = SnippetRules.volume(elapsed, length, fadeMs)
                     player.volume = volume
                     _state.value = SnippetState.PLAYING
+                    _progress.value = (elapsed.toFloat() / length).coerceIn(0f, 1f)
                 }
             }
             release()
             abandon()
+            currentAsk = null
+            _progress.value = 0f
             _state.value = SnippetState.SILENT
         }
     }
 
-    /** A finger held down, a sheet over the story, the app in the background. */
+    /** A finger held down, Pause, the app in the background. */
     fun setPaused(value: Boolean) {
         paused = value
         current?.playWhenReady = !value
@@ -160,6 +172,7 @@ class RecapSnippets(private val host: CoreHost) {
         job?.cancel()
         release()
         abandon()
+        currentAsk = null
         _state.value = SnippetState.SILENT
     }
 
@@ -168,6 +181,7 @@ class RecapSnippets(private val host: CoreHost) {
         job?.cancel()
         job = null
         currentAsk = null
+        _progress.value = 0f
         _state.value = SnippetState.SILENT
         val old = current
         current = null

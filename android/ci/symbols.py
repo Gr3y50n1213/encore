@@ -40,6 +40,8 @@ NAMES = {
     "edit": False,
     # Play on a TV (mock-up 50): the TVs group, and the TV volume on Now Playing.
     "tv": False, "volume_up": False,
+    # The year recap's sound button.
+    "volume_off": False,
 }
 BASE = "https://raw.githubusercontent.com/google/material-design-icons/master/symbols/web/{n}/materialsymbolsrounded/{n}{f}_24px.svg"
 TEMPLATE = """<?xml version="1.0" encoding="utf-8"?>

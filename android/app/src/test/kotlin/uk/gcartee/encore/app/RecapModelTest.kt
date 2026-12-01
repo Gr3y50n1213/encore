@@ -1,6 +1,5 @@
 package uk.gcartee.encore.app
 
-import uk.gcartee.encore.app.recap.RecapPeriod
 import java.io.File
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
@@ -9,11 +8,16 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import uk.gcartee.encore.app.recap.AlbumEntry
 import uk.gcartee.encore.app.recap.BeatData
 import uk.gcartee.encore.app.recap.Recap
 import uk.gcartee.encore.app.recap.RecapFormat
 import uk.gcartee.encore.app.recap.RecapKind
-import uk.gcartee.encore.app.recap.RecapText
+import uk.gcartee.encore.app.recap.RecapPage
+import uk.gcartee.encore.app.recap.RecapPages
+import uk.gcartee.encore.app.recap.RecapPeriod
+import uk.gcartee.encore.app.recap.RecapWords
+import uk.gcartee.encore.app.recap.SharePictureKind
 import uk.gcartee.encore.app.recap.parseRecap
 
 /**
@@ -84,28 +88,91 @@ class RecapModelTest {
         assertEquals("Dec 31", RecapFormat.countedThrough(read("heavy"), ZoneOffset.UTC))
     }
 
+    private fun names(pages: List<RecapPage>) = pages.map { it::class.simpleName }
+
     @Test
-    fun everyCardHasATextVersion() {
-        for (name in listOf("heavy", "light", "cleared", "so-far")) {
-            val r = read(name)
-            r.story.forEachIndexed { i, b ->
-                val text = RecapText.describe(r, b, i, r.story.size, "Dec 31")
-                assertTrue("$name ${b.id}: $text", text.startsWith("Card ${i + 1} of ${r.story.size}."))
-                assertTrue("$name ${b.id} says the date", text.contains("Counted through Dec 31."))
-            }
-        }
+    fun theScreensComeInTheirOwnOrder() {
+        val pages = RecapPages.of(read("heavy"))
+        assertEquals(listOf("Welcome", "Artist", "Songs", "Album", "Minutes", "Share", "Playlist"), names(pages))
+        val songs = pages[2] as RecapPage.Songs
+        assertEquals(5, songs.top.size)
+        val share = pages[5] as RecapPage.Share
+        assertEquals(listOf(SharePictureKind.ARTIST, SharePictureKind.SONGS, SharePictureKind.ALBUM, SharePictureKind.MINUTES), share.pictures)
+        // The bar has the four timed screens and Share; the story is finished from Share.
+        assertEquals(listOf(1, 2, 3, 4, 5), RecapPages.segments(pages))
+        assertEquals(5, RecapPages.finishedFrom(pages))
+        assertTrue(pages.filter { it.seconds != null }.size == 4)
     }
 
     @Test
-    fun namesCanBeHiddenFromAShare() {
+    fun aShortRecapShowsWhatItHas() {
+        val pages = RecapPages.of(read("light"))
+        assertEquals(listOf("Welcome", "Artist", "Songs", "Minutes", "Share"), names(pages))
+        assertTrue(RecapPages.of(read("very-new")).isEmpty())
+        assertTrue(RecapPages.of(Recap.off(2026)).isEmpty())
+        for (name in listOf("cleared", "so-far")) assertEquals(name, RecapPage.Welcome, RecapPages.of(read(name)).first())
+    }
+
+    @Test
+    fun theScreensSayLittleAndSayItRight() {
         val r = read("heavy")
-        val names = RecapText.names(r)
-        assertTrue("Staefund" in names)
-        assertTrue("Klonugu Rumaepir" in names)
-        val line = r.beats.first { it.id == "mostSungLine" }.text
-        val masked = RecapText.mask(line, names)
-        assertFalse(masked.contains("Staefund"))
-        assertTrue(masked.contains(RecapText.HIDDEN))
+        val pages = RecapPages.of(r)
+        assertEquals("’26", RecapWords.mark(r))
+        assertEquals("Your year in music", RecapWords.welcomeTitle(r))
+        assertEquals("Play my year", RecapWords.welcomeButton(r))
+        assertNull(RecapWords.welcomeNote(r, "Dec 31"))
+        val artist = pages[1] as RecapPage.Artist
+        assertEquals(listOf("13 hours", "248 plays"), RecapWords.artistChips(artist.artist))
+        val songs = pages[2] as RecapPage.Songs
+        assertEquals("Your songs", RecapWords.songsTitle(songs))
+        assertEquals("Klonugu Rumaepir · 82 plays", RecapWords.songLine(songs.top.first()))
+        val minutes = pages[4] as RecapPage.Minutes
+        assertTrue(RecapWords.minutesLine(minutes).orEmpty().startsWith("3 whole days"))
+        val playlist = pages[6] as RecapPage.Playlist
+        assertEquals("Your Top Songs 2026", RecapWords.playlistTitle(r, playlist.closer))
+        assertTrue(RecapWords.playlistLine(playlist.closer).startsWith("100 songs"))
+        assertEquals("Your ’26 playlist", RecapWords.playlistButton(r))
+    }
+
+    @Test
+    fun soFarAndSinceAreSaidOnTheWelcome() {
+        assertEquals("So far, to Dec 5", RecapWords.welcomeNote(read("so-far"), "Dec 5"))
+        assertEquals("Since Aug 3", RecapWords.welcomeNote(read("cleared"), "Dec 31"))
+    }
+
+    @Test
+    fun albumsAndTimeAreSaidPlainly() {
+        val entry = AlbumEntry(1, "k", "Paper Harbour", "The Tin Lanterns", 140, 9 * 3_600_000L)
+        val through = RecapPage.Album(entry, 14, 7)
+        assertEquals("14×" to null, RecapWords.albumBadge(through))
+        assertEquals("The Tin Lanterns · front to back, 14 times", RecapWords.albumLine(through))
+        assertEquals("front to back, once", RecapWords.albumLine(through.copy(playThroughs = 1)).substringAfter("· "))
+        val none = through.copy(playThroughs = null)
+        assertEquals("140" to "plays", RecapWords.albumBadge(none))
+        assertEquals("The Tin Lanterns · 9 hours", RecapWords.albumLine(none))
+        assertEquals("41 minutes", RecapWords.listened(41 * 60_000L))
+        assertEquals("1 hour", RecapWords.listened(60 * 60_000L))
+        fun minutes(m: Long, hour: Int? = null, part: String? = null) = RecapPage.Minutes(m, m / 1440, 0, hour, part, 7)
+        assertEquals("15 whole days, mostly around 10 pm", RecapWords.minutesLine(minutes(21_600, hour = 22)))
+        assertEquals("1 whole day, mostly late at night", RecapWords.minutesLine(minutes(1_500, part = "lateNight")))
+        assertEquals("2 hours", RecapWords.minutesLine(minutes(125)))
+        assertEquals("Mostly in the evening", RecapWords.minutesLine(minutes(30, part = "evening")))
+        assertNull(RecapWords.minutesLine(minutes(30)))
+        assertEquals("1 song · 3 min", RecapWords.playlistLine(BeatData.Closer("", listOf("a"), 1, 200_000, 1)))
+        // A length only some songs have is not the playlist's.
+        assertEquals("2 songs", RecapWords.playlistLine(BeatData.Closer("", listOf("a", "b"), 2, 200_000, 1)))
+    }
+
+    @Test
+    fun theScreensOfEveryGoldenAreWhole() {
+        val dir = File("../../core/encore-recap/tests/golden")
+        if (!dir.isDirectory) return
+        for (f in dir.listFiles { f -> f.name.endsWith(".expected.json") }.orEmpty()) {
+            val r = parseRecap(f.readText())
+            val pages = RecapPages.of(r)
+            assertEquals(f.name, r.kind == RecapKind.NONE, pages.isEmpty())
+            if (pages.isNotEmpty()) assertEquals(f.name, RecapPage.Welcome, pages.first())
+        }
     }
 
     @Test
@@ -122,8 +189,12 @@ class RecapModelTest {
         val cut = r.story.single().data as BeatData.HouseholdDeepCut
         assertEquals(3L, cut.others)
         assertEquals(0L, cut.listeners)
-        assertTrue("Low Water" in RecapText.names(r))
-        assertTrue(RecapText.describe(r, r.story[0], 0, 1, "30 Nov").contains("Household deep cut"))
+        // A card with no screen is read and left out.
+        assertTrue(RecapPages.of(r).isEmpty())
+        assertEquals("Nov", RecapWords.mark(r))
+        assertEquals("Your November in music", RecapWords.welcomeTitle(r))
+        assertEquals("Play my month", RecapWords.welcomeButton(r))
+        assertEquals("Share your November", RecapWords.shareTitle(r))
         assertEquals(202611, RecapPeriod.month(2026, 11))
         assertEquals(2026, RecapPeriod.yearOf(202611))
         assertEquals(11, RecapPeriod.monthOf(202611))

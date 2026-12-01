@@ -6,54 +6,31 @@ import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.Animatable
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -67,26 +44,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameMillis
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -95,64 +62,57 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import java.time.ZoneId
 import kotlin.math.abs
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.app.core.userMessage
-import uk.gcartee.encore.app.recap.BeatData
-import uk.gcartee.encore.app.recap.PackId
 import uk.gcartee.encore.app.recap.Recap
-import uk.gcartee.encore.app.recap.RecapColour
 import uk.gcartee.encore.app.recap.RecapFormat
 import uk.gcartee.encore.app.recap.RecapKind
+import uk.gcartee.encore.app.recap.RecapPage
+import uk.gcartee.encore.app.recap.RecapPages
 import uk.gcartee.encore.app.recap.RecapPeriod
 import uk.gcartee.encore.app.recap.RecapRules
 import uk.gcartee.encore.app.recap.RecapSeen
 import uk.gcartee.encore.app.recap.RecapSnippets
 import uk.gcartee.encore.app.recap.RecapSound
 import uk.gcartee.encore.app.recap.RecapStore
-import uk.gcartee.encore.app.recap.RecapText
-import uk.gcartee.encore.app.recap.ShareShape
+import uk.gcartee.encore.app.recap.RecapWords
+import uk.gcartee.encore.app.recap.SharePictureKind
+import uk.gcartee.encore.app.recap.SnippetAsk
 import uk.gcartee.encore.app.recap.SnippetRules
-import uk.gcartee.encore.app.recap.SnippetState
 import uk.gcartee.encore.app.recap.StoryPlace
 import uk.gcartee.encore.app.ui.components.Haptic
-import uk.gcartee.encore.app.ui.components.Icons
+import uk.gcartee.encore.app.ui.components.LocalAppActions
 import uk.gcartee.encore.app.ui.components.LocalToaster
 import uk.gcartee.encore.app.ui.components.SystemBarIconsFor
 import uk.gcartee.encore.app.ui.components.rememberHaptics
 import uk.gcartee.encore.app.ui.onboarding.reduceMotion
 import uk.gcartee.encore.app.ui.theme.LocalEncoreType
-import uk.gcartee.encore.tokens.EncoreTokens.Breakpoints
+import uk.gcartee.encore.app.ui.tv.LocalTv
+import uk.gcartee.encore.core.StartedFrom
 import uk.gcartee.encore.tokens.EncoreTokens.Motion.Timing
-import uk.gcartee.encore.tokens.EncoreTokens.Recap.Motion as RecapMotion
 
-/** Opens the year recap's story for a year (EncoreRoot provides it). */
+/** Opens the recap's story for a year or a month (EncoreRoot provides it). */
 val LocalOpenRecap = staticCompositionLocalOf<(Int) -> Unit> { {} }
 
 /**
- * Board 39: the year's story, full screen. Loads the recap off the main thread, then plays
- * it card by card; a recap with nothing to show says so plainly.
+ * The recap, full screen (ADR android-0019): welcome, top artist, your songs, top album,
+ * time listened, share and the playlist, as far as the document has them. Loads off the
+ * main thread; a recap with nothing to show says so plainly.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -170,12 +130,13 @@ fun RecapStory(host: CoreHost, year: Int, onClose: () -> Unit) {
     val r = result
     val recap = r?.getOrNull()
     val label = RecapPeriod.label(year)
+    val pages = remember(recap) { recap?.let(RecapPages::of).orEmpty() }
     when {
         r == null -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).blockTouches(), contentAlignment = Alignment.Center) {
             LoadingIndicator(Modifier.semantics { contentDescription = "Making your $label" })
         }
         recap == null -> Plain("Your $label couldn't be made", r.exceptionOrNull()?.userMessage() ?: "Try again later.", onClose)
-        recap.kind == RecapKind.NONE || recap.story.isEmpty() -> Plain(
+        recap.kind == RecapKind.NONE || pages.isEmpty() -> Plain(
             "Your $label builds as you listen",
             if (recap.noneReason == "off") "Recap is off. Turn it on in Settings, Privacy and data." else "Play a few more songs and your recap appears here.",
             onClose,
@@ -204,28 +165,33 @@ internal fun Modifier.blockTouches(): Modifier = pointerInput(Unit) {
     awaitEachGesture { awaitFirstDown(requireUnconsumed = false) }
 }
 
-/** Where the story is: the card, its progress, and what is pausing it. */
+/** Where the story is: the screen, its progress, and what is pausing it. */
 @Stable
 private class StoryController(val count: Int, start: Int) {
     var index by mutableIntStateOf(start.coerceIn(0, (count - 1).coerceAtLeast(0)))
         private set
     var shownAt by mutableLongStateOf(SystemClock.uptimeMillis())
         private set
-    /** The current card's time on screen, 0 to 1 (drawn by the segments, read in draw only). */
+    /** The screen's time so far, 0 to 1 (drawn by the progress bar, read in draw only). */
     val progress = mutableFloatStateOf(0f)
     /** A finger is down: paused (board 39, item 6, HOLD). */
     var held by mutableStateOf(false)
     /** Held a while: the controls are hidden too. */
     var hidden by mutableStateOf(false)
-    /** Space on a keyboard, or the pause button. */
+    /** Pause, or Space on a keyboard. */
     var userPaused by mutableStateOf(false)
-    /** How far a swipe down has pulled the card. */
+    /** The song the listener chose on this screen. */
+    var picked by mutableStateOf<String?>(null)
+    /** How far a swipe down has pulled the screen. */
     var dragY by mutableFloatStateOf(0f)
 
     fun go(to: Int) {
+        val next = to.coerceIn(0, (count - 1).coerceAtLeast(0))
         progress.floatValue = 0f
         shownAt = SystemClock.uptimeMillis()
-        index = to.coerceIn(0, (count - 1).coerceAtLeast(0))
+        userPaused = false
+        picked = null
+        index = next
     }
 
     fun next(): Boolean {
@@ -234,15 +200,12 @@ private class StoryController(val count: Int, start: Int) {
         return true
     }
 
-    /** Back a card; on the first card, it starts again. */
-    fun prev() = go(index - 1)
+    /** Back a screen; on the first, it starts again. */
+    fun previous() = go(index - 1)
 }
 
-/** A card being made into a picture for sharing. */
-private data class Capture(val index: Int, val hideNames: Boolean, val shape: ShareShape)
-
-/** The Sound button and the note under it. */
-private class SoundControl(val on: Boolean, val note: String?, val toggle: () -> Unit)
+/** A share picture being made, to share or to save. */
+private data class Capture(val kind: SharePictureKind, val save: Boolean)
 
 /** Held this long, the controls hide (board 39, item 6: hold pauses and hides the controls). */
 private const val HOLD_HIDES_MS = 250L
@@ -250,55 +213,60 @@ private const val HOLD_HIDES_MS = 250L
 /** A pull this far down closes the story. */
 private const val CLOSE_PULL_DP = 96
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Story(host: CoreHost, recap: Recap, place: StoryPlace?, onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val toaster = LocalToaster.current
+    val app = LocalAppActions.current
     val haptics = rememberHaptics()
-    val theme = remember(recap) { RecapTheme.of(recap) }
-    val beats = remember(recap) { recap.story }
-    val grounds = remember(recap) { beats.map(theme::ground) }
+    val tv = LocalTv.current
+
+    // The screens show at once; the library's answers and the pictures arrive after.
+    var view by remember(recap) {
+        mutableStateOf(RecapView(recap, countedThrough = RecapFormat.countedThrough(recap, ZoneId.systemDefault())))
+    }
+    LaunchedEffect(recap) {
+        val library = runCatching { loadRecapLibrary(host, view) }.getOrElse { RecapLibrary(ready = true) }
+        view = view.with(library = library)
+        loadRecapPictures(context, view) { view = view.with(pictures = it) }
+    }
+    val pages = view.pages
+    val finishedFrom = remember(pages) { RecapPages.finishedFrom(pages) }
+
     val profile = remember { runCatching { host.core.currentProfile() }.getOrNull().orEmpty() }
-    val profileName = remember { runCatching { host.core.profiles().firstOrNull { it.active }?.displayName }.getOrNull().orEmpty() }
     val seenStore = remember(profile) { RecapSeen(context, profile) }
     val controller = remember(recap) {
         val start = place?.let {
-            RecapRules.resumeIndex(it.card, it.updatedUtcMs, System.currentTimeMillis(), it.finished && it.card >= beats.size - 1, beats.size)
+            RecapRules.resumeIndex(it.card, it.updatedUtcMs, System.currentTimeMillis(), it.finished && it.card >= finishedFrom, pages.size)
         } ?: 0
-        StoryController(beats.size, start)
+        StoryController(pages.size, start)
     }
     val resumedAt = remember(recap) { controller.index }
+    val index = controller.index
+    val page = pages[index]
     val talkBack = rememberTalkBack()
     val still = reduceMotion() || talkBack
     val resumed = rememberResumed()
-    val saver = remember { powerSaving(context) }
-    val ambient = rememberAmbientClock(enabled = !still && resumed && !saver && theme.pack != PackId.EDITORIAL)
-    var detail by rememberSaveable { mutableStateOf(false) }
-    var shareSheet by remember { mutableStateOf(false) }
-    var hideNames by rememberSaveable { mutableStateOf(false) }
     var capture by remember { mutableStateOf<Capture?>(null) }
     var saving by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
-    val names = remember(recap) { RecapText.names(recap) }
-    val counted = remember(recap) { RecapFormat.countedThrough(recap, ZoneId.systemDefault()) }
-    val storySeconds = remember(beats) { beats.sumOf { RecapRules.cardMillis(it.seconds) } / 1000L }
-    val introFirst = beats.firstOrNull()?.data is BeatData.Intro
 
     // Board 41: the plays seen, for the final run's "more plays since you last looked".
     LaunchedEffect(recap) { if (recap.month == null) seenStore.setPlays(recap.year, recap.totals.plays) }
-    // Every card is kept, so another device resumes here (30 days); the last one finishes it.
-    LaunchedEffect(controller.index) {
-        if (recap.month == null) RecapStore.saveProgress(host, recap.year, controller.index, controller.index == beats.lastIndex)
+    // Every screen is kept, so another device resumes here (30 days); reaching Share finishes it.
+    LaunchedEffect(index) {
+        if (recap.month == null) RecapStore.saveProgress(host, recap.year, index, index >= finishedFrom)
     }
 
-    // Auto-advance by each beat's seconds; off with TalkBack (board 39, item 11), while held,
-    // paused, in the background, or with a sheet or the detail page over the story.
-    val auto = !talkBack && !detail && !shareSheet && capture == null && resumed && !controller.held && !controller.userPaused
-    LaunchedEffect(controller.index, auto) {
-        if (!auto) return@LaunchedEffect
-        val total = RecapRules.cardMillis(beats[controller.index].seconds).toFloat()
+    // Moves on by itself after each timed screen's seconds; not with TalkBack, while held,
+    // paused, in the background, or once the listener is choosing songs to hear.
+    val choosing = page is RecapPage.Songs && controller.picked != null
+    val auto = !talkBack && !choosing && capture == null && resumed && !controller.held && !controller.userPaused
+    LaunchedEffect(index, auto) {
+        val seconds = pages[index].seconds
+        if (!auto || seconds == null) return@LaunchedEffect
+        val total = RecapRules.cardMillis(seconds).toFloat()
         var last = withFrameMillis { it }
         while (controller.progress.floatValue < 1f) {
             val now = withFrameMillis { it }
@@ -307,74 +275,92 @@ private fun Story(host: CoreHost, recap: Recap, place: StoryPlace?, onClose: () 
         }
         controller.next()
     }
-    // Board 39, item 4: the rest of a top 5 shows after 2 s; still frames show it at once.
-    var reveal by remember(controller.index) { mutableStateOf(still) }
-    LaunchedEffect(controller.index, still) {
-        if (!still) delay(RecapRules.REVEAL_REST_MS)
-        reveal = true
-    }
 
-    // Board 39, item 5: a song card plays 12 s of its song; a hold pauses the sound too.
+    // Board 39, item 5: a screen with a song plays 12 s of it; a hold pauses the sound too.
     val snippets = remember { RecapSnippets(host) }
     DisposableEffect(snippets) { onDispose { snippets.close() } }
     var soundOn by remember { mutableStateOf(RecapSound.on(context)) }
+    // Once the listener starts real music from here, screens stop playing songs over it.
+    var musicStarted by remember { mutableStateOf(false) }
     val sound by snippets.state.collectAsState()
-    val ask = remember(controller.index, beats) { SnippetRules.ask(beats[controller.index].data) }
-    val hush = detail || shareSheet || capture != null || !resumed || controller.held || controller.userPaused
+    val heard by snippets.progress.collectAsState()
+    fun askFor(key: String): SnippetAsk =
+        SnippetAsk(key, (pages[controller.index] as? RecapPage.Songs)?.takeIf { it.top.first().key == key }?.snippetStartMs)
+    val own = SnippetRules.ask(page, view.library.artistSong?.key, view.library.albumSong?.key)
+    val ask = controller.picked?.let(::askFor) ?: own
+    val hush = capture != null || !resumed || controller.held || controller.userPaused
     LaunchedEffect(hush) { snippets.setPaused(hush) }
-    // With a screen reader the cards are read out, so nothing plays over it.
-    LaunchedEffect(ask, soundOn, talkBack) { snippets.show(ask.takeIf { soundOn && !talkBack }) }
-    val soundControl = SoundControl(
-        on = soundOn,
-        note = when {
-            !soundOn || ask == null -> null
-            sound == SnippetState.OFFLINE -> "Sound off, you are offline"
-            sound == SnippetState.GONE -> "This song isn't in your library now"
-            else -> null
+    // With a screen reader nothing plays by itself over it; a song chosen to hear does.
+    val wanted = ask.takeIf { soundOn && (controller.picked != null || (!talkBack && !musicStarted)) }
+    LaunchedEffect(wanted) { snippets.show(wanted) }
+
+    fun setSound(on: Boolean) {
+        soundOn = on
+        RecapSound.set(context, on)
+    }
+
+    fun startMusic(ids: List<Long>, at: Int, from: StartedFrom, contextId: String?, label: String, shuffle: Boolean) {
+        if (ids.isEmpty()) return
+        // With nothing that can play (offline), the app's own player says why.
+        val downloads = host.downloads.view.value
+        val can = ids.any { downloads.canPlay(it) }
+        val replaced = host.queue.value?.current != null
+        if (can) {
+            musicStarted = true
+            controller.picked = null
+            snippets.show(null)
+        }
+        app.play(ids, at, from, contextId, label, shuffle)
+        if (can && !replaced) toaster.show("Playing $label")
+    }
+
+    val playlist = pages.filterIsInstance<RecapPage.Playlist>().firstOrNull()?.closer
+    val playlistName = playlist?.let { RecapWords.playlistTitle(recap, it) }.orEmpty()
+    val actions = RecapActions(
+        next = { controller.next() },
+        previous = { controller.previous() },
+        restart = { controller.go(0) },
+        close = onClose,
+        toggleSound = {
+            val on = !soundOn
+            setSound(on)
+            if (on) musicStarted = false
         },
-        toggle = {
-            soundOn = !soundOn
-            RecapSound.set(context, soundOn)
+        hear = { key ->
+            if (controller.picked.let { it ?: own?.songKey } == key && soundOn && sound == uk.gcartee.encore.app.recap.SnippetState.PLAYING && !controller.userPaused) {
+                controller.userPaused = true
+            } else {
+                if (!soundOn) setSound(true)
+                controller.userPaused = false
+                controller.picked = key
+                // Asking again plays a finished snippet once more.
+                snippets.show(askFor(key))
+            }
         },
-    )
-
-    fun close() = onClose()
-    val closeNow by rememberUpdatedState(::close)
-
-    fun env(i: Int, export: Boolean = false, hide: Boolean = false) = CardEnv(
-        recap = recap,
-        theme = theme,
-        ground = grounds[i],
-        beat = beats[i],
-        index = i,
-        count = beats.size,
-        number = if (introFirst) i else i + 1,
-        still = still || export,
-        reveal = export || i != controller.index || reveal,
-        hideNames = hide,
-        names = names,
-        forExport = export,
-        countedThrough = counted,
-        storySeconds = storySeconds,
-        profileName = profileName,
-    )
-
-    val closer = CloserActions(
-        saving = saving,
-        saved = saved,
-        onSave = {
-            val c = beats.firstNotNullOfOrNull { it.data as? BeatData.Closer }
-            if (c != null && !saving && !saved) {
+        playAlbum = {
+            val album = pages.filterIsInstance<RecapPage.Album>().firstOrNull()?.album
+            startMusic(view.library.albumSongs, 0, StartedFrom.ALBUM, view.library.albumId?.toString(), album?.name.orEmpty(), false)
+        },
+        playPlaylist = { shuffle ->
+            val ids = view.library.playlist.mapNotNull { it.id }
+            if (ids.isNotEmpty()) startMusic(ids, if (shuffle) ids.indices.random() else 0, StartedFrom.OTHER, null, playlistName, shuffle)
+        },
+        playFrom = { at ->
+            val ids = view.library.playlist.mapNotNull { it.id }
+            startMusic(ids, at, StartedFrom.OTHER, null, playlistName, false)
+        },
+        savePlaylist = {
+            if (playlist != null && !saving && !saved) {
                 saving = true
                 scope.launch {
-                    val res = RecapStore.saveTopSongs(host, recap, c)
+                    val result = RecapStore.saveTopSongs(host, recap, playlist)
                     saving = false
-                    res.onSuccess { s ->
+                    result.onSuccess { s ->
                         if (s.saved > 0) {
                             saved = true
                             haptics.perform(Haptic.Confirm)
                             toaster.show(
-                                if (s.saved >= s.wanted) "Saved ${c.title} to your library"
+                                if (s.saved >= s.wanted) "Saved $playlistName to your library"
                                 else "Saved ${s.saved} of ${s.wanted} songs. The rest aren't in your library now.",
                             )
                         } else {
@@ -384,507 +370,196 @@ private fun Story(host: CoreHost, recap: Recap, place: StoryPlace?, onClose: () 
                 }
             }
         },
-        onShare = { shareSheet = true },
-        onDetail = { detail = true },
+        share = { if (capture == null) capture = Capture(it, save = false) },
+        savePicture = { if (capture == null) capture = Capture(it, save = true) },
+        toPlaylist = { pages.indexOfFirst { it is RecapPage.Playlist }.takeIf { it >= 0 }?.let(controller::go) },
+        watchAgain = { controller.go(0) },
+    )
+
+    // Save: the picture waits here while the system's "save to" screen is open.
+    var toSave by remember { mutableStateOf<Bitmap?>(null) }
+    val saveTo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        val picture = toSave
+        toSave = null
+        if (uri != null && picture != null) {
+            scope.launch {
+                RecapStore.save(context.applicationContext, picture, uri)
+                    .onSuccess { toaster.show("Picture saved") }
+                    .onFailure { toaster.show("Couldn't save the picture") }
+            }
+        }
+    }
+
+    val status = RecapStatus(
+        still = still || tv,
+        tv = tv,
+        talkBack = talkBack,
+        soundOn = soundOn,
+        hearing = ask?.songKey,
+        sound = sound,
+        paused = controller.userPaused,
+        chromeHidden = controller.hidden,
+        startOver = resumedAt > 0 && index == resumedAt,
+        saving = saving,
+        saved = saved,
     )
 
     val focus = remember { FocusRequester() }
-    LaunchedEffect(talkBack) { if (!talkBack) runCatching { focus.requestFocus() } }
+    LaunchedEffect(talkBack, tv, index) { if (!talkBack && !tv) runCatching { focus.requestFocus() } }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val onCloseNow by rememberUpdatedState(onClose)
+    val timed by rememberUpdatedState(page.seconds != null)
 
-    val rightToLeft = LocalLayoutDirection.current == LayoutDirection.Rtl
-    BoxWithConstraints(
+    SystemBarIconsFor(Color(view.tones(roleOf(page)).ground))
+    Box(
         Modifier
             .fillMaxSize()
             .background(Color.Black)
             .blockTouches()
-            // Board 41: arrow keys step, Space pauses, Escape closes.
+            // Board 41: arrow keys step, Space pauses, Escape closes. On a TV the remote's
+            // arrows move between buttons instead; its media keys step and pause.
             .onPreviewKeyEvent { e ->
-                if (detail || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (e.key) {
-                    Key.DirectionRight -> { if (rightToLeft) controller.prev() else controller.next(); true }
-                    Key.DirectionLeft -> { if (rightToLeft) controller.next() else controller.prev(); true }
-                    Key.Spacebar -> { controller.userPaused = !controller.userPaused; true }
-                    Key.Escape -> { close(); true }
+                    Key.MediaNext -> { controller.next(); true }
+                    Key.MediaPrevious -> { controller.previous(); true }
+                    Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> { controller.userPaused = !controller.userPaused; true }
+                    Key.DirectionRight -> if (tv) false else { if (rtl) controller.previous() else controller.next(); true }
+                    Key.DirectionLeft -> if (tv) false else { if (rtl) controller.next() else controller.previous(); true }
+                    Key.Spacebar -> if (tv) false else { controller.userPaused = !controller.userPaused; true }
+                    Key.Escape -> { onCloseNow(); true }
                     else -> false
                 }
             }
-            .let { if (talkBack) it else it.focusRequester(focus).focusable() },
+            .let { if (talkBack || tv) it else it.focusRequester(focus).focusable() },
     ) {
-        val widthDp = maxWidth.value
-        val heightDp = maxHeight.value
-        val wide = widthDp >= Breakpoints.Medium.min
-        val expanded = widthDp >= Breakpoints.Expanded.min
-        val index = controller.index
-        val ground = grounds[index]
-        SystemBarIconsFor(if (wide) Color.Black else ground.top)
-
         // The share picture is drawn first, under everything, and recorded.
-        capture?.let { cap ->
-            CaptureCard(env(cap.index, export = true, hide = cap.hideNames), recap, cap.shape) { bitmap ->
+        capture?.let { wantedPicture ->
+            CapturePicture(view, wantedPicture.kind) { bitmap ->
                 capture = null
                 if (bitmap == null) {
                     toaster.show("Couldn't make the picture")
+                } else if (wantedPicture.save) {
+                    toSave = bitmap
+                    val name = "Encore ${recap.label} ${wantedPicture.kind.name.lowercase()}.png"
+                    runCatching { saveTo.launch(name) }.onFailure { toaster.show("Nothing on this device can save the picture") }
                 } else {
-                    scope.launch { RecapStore.share(context, bitmap, recap.year, cap.index, recap.label).onFailure { toaster.show("Couldn't share the picture") } }
+                    scope.launch {
+                        RecapStore.share(context, bitmap, recap.year, wantedPicture.kind.ordinal, recap.label).onFailure { toaster.show("Couldn't share the picture") }
+                    }
                 }
             }
         }
 
-        val bars = WindowInsets.systemBars.asPaddingValues()
-        if (!wide) {
-            // Compact: full screen, the background under the system bars (board 41).
-            CardFrame(
-                envFor = { i -> env(i) },
-                controller = controller,
-                theme = theme,
-                grounds = grounds,
-                beats = beats,
-                recap = recap,
-                widthDp = widthDp,
-                insets = bars,
-                still = still,
-                talkBack = talkBack,
-                ambient = { ambient.value },
-                closer = closer,
-                resumedAt = resumedAt,
-                sound = soundControl,
-                onClose = { closeNow() },
-                modifier = Modifier.fillMaxSize(),
+        val bars = WindowInsets.safeDrawing.asPaddingValues()
+        val direction = LocalLayoutDirection.current
+        // A TV may crop its edges: keep clear of them.
+        val insets = if (tv) {
+            PaddingValues(
+                start = bars.calculateStartPadding(direction) + TV_SIDE_DP.dp,
+                end = bars.calculateEndPadding(direction) + TV_SIDE_DP.dp,
+                top = bars.calculateTopPadding() + TV_TOP_DP.dp,
+                bottom = bars.calculateBottomPadding() + TV_TOP_DP.dp,
             )
         } else {
-            // Medium: the 9:16 card in a soft glow; Expanded: a Details panel beside it.
-            GlowBackdrop(theme)
-            val top = bars.calculateTopPadding().value
-            val bottom = bars.calculateBottomPadding().value
-            val panel = if (expanded) DETAILS_PANEL_DP + DETAILS_GAP_DP else 0f
-            var cardH = heightDp - top - bottom - 2 * FRAME_MARGIN_DP
-            var cardW = cardH * 9f / 16f
-            if (cardW + panel + 2 * FRAME_MARGIN_DP > widthDp) {
-                cardW = widthDp - panel - 2 * FRAME_MARGIN_DP
-                cardH = cardW * 16f / 9f
-            }
-            Row(Modifier.fillMaxSize().padding(bars), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                CardFrame(
-                    envFor = { i -> env(i) },
-                    controller = controller,
-                    theme = theme,
-                    grounds = grounds,
-                    beats = beats,
-                    recap = recap,
-                    widthDp = cardW,
-                    insets = PaddingValues(0.dp),
-                    still = still,
-                    talkBack = talkBack,
-                    ambient = { ambient.value },
-                    closer = closer,
-                    resumedAt = resumedAt,
-                    sound = soundControl,
-                    onClose = { closeNow() },
-                    modifier = Modifier.size(cardW.dp, cardH.dp).clip(RoundedCornerShape((CARD_RADIUS_DP * cardW / DESIGN_WIDTH).dp)),
-                )
-                if (expanded) {
-                    Spacer(Modifier.width(DETAILS_GAP_DP.dp))
-                    DetailsPanel(recap, beats[index], onShare = { shareSheet = true }, modifier = Modifier.width(DETAILS_PANEL_DP.dp).heightIn(max = cardH.dp))
-                }
-            }
+            bars
         }
-    }
-
-    if (shareSheet) {
-        ShareSheet(
-            hide = hideNames,
-            onHide = { hideNames = it },
-            onShare = { shape ->
-                shareSheet = false
-                capture = Capture(controller.index, hideNames, shape)
-            },
-            onDismiss = { shareSheet = false },
-        )
-    }
-    if (detail) RecapDetailPage(recap, onClose = { detail = false })
-}
-
-private const val DETAILS_PANEL_DP = 320f
-private const val DETAILS_GAP_DP = 24f
-private const val FRAME_MARGIN_DP = 16f
-private const val CARD_RADIUS_DP = 26f
-
-/**
- * One card on screen: its background (with Editorial's wipe or the others' fade between
- * cards), the card, and the progress and close row on top. Taps, holds and the swipe down
- * are read here (board 39, item 6).
- */
-@Composable
-private fun CardFrame(
-    envFor: (Int) -> CardEnv,
-    controller: StoryController,
-    theme: RecapTheme,
-    grounds: List<Ground>,
-    beats: List<uk.gcartee.encore.app.recap.Beat>,
-    recap: Recap,
-    widthDp: Float,
-    insets: PaddingValues,
-    still: Boolean,
-    talkBack: Boolean,
-    ambient: () -> Float,
-    closer: CloserActions,
-    resumedAt: Int,
-    sound: SoundControl,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val scope = rememberCoroutineScope()
-    val scale = (widthDp / DESIGN_WIDTH).coerceAtLeast(0.1f)
-    val onCloseNow by rememberUpdatedState(onClose)
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val lastIsCloser = beats.lastOrNull()?.data is BeatData.Closer
-
-    // The background follows the card: wiped (Editorial) or faded in over 500 ms.
-    val change = remember { Animatable(1f) }
-    var from by remember { mutableStateOf<Int?>(null) }
-    var shown by remember { mutableIntStateOf(controller.index) }
-    LaunchedEffect(controller.index) {
-        if (controller.index == shown) return@LaunchedEffect
-        from = shown
-        shown = controller.index
-        if (still) {
-            change.snapTo(1f)
-        } else {
-            change.snapTo(0f)
-            change.animateTo(1f, tween(RecapMotion.levelEaseMs))
-        }
-    }
-
-    Box(
-        modifier
-            .graphicsLayer {
-                if (!still) {
-                    val pull = controller.dragY
-                    translationY = pull
-                    val s = 1f - (pull / size.height.coerceAtLeast(1f)).coerceIn(0f, 0.4f) * 0.25f
-                    scaleX = s
-                    scaleY = s
+        RecapScreen(
+            view = view,
+            index = index,
+            status = status,
+            actions = actions,
+            progress = { controller.progress.floatValue },
+            snippetProgress = { heard },
+            insets = insets,
+            modifier = Modifier
+                .graphicsLayer {
+                    if (!still) {
+                        val pull = controller.dragY
+                        translationY = pull
+                        val s = 1f - (pull / size.height.coerceAtLeast(1f)).coerceIn(0f, 0.4f) * 0.25f
+                        scaleX = s
+                        scaleY = s
+                    }
                 }
-            }
-            .semantics {
-                customActions = listOf(
-                    CustomAccessibilityAction("Next card") { controller.next() },
-                    CustomAccessibilityAction("Previous card") { controller.prev(); true },
-                    CustomAccessibilityAction("Close") { onCloseNow(); true },
-                )
-            }
-            .pointerInput(controller, rtl) {
-                val slop = viewConfiguration.touchSlop
-                val closeAt = CLOSE_PULL_DP.dp.toPx()
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    val id = down.id
-                    controller.held = true
-                    var state = 0
-                    var up: PointerInputChange? = null
-                    var moved = Offset.Zero
-                    var dragging = false
-                    var lastTime = down.uptimeMillis
-                    var hideArmed = true
-                    while (state == 0) {
-                        val e = if (hideArmed) {
-                            withTimeoutOrNull((down.uptimeMillis + HOLD_HIDES_MS - lastTime).coerceAtLeast(1L)) { awaitPointerEvent() }
-                        } else {
-                            awaitPointerEvent()
-                        }
-                        if (e == null) {
-                            hideArmed = false
-                            if (!dragging) controller.hidden = true
-                            continue
-                        }
-                        val c = e.changes.firstOrNull { it.id == id }
-                        if (c == null) {
-                            state = 2
-                        } else if (!c.pressed) {
-                            up = c
-                            state = 1
-                        } else {
-                            lastTime = c.uptimeMillis
-                            moved = c.position - down.position
-                            if (!dragging && moved.y > slop && moved.y > abs(moved.x)) dragging = true
-                            if (dragging) {
-                                controller.dragY = moved.y.coerceAtLeast(0f)
-                                c.consume()
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction("Next screen") { controller.next() },
+                        CustomAccessibilityAction("Previous screen") { controller.previous(); true },
+                        CustomAccessibilityAction("Close") { onCloseNow(); true },
+                    )
+                }
+                // Taps step through the timed screens, a hold pauses and a swipe down closes
+                // (board 39, item 6). A tap a button or a list took is theirs.
+                .pointerInput(controller, rtl) {
+                    val slop = viewConfiguration.touchSlop
+                    val closeAt = CLOSE_PULL_DP.dp.toPx()
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val id = down.id
+                        controller.held = true
+                        var state = 0
+                        var up: PointerInputChange? = null
+                        var moved = Offset.Zero
+                        var dragging = false
+                        var lastTime = down.uptimeMillis
+                        var hideArmed = true
+                        while (state == 0) {
+                            val e = if (hideArmed) {
+                                withTimeoutOrNull((down.uptimeMillis + HOLD_HIDES_MS - lastTime).coerceAtLeast(1L)) { awaitPointerEvent() }
+                            } else {
+                                awaitPointerEvent()
+                            }
+                            if (e == null) {
+                                hideArmed = false
+                                if (!dragging && timed) controller.hidden = true
+                                continue
+                            }
+                            val c = e.changes.firstOrNull { it.id == id }
+                            if (c == null) {
+                                state = 2
+                            } else if (!c.pressed) {
+                                up = c
+                                state = 1
+                            } else {
+                                lastTime = c.uptimeMillis
+                                moved = c.position - down.position
+                                if (!dragging && !c.isConsumed && moved.y > slop && moved.y > abs(moved.x)) dragging = true
+                                if (dragging) {
+                                    controller.dragY = moved.y.coerceAtLeast(0f)
+                                    c.consume()
+                                }
                             }
                         }
-                    }
-                    controller.held = false
-                    controller.hidden = false
-                    if (dragging) {
-                        if (controller.dragY > closeAt) {
-                            onCloseNow()
-                        } else {
-                            val startY = controller.dragY
-                            scope.launch { animate(startY, 0f) { v, _ -> controller.dragY = v } }
+                        controller.held = false
+                        controller.hidden = false
+                        if (dragging) {
+                            if (controller.dragY > closeAt) {
+                                onCloseNow()
+                            } else {
+                                val startY = controller.dragY
+                                scope.launch { animate(startY, 0f) { v, _ -> controller.dragY = v } }
+                            }
+                            return@awaitEachGesture
                         }
-                        return@awaitEachGesture
+                        val u = up ?: return@awaitEachGesture
+                        val quick = u.uptimeMillis - down.uptimeMillis <= Timing.tapMaxMs
+                        if (!timed || !quick || u.isConsumed || moved.getDistance() > slop) return@awaitEachGesture
+                        if (!RecapRules.tapCounts(SystemClock.uptimeMillis() - controller.shownAt)) return@awaitEachGesture
+                        when (RecapRules.tapZone(down.position.x, size.width.toFloat(), rtl)) {
+                            RecapRules.Tap.BACK -> controller.previous()
+                            RecapRules.Tap.FORWARD -> controller.next()
+                        }
                     }
-                    val u = up ?: return@awaitEachGesture
-                    val quick = u.uptimeMillis - down.uptimeMillis <= Timing.tapMaxMs
-                    if (!quick || u.isConsumed || moved.getDistance() > slop) return@awaitEachGesture
-                    if (!RecapRules.tapCounts(SystemClock.uptimeMillis() - controller.shownAt)) return@awaitEachGesture
-                    when (RecapRules.tapZone(down.position.x, size.width.toFloat(), rtl)) {
-                        RecapRules.Tap.BACK -> controller.prev()
-                        RecapRules.Tap.FORWARD -> if (!controller.next() && !lastIsCloser) onCloseNow()
-                    }
-                }
-            },
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val toBeat = beats[shown]
-            val fromIndex = from
-            drawGroundChange(
-                theme,
-                fromIndex?.let { grounds[it] },
-                fromIndex?.let { beats[it] },
-                grounds[shown],
-                toBeat,
-                change.value,
-                ambient(),
-            )
-        }
-        val designInsets = PaddingValues(
-            top = (insets.calculateTopPadding().value / scale).dp,
-            bottom = (insets.calculateBottomPadding().value / scale).dp,
-        )
-        DesignScale(widthDp) {
-            Crossfade(targetState = controller.index, animationSpec = tween(if (still) 0 else CARD_FADE_MS), label = "card") { i ->
-                val env = envFor(i)
-                BeatCard(env, designInsets, if (env.beat.data is BeatData.Closer) closer else null)
-            }
-            Chrome(
-                theme = theme,
-                ground = grounds[controller.index],
-                recap = recap,
-                controller = controller,
-                insets = designInsets,
-                talkBack = talkBack,
-                resumedAt = resumedAt,
-                onClose = onClose,
-                sound = sound,
-            )
-        }
-    }
-}
-
-private const val CARD_FADE_MS = 300
-
-/** The progress segments, "Your 2026", and Close (board 39). Hidden while held. */
-@Composable
-private fun Chrome(
-    theme: RecapTheme,
-    ground: Ground,
-    recap: Recap,
-    controller: StoryController,
-    insets: PaddingValues,
-    talkBack: Boolean,
-    resumedAt: Int,
-    onClose: () -> Unit,
-    export: Boolean = false,
-    sound: SoundControl? = null,
-) {
-    val alpha by animateFloatAsState(if (controller.hidden) 0f else 1f, tween(200), label = "chrome")
-    val fg = ground.fg
-    val count = controller.count
-    val type = theme.type
-    Column(Modifier.fillMaxWidth().padding(insets).padding(start = 14.dp, end = 8.dp, top = 12.dp).graphicsLayer { this.alpha = alpha }) {
-        if (!export) {
-            Canvas(Modifier.fillMaxWidth().padding(end = 6.dp).height(3.dp).clearAndSetSemantics { contentDescription = "Card ${controller.index + 1} of $count" }) {
-                val gap = 3.dp.toPx()
-                val w = (size.width - gap * (count - 1)) / count.coerceAtLeast(1)
-                val r = CornerRadius(2.dp.toPx(), 2.dp.toPx())
-                for (i in 0 until count) {
-                    // Right to left, the first segment is on the right and each fills leftwards.
-                    val rtl = layoutDirection == LayoutDirection.Rtl
-                    val x = if (rtl) size.width - w - i * (w + gap) else i * (w + gap)
-                    drawRoundRect(fg.copy(alpha = 0.33f), Offset(x, 0f), Size(w, size.height), r)
-                    val f = when {
-                        i < controller.index -> 1f
-                        i == controller.index -> controller.progress.floatValue
-                        else -> 0f
-                    }
-                    if (f > 0f) drawRoundRect(fg, Offset(if (rtl) x + w * (1f - f) else x, 0f), Size(w * f, size.height), r)
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
-            val title = "Your ${recap.label}" + if (recap.soFar) " · So far" else ""
-            Text(if (type.labelUpper) title.uppercase() else title, style = type.label, color = fg, modifier = Modifier.weight(1f))
-            if (!export) {
-                if (resumedAt > 0 && controller.index == resumedAt) {
-                    ChromeButton(fg, "Start over", onClick = { controller.go(0) }) { Text("Start over", style = type.label, color = fg) }
-                }
-                if (talkBack) {
-                    // With TalkBack nothing advances by itself: these step through the cards.
-                    ChromeButton(fg, "Previous card", onClick = { controller.prev() }) { Icon(Icons.previous(), null, tint = fg, modifier = Modifier.size(14.dp)) }
-                    ChromeButton(fg, "Next card", onClick = { controller.next() }) { Icon(Icons.next(), null, tint = fg, modifier = Modifier.size(14.dp)) }
-                }
-                if (sound != null) {
-                    val label = if (sound.on) "Sound on" else "Sound off"
-                    ChromeButton(fg, label, onClick = sound.toggle) { Text(label, style = type.label, color = fg) }
-                }
-                ChromeButton(fg, "Close your ${recap.label}", onClick = onClose) { Icon(Icons.close(), null, tint = fg, modifier = Modifier.size(14.dp)) }
-            }
-        }
-        sound?.note?.let { Text(it, style = type.label, color = fg, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().padding(end = 6.dp)) }
-    }
-}
-
-@Composable
-private fun ChromeButton(fg: Color, label: String, onClick: () -> Unit, content: @Composable () -> Unit) {
-    Box(
-        Modifier
-            .heightIn(min = 34.dp)
-            .padding(horizontal = 2.dp)
-            .clip(RoundedCornerShape(17.dp))
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label }
-            .padding(horizontal = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) { content() }
-}
-
-/** Medium and Expanded windows: a soft glow made from the palette behind the card. */
-@Composable
-private fun GlowBackdrop(theme: RecapTheme) {
-    val lead = Color(theme.colours.year.firstOrNull()?.let { RecapColour.darkForWhite(it) } ?: theme.colours.spot)
-    Canvas(Modifier.fillMaxSize()) {
-        drawRect(Color(0xFF0D0B10))
-        drawCircle(
-            Brush.radialGradient(listOf(lead.copy(alpha = 0.6f), lead.copy(alpha = 0f)), center = center, radius = size.maxDimension * 0.6f),
-            radius = size.maxDimension * 0.6f,
-            center = center,
+                },
         )
     }
 }
 
-/** Expanded: the full top 5, Show the math and Share beside the card (board 41). */
-@Composable
-private fun DetailsPanel(recap: Recap, beat: uk.gcartee.encore.app.recap.Beat, onShare: () -> Unit, modifier: Modifier = Modifier) {
-    val type = LocalEncoreType.current
-    val white = Color.White
-    val lines: List<String> = when (val d = beat.data) {
-        is BeatData.TopSong -> d.top.map { "${it.rank}  ${it.title}  ${RecapFormat.count(it.plays)}" }
-        is BeatData.TopArtist -> d.top.map { "${it.rank}  ${it.name}  ${RecapFormat.count(it.plays)}" }
-        is BeatData.TopAlbum -> d.top.map { "${it.rank}  ${it.name}  ${RecapFormat.count(it.plays)}" }
-        is BeatData.YourSound -> d.top.map { "${it.rank}  ${it.name}  ${RecapFormat.percent(it.permille)}%" }
-        is BeatData.Personality -> d.metrics.map { "${it.label}  ${RecapFormat.metricValue(it)}" }
-        is BeatData.SongOfEachSeason -> d.seasons.map { "${RecapFormat.seasonName(it.id)}  ${it.song.title}" }
-        is BeatData.HouseholdDeepCut -> listOf("${d.song.title}  ${RecapFormat.count(d.song.plays)}")
-        else -> emptyList()
-    }
-    Column(
-        modifier
-            .clip(RoundedCornerShape(24.dp))
-            .background(white.copy(alpha = 0.1f))
-            .border(1.dp, white.copy(alpha = 0.2f), RoundedCornerShape(24.dp))
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-    ) {
-        Text("Details", style = type.sectionHeader, color = white, modifier = Modifier.semantics { heading() })
-        Spacer(Modifier.height(8.dp))
-        if (lines.isEmpty()) Text(beat.text, style = type.body.copy(fontSize = 15.sp), color = white)
-        lines.forEach { Text(it, style = type.body.copy(fontSize = 15.sp), color = white, modifier = Modifier.padding(vertical = 2.dp)) }
-        Spacer(Modifier.height(20.dp))
-        Text("Show the math", style = type.sectionHeader, color = white, modifier = Modifier.semantics { heading() })
-        Spacer(Modifier.height(8.dp))
-        beat.math.counts.forEach { c -> Text("${c.label}: ${RecapFormat.mathValue(c)}", style = type.body.copy(fontSize = 15.sp), color = white) }
-        if (beat.math.rule.isNotBlank()) Text(beat.math.rule, style = type.body.copy(fontSize = 14.sp), color = white.copy(alpha = 0.85f), modifier = Modifier.padding(top = 6.dp))
-        Spacer(Modifier.height(16.dp))
-        TextButton(onClick = onShare, modifier = Modifier.heightIn(min = 48.dp)) { Text("Share this card", color = white, style = type.body.copy(fontWeight = FontWeight.SemiBold)) }
-    }
-}
+private const val TV_SIDE_DP = 24
+private const val TV_TOP_DP = 12
 
-/**
- * Draws [env]'s card at [shape]'s size under the story, records it into a layer and hands
- * the picture over once it has been drawn (board 39, item 8: made on the device). The square
- * picture is the whole 9:16 card, as tall as the square, on the card's own background.
- */
-@Composable
-private fun CaptureCard(env: CardEnv, recap: Recap, shape: ShareShape, onDone: (Bitmap?) -> Unit) {
-    val layer = rememberGraphicsLayer()
-    val density = LocalDensity.current
-    val w: Dp = with(density) { shape.widthPx.toDp() }
-    val h: Dp = with(density) { shape.heightPx.toDp() }
-    val cardW: Dp = with(density) { shape.cardWidthPx.toDp() }
-    val done by rememberUpdatedState(onDone)
-    Box(
-        Modifier
-            .requiredSize(w, h)
-            .clearAndSetSemantics { }
-            .drawWithContent {
-                val card = this
-                layer.record { card.drawContent() }
-                drawLayer(layer)
-            },
-    ) {
-        Canvas(Modifier.fillMaxSize()) { drawGround(env.theme, env.ground, env.beat.shapeSeed, tideLevel(env.beat), 0f) }
-        Box(Modifier.align(Alignment.Center).requiredSize(cardW, h)) {
-            DesignScale(cardW.value) {
-                BeatCard(env, PaddingValues(0.dp), closer = null)
-                val still = remember(env.index) { StoryController(env.count, env.index) }
-                Chrome(env.theme, env.ground, recap, still, PaddingValues(0.dp), talkBack = false, resumedAt = 0, onClose = {}, export = true)
-            }
-        }
-    }
-    LaunchedEffect(env.index, env.hideNames) {
-        // Two frames: one to lay the card out and draw it, one to be sure it was recorded.
-        withFrameNanos { }
-        withFrameNanos { }
-        delay(RecapMotion.countUpMs.toLong() / 10)
-        val bitmap = runCatching { layer.toImageBitmap().asAndroidBitmap() }.getOrNull()
-        done(bitmap)
-    }
-}
-
-/** Share: hide names first if wanted, then the system share sheet (board 39, item 8). */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ShareSheet(hide: Boolean, onHide: (Boolean) -> Unit, onShare: (ShareShape) -> Unit, onDismiss: () -> Unit) {
-    val type = LocalEncoreType.current
-    var shape by rememberSaveable { mutableStateOf(ShareShape.TALL) }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 8.dp)) {
-            Text("Share this card", style = type.sheetTitle, modifier = Modifier.semantics { heading() })
-            Spacer(Modifier.height(8.dp))
-            Text("A picture of the card, made on this phone. Nothing is uploaded and there's no watermark.", style = type.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(16.dp))
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(value = hide, role = Role.Switch, onValueChange = onHide),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Hide song and artist names", style = type.listRowTitle)
-                    Text("They show as dots on the picture", style = type.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(checked = hide, onCheckedChange = null)
-            }
-            Spacer(Modifier.height(8.dp))
-            Column(Modifier.selectableGroup()) {
-                ShareShape.entries.forEach { s ->
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected = shape == s, role = Role.RadioButton) { shape = s },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = shape == s, onClick = null)
-                        Spacer(Modifier.width(12.dp))
-                        Text(s.label, style = type.listRowTitle)
-                    }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            Button(onClick = { onShare(shape) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Share") }
-            Spacer(Modifier.height(16.dp))
-        }
-    }
-}
-
-/** TalkBack (or any touch exploration) is on: no auto-advance, the cards' text versions. */
+/** TalkBack (or any touch exploration) is on: nothing moves on or plays by itself. */
 @Composable
 private fun rememberTalkBack(): Boolean {
     val context = LocalContext.current
@@ -904,7 +579,7 @@ private fun Context.lifecycleOwner(): LifecycleOwner? = when (this) {
     else -> null
 }
 
-/** The app is in front: the story and its motion stop in the background. */
+/** The app is in front: the story, its sound and its motion stop in the background. */
 @Composable
 private fun rememberResumed(): Boolean {
     val context = LocalContext.current

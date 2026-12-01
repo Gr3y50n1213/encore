@@ -4,8 +4,10 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.core.content.FileProvider
 import java.io.File
+import java.io.OutputStream
 import java.util.Locale
 import java.util.TimeZone
 import kotlinx.coroutines.CoroutineScope
@@ -16,6 +18,7 @@ import kotlinx.coroutines.withContext
 import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.core.DropTarget
 import uk.gcartee.encore.core.DropTargetKind
+import uk.gcartee.encore.core.Song
 import uk.gcartee.encore.core.SongSort
 import uk.gcartee.encore.tokens.EncoreTokens.Recap.Variation
 
@@ -92,20 +95,29 @@ object RecapStore {
     /** What Save to library did: [saved] of [wanted] songs went into the new playlist. */
     data class Saved(val saved: Int, val wanted: Int, val playlistId: Long?)
 
+    /** The library's songs for the document's song keys (`recap_songs`); the gone and hidden are left out. */
+    suspend fun songs(host: CoreHost, keys: List<String>): Map<String, Song> = withContext(Dispatchers.IO) {
+        if (keys.isEmpty()) return@withContext emptyMap()
+        runCatching {
+            host.core.recapSongs(keys.distinct()).mapNotNull { r -> r.song?.let { r.songKey to it } }.toMap()
+        }.getOrDefault(emptyMap())
+    }
+
     /**
-     * Board 39, card 11: the Top Songs playlist into the library. The core has no lookup from
-     * a song key to a library song, so the keys are recomputed for the library's songs (the
-     * key's own rules, [SongKey]) and matched; a song whose title the recap lists and that the
-     * keys missed is found by title and artist. What cannot be found is left out.
+     * The Top Songs playlist into the library. [songs] finds most keys; for any it misses the
+     * keys are recomputed for the library's songs (the key's own rules, [SongKey]), and a
+     * song whose title the recap lists and that the keys missed is found by title and artist.
+     * What cannot be found is left out.
      */
     suspend fun saveTopSongs(host: CoreHost, recap: Recap, closer: BeatData.Closer): Result<Saved> = withContext(Dispatchers.IO) {
         runCatching {
             val core = host.core
             val wanted = closer.songKeys
+            val known = songs(host, wanted)
             // Hash -> (seconds, song id) for every library song, read a page at a time.
             val byHash = HashMap<String, MutableList<Pair<Long, Long>>>()
             var offset = 0
-            while (offset < LIBRARY_SCAN_MAX) {
+            while (known.size < wanted.size && offset < LIBRARY_SCAN_MAX) {
                 val page = core.songs(SongSort.TITLE, offset.toUInt(), PAGE.toUInt())
                 if (page.isEmpty()) break
                 for (s in page) {
@@ -123,7 +135,7 @@ object RecapStore {
             recap.beats.forEach { b -> (b.data as? BeatData.TopSong)?.top?.forEach { titled.putIfAbsent(it.key, it) } }
             val ids = LinkedHashSet<Long>()
             for (key in wanted) {
-                val byKey = SongKey.split(key)?.let { (hash, secs) ->
+                val byKey = known[key]?.id ?: SongKey.split(key)?.let { (hash, secs) ->
                     byHash[hash]?.firstOrNull { kotlin.math.abs(it.first - secs) <= uk.gcartee.encore.tokens.EncoreTokens.Recap.Counting.sameSongDurationToleranceSeconds }?.second
                 }
                 val found = byKey ?: titled[key]?.let { e ->
@@ -144,17 +156,16 @@ object RecapStore {
     private const val LIBRARY_SCAN_MAX = 400_000
 
     /**
-     * Board 39, item 8: the card as a PNG made on this device and handed to the system share
-     * sheet through the export folder (res/xml/export_paths.xml). Nothing is uploaded.
+     * Board 39, item 8: a share picture as a PNG made on this device and handed to the system
+     * share sheet through the export folder (res/xml/export_paths.xml). Nothing is uploaded.
      */
-    suspend fun share(context: Context, bitmap: Bitmap, year: Int, card: Int, label: String = year.toString()): Result<Unit> = runCatching {
+    suspend fun share(context: Context, bitmap: Bitmap, year: Int, picture: Int, label: String = year.toString()): Result<Unit> = runCatching {
         val file = withContext(Dispatchers.IO) {
             val dir = File(context.cacheDir, "exports").apply { mkdirs() }
             // One recap image at a time in the folder.
             dir.listFiles()?.filter { it.name.startsWith("recap-") }?.forEach { it.delete() }
-            val f = File(dir, "recap-$year-${card + 1}.png")
-            val soft = if (bitmap.config == Bitmap.Config.HARDWARE) bitmap.copy(Bitmap.Config.ARGB_8888, false) else bitmap
-            f.outputStream().use { soft.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            val f = File(dir, "recap-$year-${picture + 1}.png")
+            f.outputStream().use { writePng(bitmap, it) }
             f
         }
         val uri = FileProvider.getUriForFile(context, context.packageName + ".exports", file)
@@ -165,6 +176,19 @@ object RecapStore {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         context.startActivity(Intent.createChooser(send, "Share your $label").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** Save: the picture into the file the person chose (the system's "save to" screen, so no storage permission). */
+    suspend fun save(context: Context, bitmap: Bitmap, to: Uri): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val out = requireNotNull(context.contentResolver.openOutputStream(to)) { "no stream" }
+            out.use { writePng(bitmap, it) }
+        }
+    }
+
+    private fun writePng(bitmap: Bitmap, out: OutputStream) {
+        val soft = if (bitmap.config == Bitmap.Config.HARDWARE) bitmap.copy(Bitmap.Config.ARGB_8888, false) else bitmap
+        check(soft.compress(Bitmap.CompressFormat.PNG, 100, out)) { "not written" }
     }
 }
 
