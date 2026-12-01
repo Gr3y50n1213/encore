@@ -179,6 +179,7 @@ The companion server is optional: without it everything works on this device and
 | `add_server(base_url, username, password)` async | `SignedIn` | API 16, board 18's Add: another Jellyfin, Emby or Subsonic server in the open profile. Same checks and errors as `sign_in` (`check_address` first); `profile_id` is the open one. Store the token under `credential_key` and call `sync_library`. A server the profile already has gets a new sign-in. `NotAllowed` in Guest, `NotFound` with no profile open. |
 | `add_server_quick_connect_wait()` async | `SignedIn` | API 16. After `quick_connect_start`, in place of `quick_connect_wait`. |
 | `add_server_plex(server_id)` async | `SignedIn` | API 16. After `plex_link_start` and `plex_link_wait`, in place of `plex_sign_in`. |
+| `songs_out_of_reach()` | `[i64]` | The listed songs no server can stream now (each server that has one is unreachable, untrusted or signed out): lists dim them. Downloaded ones still play (`download_marks`). Empty when all servers are fine; the device's own files are never in it. |
 | `server_problems()` | `[ServerProblem]` | API 16. The servers whose last sync failed: `source_id`, `kind`, `reason`, `at_utc_ms`. Cleared by a good sync, a new sign-in, sign out and removal. With one server `SessionExpired` still marks the profile "Sign in again"; with several, that server alone reads signed out until all are. |
 | `stream_fallbacks(song_id, network)` | `[StreamInfo]` | API 16. When the song is on other servers too: their streams, best first, for a player whose `stream_for` stream failed. Empty otherwise. |
 | `sign_out(source_id)` async | – | Revokes the token on the server and drops it here. The mirror stays. Delete the keychain entry. |
@@ -303,6 +304,7 @@ The platform's own player plays the audio; the core owns the queue and the play 
 
 | Call | Notes |
 | --- | --- |
+| `record_offline_play(song_id, started_utc_ms, utc_offset_minutes, listened_ms, end)` | bool. `end` is `OfflineEnd`: Finished, Skipped or Stopped. A play delivered afterwards (a song kept on a watch): written once and synced like any other. False in Private listening, Guest and Learning off, or when already there; `NotFound` for a song that has left the library. |
 | `lyric_line_tapped(line_index, line_start_ms)` | Logged with the current play (a section 5 field). |
 | `playback_interrupted(kind)` | `InterruptionKind`: HeadphonesUnplugged, OutputChanged, Call, Assistant. A skip in the next 3 s (`smartPicks.interruptionWindowSeconds`) reads as an interruption, never a skip. |
 | `playback_seeked(from_ms, to_ms)` | Dragging the progress bar: counted, never a skip. Seeking back before the preload point lets `Preload` come again. |

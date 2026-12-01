@@ -1,8 +1,8 @@
 package uk.gcartee.encore.app.ui.settings
 
+import uk.gcartee.encore.app.ui.components.EncoreDialog
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -60,7 +60,7 @@ internal fun FindCompanion(host: CoreHost, onConnect: (String) -> Unit) {
         }
     }
     chosen?.let { c ->
-        AlertDialog(
+        EncoreDialog(
             onDismissRequest = { chosen = null },
             title = { Text("Connect to ${c.name}?") },
             text = {

@@ -85,6 +85,19 @@ object KeptStore {
         load(context)
     }
 
+    /** ADR android-0018: a profile left the phone: its songs leave the watch. */
+    @Synchronized
+    fun removeProfiles(context: Context, profiles: Set<String>) {
+        removeProfiles(dir(context), profiles)
+        File(context.filesDir, "incoming").listFiles().orEmpty()
+            .filter { KeptSong.profileOf(it.name) in profiles }.forEach { it.delete() }
+        load(context)
+    }
+
+    fun removeProfiles(folder: File, profiles: Set<String>) {
+        folder.listFiles().orEmpty().filter { KeptSong.profileOf(it.name) in profiles }.forEach { it.delete() }
+    }
+
     @Synchronized
     fun removeAll(context: Context) {
         dir(context).listFiles().orEmpty().forEach { it.delete() }

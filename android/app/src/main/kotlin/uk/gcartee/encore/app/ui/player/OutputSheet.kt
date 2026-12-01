@@ -1,5 +1,7 @@
 package uk.gcartee.encore.app.ui.player
 
+import uk.gcartee.encore.app.ui.components.EncoreDialog
+import uk.gcartee.encore.app.ui.components.EncoreSheet
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
@@ -21,7 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,7 +31,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -144,7 +144,7 @@ fun OutputSheet(host: CoreHost, playingHere: Boolean, onDismiss: () -> Unit) {
             moving = null
         }
     }
-    ModalBottomSheet(
+    EncoreSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = scheme.surfaceContainerLow,
@@ -273,7 +273,7 @@ fun OutputSheet(host: CoreHost, playingHere: Boolean, onDismiss: () -> Unit) {
     }
     rename?.let { dev ->
         var name by remember { mutableStateOf(dev.name) }
-        AlertDialog(
+        EncoreDialog(
             onDismissRequest = { rename = null },
             title = { Text("Rename device") },
             text = { OutlinedTextField(name, { name = it.take(100) }, singleLine = true) },

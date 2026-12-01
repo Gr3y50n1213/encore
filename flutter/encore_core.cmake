@@ -50,6 +50,11 @@ install(FILES "${ENCORE_RUST_LICENSES}"
 if(WIN32)
   set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)
   include(InstallRequiredSystemLibraries)
+  # On ARM, CMake also lists vcruntime140_1.dll, which only x64 programs use: the copy it
+  # finds is x64, and packaging refuses a file for another processor.
+  if(FLUTTER_TARGET_PLATFORM STREQUAL "windows-arm64" OR CMAKE_GENERATOR_PLATFORM STREQUAL "ARM64")
+    list(FILTER CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS EXCLUDE REGEX "vcruntime140_1\\.dll$")
+  endif()
   install(FILES ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS}
     DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
     COMPONENT Runtime)

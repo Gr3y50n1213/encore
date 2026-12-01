@@ -112,7 +112,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Board 03: a touch that lands as the screen wakes doesn't act. */
-    private val wakeGuard = WakeTouchGuard()
+    private val wakeGuard = WakeTouchGuard(WakeTouchGuard.shared)
     private var screenOn = true
     private val displays = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) = Unit

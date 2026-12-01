@@ -1,11 +1,24 @@
 ; The Windows installer (docs/windows-linux/INSTALL.md, ADR windows-0004), compiled by
 ; tools/desktop/package_windows.ps1 with the pinned Inno Setup:
-;   ISCC /DAppVersion=1.0.0 /DSourceDir=<staged app> /DOutputDir=<folder> encore.iss
+;   ISCC /DAppVersion=1.0.0 /DArch=x64 /DSourceDir=<staged app> /DOutputDir=<folder> encore.iss
+; Arch is x64 or arm64. The arm64 installer runs only on Windows on ARM. The x64 one also
+; runs on Windows 11 on ARM, where Windows emulates the app (docs/adr/windows-0007). Both
+; have the same AppId: either installs over the other.
 ; It installs for the person running it, with no administrator rights, and never touches
 ; their data (%APPDATA%\Encore), on install or on uninstall.
 
 #ifndef AppVersion
   #error AppVersion is not set
+#endif
+#ifndef Arch
+  #error Arch is not set
+#endif
+#if Arch == "x64"
+  #define Allowed "x64compatible"
+#elif Arch == "arm64"
+  #define Allowed "arm64"
+#else
+  #error Arch must be x64 or arm64
 #endif
 
 [Setup]
@@ -19,8 +32,8 @@ PrivilegesRequired=lowest
 DefaultDirName={autopf}\Encore
 DisableDirPage=auto
 DisableProgramGroupPage=yes
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesAllowed={#Allowed}
+ArchitecturesInstallIn64BitMode={#Allowed}
 MinVersion=10.0
 ; The app holds this mutex while it runs (runner/main.cpp): Setup and the uninstaller ask
 ; for it to be closed first.
@@ -32,7 +45,7 @@ WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
 OutputDir={#OutputDir}
-OutputBaseFilename=encore-desktop-{#AppVersion}-windows-x64-setup
+OutputBaseFilename=encore-desktop-{#AppVersion}-windows-{#Arch}-setup
 VersionInfoVersion={#AppVersion}
 
 [Tasks]

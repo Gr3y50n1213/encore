@@ -840,6 +840,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_recent_searches(
     ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_record_offline_play(
+    ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_refresh_lyrics(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_remove_from_playlist(
@@ -1182,6 +1184,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_server_problems(
     ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_songs_out_of_reach(
+    ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_cancel_sleep_timer(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_extend_sleep_timer(
@@ -1363,6 +1367,8 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_encore_core_fn_method_encorecore_recent_searches(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_record_offline_play(`ptr`: Long,`songId`: Long,`startedUtcMs`: Long,`utcOffsetMinutes`: Int,`listenedMs`: Long,`end`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     external fun uniffi_encore_core_fn_method_encorecore_refresh_lyrics(`ptr`: Long,`songId`: Long,
     ): Long
     external fun uniffi_encore_core_fn_method_encorecore_remove_from_playlist(`ptr`: Long,`playlistId`: Long,`positions`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1704,6 +1710,8 @@ internal object UniffiLib {
     external fun uniffi_encore_core_fn_method_encorecore_add_server_quick_connect_wait(`ptr`: Long,
     ): Long
     external fun uniffi_encore_core_fn_method_encorecore_server_problems(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_songs_out_of_reach(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_cancel_sleep_timer(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -2060,6 +2068,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_recent_searches() and 0xFFFF) != 18607) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_record_offline_play() and 0xFFFF) != 14350) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_refresh_lyrics() and 0xFFFF) != 63294) {
@@ -2573,6 +2584,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_server_problems() and 0xFFFF) != 30111) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_songs_out_of_reach() and 0xFFFF) != 47061) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_cancel_sleep_timer() and 0xFFFF) != 59983) {
@@ -3850,6 +3864,16 @@ public interface EncoreCoreInterface {
     fun `recentSearches`(): List<kotlin.String>
     
     /**
+     * A play made away from this device's player and delivered afterwards (a song
+     * kept on a watch, ADR android-0018): it joins the history, counts and syncs
+     * like any other. `started_utc_ms` and `utc_offset_minutes` are when and where
+     * it happened. False when nothing was written: Private listening, Guest or
+     * Learning off now, or this play is already there. `NotFound` for a song no
+     * longer in the library. The caller drops plays made while nothing was recorded.
+     */
+    fun `recordOfflinePlay`(`songId`: kotlin.Long, `startedUtcMs`: kotlin.Long, `utcOffsetMinutes`: kotlin.Int, `listenedMs`: kotlin.Long, `end`: OfflineEnd): kotlin.Boolean
+    
+    /**
      * Look for a song's lyrics again, now ("Search again" on "No lyrics"): the media
      * server is asked even if it said it had none, and, when "Find lyrics online" is
      * ready, the provider too, even if the companion server remembers finding nothing.
@@ -4890,6 +4914,14 @@ public interface EncoreCoreInterface {
      * rows' red dots, with the reason in words (board 18, item 3).
      */
     fun `serverProblems`(): List<ServerProblem>
+    
+    /**
+     * The listed songs nothing can stream now, because every server that has them
+     * didn't answer (unreachable, certificate not trusted, sign-in ended) or is signed
+     * out: lists dim them (board 18, item 3). Downloaded ones still play, which the
+     * caller knows from `download_marks`. The device's own files are never listed.
+     */
+    fun `songsOutOfReach`(): List<kotlin.Long>
     
     /**
      * Cancel timer (no confirmation): returns the timer it cancelled, for the
@@ -6410,6 +6442,33 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
     UniffiLib.uniffi_encore_core_fn_method_encorecore_recent_searches(
         it,
         _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * A play made away from this device's player and delivered afterwards (a song
+     * kept on a watch, ADR android-0018): it joins the history, counts and syncs
+     * like any other. `started_utc_ms` and `utc_offset_minutes` are when and where
+     * it happened. False when nothing was written: Private listening, Guest or
+     * Learning off now, or this play is already there. `NotFound` for a song no
+     * longer in the library. The caller drops plays made while nothing was recorded.
+     */
+    @Throws(EncoreException::class)override fun `recordOfflinePlay`(`songId`: kotlin.Long, `startedUtcMs`: kotlin.Long, `utcOffsetMinutes`: kotlin.Int, `listenedMs`: kotlin.Long, `end`: OfflineEnd): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_record_offline_play(
+        it,
+        
+        FfiConverterLong.lower(`songId`),
+        FfiConverterLong.lower(`startedUtcMs`),
+        FfiConverterInt.lower(`utcOffsetMinutes`),
+        FfiConverterLong.lower(`listenedMs`),
+        FfiConverterTypeOfflineEnd.lower(`end`),_status)
 }
     }
     )
@@ -9877,6 +9936,26 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
     callWithHandle {
     uniffiRustCallWithError(EncoreException) { _status ->
     UniffiLib.uniffi_encore_core_fn_method_encorecore_server_problems(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The listed songs nothing can stream now, because every server that has them
+     * didn't answer (unreachable, certificate not trusted, sign-in ended) or is signed
+     * out: lists dim them (board 18, item 3). Downloaded ones still play, which the
+     * caller knows from `download_marks`. The device's own files are never listed.
+     */
+    @Throws(EncoreException::class)override fun `songsOutOfReach`(): List<kotlin.Long> {
+            return FfiConverterSequenceLong.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_songs_out_of_reach(
         it,
         _status)
 }
@@ -18306,6 +18385,53 @@ public object FfiConverterTypeNotInterestedReason: FfiConverterRustBuffer<NotInt
     override fun allocationSize(value: NotInterestedReason) = 4UL
 
     override fun write(value: NotInterestedReason, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * How a play delivered afterwards ended (`record_offline_play`).
+ */
+
+enum class OfflineEnd {
+    
+    /**
+     * Played to the end.
+     */
+    FINISHED,
+    /**
+     * Moved on from to another song.
+     */
+    SKIPPED,
+    /**
+     * Stopped: the player closed or another list was chosen.
+     */
+    STOPPED;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeOfflineEnd: FfiConverterRustBuffer<OfflineEnd> {
+    override fun read(buf: ByteBuffer) = try {
+        OfflineEnd.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: OfflineEnd) = 4UL
+
+    override fun write(value: OfflineEnd, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }

@@ -426,7 +426,7 @@ private fun JumpBackIn(song: Song) {
     val albumId = song.albumId ?: return
     val tint = uk.gcartee.encore.app.ui.library.rememberAlbumTint(actions.host, albumId)
     val downloads = uk.gcartee.encore.app.ui.components.LocalDownloads.current
-    val dim = !downloads.online && downloads.album(albumId) == null && !downloads.canPlay(song.id)
+    val dim = !downloads.canPlay(song.id) && (downloads.online || downloads.album(albumId) == null)
     val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by press.collectIsPressedAsState()
     val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) PRESSED_SCALE else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.6f), label = "press")
@@ -568,7 +568,7 @@ private fun SongAlbumTile(song: Song, tileDp: Int, onOpen: () -> Unit) {
     var hiding by remember { mutableStateOf(false) }
     if (hiding) uk.gcartee.encore.app.ui.components.NotInterestedSheet(song, song.artist) { hiding = false }
     val downloads = uk.gcartee.encore.app.ui.components.LocalDownloads.current
-    val dim = !downloads.online && (song.albumId?.let(downloads::album) == null) && !downloads.canPlay(song.id)
+    val dim = !downloads.canPlay(song.id) && (downloads.online || song.albumId?.let(downloads::album) == null)
     Box {
         Column(Modifier.width(tileDp.dp).graphicsLayer { alpha = if (dim) uk.gcartee.encore.app.ui.components.OFFLINE_DIM else 1f }.combinedClickable(onClick = onOpen, onLongClick = { haptics.perform(Haptic.LongPress); menu = true })) {
             Artwork(uk.gcartee.encore.core.ArtworkOf.SONG, song.id, tileDp.dp, Modifier.fillMaxWidth(), cornerRadius = (tileDp / 7).dp)

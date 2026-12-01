@@ -3272,6 +3272,56 @@ impl EncoreCore {
         Ok(state.current)
     }
 
+    /// A play made away from this device's player and delivered afterwards (a song
+    /// kept on a watch, ADR android-0018): it joins the history, counts and syncs
+    /// like any other. `started_utc_ms` and `utc_offset_minutes` are when and where
+    /// it happened. False when nothing was written: Private listening, Guest or
+    /// Learning off now, or this play is already there. `NotFound` for a song no
+    /// longer in the library. The caller drops plays made while nothing was recorded.
+    pub fn record_offline_play(
+        &self,
+        song_id: i64,
+        started_utc_ms: i64,
+        utc_offset_minutes: i32,
+        listened_ms: i64,
+        end: OfflineEnd,
+    ) -> Result<bool, EncoreError> {
+        let p = self.inner.profile()?;
+        let written = {
+            let mut pb = lock(&p.playback)?;
+            let store = lock(&p.store)?;
+            let track = store.track(song_id)?;
+            let source = store.source(track.source_id)?;
+            let listened = listened_ms.clamp(0, track.duration_ms as i64) as u64;
+            let start = PlayStart {
+                song_key: track.song_key.clone(),
+                source_kind: source.kind,
+                source_item_id: track.source_item_id.clone(),
+                title: track.title.clone(),
+                artist: track.artist.clone(),
+                album: track.album_title.clone(),
+                duration_ms: track.duration_ms,
+                started_from: crate::queue::StartedFrom::Other,
+                context_id: None,
+                chosen_by: crate::queue::ChosenBy::User,
+                started_utc_ms: started_utc_ms.min(now_ms()),
+                utc_offset_minutes,
+                carried_listened_ms: 0,
+            };
+            let reason = match end {
+                OfflineEnd::Finished => crate::playlog::EndReason::Finished,
+                OfflineEnd::Skipped => crate::playlog::EndReason::Skipped,
+                OfflineEnd::Stopped => crate::playlog::EndReason::EndedBySystem,
+            };
+            pb.log.record_past(&store, &start, listened, reason)?
+        };
+        if written {
+            self.inner.widgets_soon();
+            self.sync_soon();
+        }
+        Ok(written)
+    }
+
     /// A lyric line was tapped (plan section 5: lyric-line jumps are logged).
     pub fn lyric_line_tapped(
         &self,

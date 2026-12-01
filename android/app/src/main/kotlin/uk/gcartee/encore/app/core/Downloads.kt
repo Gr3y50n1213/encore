@@ -36,6 +36,8 @@ data class DownloadView(
      * only on mobile data (Android holds the job until Wi-Fi, so no run reports it).
      */
     val waitReason: DownloadStop? = null,
+    /** Songs whose servers don't answer or are signed out (board 18, item 3). */
+    val outOfReach: Set<Long> = emptySet(),
 ) {
     private val byTarget: Map<Pair<DownloadKind, String>, DownloadedItem> = items.associateBy { key(it.target) }
 
@@ -47,11 +49,17 @@ data class DownloadView(
 
     fun mix(id: String): DownloadedItem? = byTarget[DownloadKind.MIX to id]
 
-    /** Offline, only these play; online, everything does. */
-    fun canPlay(songId: Long): Boolean = online || songId in playableOffline
+    /**
+     * Offline, only songs on this device play; online, everything does but the songs of a
+     * server that doesn't answer, which still play when downloaded.
+     */
+    fun canPlay(songId: Long): Boolean = (online && songId !in outOfReach) || songId in playableOffline
 
-    /** Board 06, item 5: an album with no saved song dims offline. */
-    fun albumPlayable(albumSongs: Collection<Long>): Boolean = online || albumSongs.any { it in playableOffline }
+    /** What a refused tap on a dimmed song says. */
+    fun whyNot(): String = if (online) SERVER_AWAY else NOT_DOWNLOADED
+
+    /** Board 06, item 5: an album with no song that can play dims. */
+    fun albumPlayable(albumSongs: Collection<Long>): Boolean = albumSongs.any(::canPlay)
 
     companion object {
         fun key(t: DownloadTarget): Pair<DownloadKind, String> = when (t.kind) {
@@ -60,7 +68,7 @@ data class DownloadView(
             else -> t.kind to t.id.toString()
         }
 
-        fun of(m: DownloadMarks, waitReason: DownloadStop? = null) = DownloadView(
+        fun of(m: DownloadMarks, waitReason: DownloadStop? = null, outOfReach: Set<Long> = emptySet()) = DownloadView(
             saved = m.savedSongIds.toHashSet(),
             pending = m.pendingSongIds.toHashSet(),
             failed = m.failedSongIds.toHashSet(),
@@ -69,6 +77,7 @@ data class DownloadView(
             online = m.online,
             activeSong = m.activeSongId,
             waitReason = waitReason,
+            outOfReach = outOfReach,
         )
     }
 }
@@ -100,7 +109,8 @@ class Downloads(private val host: CoreHost) {
                 host.network() == uk.gcartee.encore.core.Network.CELLULAR -> DownloadStop.WAITING_FOR_WIFI
             else -> null
         }
-        _view.value = marks?.let { DownloadView.of(it, wait) } ?: DownloadView(online = _view.value.online)
+        val away = runCatching { host.core.songsOutOfReach().toHashSet() }.getOrDefault(hashSetOf())
+        _view.value = marks?.let { DownloadView.of(it, wait, away) } ?: DownloadView(online = _view.value.online)
         if (marks?.activeSongId == null) _progress.value = null
     }
 
@@ -119,6 +129,12 @@ class Downloads(private val host: CoreHost) {
         const val COALESCE_MS = 150L
     }
 }
+
+/** Board 06, item 5: what a refused tap says offline. */
+const val NOT_DOWNLOADED = "Not downloaded. It plays when you're back online"
+
+/** Board 18, item 3: and when the song's server is the one that's away. */
+const val SERVER_AWAY = "Its server can't be reached. See Settings, Servers"
 
 /** A target for a song, album, playlist or mix. */
 fun songTarget(id: Long) = DownloadTarget(DownloadKind.SONG, id, null)

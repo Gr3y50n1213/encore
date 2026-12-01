@@ -20,6 +20,10 @@ object Paths {
     const val OUTPUTS = "/encore/outputs"
     const val NOTICE = "/encore/notice"
     const val SONG_CHANNEL = "/encore/song/"
+    /** ADR android-0018: a play made on the watch (watch to phone), one item each, under this. */
+    const val PLAYS = "/encore/plays/"
+    /** ADR android-0018: the profiles removed from the phone, whose songs the watch deletes. */
+    const val FORGET = "/encore/forget"
 
     /** The watch app declares this (res/values/wear.xml): the phone publishes only when it is reachable. */
     const val WATCH_CAPABILITY = "encore_watch"
