@@ -982,11 +982,12 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
             // Toasts above everything, so one from Now Playing is seen there too: over the
             // page they sit above the mini player; over Now Playing, under its top bar. They
             // never cover controls (board 20) and take the app's own colours.
+            val underTopBar = uk.gcartee.encore.app.ui.components.windowTopPx() + with(density) { TOAST_UNDER_TOP_BAR_DP.dp.roundToPx() }
             SnackbarHost(
                 toaster.host,
                 Modifier
                     .align(if (visible) Alignment.TopCenter else Alignment.BottomCenter)
-                    .let { if (visible) it.windowTopPadding().padding(top = TOAST_UNDER_TOP_BAR_DP.dp) else it.padding(bottom = with(density) { miniHeight.toDp() } + Grid.base.dp) }
+                    .let { if (visible) it.padding(top = with(density) { maxOf(underTopBar, toaster.keepClearPx).toDp() }) else it.padding(bottom = with(density) { miniHeight.toDp() } + Grid.base.dp) }
                     .widthIn(max = TOAST_MAX_DP.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
             ) { data ->

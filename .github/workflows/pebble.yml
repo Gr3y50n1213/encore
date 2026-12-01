@@ -2,9 +2,9 @@
 # Devices' Pebble SDK for every Pebble, black-and-white and colour, round and rectangular,
 # and uploads the .pbw the Pebble app installs. tools/ci/build_pebble.sh pins and lists the
 # build tools (uv, pebble-tool, the SDK and its toolchain); they build the .pbw and are never
-# shipped with Encore. The owner has no Pebble, so no watch has run it. After the .pbw, a
-# second build with invented Now Playing (ENCORE_DEMO) runs in the SDK's emulator, only
-# for screenshots (tools/ci/pebble_shots.sh).
+# shipped with Encore. The owner has no Pebble, so no watch has run it. The same .pbw then
+# runs in the SDK's emulator on every Pebble, and is sent invented Now Playing, for
+# screenshots of every screen (tools/ci/pebble_shots.sh).
 #
 # Actions are pinned to commit SHAs; the comment names the release.
 name: pebble
@@ -28,7 +28,7 @@ jobs:
   build:
     name: "Pebble watchapp: build the .pbw"
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -45,7 +45,7 @@ jobs:
           path: pebble/build/*.pbw
           if-no-files-found: error
 
-      - name: Screenshots in the emulator, with invented music
+      - name: Screenshots of every screen in the emulator, with invented music
         run: tools/ci/pebble_shots.sh
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

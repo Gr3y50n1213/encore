@@ -71,6 +71,37 @@ object WatchStore {
     private val _notice = MutableStateFlow<Notice?>(null)
     val notice: StateFlow<Notice?> = _notice.asStateFlow()
 
+    /** A sentence from the watch itself, shown where the phone's are. */
+    fun say(words: String) {
+        _notice.value = Notice(words, System.currentTimeMillis())
+    }
+
+    /** The watch's "your phone isn't in reach", remembered so that [phoneReached] can take it back. */
+    @Volatile private var away: Notice? = null
+
+    fun phoneAway(words: String) {
+        say(words)
+        away = _notice.value
+    }
+
+    /** The phone answered or took a command: that sentence is no longer true. */
+    fun phoneReached() {
+        val said = away ?: return
+        away = null
+        _notice.compareAndSet(said, null)
+    }
+
+    /** The debug build's screenshots (DemoActivity) invent a Play on list. */
+    internal fun invent(outputs: Outputs?) {
+        _outputs.value = outputs
+    }
+
+    /** Reads the saved values again: DemoActivity writes new ones into a running process. */
+    internal fun reload(context: Context) {
+        synchronized(this) { loaded = false }
+        load(context)
+    }
+
     /** Bumped when the cover file changes. */
     private val _cover = MutableStateFlow(0)
     val coverVersion: StateFlow<Int> = _cover.asStateFlow()
@@ -120,6 +151,7 @@ object WatchStore {
         when (path) {
             Paths.NOW -> {
                 val now = NowCodec.decode(WearGms.values(map)) ?: return
+                phoneReached()
                 val asset = map.getAsset(NowCodec.COVER)
                 val bytes = asset?.let {
                     runCatching {

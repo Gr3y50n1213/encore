@@ -6,29 +6,33 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import uk.gcartee.encore.app.core.DemoLibrary
-import uk.gcartee.encore.app.recap.BeatData
 import uk.gcartee.encore.app.recap.Recap
-import uk.gcartee.encore.app.recap.ShareShape
+import uk.gcartee.encore.app.recap.RecapPage
+import uk.gcartee.encore.app.recap.RecapPages
 import uk.gcartee.encore.app.recap.SnippetAsk
 import uk.gcartee.encore.app.recap.SnippetRules
 import uk.gcartee.encore.app.recap.parseRecap
 import uk.gcartee.encore.app.ui.onboarding.LibraryChoice
 import uk.gcartee.encore.app.widgets.RecapSizing
 
-/** Song snippets, the square picture, the Recap widget's sizes and the demo library's files. */
+/** Song snippets, the Recap widget's sizes and the demo library's files. */
 class RecapExtrasTest {
     private fun golden(name: String): Recap =
         parseRecap(requireNotNull(javaClass.getResource("/recap/$name.expected.json")).readText())
 
     @Test
-    fun songCardsAskForTheirSongAndOtherCardsForNone() {
-        val heavy = golden("heavy")
-        val top = heavy.beats.first { it.data is BeatData.TopSong }.data as BeatData.TopSong
-        assertEquals(SnippetAsk(top.top.first().key, top.snippetStartMs), SnippetRules.ask(top))
-        val sung = heavy.beats.first { it.data is BeatData.MostSungLine }.data as BeatData.MostSungLine
-        assertEquals(SnippetAsk(sung.song.key, sung.lineStartMs), SnippetRules.ask(sung))
-        assertNull(SnippetRules.ask(heavy.beats.first { it.data is BeatData.Minutes }.data))
-        assertNull(SnippetRules.ask(heavy.beats.first { it.data is BeatData.TopArtist }.data))
+    fun songScreensAskForTheirSongAndOtherScreensForNone() {
+        val pages = RecapPages.of(golden("heavy"))
+        val songs = pages.filterIsInstance<RecapPage.Songs>().single()
+        assertEquals(SnippetAsk(songs.top.first().key, songs.snippetStartMs), SnippetRules.ask(songs, "artist", "album"))
+        val artist = pages.filterIsInstance<RecapPage.Artist>().single()
+        assertEquals(SnippetAsk("artist", null), SnippetRules.ask(artist, "artist", "album"))
+        assertNull(SnippetRules.ask(artist, null, "album"))
+        val album = pages.filterIsInstance<RecapPage.Album>().single()
+        assertEquals(SnippetAsk("album", null), SnippetRules.ask(album, "artist", "album"))
+        for (quiet in pages.filter { it !is RecapPage.Songs && it !is RecapPage.Artist && it !is RecapPage.Album }) {
+            assertNull(SnippetRules.ask(quiet, "artist", "album"))
+        }
     }
 
     @Test
@@ -47,14 +51,6 @@ class RecapExtrasTest {
         assertEquals(1f, SnippetRules.volume(6_000, 12_000, 400), 0.001f)
         assertEquals(0.5f, SnippetRules.volume(11_800, 12_000, 400), 0.001f)
         assertEquals(0f, SnippetRules.volume(12_400, 12_000, 400), 0.001f)
-    }
-
-    @Test
-    fun aCardExportsTallAndSquare() {
-        assertEquals(1080 to 1920, ShareShape.TALL.widthPx to ShareShape.TALL.heightPx)
-        assertEquals(1080, ShareShape.TALL.cardWidthPx)
-        assertEquals(ShareShape.SQUARE.widthPx, ShareShape.SQUARE.heightPx)
-        assertEquals(607, ShareShape.SQUARE.cardWidthPx)
     }
 
     @Test

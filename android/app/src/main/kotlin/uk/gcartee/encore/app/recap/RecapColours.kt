@@ -1,14 +1,19 @@
 package uk.gcartee.encore.app.recap
 
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cbrt
+import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.sin
 import uk.gcartee.encore.tokens.EncoreTokens.Recap.Variation
 
 /** Colour arithmetic on opaque ARGB ints, plain Kotlin so the contrast rules are tested. */
 object RecapColour {
-    /** Board 40, item 9: every pack passes a 4.5:1 text contrast check. */
+    /** Board 40, item 9: text passes a 4.5:1 contrast check. */
     const val MIN_CONTRAST: Double = Variation.textContrastMin
 
     const val WHITE: Int = 0xFFFFFFFF.toInt()
@@ -25,13 +30,14 @@ object RecapColour {
     fun blue(c: Int) = c and 0xFF
     fun rgb(r: Int, g: Int, b: Int): Int = (0xFF shl 24) or (r.coerceIn(0, 255) shl 16) or (g.coerceIn(0, 255) shl 8) or b.coerceIn(0, 255)
 
-    private fun lin(v: Int): Double {
+    /** An sRGB channel (0 to 255) in linear light. */
+    internal fun linear(v: Int): Double {
         val s = v / 255.0
-        return if (s <= 0.03928) s / 12.92 else ((s + 0.055) / 1.055).pow(2.4)
+        return if (s <= 0.04045) s / 12.92 else ((s + 0.055) / 1.055).pow(2.4)
     }
 
     /** WCAG relative luminance. */
-    fun luminance(c: Int): Double = 0.2126 * lin(red(c)) + 0.7152 * lin(green(c)) + 0.0722 * lin(blue(c))
+    fun luminance(c: Int): Double = 0.2126 * linear(red(c)) + 0.7152 * linear(green(c)) + 0.0722 * linear(blue(c))
 
     /** WCAG contrast ratio, 1 to 21. */
     fun contrast(a: Int, b: Int): Double {
@@ -77,200 +83,225 @@ object RecapColour {
         return rgb(((r1 + m) * 255f + 0.5f).toInt(), ((g1 + m) * 255f + 0.5f).toInt(), ((b1 + m) * 255f + 0.5f).toInt())
     }
 
-    fun lightness(c: Int): Float = hsl(c)[2]
-
-    fun saturation(c: Int): Float = hsl(c)[1]
-
-    fun withLightness(c: Int, l: Float): Int = hsl(c).let { fromHsl(it[0], it[1], l) }
-
-    fun withSaturation(c: Int, s: Float): Int = hsl(c).let { fromHsl(it[0], s, it[2]) }
-
-    /** [a] towards [b] by [t] (0 is a, 1 is b), per channel. */
-    fun mix(a: Int, b: Int, t: Float): Int = rgb(
-        (red(a) + (red(b) - red(a)) * t + 0.5f).toInt(),
-        (green(a) + (green(b) - green(a)) * t + 0.5f).toInt(),
-        (blue(a) + (blue(b) - blue(a)) * t + 0.5f).toInt(),
-    )
-
     /**
-     * [c] darkened (or lightened) in small steps of lightness until [ok] holds, keeping its
-     * hue; null when it would have to pass [limit] to get there.
+     * [c] darkened until white text reads on it (the Recap widget's ground), keeping its hue;
+     * null when it would have to pass [limit] of lightness to get there.
      */
-    fun fit(c: Int, darker: Boolean, limit: Float, ok: (Int) -> Boolean): Int? {
+    fun darkForWhite(c: Int, limit: Float = 0.04f): Int? {
         val h = hsl(c)
         var l = h[2]
-        for (step in 0..100) {
+        while (true) {
             val x = fromHsl(h[0], h[1], l)
-            if (ok(x)) return x
-            l += if (darker) -0.01f else 0.01f
-            if (darker && l < limit) return null
-            if (!darker && l > limit) return null
+            if (contrast(x, WHITE) >= MIN_CONTRAST) return x
+            l -= 0.01f
+            if (l < limit) return null
         }
-        return null
-    }
-
-    /** [c] darkened until white text reads on it. */
-    fun darkForWhite(c: Int, limit: Float = 0.04f): Int? = fit(c, darker = true, limit = limit) { contrast(it, WHITE) >= MIN_CONTRAST }
-
-    /** [c] lightened until [ink] text reads on it. */
-    fun lightForInk(c: Int, ink: Int, limit: Float = 0.9f): Int? = fit(c, darker = false, limit = limit) { contrast(it, ink) >= MIN_CONTRAST }
-}
-
-/** The four launch packs (board 40). An unknown pack draws Editorial with a note. */
-enum class PackId(val id: String) {
-    EDITORIAL("editorial"),
-    TIDE("tide"),
-    BLOOM("bloom"),
-    GLASS("glass");
-
-    companion object {
-        fun of(id: String?): PackId? = entries.firstOrNull { it.id == id }
     }
 }
 
 /**
- * A card's ground (board 39 draws them): Editorial's spot colour, paper, a second paper and
- * ink; the other packs read them as moods (Tide: sunset, sea, sea, night).
+ * A colour as CIELAB lightness ("tone", 0 to 100), chroma and hue. The tone fixes the
+ * relative luminance, so two tones far enough apart have a readable contrast whatever the
+ * hue: the recap's roles are picked by tone, as Material's tonal palettes are.
  */
-enum class GroundKind { SPOT, PAPER, PAPER2, INK }
+object RecapLab {
+    private const val XN = 0.95047
+    private const val ZN = 1.08883
+    private const val E = 216.0 / 24389.0
+    private const val K = 24389.0 / 27.0
 
-/** One card's colours: its background (top to bottom), text, accent text and accent shapes. */
-data class GroundColours(
-    val kind: GroundKind,
-    val top: Int,
-    val bottom: Int,
-    val fg: Int,
-    val accentText: Int,
-    val accentShape: Int,
-    /** The pack's chart and cover colours for this card, most prominent first. */
-    val shapes: List<Int>,
-)
-
-/**
- * Board 40, "How the palette was made": each pack takes the year's colour clusters it
- * needs, shades them for its ground and checks text contrast against them, falling back to
- * its own ink and paper when a colour cannot pass.
- */
-class PackColours(val pack: PackId, palette: RecapPalette?) {
-    /** The year's colours, lead first ("#rrggbb" in the document). */
-    val year: List<Int> = palette?.colours?.mapNotNull(RecapColour::hex).orEmpty()
-
-    // Editorial: paper, ink and one spot colour.
-    val paper = 0xFFF3EEE4.toInt()
-    val paper2 = 0xFFE7DDCB.toInt()
-    val ink = 0xFF15110E.toInt()
-    val spot: Int = year.asSequence()
-        .filter { RecapColour.saturation(it) >= SPOT_MIN_SATURATION }
-        .mapNotNull { c -> RecapColour.lightForInk(c, ink, SPOT_MAX_LIGHTNESS)?.takeIf { RecapColour.contrast(it, paper) >= SPOT_FROM_PAPER } }
-        .firstOrNull() ?: DEFAULT_SPOT
-
-    // Tide: a sky, four waves and deep water, each dark enough for white text.
-    private val tideSource: List<Int> = (year + TIDE_DEFAULTS).distinct()
-    val skyTop: Int = RecapColour.darkForWhite(tideSource[0]) ?: 0xFFB8361F.toInt()
-    val skyBottom: Int = RecapColour.darkForWhite(tideSource.drop(1).firstOrNull { RecapColour.saturation(it) > 0.2f } ?: TIDE_DEFAULTS[1]) ?: 0xFF9E4A12.toInt()
-    val waves: List<Int> = (0 until 4).map { k ->
-        val c = tideSource[(k + 2) % tideSource.size]
-        val base = RecapColour.darkForWhite(c) ?: TIDE_DEFAULTS[k + 2]
-        // Each wave a little deeper than the one above it.
-        if (k == 0) base else RecapColour.withLightness(base, (RecapColour.lightness(base) * (1f - 0.12f * k)).coerceAtLeast(0.06f))
-    }
-    val deep: Int = RecapColour.withLightness(waves.minByOrNull { RecapColour.lightness(it) } ?: 0xFF0B2E4E.toInt(), DEEP_LIGHTNESS)
-    val nightTop: Int = RecapColour.withLightness(RecapColour.withSaturation(deep, 0.45f), NIGHT_TOP_LIGHTNESS)
-    val nightBottom: Int = RecapColour.withLightness(deep, NIGHT_BOTTOM_LIGHTNESS)
-    val seaTop: Int = waves[0]
-    val seaBottom: Int = deep
-
-    /** Tide's light accent for night and sea: the brightest year colour that reads on both. */
-    val gold: Int = (year + 0xFFF2C14E.toInt()).sortedByDescending { RecapColour.luminance(it) }
-        .firstNotNullOfOrNull { c -> RecapColour.fit(c, darker = false, limit = 0.92f) { x -> listOf(nightTop, seaTop).all { RecapColour.contrast(x, it) >= RecapColour.MIN_CONTRAST } } }
-        ?: RecapColour.WHITE
-
-    // Bloom: four saturated colour fields on cream, light enough for dark ink text.
-    val cream = 0xFFFFF0D2.toInt()
-    val bloomInk = 0xFF1E0F0A.toInt()
-    val fields: List<Int> = (year.filter { RecapColour.saturation(it) >= 0.25f } + BLOOM_DEFAULTS).distinct().take(4).map { c ->
-        val vivid = RecapColour.withSaturation(c, maxOf(RecapColour.saturation(c), 0.75f))
-        RecapColour.lightForInk(vivid, bloomInk) ?: 0xFFFF9F1C.toInt()
-    }
-
-    // Glass: four glows on near-black, dark enough for white text under a frosted lens.
-    val glassBase = 0xFF120E1A.toInt()
-    val glows: List<Int> = (year.filter { RecapColour.saturation(it) >= 0.2f } + GLASS_DEFAULTS).distinct().take(4).map { c ->
-        RecapColour.fit(c, darker = true, limit = 0.03f) { x ->
-            RecapColour.contrast(RecapColour.mix(x, RecapColour.WHITE, LENS_WHITE), RecapColour.WHITE) >= RecapColour.MIN_CONTRAST
-        } ?: 0xFF0E3B5C.toInt()
+    /** Tone, chroma and hue (0 to 360) of [c]. */
+    fun of(c: Int): DoubleArray {
+        val r = RecapColour.linear(RecapColour.red(c))
+        val g = RecapColour.linear(RecapColour.green(c))
+        val b = RecapColour.linear(RecapColour.blue(c))
+        fun f(t: Double) = if (t > E) cbrt(t) else (K * t + 16.0) / 116.0
+        val x = f((0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / XN)
+        val y = f(0.2126729 * r + 0.7151522 * g + 0.0721750 * b)
+        val z = f((0.0193339 * r + 0.1191920 * g + 0.9503041 * b) / ZN)
+        val aa = 500.0 * (x - y)
+        val bb = 200.0 * (y - z)
+        val hue = Math.toDegrees(atan2(bb, aa))
+        return doubleArrayOf(116.0 * y - 16.0, hypot(aa, bb), (hue + 360.0) % 360.0)
     }
 
     /**
-     * Glass's charts: [c] mixed towards white until its lines and dots stand well off the
-     * near-black (and so off the dark glows too), keeping its hue.
+     * The colour of [tone] and [hue] with [chroma], or with as much of it as the screen can
+     * show: the chroma gives way, the tone and hue stay.
      */
-    fun chartColour(c: Int): Int {
-        return (0..20).asSequence()
-            .map { RecapColour.mix(c, RecapColour.WHITE, it / 20f) }
-            .first { RecapColour.contrast(it, glassBase) >= MIN_CHART_CONTRAST }
+    fun colour(tone: Double, chroma: Double, hue: Double): Int {
+        var low = 0.0
+        var high = chroma.coerceAtLeast(0.0)
+        solve(tone, high, hue)?.let { return it }
+        repeat(20) {
+            val mid = (low + high) / 2
+            if (solve(tone, mid, hue) != null) low = mid else high = mid
+        }
+        return solve(tone, low, hue) ?: grey(tone)
     }
 
-    /** The colours of one card of [kind] in this pack. */
-    fun ground(kind: GroundKind): GroundColours = when (pack) {
-        PackId.EDITORIAL -> when (kind) {
-            GroundKind.SPOT -> GroundColours(kind, spot, spot, ink, ink, ink, listOf(ink, paper, paper2))
-            GroundKind.PAPER -> GroundColours(kind, paper, paper, ink, ink, spot, listOf(ink, spot, paper2))
-            GroundKind.PAPER2 -> GroundColours(kind, paper2, paper2, ink, ink, spot, listOf(ink, spot, paper))
-            GroundKind.INK -> GroundColours(kind, ink, ink, paper, spot, spot, listOf(paper, spot, paper2))
-        }
-        PackId.TIDE -> when (kind) {
-            GroundKind.SPOT -> GroundColours(kind, skyTop, skyBottom, RecapColour.WHITE, RecapColour.WHITE, gold, waves)
-            GroundKind.INK -> GroundColours(kind, nightTop, nightBottom, RecapColour.WHITE, gold, gold, waves)
-            else -> GroundColours(kind, seaTop, seaBottom, RecapColour.WHITE, gold, gold, waves)
-        }
-        PackId.BLOOM -> {
-            val turn = when (kind) {
-                GroundKind.SPOT -> 0
-                GroundKind.PAPER -> 1
-                GroundKind.PAPER2 -> 2
-                GroundKind.INK -> 3
-            }
-            val rotated = fields.indices.map { fields[(it + turn) % fields.size] }
-            GroundColours(kind, cream, cream, bloomInk, bloomInk, rotated[0], rotated)
-        }
-        PackId.GLASS -> {
-            val turn = kind.ordinal
-            val rotated = glows.indices.map { glows[(it + turn) % glows.size] }
-            GroundColours(kind, glassBase, glassBase, RecapColour.WHITE, RecapColour.WHITE, chartColour(rotated[0]), rotated)
-        }
+    private fun grey(tone: Double): Int {
+        val v = encode(lightness(tone))
+        return RecapColour.rgb(v, v, v)
     }
 
+    private fun lightness(tone: Double): Double {
+        val t = tone.coerceIn(0.0, 100.0)
+        return if (t > K * E) ((t + 16.0) / 116.0).pow(3) else t / K
+    }
+
+    private fun encode(linear: Double): Int {
+        val v = linear.coerceIn(0.0, 1.0)
+        val s = if (v <= 0.0031308) v * 12.92 else 1.055 * v.pow(1.0 / 2.4) - 0.055
+        return (s * 255.0 + 0.5).toInt()
+    }
+
+    /** Null when the colour lies outside sRGB. */
+    private fun solve(tone: Double, chroma: Double, hue: Double): Int? {
+        val a = chroma * cos(Math.toRadians(hue))
+        val b = chroma * sin(Math.toRadians(hue))
+        val fy = (tone + 16.0) / 116.0
+        val fx = fy + a / 500.0
+        val fz = fy - b / 200.0
+        fun inverse(f: Double) = if (f * f * f > E) f * f * f else (116.0 * f - 16.0) / K
+        val x = inverse(fx) * XN
+        val y = lightness(tone)
+        val z = inverse(fz) * ZN
+        val r = 3.2404542 * x - 1.5371385 * y - 0.4985314 * z
+        val g = -0.9692660 * x + 1.8760108 * y + 0.0415560 * z
+        val bl = 0.0556434 * x - 0.2040259 * y + 1.0572252 * z
+        val range = -0.0008..1.0008
+        if (r !in range || g !in range || bl !in range) return null
+        return RecapColour.rgb(encode(r), encode(g), encode(bl))
+    }
+}
+
+/** A picture's leading colour, and a second one well away from it when there is one. */
+data class RecapSeed(val main: Int, val second: Int? = null) {
     companion object {
-        const val MIN_CHART_CONTRAST = 7.0
-        private const val SPOT_MIN_SATURATION = 0.25f
-        private const val SPOT_MAX_LIGHTNESS = 0.8f
-        /** The spot colour still reads as a colour beside paper, not as more paper. */
-        private const val SPOT_FROM_PAPER = 1.3
-        private const val DEEP_LIGHTNESS = 0.1f
-        private const val NIGHT_TOP_LIGHTNESS = 0.2f
-        private const val NIGHT_BOTTOM_LIGHTNESS = 0.07f
-        /** Glass's frosted lens: 14 % white over the glow (board 40). */
-        const val LENS_WHITE = 0.14f
-        val DEFAULT_SPOT = 0xFFE8452C.toInt()
-        private val TIDE_DEFAULTS = listOf(0xFFE8452C, 0xFFF7A23B, 0xFF2FA7A0, 0xFF1F6F8B, 0xFF145079, 0xFF0B2E4E).map { it.toInt() }
-        private val BLOOM_DEFAULTS = listOf(0xFFFF9F1C, 0xFFF0442B, 0xFFFF5C9A, 0xFF6A4CFF).map { it.toInt() }
-        private val GLASS_DEFAULTS = listOf(0xFFE8452C, 0xFF0E3B5C, 0xFF1F3D2B, 0xFFF2C14E).map { it.toInt() }
+        private const val BINS = 24
+        private const val GREY_CHROMA = 8.0
+        /** Past this chroma a pixel counts no more, so a wide ground can outweigh a vivid detail. */
+        private const val WEIGHT_CHROMA_MAX = 30.0
+        /** Under this share of coloured pixels a picture counts as black and white. */
+        private const val COLOURED_SHARE = 0.03
+        /** The second colour is at least this many bins (60 degrees) from the first. */
+        private const val APART = 4
+        private const val SECOND_SHARE = 0.15
 
         /**
-         * Board 39 draws each beat on its own ground; the beat's layout turns it, so the same
-         * pack looks different from one year and one person to the next.
+         * The colour a picture leads with: its coloured pixels gathered by hue and weighted
+         * by how coloured they are (up to a limit), so area counts and greys do not. A
+         * picture with next to no colour gives its average (a neutral palette).
+         * [pixels] are ARGB, best a small copy of the picture; null when there are none.
          */
-        fun groundFor(beatId: String, layout: Int): GroundKind {
-            val base = when (beatId) {
-                "intro", "topArtist", "obsessionWeek", "longestStreak", "mostSungLine" -> GroundKind.SPOT
-                "topSong", "listeningClock", "comeback", "mostReplayedDay" -> GroundKind.INK
-                "yourSound", "songOfEachSeason" -> GroundKind.PAPER2
-                else -> GroundKind.PAPER
+        fun of(pixels: IntArray): RecapSeed? {
+            if (pixels.isEmpty()) return null
+            val weight = DoubleArray(BINS)
+            val sums = Array(BINS) { DoubleArray(3) }
+            val all = DoubleArray(3)
+            var coloured = 0
+            for (p in pixels) {
+                val (tone, chroma, hue) = RecapLab.of(p)
+                all[0] += RecapColour.red(p).toDouble()
+                all[1] += RecapColour.green(p).toDouble()
+                all[2] += RecapColour.blue(p).toDouble()
+                if (chroma < GREY_CHROMA || tone < 8.0 || tone > 96.0) continue
+                coloured++
+                val bin = (hue / 360.0 * BINS).toInt().coerceIn(0, BINS - 1)
+                val counts = min(chroma, WEIGHT_CHROMA_MAX)
+                weight[bin] += counts
+                sums[bin][0] += RecapColour.red(p) * counts
+                sums[bin][1] += RecapColour.green(p) * counts
+                sums[bin][2] += RecapColour.blue(p) * counts
             }
-            if (layout <= 0 || beatId == "closer") return base
-            val cycle = listOf(GroundKind.SPOT, GroundKind.PAPER, GroundKind.INK, GroundKind.PAPER2)
-            return cycle[(cycle.indexOf(base) + layout) % cycle.size]
+            if (coloured < pixels.size * COLOURED_SHARE) {
+                return RecapSeed(RecapColour.rgb((all[0] / pixels.size).toInt(), (all[1] / pixels.size).toInt(), (all[2] / pixels.size).toInt()))
+            }
+            // A hue and its two neighbours count together, so one colour split by a bin's
+            // edge is not beaten by a smaller one.
+            fun around(i: Int) = weight[(i + BINS - 1) % BINS] * 0.5 + weight[i] + weight[(i + 1) % BINS] * 0.5
+            fun colourAt(i: Int): Int {
+                var r = 0.0
+                var g = 0.0
+                var b = 0.0
+                var w = 0.0
+                for (d in -1..1) {
+                    val j = (i + d + BINS) % BINS
+                    r += sums[j][0]
+                    g += sums[j][1]
+                    b += sums[j][2]
+                    w += weight[j]
+                }
+                return RecapColour.rgb((r / w).toInt(), (g / w).toInt(), (b / w).toInt())
+            }
+            val first = (0 until BINS).maxBy { around(it) }
+            val second = (0 until BINS)
+                .filter { weight[it] > 0 && min(abs(it - first), BINS - abs(it - first)) >= APART }
+                .maxByOrNull { around(it) }
+                ?.takeIf { around(it) >= around(first) * SECOND_SHARE }
+            return RecapSeed(colourAt(first), second?.let(::colourAt))
+        }
+    }
+}
+
+/**
+ * One recap screen's colour roles, made from its artwork. Always dark, as the approved
+ * screens are: a deep ground, two containers, a light accent with dark words on it, a soft
+ * fill for the quieter button, and a badge in a second colour. A grey picture gives grey
+ * roles. Every pair of text and ground passes [RecapColour.MIN_CONTRAST] (tested).
+ */
+data class RecapTones(
+    val ground: Int,
+    /** Grouped rows. */
+    val container: Int,
+    /** Chips, the snippet card, secondary buttons. */
+    val containerHigh: Int,
+    /** The part of a progress bar still to come. */
+    val track: Int,
+    val accent: Int,
+    val onAccent: Int,
+    val soft: Int,
+    val onSoft: Int,
+    /** Secondary words on the ground and containers. Titles are white. */
+    val text: Int,
+    val badge: Int,
+    val onBadge: Int,
+) {
+    companion object {
+        /** A seed this colourful or more gives the full palette; a greyer one less of it. */
+        private const val FULL_CHROMA = 30.0
+
+        fun of(seed: RecapSeed): RecapTones {
+            val (_, chroma, hue) = RecapLab.of(seed.main)
+            val strength = (chroma / FULL_CHROMA).coerceIn(0.0, 1.0)
+            fun tone(t: Double, c: Double) = RecapLab.colour(t, c * strength, hue)
+            val other = seed.second?.let { RecapLab.of(it)[2] } ?: ((hue + 150.0) % 360.0)
+            return RecapTones(
+                ground = tone(10.0, 20.0),
+                container = tone(18.0, 26.0),
+                containerHigh = tone(25.0, 28.0),
+                track = tone(30.0, 28.0),
+                accent = tone(82.0, 44.0),
+                onAccent = tone(15.0, 30.0),
+                soft = tone(91.0, 18.0),
+                onSoft = tone(15.0, 30.0),
+                text = tone(91.0, 14.0),
+                badge = RecapLab.colour(90.0, 48.0 * strength, other),
+                onBadge = RecapLab.colour(14.0, 24.0 * strength, other),
+            )
+        }
+
+        /** The core's own year colours, else these: one for each screen, in order. */
+        val DEFAULTS: List<Int> = listOf(0xFF7C5CD6, 0xFF1F8AA8, 0xFFC4466F, 0xFF1F9580, 0xFF3F74C4, 0xFFD2622F).map { it.toInt() }
+
+        /**
+         * The year's colours for screens without a picture of their own: the document's
+         * coloured ones (near-greys left out), then the defaults.
+         */
+        fun yearColours(palette: RecapPalette?): List<Int> {
+            val mine = palette?.colours?.mapNotNull(RecapColour::hex)?.filter { RecapLab.of(it)[1] >= 20.0 }.orEmpty()
+            return mine + DEFAULTS
         }
     }
 }

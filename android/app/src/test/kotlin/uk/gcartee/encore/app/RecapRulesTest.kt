@@ -1,23 +1,20 @@
 package uk.gcartee.encore.app
 
-import java.io.File
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import uk.gcartee.encore.app.recap.GroundKind
-import uk.gcartee.encore.app.recap.MathCount
-import uk.gcartee.encore.app.recap.PackColours
-import uk.gcartee.encore.app.recap.PackId
 import uk.gcartee.encore.app.recap.RecapColour
 import uk.gcartee.encore.app.recap.RecapFit
 import uk.gcartee.encore.app.recap.RecapFormat
+import uk.gcartee.encore.app.recap.RecapLab
 import uk.gcartee.encore.app.recap.RecapPalette
 import uk.gcartee.encore.app.recap.RecapRules
+import uk.gcartee.encore.app.recap.RecapSeed
+import uk.gcartee.encore.app.recap.RecapTones
 import uk.gcartee.encore.app.recap.SongKey
-import uk.gcartee.encore.app.recap.parseRecap
 import uk.gcartee.encore.tokens.EncoreTokens.Recap.Taps
 
 /** Phase 11: the story's taps and timing, the season window, the song key and the colours. */
@@ -66,7 +63,6 @@ class RecapRulesTest {
         assertEquals(9_000L, RecapRules.cardMillis(9))
         assertEquals(6_000L, RecapRules.cardMillis(0))
         assertEquals(9_000L, RecapRules.cardMillis(60))
-        assertEquals(2_000L, RecapRules.REVEAL_REST_MS)
     }
 
     @Test
@@ -104,22 +100,15 @@ class RecapRulesTest {
     }
 
     @Test
-    fun numbersAndDatesAsTheCardsWriteThem() {
+    fun numbersAndDatesAsTheScreensWriteThem() {
         assertEquals("12 am", RecapFormat.hour(0))
         assertEquals("11 am", RecapFormat.hour(11))
         assertEquals("12 pm", RecapFormat.hour(12))
         assertEquals("11 pm", RecapFormat.hour(23))
-        assertEquals("12a", RecapFormat.hourShort(24))
-        assertEquals("6p", RecapFormat.hourShort(18))
-        assertEquals(25L, RecapFormat.percent(251))
-        assertEquals(26L, RecapFormat.percent(255))
         assertEquals("Mar 2", RecapFormat.day("2026-03-02"))
         assertEquals("not a day", RecapFormat.day("not a day"))
-        assertEquals("6 h 41 m", RecapFormat.hoursMinutes((6 * 60 + 41) * 60_000L))
-        assertEquals("41 m", RecapFormat.hoursMinutes(41 * 60_000L))
-        assertEquals("Tuesday", RecapFormat.weekday(1))
-        assertEquals("25%", RecapFormat.mathValue(MathCount("Share", 251, "permille")))
-        assertEquals("1 play", RecapFormat.mathValue(MathCount("Plays", 1, "plays")))
+        assertEquals(1L, RecapFormat.hours(31 * 60_000L))
+        assertEquals(0L, RecapFormat.hours(29 * 60_000L))
     }
 
     @Test
@@ -147,61 +136,87 @@ class RecapRulesTest {
 
     private fun abs(i: Int) = if (i < 0) -i else i
 
-    private fun palettes(): List<RecapPalette?> {
-        val fromGoldens = listOf("heavy", "light", "cleared", "so-far").mapNotNull { name ->
-            javaClass.getResource("/recap/$name.expected.json")?.readText()?.let { parseRecap(it).palette }
+    @Test
+    fun aToneKeepsItsLightnessAtAnyHue() {
+        for (tone in listOf(10.0, 25.0, 50.0, 82.0, 91.0)) {
+            for (hue in 0 until 360 step 15) {
+                val c = RecapLab.colour(tone, 80.0, hue.toDouble())
+                assertEquals("tone $tone hue $hue", tone, RecapLab.of(c)[0], 1.0)
+            }
         }
-        val dir = File("../../core/encore-recap/tests/golden")
-        val more = if (dir.isDirectory) dir.listFiles { f -> f.name.endsWith(".expected.json") }.orEmpty().mapNotNull { parseRecap(it.readText()).palette } else emptyList()
-        // Extremes too: very light, very dark and grey art, and none at all.
-        val extremes = listOf(
-            RecapPalette("albums", listOf("#ffffff", "#fefefe", "#f0f0f0"), "#ffffff", 0, null),
-            RecapPalette("albums", listOf("#000000", "#050505", "#101010"), "#000000", 0, null),
-            RecapPalette("albums", listOf("#808080", "#7f7f7f"), "#808080", 0, null),
-            RecapPalette("albums", listOf("#ffff00", "#00ffff", "#ff00ff", "#00ff00"), "#ffff00", 60, null),
-        )
-        return fromGoldens + more + extremes + listOf(null)
+        assertEquals(RecapColour.WHITE, RecapLab.colour(100.0, 0.0, 0.0))
+    }
+
+    /** Pictures of every sort: each hue, pale, deep, grey, black, white. */
+    private fun seeds(): List<RecapSeed> {
+        val hues = (0 until 360 step 12).flatMap { h ->
+            listOf(
+                RecapColour.fromHsl(h.toFloat(), 1f, 0.5f),
+                RecapColour.fromHsl(h.toFloat(), 0.6f, 0.15f),
+                RecapColour.fromHsl(h.toFloat(), 0.5f, 0.85f),
+            )
+        }
+        val flat = listOf(0xFF000000.toInt(), RecapColour.WHITE, 0xFF808080.toInt(), 0xFF030204.toInt(), 0xFFFEFDF8.toInt())
+        return (hues + flat + RecapTones.DEFAULTS).map { RecapSeed(it) } + RecapSeed(hues[0], hues[30])
     }
 
     @Test
-    fun everyPackPassesTheTextContrastCheck() {
+    fun everyScreensColoursReadWhateverTheArt() {
         val min = RecapColour.MIN_CONTRAST
-        for (p in palettes()) for (pack in PackId.entries) {
-            val colours = PackColours(pack, p)
-            for (kind in GroundKind.entries) {
-                val g = colours.ground(kind)
-                val where = "$pack $kind ${p?.colours}"
-                for (bg in listOf(g.top, g.bottom)) {
-                    assertTrue("text on $where", RecapColour.contrast(g.fg, bg) >= min)
-                    assertTrue("accent text on $where", RecapColour.contrast(g.accentText, bg) >= min)
-                }
+        for (seed in seeds()) {
+            val t = RecapTones.of(seed)
+            val where = "seed %06x".format(seed.main and 0xFFFFFF)
+            for (ground in listOf(t.ground, t.container, t.containerHigh)) {
+                assertTrue("text, $where", RecapColour.contrast(t.text, ground) >= min)
+                assertTrue("title, $where", RecapColour.contrast(RecapColour.WHITE, ground) >= min)
+                assertTrue("accent, $where", RecapColour.contrast(t.accent, ground) >= min)
             }
-            when (pack) {
-                // Ink on Bloom's colour fields, white on Tide's waves and through Glass's lens.
-                PackId.BLOOM -> colours.fields.forEach { assertTrue("ink on field $it ${p?.colours}", RecapColour.contrast(it, colours.bloomInk) >= min) }
-                PackId.TIDE -> colours.waves.forEach { assertTrue("white on wave ${p?.colours}", RecapColour.contrast(it, RecapColour.WHITE) >= min) }
-                PackId.GLASS -> colours.glows.forEach {
-                    assertTrue("white on lens ${p?.colours}", RecapColour.contrast(RecapColour.mix(it, RecapColour.WHITE, PackColours.LENS_WHITE), RecapColour.WHITE) >= min)
-                }
-                PackId.EDITORIAL -> assertTrue("ink on spot ${p?.colours}", RecapColour.contrast(colours.spot, colours.ink) >= min)
-            }
+            assertTrue("on accent, $where", RecapColour.contrast(t.onAccent, t.accent) >= min)
+            assertTrue("number badge, $where", RecapColour.contrast(t.onAccent, RecapColour.WHITE) >= min)
+            assertTrue("on soft, $where", RecapColour.contrast(t.onSoft, t.soft) >= min)
+            assertTrue("on badge, $where", RecapColour.contrast(t.onBadge, t.badge) >= min)
+            // The progress bar stands off what is still to come, and off the ground.
+            assertTrue("progress, $where", RecapColour.contrast(t.accent, t.track) >= 3.0)
         }
     }
 
     @Test
-    fun groundsFollowTheBoardAndTurnWithTheLayout() {
-        assertEquals(GroundKind.SPOT, PackColours.groundFor("intro", 0))
-        assertEquals(GroundKind.INK, PackColours.groundFor("topSong", 0))
-        assertEquals(GroundKind.PAPER, PackColours.groundFor("minutes", 0))
-        assertEquals(GroundKind.PAPER2, PackColours.groundFor("yourSound", 0))
-        assertEquals(GroundKind.PAPER, PackColours.groundFor("closer", 3))
-        assertTrue(PackColours.groundFor("minutes", 1) != GroundKind.PAPER)
+    fun aGreyPictureGivesGreyColours() {
+        val t = RecapTones.of(RecapSeed(0xFF808080.toInt()))
+        for (c in listOf(t.ground, t.container, t.accent, t.text, t.badge)) assertTrue(RecapLab.of(c)[1] < 3.0)
     }
 
     @Test
-    fun days_and_hours_leave_out_a_nought() {
-        assertEquals("15 hours", uk.gcartee.encore.app.recap.RecapFormat.daysAndHours(0, 15, " · "))
-        assertEquals("1 day · 3 hours", uk.gcartee.encore.app.recap.RecapFormat.daysAndHours(1, 3, " · "))
-        assertEquals("2 days", uk.gcartee.encore.app.recap.RecapFormat.daysAndHours(2, 0, " and "))
+    fun aPictureLeadsWithItsColour() {
+        val grey = 0xFF202020.toInt()
+        val red = 0xFFD83020.toInt()
+        val blue = 0xFF2050D0.toInt()
+        // Mostly dull ground, a good red shape and a smaller blue one.
+        val pixels = IntArray(100) { if (it < 60) grey else if (it < 85) red else blue }
+        val seed = requireNotNull(RecapSeed.of(pixels))
+        assertEquals(RecapLab.of(red)[2], RecapLab.of(seed.main)[2], 8.0)
+        assertEquals(RecapLab.of(blue)[2], RecapLab.of(requireNotNull(seed.second))[2], 8.0)
+        // Black and white stays neutral; nothing gives nothing.
+        val plain = requireNotNull(RecapSeed.of(IntArray(100) { if (it % 2 == 0) grey else RecapColour.WHITE }))
+        assertTrue(RecapLab.of(plain.main)[1] < 3.0)
+        assertNull(plain.second)
+        assertNull(RecapSeed.of(IntArray(0)))
+    }
+
+    @Test
+    fun theYearsColoursLeaveOutGreysAndAlwaysHaveSome() {
+        val palette = RecapPalette("albums", listOf("#eb77b3", "#1d1a1e", "#2f5b9c"), "#eb77b3", 329, null)
+        val year = RecapTones.yearColours(palette)
+        assertEquals(RecapColour.hex("#eb77b3"), year[0])
+        assertEquals(RecapColour.hex("#2f5b9c"), year[1])
+        assertEquals(RecapTones.DEFAULTS, RecapTones.yearColours(null))
+    }
+
+    @Test
+    fun theWidgetsGroundTakesWhiteWords() {
+        for (name in listOf("#ffffff", "#ffff00", "#3a7bd5", "#808080")) {
+            val c = requireNotNull(RecapColour.darkForWhite(requireNotNull(RecapColour.hex(name))))
+            assertTrue(name, RecapColour.contrast(c, RecapColour.WHITE) >= RecapColour.MIN_CONTRAST)
+        }
     }
 }
