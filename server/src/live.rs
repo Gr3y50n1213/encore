@@ -307,7 +307,12 @@ async fn run(state: Arc<AppState>, profile_id: i64, me: String, mut socket: WebS
                 }
             }
             _ = recheck.tick() => {
-                let a = crate::db::Authed { profile_id, device_id: me.clone(), client_device_id: String::new() };
+                let a = crate::db::Authed {
+                    profile_id,
+                    device_id: me.clone(),
+                    client_device_id: String::new(),
+                    platform: String::new(),
+                };
                 if !state.db.authed_device_exists(&a).unwrap_or(false) {
                     let _ = socket.send(close("signed out")).await;
                     break;

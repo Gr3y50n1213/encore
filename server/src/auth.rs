@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use axum::Json;
-use axum::extract::{ConnectInfo, FromRequestParts, Path, State};
+use axum::extract::{ConnectInfo, FromRequestParts, MatchedPath, Path, State};
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use encore_sources::jellyfin::{DeviceInfo, Flavor, JellyfinClient};
@@ -26,6 +26,7 @@ use url::Url;
 
 use crate::db::{Authed, DeviceRow, Refreshed};
 use crate::error::ApiError;
+use crate::tv::{PLAYER_PLATFORMS, PLAYERS_ONLY, player_may};
 use crate::{AppState, now_ms};
 
 /// Who a media-server token belongs to.
@@ -354,7 +355,9 @@ impl MediaCheck for JellyfinCheck {
     }
 }
 
-/// A request signed in with an access token (`Authorization: Bearer eat_...`).
+/// A request signed in with an access token (`Authorization: Bearer eat_...`). Every
+/// route that takes a device's sign-in takes it through here, so this is also where a
+/// player's sign-in is held to what a player calls (ADR server-0003).
 #[derive(Debug, Clone)]
 pub(crate) struct Device(pub Authed);
 
@@ -375,16 +378,39 @@ impl FromRequestParts<Arc<AppState>> for Device {
             .ok_or_else(|| {
                 ApiError::Unauthorized("Sign in to the companion server first.".into())
             })?;
-        state
-            .db
-            .authed(token, now_ms())?
-            .map(Device)
-            .ok_or_else(|| {
-                ApiError::Unauthorized(
-                    "This device's sign-in has ended. Refresh it, or sign in again.".into(),
+        let device = state.db.authed(token, now_ms())?.ok_or_else(|| {
+            ApiError::Unauthorized(
+                "This device's sign-in has ended. Refresh it, or sign in again.".into(),
+            )
+        })?;
+        // The platform is read from the device's record at every request, so it holds
+        // for refreshed tokens and for devices signed in before this rule.
+        if PLAYER_PLATFORMS.contains(&device.platform.as_str())
+            && !parts.extensions.get::<MatchedPath>().is_some_and(|route| {
+                player_may(
+                    &parts.method,
+                    route.as_str(),
+                    parts.uri.path(),
+                    parts.uri.query(),
+                    &device.device_id,
                 )
             })
+        {
+            return Err(ApiError::Forbidden(PLAYERS_ONLY.into()));
+        }
+        Ok(Device(device))
     }
+}
+
+/// Whether a query asks for `name` (`?name=true` or `?name=1`).
+fn asks_for(query: Option<&str>, name: &str) -> bool {
+    url::form_urlencoded::parse(query.unwrap_or_default().as_bytes())
+        .any(|(k, v)| k == name && (v == "true" || v == "1"))
+}
+
+/// `?leave=true`: a device signing itself out for good (a player's Sign out).
+pub(crate) fn asks_to_leave(query: Option<&str>) -> bool {
+    asks_for(query, "leave")
 }
 
 #[derive(Deserialize)]
@@ -642,20 +668,16 @@ pub(crate) async fn revoke(
     Path(id): Path<String>,
     axum::extract::RawQuery(query): axum::extract::RawQuery,
 ) -> Result<StatusCode, ApiError> {
-    let leave = url::form_urlencoded::parse(query.as_deref().unwrap_or_default().as_bytes())
-        .any(|(k, v)| k == "leave" && (v == "true" || v == "1"));
     // A device signing itself out for good (a TV's Sign out): nothing of its sign-in is
     // kept, so the same install may sign in again later.
-    if leave && id == d.device_id {
+    if asks_to_leave(query.as_deref()) && id == d.device_id {
         state.db.revoke_device(d.profile_id, &id, now_ms())?;
         state.db.forget_device(Some(d.profile_id), &id)?;
         state.live.kick(d.profile_id, Some(&id));
         state.live.devices_changed(d.profile_id);
         return Ok(StatusCode::NO_CONTENT);
     }
-    let forget = url::form_urlencoded::parse(query.unwrap_or_default().as_bytes())
-        .any(|(k, v)| k == "forget" && (v == "true" || v == "1"));
-    if forget {
+    if asks_for(query.as_deref(), "forget") {
         return if state.db.forget_device(Some(d.profile_id), &id)? {
             state.live.devices_changed(d.profile_id);
             Ok(StatusCode::NO_CONTENT)

@@ -19,6 +19,7 @@ Please report it privately through GitHub: the repository's **Security** tab, th
 - **The companion server**:
   - It never stores music or your media-server token.
   - Devices only see devices of their own profile.
+  - A player's sign-in (browser, LG, Samsung or Roku) can only send what it played, read the day's mixes and the cut-down year recap, and sign itself out; everything else, the listening history included, is refused. This narrows what a leaked companion token can do. It is not proof of what holds it: the device says what it is when it signs in, and whoever also has its media-server sign-in could sign in again as something else, so sign a lost player out on both ([ADR server-0003](docs/adr/server-0003-what-a-players-sign-in-may-do.md)).
   - Browser players on another address can use its player routes only if you set `ENCORE_PLAYER_ORIGINS`.
   - Sign-in is rate-limited.
   - The status page answers only on the home network.

@@ -202,9 +202,9 @@ pub(crate) const RANKER_KEY: &str = "trainedRanker";
 /// counts as used from then on, so whoever still holds it gets the device revoked.
 pub(crate) const RETRY_WINDOW_MS: i64 = 7 * 24 * 60 * 60 * 1000;
 
-/// A refresh token's device, expiry, use, the device's revocation, profile and
-/// app device ID.
-type RefreshRow = (String, i64, Option<i64>, Option<i64>, i64, String);
+/// A refresh token's device, expiry, use, the device's revocation, profile, app
+/// device ID and platform.
+type RefreshRow = (String, i64, Option<i64>, Option<i64>, i64, String, String);
 
 /// Lower-case hex SHA-256 of a token.
 pub(crate) fn hash(token: &str) -> String {
@@ -251,6 +251,8 @@ pub(crate) struct Authed {
     pub profile_id: i64,
     pub device_id: String,
     pub client_device_id: String,
+    /// As the device declared it at its last sign-in.
+    pub platform: String,
 }
 
 #[derive(Debug)]
@@ -487,7 +489,7 @@ impl Db {
         let c = self.conn();
         let found = c
             .query_row(
-                "SELECT d.profile_id, d.id, d.client_device_id, d.last_seen_utc_ms
+                "SELECT d.profile_id, d.id, d.client_device_id, d.platform, d.last_seen_utc_ms
                  FROM access_tokens t JOIN devices d ON d.id = t.device_id
                  WHERE t.hash = ?1 AND t.expires_utc_ms > ?2 AND d.revoked_utc_ms IS NULL",
                 params![hash(access_token), now],
@@ -497,8 +499,9 @@ impl Db {
                             profile_id: r.get(0)?,
                             device_id: r.get(1)?,
                             client_device_id: r.get(2)?,
+                            platform: r.get(3)?,
                         },
-                        r.get::<_, i64>(3)?,
+                        r.get::<_, i64>(4)?,
                     ))
                 },
             )
@@ -528,7 +531,7 @@ impl Db {
         let found: Option<RefreshRow> = tx
             .query_row(
                 "SELECT t.device_id, t.expires_utc_ms, t.used_utc_ms, d.revoked_utc_ms,
-                        d.profile_id, d.client_device_id
+                        d.profile_id, d.client_device_id, d.platform
                  FROM refresh_tokens t JOIN devices d ON d.id = t.device_id WHERE t.hash = ?1",
                 [hash(refresh_token)],
                 |r| {
@@ -539,11 +542,13 @@ impl Db {
                         r.get(3)?,
                         r.get(4)?,
                         r.get(5)?,
+                        r.get(6)?,
                     ))
                 },
             )
             .optional()?;
-        let Some((device, expires, used, revoked, profile_id, client_device_id)) = found else {
+        let Some((device, expires, used, revoked, profile_id, client_device_id, platform)) = found
+        else {
             return Ok(Refreshed::Invalid);
         };
         if let Some(used_at) = used {
@@ -585,6 +590,7 @@ impl Db {
                 profile_id,
                 device_id: device,
                 client_device_id,
+                platform,
             },
         })
     }
