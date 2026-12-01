@@ -7,6 +7,8 @@ import 'package:encore_core/encore_core.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../player/recap_snippet.dart';
+import '../../recap/colours.dart';
+import '../../recap/document.dart';
 import '../../recap/library.dart';
 import '../../recap/pages.dart';
 import '../material.dart';

@@ -5,7 +5,6 @@
 // where it was left for 30 days. Nothing moves or sounds on behind another window.
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data' show Uint8List;
 
 import 'package:encore_core/encore_core.dart';
 import 'package:encore_core/encore_tokens.dart';

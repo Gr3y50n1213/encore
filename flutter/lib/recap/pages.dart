@@ -160,7 +160,7 @@ abstract final class RecapWords {
   static String songsTitle(SongsPageData page) => page.top.length == 1 ? 'Your top song' : 'Your songs';
 
   /// A name set apart (FSI, PDI), so a right-to-left one does not turn the line around.
-  static String apart(String name) => name.trim().isEmpty ? '' : '⁨$name⁩';
+  static String apart(String name) => name.trim().isEmpty ? '' : '\u2068$name\u2069';
 
   static String songLine(SongEntry song) =>
       [apart(song.artist), plays(song.plays)].where((s) => s.isNotEmpty).join(' · ');

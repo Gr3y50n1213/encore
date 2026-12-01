@@ -201,9 +201,10 @@ Future<RecapLibrary> loadRecapLibrary(Encore core, RecapView view) async {
         .firstOrNull
         ?.$2
         .albumId;
-    albumId ??= _ask(() {
+    albumId ??= _ask<int?>(() {
       final named = core.search(query: album.name).albums.where((a) => _same(a.title, album.name)).toList();
-      return (named.where((a) => _credits(a.artist, album.artist)).firstOrNull ?? named.firstOrNull)?.id;
+      final best = named.where((a) => _credits(a.artist, album.artist)).firstOrNull ?? named.firstOrNull;
+      return best?.id.toInt();
     });
   }
   await _breathe();

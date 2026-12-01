@@ -190,7 +190,7 @@ bool breaksAWord(String text, List<int> lineEnds) {
     if ((c >= 0x0E00 && c <= 0x0EFF) || (c >= 0x1000 && c <= 0x109F) || (c >= 0x1780 && c <= 0x17FF)) return false;
     if (c >= 0x2E80 && c <= 0x9FFF) return false;
     if (c >= 0xAC00 && c <= 0xD7FF) return false;
-    return !RegExp(r'[\s\-‐-―/.,;:!?()\[\]{}&+|]').hasMatch(text[at]);
+    return !RegExp(r'[\s\-\u2010-\u2015/.,;:!?()\[\]{}&+|]').hasMatch(text[at]);
   }
 
   for (var i = 0; i < lineEnds.length - 1; i++) {

@@ -15,8 +15,9 @@ import 'package:encore/recap/pages.dart';
 import 'package:encore/recap/saver.dart';
 import 'package:encore/ui/material.dart';
 import 'package:encore/ui/recap/parts.dart';
-import 'package:encore/ui/recap_pages.dart';
 import 'package:encore/ui/recap/story.dart' show RecapStoryState;
+import 'package:encore/ui/recap_pages.dart';
+import 'package:encore/ui/settings/settings_pages.dart' show motionProvider;
 import 'package:encore_core/encore_core.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -153,8 +154,8 @@ void main() {
       const album = AlbumEntry(name: 'A', artist: 'B', plays: 1, listenedMs: 3600000);
       expect(RecapWords.albumBadge(const AlbumPageData(album, 14, 7)), ('14×', null));
       expect(RecapWords.albumBadge(const AlbumPageData(album, null, 7)), ('1', 'play'));
-      expect(RecapWords.albumLine(const AlbumPageData(album, 1, 7)), '⁨B⁩ · front to back, once');
-      expect(RecapWords.albumLine(const AlbumPageData(album, 0, 7)), '⁨B⁩ · 1 hour');
+      expect(RecapWords.albumLine(const AlbumPageData(album, 1, 7)), '\u2068B\u2069 · front to back, once');
+      expect(RecapWords.albumLine(const AlbumPageData(album, 0, 7)), '\u2068B\u2069 · 1 hour');
       expect(
         RecapWords.playlistLine(const CloserData(songKeys: ['a'], count: 100, durationMs: 24900000, durationKnown: 100)),
         '100 songs · 6 h 55 min',
