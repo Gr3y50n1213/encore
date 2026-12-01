@@ -267,6 +267,20 @@ export class MediaServer {
     });
   }
 
+  /** The server's ID of the artist `name`, as a song credits them; "" when it doesn't. */
+  creditedArtist(songId: string, name: string): Promise<string> {
+    const wanted = name.trim().toLowerCase();
+    return this.get("/Items?" + query({ userId: this.session.userId, Ids: songId })).then((data) => {
+      const item = obj(list(obj(data).Items)[0]);
+      const credits = list(item.ArtistItems).concat(list(item.AlbumArtists)).map(obj);
+      for (let i = 0; i < credits.length; i++) {
+        const credit = credits[i] as { [key: string]: unknown };
+        if (str(credit.Name).trim().toLowerCase() === wanted && validId(str(credit.Id))) return str(credit.Id);
+      }
+      return "";
+    });
+  }
+
   instantMix(id: string): Promise<Song[]> {
     return this.page("/Items/" + encodeURIComponent(id) + "/InstantMix", { Limit: 40, Fields: SONG_FIELDS }).then((p) => songsOnly(p.items));
   }

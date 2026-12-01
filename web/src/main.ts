@@ -126,7 +126,7 @@ function start(): void {
 
   const forget = () => {
     stop();
-    ["session", "queue"].forEach((k) => store.remove(k));
+    ["session", "queue", "recap"].forEach((k) => store.remove(k));
   };
 
   const enter = (session: Session) => {
@@ -155,7 +155,7 @@ function start(): void {
       },
       now: () => Date.now(),
     });
-    const context: Context = { app: app, server: server, player: player, companion: companion, store: store, settings: settings, mixes: [], mixesAt: 0 };
+    const context: Context = { app: app, server: server, player: player, companion: companion, store: store, settings: settings, mixes: [], mixesAt: 0, recapAt: 0 };
     running = context;
     const account: Account = {
       device: me,

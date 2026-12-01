@@ -22,7 +22,7 @@ const ICON_NAMES = [
   "album", "auto_awesome", "autoplay", "bedtime", "check", "close", "dns", "edit", "expand_less", "expand_more", "favorite", "favorite_fill",
   "home_fill", "library_music_fill", "lock", "lyrics", "more_vert", "music_note", "pause_fill", "person", "play_arrow_fill",
   "playlist_add", "queue_music", "queue_play_next", "radio", "remove", "repeat", "repeat_one", "search", "settings", "sort",
-  "shuffle", "skip_next_fill", "skip_previous_fill", "sync", "volume_up",
+  "shuffle", "skip_next_fill", "skip_previous_fill", "sync", "volume_up", "download", "share",
 ];
 
 async function pathsOf(drawable) {
@@ -100,7 +100,7 @@ function fillIn(text, values) {
 
 function fonts() {
   const made = join(here, "dist", "fonts-made");
-  const weights = { font400: "Regular", font600: "SemiBold", font800: "ExtraBold" };
+  const weights = { font400: "Regular", font600: "SemiBold", font800: "ExtraBold", font900: "Black" };
   const files = {};
   const copies = [];
   for (const [key, name] of Object.entries(weights)) {
@@ -146,7 +146,7 @@ async function player(target) {
   const colors = await read(join(here, "static", "colors.css"));
   const type = fonts();
   for (const [from, name] of type.copies) await copyFile(from, join(out, "fonts", name));
-  let css = fillIn(layout, type.files);
+  let css = fillIn(layout, type.files) + (await read(join(here, "static", "recap.css")));
   if (tv) {
     css += fillIn(colors, tvColors) + (await read(join(here, "static", "tv.css")));
   } else {

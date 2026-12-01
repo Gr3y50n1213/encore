@@ -3,6 +3,7 @@
 @font-face { font-family: "Encore Inter"; font-weight: 400; src: url("fonts/{{font400}}") format("truetype"); }
 @font-face { font-family: "Encore Inter"; font-weight: 600; src: url("fonts/{{font600}}") format("truetype"); }
 @font-face { font-family: "Encore Inter"; font-weight: 800; src: url("fonts/{{font800}}") format("truetype"); }
+@font-face { font-family: "Encore Inter"; font-weight: 900; src: url("fonts/{{font900}}") format("truetype"); }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }

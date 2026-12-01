@@ -21,7 +21,8 @@ export async function watched(browser, options) {
   });
   page.on("request", (r) => {
     const url = r.url();
-    if (url.startsWith("data:")) return;
+    // A saved recap picture is a blob: the page's own, not a request anywhere.
+    if (url.startsWith("data:") || url.startsWith("blob:")) return;
     if (!allowed.some((origin) => url.startsWith(origin + "/"))) problems.push(`request elsewhere: ${url}`);
   });
   return {

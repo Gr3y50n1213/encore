@@ -175,3 +175,47 @@ test("signing out stops everything and keeps no queue", () => {
   assert.equal(t.sound.src, "");
   assert.equal(t.store.get("queue"), "");
 });
+
+test("the recap borrows the sound and gives it back where it was", () => {
+  const t = set();
+  t.player.playList(songs, 0, source);
+  t.sound.start(200);
+  t.sound.currentTime = 42;
+  // A browser keeps the song loaded.
+  t.player.hold(false);
+  assert.equal(t.player.wanted, false);
+  assert.ok(t.sound.src !== "");
+  t.player.hold(false);
+  t.player.unhold();
+  assert.equal(t.player.wanted, true);
+  // A TV lets go of it, and loads it again at the same place.
+  t.player.hold(true);
+  assert.equal(t.sound.src, "");
+  assert.equal(t.player.position(), 42000);
+  t.player.unhold();
+  assert.ok(t.sound.src.includes("/Audio/a/universal"));
+  t.sound.start(200);
+  assert.equal(t.sound.currentTime, 42);
+  // Nothing was skipped.
+  assert.equal(t.log.waiting().length, 0);
+  assert.ok(!t.reports().some((r) => r.startsWith("Playing/Stopped")));
+});
+
+test("music that was paused, or is paused meanwhile, does not come back by itself", () => {
+  const t = set();
+  t.player.playList(songs, 0, source);
+  t.sound.start(200);
+  t.player.pause();
+  t.player.hold(true);
+  assert.equal(t.sound.src, "");
+  t.player.unhold();
+  assert.equal(t.player.wanted, false);
+  t.player.resume();
+  t.sound.start(200);
+  t.player.hold(false);
+  // The sleep timer, or a headset's button.
+  t.player.pause();
+  t.player.unhold();
+  assert.equal(t.player.wanted, false);
+});
+

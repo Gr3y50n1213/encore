@@ -121,7 +121,9 @@ docker compose -f server/compose.yaml exec encore-server encore-server admin-key
 
 ## 9. The year recap
 
-From 1 December the server builds each profile's recap "so far" once a day, runs the final build from 1 January (again whenever a device syncs plays it missed), and locks it on 8 January. Every year is kept in the database (and so in its backups).
+From 1 December the server builds each profile's recap "so far" once a day, runs the final build from 1 January (again whenever a device syncs plays it missed), and locks it on 8 January. Every year is kept in the database (and so in its backups). A profile gets one once one of its apps has opened the recap, which is when the app tells the server how to build it.
+
+The web, LG and Samsung players show the newest kept recap on Home (`GET /tv/recap` and `GET /tv/recap/{year}`). They only read: nothing is built for them, and they get only their own profile's top artist, songs, album, minutes and playlist, as your media server's items, so a phone must have synced its library (Jellyfin). The profile's choices are followed as for the mixes, and Recap off and Delete past recaps hold.
 
 ## 10. Updating
 
