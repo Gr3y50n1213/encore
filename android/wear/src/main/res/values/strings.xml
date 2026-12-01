@@ -24,7 +24,7 @@
     <string name="mixes">Mixes</string>
     <string name="nothing_playing">Nothing playing</string>
     <string name="volume">Phone volume</string>
-    <string name="phone_away">Your phone isn't in reach</string>
+    <string name="phone_away">Your phone isn\'t in reach</string>
     <!-- ADR android-0017: Play on, and songs kept on the watch. -->
     <string name="play_on">Play on</string>
     <string name="playing_here">Playing</string>

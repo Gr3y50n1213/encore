@@ -149,7 +149,6 @@ open class MixesTileService : TileService() {
                     typography = Typography.LABEL_SMALL,
                     // A mix's name takes two lines before it is cut short.
                     maxLines = 2,
-                    overflow = LayoutElementBuilders.TEXT_OVERFLOW_ELLIPSIZE_END,
                 )
             },
         )
