@@ -102,11 +102,9 @@ object RecapWords {
 
     fun plays(n: Long): String = plural(n, "play")
 
-    /** "38 hours", or "41 minutes" under half an hour. */
-    fun listened(ms: Long): String {
-        val hours = RecapFormat.hours(ms)
-        return if (hours > 0) plural(hours, "hour") else plural(ms / 60_000L, "minute")
-    }
+    /** "38 hours" (to the nearest), or "41 minutes" under an hour. */
+    fun listened(ms: Long): String =
+        if (ms >= 3_600_000L) plural(RecapFormat.hours(ms), "hour") else plural(ms / 60_000L, "minute")
 
     fun artistChips(artist: ArtistEntry): List<String> =
         listOfNotNull(if (artist.listenedMs >= 60_000L) listened(artist.listenedMs) else null, plays(artist.plays))
