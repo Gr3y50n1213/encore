@@ -31,7 +31,7 @@ Nothing here has been tried on every kind of device. The [release notes](release
 | Equalizer and crossfade | Yes | - | - | - | - |
 | Move music to another of your devices ("Play on") | Yes | Yes | - | - | Receives from the phone |
 | Send music to a Chromecast, Roku or DLNA player | Yes | - | - | - | - |
-| Year recap | Yes | Yes | - | - | - |
+| Year recap | Yes | Yes | With the companion (Jellyfin) | With the companion (Jellyfin) | - |
 | Widgets | Yes | - | - | - | - |
 
 ## Windows and Linux
@@ -57,7 +57,7 @@ Small limits: a change to volume normalization starts with the next song; sound 
 
 ## Web browser
 
-**Works:** sign in to Jellyfin or Emby; Home, Library, Search; the queue; synced lyrics; likes; Sleep mode; the keyboard, media keys and the system's media controls; light and dark after the system. It fits phones, tablets and computers.
+**Works:** sign in to Jellyfin or Emby; Home, Library, Search; the queue; synced lyrics; likes; Sleep mode; the keyboard, media keys and the system's media controls; light and dark after the system. It fits phones, tablets and computers. With the companion server and Jellyfin, Home also offers your newest year recap: the story with snippets, Play album, the year's playlist, and pictures to save as PNG (or share, where the browser can).
 
 **Can't, and why:**
 
@@ -71,11 +71,13 @@ Small limits: a change to volume normalization starts with the next song; sound 
 | Finding servers on your network | A web page can't search a network. You type the address. |
 | Reordering Emby playlists | Emby's position numbers can't be trusted, and a half-done change could damage the list. |
 | Volume buttons on iPhone and iPad | Apple keeps volume to the device's own buttons. |
-| The year recap, genres, moods, profiles | Only in the apps built on the shared engine (Android, Windows, Linux). |
+| Genres, moods, profiles | Only in the apps built on the shared engine (Android, Windows, Linux). |
+| A year recap without the companion server, or with Emby | The server builds the recap from your devices' history, and names its songs by the Jellyfin items your phone sends. |
+| Monthly recaps, earlier years, saving the year's playlist | Monthly recaps are built on a device; only the newest year is offered; the player can't make playlists. |
 
 ## LG (webOS) and Samsung (Tizen) TVs
 
-The same player as the web one, in the TV look, used with the remote: arrows, OK, Back and the play keys; hold OK for a song's menu. The "can't" list of the web browser applies.
+The same player as the web one, in the TV look, used with the remote: arrows, OK, Back and the play keys; hold OK for a song's menu. The "can't" list of the web browser applies. The year recap keeps still on a TV, and its pictures can't be saved or shared there.
 
 **Not yet tried on a real TV.** The builds are tested in old browser engines on a build server.
 

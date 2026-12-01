@@ -226,6 +226,13 @@ function framed(piece: Piece, picture: Pic | undefined, variant: number, t: Tone
   return box;
 }
 
+/** In one column, a picture's room ends where the picture does, so the words follow. */
+function settle(el: HTMLElement, height: number): void {
+  el.style.flex = "0 0 auto";
+  el.style.minHeight = "0";
+  el.style.height = height + "px";
+}
+
 /** A small cover in a list. */
 function thumb(song: Song | undefined, t: Tones, extra: string): HTMLElement {
   const box = h("span", { class: "rc-thumb " + extra }, [icon("music_note")]);
@@ -398,7 +405,8 @@ function artist(view: View): Screen {
     const tall = art.clientHeight;
     const side = view.wide ? Math.min(w, tall) : Math.min(tall - 28 * u, w - 48 * u);
     if (side <= 0) return;
-    const piece: Piece = { x: (w - side) / 2, y: view.wide ? (tall - side) / 2 : Math.max(0, (tall - side - 20 * u) / 2), w: side, h: side, shape: "cookie" };
+    if (!view.wide) settle(art, side + 28 * u);
+    const piece: Piece = { x: (w - side) / 2, y: view.wide ? (tall - side) / 2 : 4 * u, w: side, h: side, shape: "cookie" };
     const box = enters(framed(piece, view.data.pictures.artist, 0, t, "rc-photo"), 0);
     box.setAttribute("role", "img");
     box.setAttribute("aria-label", "Picture of your top artist");
@@ -487,7 +495,13 @@ function songs(view: View): Screen {
   const list = h("div", { class: "rc-rows" }, rows);
   const next = press({ label: "Next", run: view.actions.next, ground: t.soft, colour: t.onSoft, key: "next", primary: true });
   const nameFit = parts.fits[0] as Fit;
+  const nameLong = () => /\brc-long-name\b/.test(name.className);
   parts.sizes.push(() => {
+    // A name of more than one line goes under the play button, with the whole width.
+    if (nameFit.el.clientHeight > parseFloat(nameFit.el.style.fontSize) * 16 * u) {
+      toggleClass(name, "rc-long-name", true);
+      fitHeadline(nameFit, u);
+    }
     const w = art.clientWidth;
     const tall = art.clientHeight;
     if (w <= 0 || (!view.wide && tall <= 0)) return;
@@ -496,22 +510,28 @@ function songs(view: View): Screen {
       const pane = art.parentNode!.parentNode as HTMLElement;
       // The name is as wide as the cover above it, and the cover as tall as the name
       // leaves: twice round settles it.
+      // A short name is as wide as the cover above it; a long one runs to the pane's edge.
+      // The cover is as tall as the name leaves: a few times round settles it.
+      const widthFor = (across: number) => (nameLong() ? w - (w - across) / 2 : across);
+      const least = Math.min(w, 180 * u);
       let across = Math.min(w, pane.clientHeight - 110 * u);
-      for (let pass = 0; pass < 2; pass++) {
-        across = Math.max(Math.min(w, 220 * u), across);
-        name.style.width = across + "px";
+      for (let pass = 0; pass < 3; pass++) {
+        across = Math.max(least, across);
+        name.style.width = widthFor(across) + "px";
+        name.style.marginLeft = (w - across) / 2 + "px";
         fitHeadline(nameFit, u);
-        across = Math.min(w, pane.clientHeight - name.offsetHeight - 24 * u);
+        across = Math.min(across, pane.clientHeight - name.offsetHeight - 24 * u);
       }
-      across = Math.max(Math.min(w, 220 * u), across);
+      across = Math.max(least, across);
       art.style.height = across + "px";
       box = { x: (w - across) / 2, y: 0, w: across, h: across, shape: 44 * u };
-      name.style.width = across + "px";
+      name.style.width = widthFor(across) + "px";
       name.style.marginLeft = box.x + "px";
     } else {
       const wide = Math.min(w - 48 * u, 420 * u);
       const high = Math.min(tall, wide);
-      box = { x: (w - wide) / 2, y: tall - high, w: wide, h: high, shape: 44 * u };
+      settle(art, high);
+      box = { x: (w - wide) / 2, y: 0, w: wide, h: high, shape: 44 * u };
     }
     place(hero, box.x, box.y, box.w, box.h);
     const number = ink(h("div", { class: "rc-one", label: "Number 1" }, ["1"]), t.onAccent, WHITE);
@@ -571,7 +591,9 @@ function album(view: View): Screen {
     const side = view.wide ? Math.min(w - 24 * u, tall - 56 * u) : Math.min(tall - 60 * u, w - 48 * u);
     if (side <= 0) return;
     const x = (w - side) / 2;
-    const y = view.wide ? Math.max(0, (tall - side - 40 * u) / 2) : 8 * u + Math.max(0, (tall - side - 60 * u) / 2);
+    const y = view.wide ? Math.max(0, (tall - side - 40 * u) / 2) : 8 * u;
+    // The badge hangs below the cover, into the room under it.
+    if (!view.wide) settle(art, side + 60 * u);
     const picture = enters(framed({ x: x, y: y, w: side, h: side, shape: 56 * u }, view.data.pictures.album, 0, t, ""), 0);
     picture.setAttribute("role", "img");
     picture.setAttribute("aria-label", "Cover of your top album");
@@ -611,7 +633,8 @@ function minutes(view: View): Screen {
     const room = art.clientHeight;
     const high = view.wide ? Math.min(room - 24 * u, w * 0.86) : Math.min(room - 8 * u, 408 * u);
     if (w <= 0 || high <= 0) return;
-    const top = view.wide ? (room - high) / 2 : Math.max(0, (room - high - 8 * u) / 2);
+    const top = view.wide ? (room - high) / 2 : 0;
+    if (!view.wide) settle(art, high + 8 * u);
     const pictures = view.data.collagePictures();
     fill(
       art,

@@ -490,6 +490,53 @@ paths:
         "204": { description: Kept. }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
+  /tv/recap:
+    get:
+      summary: The years a player on its own may show, newest first; read only (web-0002).
+      security: [{ access: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  state: { type: string, enum: [ok, waiting, "off", learningOff, private, noList, recapOff] }
+                  years: { type: array, items: { type: integer } }
+        "401": { $ref: "#/components/responses/Error" }
+  /tv/recap/{year}:
+    get:
+      summary: One kept year cut down to what a player's screens draw, songs as the media server's items; never built here (web-0002).
+      security: [{ access: [] }]
+      parameters:
+        - { name: year, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  state: { type: string, enum: [ok, none, waiting, "off", learningOff, private, noList, recapOff] }
+                  recap:
+                    type: object
+                    description: Present only when state is ok. Each part only when the year has it and the media server has a song for it.
+                    properties:
+                      year: { type: integer }
+                      kind: { type: string, enum: [short, full] }
+                      soFar: { type: boolean }
+                      countedThroughUtcMs: { type: integer }
+                      since: { type: string }
+                      colours: { type: array, items: { type: string } }
+                      artist: { type: object, description: "name, plays, listenedMs, item (a song of theirs), seconds" }
+                      songs: { type: object, description: "seconds, snippetStartMs, top (up to 5 of item, title, artist, plays)" }
+                      album: { type: object, description: "name, artist, plays, listenedMs, playThroughs, item (a song on it), seconds" }
+                      time: { type: object, description: "minutes, peakHour, peakPart, seconds" }
+                      playlist: { type: object, description: "title, items (up to 100)" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
   /recap:
     get:
       summary: The years the server keeps a recap of, newest first; none while the profile's recap is off (core-0034).

@@ -33,11 +33,21 @@ class Block {
   lines: Line[] = [];
   height = 0;
 
-  constructor(private readonly ctx: CanvasRenderingContext2D) {}
+  /** `k`: the canvas's pixels per design pixel. */
+  constructor(
+    private readonly ctx: CanvasRenderingContext2D,
+    private readonly k: number,
+  ) {}
+
+  // Letters are set at the size they are drawn at: an engine that sets small type and
+  // then enlarges it spaces it unevenly.
+  private font(size: number, weight: number): void {
+    this.ctx.font = weight + " " + size * this.k + "px " + FAMILY;
+  }
 
   private measure(text: string, size: number, weight: number): number {
-    this.ctx.font = weight + " " + size + "px " + FAMILY;
-    return this.ctx.measureText(text).width;
+    this.font(size, weight);
+    return this.ctx.measureText(text).width / this.k;
   }
 
   /** The lines `text` takes in `width`; whether a word had to be cut. */
@@ -100,13 +110,17 @@ class Block {
 
   paint(x: number, y: number): void {
     const ctx = this.ctx;
+    const k = this.k;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.textBaseline = "alphabetic";
     ctx.textAlign = "left";
     this.lines.forEach((l) => {
-      ctx.font = l.weight + " " + l.size + "px " + FAMILY;
+      this.font(l.size, l.weight);
       ctx.fillStyle = css(l.colour);
-      ctx.fillText(l.text, x + l.x, y + l.y + (l.size * (l.leading - 1)) / 2 + l.size * 0.8);
+      ctx.fillText(l.text, (x + l.x) * k, (y + l.y + (l.size * (l.leading - 1)) / 2 + l.size * 0.8) * k);
     });
+    ctx.restore();
   }
 }
 
@@ -115,15 +129,16 @@ const BRAND = "Encore";
 /** Art above, words below; the words make themselves smaller before the art goes. */
 function artAndWords(
   ctx: CanvasRenderingContext2D,
+  k: number,
   t: Tones,
   art: Pic | undefined,
   set: (block: Block, scale: number) => void,
 ): void {
-  let block = new Block(ctx);
+  let block = new Block(ctx, k);
   let total = 0;
   for (let i = 0; i < SCALES.length; i++) {
     const scale = SCALES[i] as number;
-    block = new Block(ctx);
+    block = new Block(ctx, k);
     set(block, scale);
     block.gap(10 * scale);
     block.add(BRAND, 12, 900, t.accent);
@@ -151,7 +166,7 @@ export function drawPicture(canvas: HTMLCanvasElement, kind: words.Picture, data
   const album = r.album;
   const time = r.time;
   if (kind === "artist" && artist) {
-    artAndWords(ctx, t, data.pictures.artist, (b, s) => {
+    artAndWords(ctx, scale, t, data.pictures.artist, (b, s) => {
       b.add(label, size(13, s), 800, t.badge);
       b.gap(4);
       b.headline(artist.name, size(34, s), size(18, s), 2, WHITE);
@@ -160,7 +175,7 @@ export function drawPicture(canvas: HTMLCanvasElement, kind: words.Picture, data
     });
   } else if (kind === "songs" && songs) {
     const first = songs.top[0] as TopSong;
-    artAndWords(ctx, t, data.pictures.songs[first.item], (b, s) => {
+    artAndWords(ctx, scale, t, data.pictures.songs[first.item], (b, s) => {
       b.add(label, size(13, s), 800, t.badge);
       b.gap(8);
       songs.top.forEach((song, i) => {
@@ -173,7 +188,7 @@ export function drawPicture(canvas: HTMLCanvasElement, kind: words.Picture, data
       });
     });
   } else if (kind === "album" && album) {
-    artAndWords(ctx, t, data.pictures.album, (b, s) => {
+    artAndWords(ctx, scale, t, data.pictures.album, (b, s) => {
       b.add(label, size(13, s), 800, t.badge);
       b.gap(4);
       b.headline(album.name, size(30, s), size(18, s), 2, WHITE);
@@ -185,13 +200,13 @@ export function drawPicture(canvas: HTMLCanvasElement, kind: words.Picture, data
   } else if (kind === "minutes" && time) {
     ctx.fillStyle = css(t.ground);
     ctx.fillRect(0, 0, PICTURE_W, PICTURE_H);
-    const head = new Block(ctx);
+    const head = new Block(ctx, scale);
     head.add(label, 13, 800, t.badge);
     head.gap(10);
     head.oneLine(words.count(time.minutes), 72, t.accent);
     head.headline(words.minutesLabel(time.minutes), 24, 16, 2, WHITE);
     head.paint(PAD, PAD);
-    const foot = new Block(ctx);
+    const foot = new Block(ctx, scale);
     foot.add(BRAND, 12, 900, t.accent);
     const bottom = PICTURE_H - PAD - foot.height;
     foot.paint(PAD, bottom);

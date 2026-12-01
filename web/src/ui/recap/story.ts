@@ -280,6 +280,8 @@ export function openRecap(ctx: Context, data: RecapData, closed: () => void): vo
     fill(frame, head.concat(screen.body));
     frame.style.transform = "";
     frame.style.webkitTransform = "";
+    // Words first (a line under a name takes room), then the pictures get what is left.
+    update();
     screen.layout();
     drawBar();
     update();
@@ -319,6 +321,8 @@ export function openRecap(ctx: Context, data: RecapData, closed: () => void): vo
     last = shownAt;
     userPaused = false;
     picked = "";
+    // Share starts at its first picture each time it is reached.
+    shareAt = 0;
     keep();
     hush();
     // Within the press that asked for it, so a browser lets the sound start.

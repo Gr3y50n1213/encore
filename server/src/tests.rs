@@ -2440,7 +2440,15 @@ async fn players_read_their_own_kept_recaps_under_the_profiles_choices() {
     assert_eq!(years(&tv).await, nothing("waiting"));
     assert_eq!(year(&tv, 2025).await, json!({ "state": "waiting" }));
     let said = listening(true, false, false);
-    tell(&app, &phone, "c1", "listeningChoices", now - 3_600_000, said).await;
+    tell(
+        &app,
+        &phone,
+        "c1",
+        "listeningChoices",
+        now - 3_600_000,
+        said,
+    )
+    .await;
     // No song list with the media server's items.
     assert_eq!(years(&tv).await, nothing("noList"));
     let (s, v) = call(&app, "PUT", "/catalog", Some(&phone), Some(recap_catalog())).await;
@@ -2467,7 +2475,10 @@ async fn players_read_their_own_kept_recaps_under_the_profiles_choices() {
         .await
         .unwrap();
     for (token, _) in &players {
-        assert_eq!(years(token).await, json!({ "state": "ok", "years": [2025] }));
+        assert_eq!(
+            years(token).await,
+            json!({ "state": "ok", "years": [2025] })
+        );
         let v = year(token, 2025).await;
         assert_eq!(v["state"], "ok", "{v}");
         let r = &v["recap"];
@@ -2510,7 +2521,14 @@ async fn players_read_their_own_kept_recaps_under_the_profiles_choices() {
         ];
         assert!(parts.iter().all(|p| known.contains(p)), "{parts:?}");
         let all = v.to_string();
-        for hidden in ["household", "detail", "songKey", "elsewhere", "logHash", "beats"] {
+        for hidden in [
+            "household",
+            "detail",
+            "songKey",
+            "elsewhere",
+            "logHash",
+            "beats",
+        ] {
             assert!(!all.contains(hidden), "{hidden}: {all}");
         }
     }
@@ -2558,7 +2576,10 @@ async fn players_read_their_own_kept_recaps_under_the_profiles_choices() {
         .db
         .put_recap(profile, 2024, &held.document, true, december, 0)
         .unwrap();
-    assert_eq!(years(&tv).await, json!({ "state": "ok", "years": [2025, 2024] }));
+    assert_eq!(
+        years(&tv).await,
+        json!({ "state": "ok", "years": [2025, 2024] })
+    );
     let cleared = json!({ "beforeUtcMs": now_ms() });
     tell(&app, &phone, "x1", "clearHistory", now_ms(), cleared).await;
     assert_eq!(years(&tv).await, json!({ "state": "ok", "years": [2024] }));
@@ -2611,7 +2632,13 @@ async fn another_origin_reaches_only_the_players_recap_routes() {
     for path in ["/tv/recap", "/tv/recap/2025", "/tv/mixes"] {
         assert!(ask(path).await, "{path}");
     }
-    for path in ["/recap", "/recap/2025", "/recap/context", "/tv/recap/2025/more", "/catalog"] {
+    for path in [
+        "/recap",
+        "/recap/2025",
+        "/recap/context",
+        "/tv/recap/2025/more",
+        "/catalog",
+    ] {
         assert!(!ask(path).await, "{path}");
     }
 }

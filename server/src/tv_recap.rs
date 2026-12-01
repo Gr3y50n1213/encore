@@ -356,9 +356,7 @@ impl<'a> Cut<'a> {
         let first_is_there = all.first().and_then(|s| self.item(&s["key"])).is_some();
         (!top.is_empty()).then(|| Songs {
             seconds,
-            snippet_start_ms: data["snippetStartMs"]
-                .as_u64()
-                .filter(|_| first_is_there),
+            snippet_start_ms: data["snippetStartMs"].as_u64().filter(|_| first_is_there),
             top,
         })
     }

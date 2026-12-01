@@ -32,6 +32,7 @@ Home (Jump back in, Made for you, Recently added, Liked albums, Playlists), Libr
 
 - Now Playing as in the apps: the wavy progress bar (its full height while playing; flat when paused and with reduced motion), names that don't fit glide to and fro (they end in "..." with reduced motion) and never move the layout, and the cover's colours behind.
 - **Playlists**: rename (Jellyfin and Emby); change the order on Jellyfin (arrows in a browser, a song's menu on a TV).
+- **Year recap** (ADR web-0002; with the companion, Jellyfin): a card on Home for the newest kept year, then Android's seven screens, each only with its data: welcome, top artist, your songs, top album, time listened, share and the playlist. A tap on the left 35 % goes back and elsewhere forward; arrows step; a hold or Space pauses; a swipe down or Escape closes; it goes on where it was for 30 days. Screens with a song play 12 s of it; Play album and the playlist (Play, Shuffle) use the player's queue. Browsers save the 9:16 pictures as PNG and share them where they can. TVs: the remote, Next on every timed screen, no motion, no saving.
 - **Browser**: responsive (bottom bar on phones, rail on tablets, wide rail with a player bar on computers), light and dark after the system, keyboard and media keys, the system's media controls, volume and mute (not on iPhone and iPad, which keep volume to their buttons).
 - **TVs**: the shared TV look (mock-up 45 and the Roku channel), arrows, OK and Back, the remote's media keys; hold OK for a song's menu.
 
@@ -45,7 +46,7 @@ Home (Jump back in, Made for you, Recently added, Liked albums, Playlists), Libr
 
 ## Companion server
 
-History and mixes use `/auth/exchange`, `POST /tv/plays` and `GET /tv/mixes` (android-0014), with the platforms `web`, `webos` and `tizen` beside `roku`. Two additions, both **off by default**:
+History and mixes use `/auth/exchange`, `POST /tv/plays` and `GET /tv/mixes` (android-0014), with the platforms `web`, `webos` and `tizen` beside `roku`. The recap uses `GET /tv/recap` and `GET /tv/recap/{year}` (web-0002), which only read. Two additions, both **off by default**:
 
 - `ENCORE_WEB_DIR`: the companion serves the built web player at `/web/`.
 - `ENCORE_PLAYER_ORIGINS`: lets a player served from somewhere else (a TV app, another web host) call the player's own routes (CORS).

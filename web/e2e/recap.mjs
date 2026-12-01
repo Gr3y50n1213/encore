@@ -51,6 +51,16 @@ export function recapScenarios({ chrome, fox, allowed, asked, signedIn, app, com
       for (const el of document.querySelectorAll(".recap .scroll")) {
         if (el.scrollWidth > el.clientWidth + 1) found.push(`too wide by ${el.scrollWidth - el.clientWidth}: ${el.className}`);
       }
+      // On a computer or a TV the words and the cover need no scrolling.
+      if (w > h && h >= 640) {
+        for (const el of document.querySelectorAll(".recap .rc-words, .recap .rc-hero-pane, .recap .rc-list-pane")) {
+          if (el.scrollHeight > el.clientHeight + 1) found.push(`too tall by ${el.scrollHeight - el.clientHeight}: ${el.className}`);
+        }
+      }
+      // The first song's name stands under its cover, not behind it.
+      const hero = document.querySelector(".recap .rc-hero");
+      const name = document.querySelector(".recap .rc-hero-name .rc-head");
+      if (hero && name && name.getBoundingClientRect().top < hero.getBoundingClientRect().bottom - 1) found.push("the name is under the cover");
       for (const el of document.querySelectorAll(".recap button:not(.rc-card)")) {
         const r = el.getBoundingClientRect();
         if (!r.width) continue;
