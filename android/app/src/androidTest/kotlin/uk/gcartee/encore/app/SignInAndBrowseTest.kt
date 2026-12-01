@@ -227,6 +227,8 @@ class SignInAndBrowseTest {
      * android/ci/device-check.sh pulls them. The clock is moved past the transitions first.
      */
     private fun shot(name: String) {
+        // As after a finger's tap: no keyboard focus ring in the picture.
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
         rule.mainClock.advanceTimeBy(SETTLE_MS)
         rule.waitForIdle()
         Thread.sleep(400)

@@ -251,6 +251,29 @@ class DesktopWindowTest {
     }
 
     @Test
+    fun settingsKeepAReadableWidthInAWideWindow() {
+        window(1920, 1080)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            await("the app", hasText("Library") and hasAnyAncestor(bar))
+            press(KeyEvent.KEYCODE_COMMA, ctrl = true)
+            val row = hasText("Playback and quality") and hasClickAction()
+            await("Settings", row)
+            val page = rule.onNode(hasTestTag("page:Settings")).fetchSemanticsNode().boundsInRoot
+            val at = rule.onAllNodes(row).onFirst().fetchSemanticsNode().boundsInRoot
+            // At 160 dpi a dp is a pixel. The page is wider than a row may grow.
+            assertTrue("the page is wide: ${page.width}", page.width > 900f)
+            assertTrue("a row is at most 720 dp wide: ${at.width}", at.width <= 720f)
+            assertTrue("and still wide: ${at.width}", at.width >= 640f)
+            assertTrue("in the middle: $at in $page", kotlin.math.abs((at.left - page.left) - (page.right - at.right)) <= 2f)
+            shot("1920x1080-settings")
+            window(380, 700)
+            await("Settings, narrow", row)
+            val narrow = rule.onAllNodes(row).onFirst().fetchSemanticsNode().boundsInRoot
+            assertTrue("a narrow window's row fills it: ${narrow.width}", narrow.width >= 340f)
+        }
+    }
+
+    @Test
     fun aMouseAndItsButtons() {
         window(1280, 800)
         ActivityScenario.launch(MainActivity::class.java).use { screen ->

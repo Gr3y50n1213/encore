@@ -129,13 +129,18 @@ private fun PlaceDialog(place: PanePlace?) {
     }
 }
 
-/** The app's bottom sheet: Material's, kept to one side of a fold and guarded on waking. */
+/**
+ * The app's bottom sheet: Material's, kept to one side of a fold and guarded on waking. It
+ * opens as tall as what it holds, never half way (a half-open "Who's listening?" left its
+ * last button under the gesture bar), so what a sheet holds must scroll when the screen is
+ * too small for it.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EncoreSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    sheetState: SheetState = rememberModalBottomSheetState(),
+    sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     containerColor: Color = BottomSheetDefaults.ContainerColor,
     content: @Composable ColumnScope.() -> Unit,
 ) {

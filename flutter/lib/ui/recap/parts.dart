@@ -772,18 +772,19 @@ class GroupButton {
 }
 
 /// A connected button group; with large text each labelled button takes a row of its
-/// own.
+/// own, unless [oneRow] keeps them together (a short window).
 class RecapGroup extends StatelessWidget {
-  const RecapGroup(this.buttons, {super.key});
+  const RecapGroup(this.buttons, {this.oneRow = false, super.key});
 
   final List<GroupButton> buttons;
+  final bool oneRow;
 
   static const height = 64.0;
 
   @override
   Widget build(BuildContext context) {
     final scale = MediaQuery.textScalerOf(context).scale(100) / 100;
-    if (scale < 1.4) return _row(buttons, height);
+    if (scale < 1.4 || oneRow) return _row(buttons, height);
     final icons = buttons.where((b) => b.label == null).toList();
     return Column(
       mainAxisSize: MainAxisSize.min,

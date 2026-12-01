@@ -204,6 +204,7 @@ Future<void> _recapGallery(WidgetTester tester) async {
   tester.platformDispatcher.textScaleFactorTestValue = 1.6;
   await shoot('77-recap-text-wide', const Size(1280, 800));
   await shoot('77-recap-text-narrow', const Size(420, 760));
+  await shoot('78-recap-text-smallest', const Size(360, 432));
   tester.platformDispatcher.clearTextScaleFactorTestValue();
 
   // Home's card in its season, and the title bar over the story (Windows).
