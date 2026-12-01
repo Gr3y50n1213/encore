@@ -51,7 +51,6 @@ class MainActivity : ComponentActivity() {
             androidx.compose.runtime.CompositionLocalProvider(uk.gcartee.encore.app.ui.tv.LocalTv provides tv, LocalShortcuts provides shortcuts) {
                 EncoreTheme {
                     FocusRings {
-                        uk.gcartee.encore.app.ui.components.CaptionBarStyle()
                         EncoreRoot(host)
                         if (tv) uk.gcartee.encore.app.ui.tv.CrashReport()
                     }
