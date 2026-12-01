@@ -131,6 +131,8 @@ struct State {
     /// Songs of this listening session in their first order, for Repeat All.
     session: Vec<QueueItem>,
     shuffle: bool,
+    /// The shuffle on is Smart shuffle: suggestions were put between the songs.
+    smart: bool,
     repeat: RepeatMode,
     autoplay_enabled: bool,
 }
@@ -159,6 +161,8 @@ pub struct QueueView<'a> {
     pub up_next: &'a [QueueItem],
     pub autoplay: &'a [QueueItem],
     pub shuffle: bool,
+    /// Shuffle is on and it is Smart shuffle (never true without `shuffle`).
+    pub smart_shuffle: bool,
     pub repeat: RepeatMode,
     pub autoplay_enabled: bool,
 }
@@ -261,6 +265,7 @@ impl Queue {
             up_next: &self.state.up_next,
             autoplay: &self.state.autoplay,
             shuffle: self.state.shuffle,
+            smart_shuffle: self.state.shuffle && self.state.smart,
             repeat: self.state.repeat,
             autoplay_enabled: self.state.autoplay_enabled,
         }
@@ -319,6 +324,7 @@ impl Queue {
             self.state.history.push(cur);
         }
         self.state.session = made.clone();
+        self.state.smart = false;
         let mut rest: Vec<QueueItem> = made;
         let current = rest.remove(start);
         // Songs before the start belong to the session but play only on Repeat All.
@@ -328,6 +334,24 @@ impl Queue {
         if self.state.shuffle {
             self.shuffle_up_next();
         }
+    }
+
+    /// Play a list Smart shuffle has mixed, as it stands: shuffle reads on, and
+    /// turning it off drops the suggestions.
+    pub fn play_smart(&mut self, items: Vec<NewItem>) {
+        if items.iter().all(|n| self.hidden.contains(&n.track_id)) {
+            return;
+        }
+        let shuffle = self.state.shuffle;
+        // Already mixed: `play` must not shuffle it again.
+        self.state.shuffle = false;
+        self.play(items, 0);
+        // Undo returns to the shuffle there was.
+        if let Some(before) = self.undo.as_mut() {
+            before.shuffle = shuffle;
+        }
+        self.state.shuffle = true;
+        self.state.smart = true;
     }
 
     /// Put a whole queue in place as another device had it (a handoff): History,
@@ -368,6 +392,9 @@ impl Queue {
         let autoplay: Vec<QueueItem> = autoplay.into_iter().map(|n| self.make(n)).collect();
         let mut session = vec![current.clone()];
         session.extend(up_next.iter().cloned());
+        let smart = up_next
+            .iter()
+            .any(|i| i.started_from == StartedFrom::SmartShuffle);
         self.state = State {
             history,
             current: Some(current),
@@ -379,6 +406,7 @@ impl Queue {
             },
             session,
             shuffle,
+            smart,
             repeat,
             autoplay_enabled,
         };
@@ -515,6 +543,7 @@ impl Queue {
             }
         }
         self.state.shuffle = true;
+        self.state.smart = true;
     }
 
     pub fn set_autoplay_enabled(&mut self, on: bool) {
@@ -784,6 +813,7 @@ impl Queue {
             return;
         }
         self.state.shuffle = on;
+        self.state.smart = false;
         if on {
             self.shuffle_up_next();
         } else {

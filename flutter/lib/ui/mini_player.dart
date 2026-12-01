@@ -18,6 +18,7 @@ import 'components.dart';
 import 'devices.dart';
 import 'drag.dart';
 import 'material.dart';
+import 'menus.dart';
 import 'player_pane.dart';
 import 'scrolling_text.dart';
 import 'sleep_timer.dart';
@@ -159,13 +160,7 @@ class _WideBar extends ConsumerWidget {
   static const _button = 48.0;
   static const _slider = 64.0;
 
-  Widget _shuffle([double size = 44]) => ModeToggle(
-        size: size,
-        tooltip: 'Shuffle',
-        on: state.queue?.shuffle ?? false,
-        icon: Icons.shuffle_rounded,
-        onPressed: () => player.setShuffle(!(state.queue?.shuffle ?? false)),
-      );
+  Widget _shuffle([double size = 44]) => ShuffleToggle(player: player, queue: state.queue, size: size);
 
   Widget _repeat([double size = 44]) {
     final repeat = state.queue?.repeat ?? RepeatMode.off;
@@ -503,6 +498,32 @@ class TransportArrowState extends State<TransportArrow> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// One button for off, shuffle and Smart shuffle, in turn.
+class ShuffleToggle extends StatelessWidget {
+  const ShuffleToggle({required this.player, required this.queue, this.size = 44, super.key});
+
+  final PlayerController player;
+  final QueueState? queue;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final smart = queue?.smartShuffle ?? false;
+    final on = queue?.shuffle ?? false;
+    return ModeToggle(
+      size: size,
+      tooltip: smart
+          ? 'Smart shuffle on'
+          : on
+              ? 'Shuffle on'
+              : 'Shuffle off',
+      on: on,
+      icon: smart ? smartShuffleIcon : Icons.shuffle_rounded,
+      onPressed: player.cycleShuffle,
     );
   }
 }
