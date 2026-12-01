@@ -102,11 +102,12 @@ for p in basalt diorite aplite flint chalk emery gabbro; do
   # Nothing queued on the phone.
   send "$p" "" "" "" 0 0 0
   shot "$p" 10-nothing-playing
-  # The watch's list of apps, with Encore's icon.
-  timeout 30 pebble emu-button click back --emulator "$p" || true
-  sleep 3
-  timeout 30 pebble emu-button click select --emulator "$p" || true
-  sleep 3
+  # The watch's list of apps, with Encore's icon: back to the watch face (the first Pebble
+  # goes back to the list, then to the face), then into the list.
+  for button in back back select; do
+    timeout 30 pebble emu-button click "$button" --emulator "$p" || true
+    sleep 3
+  done
   shot "$p" 11-app-list
   # The watch's own text size, one step up (Settings, Display; not on the first Pebbles).
   size=""

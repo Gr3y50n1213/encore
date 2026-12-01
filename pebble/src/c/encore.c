@@ -29,6 +29,8 @@
 
 // One pixel of slant for every SLANT rows up a line.
 #define SLANT 4
+// How far left of the lyric's box the slant reaches.
+#define SLANT_MARGIN 2
 
 // The gaps between the artist and the title, and between the title and what follows.
 #define ARTIST_GAP 2
@@ -92,12 +94,22 @@ static GFont prv_font(const char *key) {
   return fonts_get_system_font(key);
 }
 
-// The artist's and the lyric's font.
+// A small round screen with bigger text: its room goes to the title and the lyric.
+static bool prv_tight_round(void) {
+  return PBL_IF_ROUND_ELSE(!prv_big_screen() && prv_large_text(), false);
+}
+
+// The lyric's font, and the artist's on all but a tight screen.
 static GFont prv_text_font(void) {
   if (prv_big_screen()) {
     return prv_font(prv_large_text() ? FONT_KEY_GOTHIC_28 : FONT_KEY_GOTHIC_24);
   }
   return prv_font(prv_large_text() ? FONT_KEY_GOTHIC_24 : FONT_KEY_GOTHIC_18);
+}
+
+// The artist's: on a tight screen it keeps the usual size, so that the name isn't cut short.
+static GFont prv_artist_font(void) {
+  return prv_tight_round() ? prv_font(FONT_KEY_GOTHIC_18) : prv_text_font();
 }
 
 // The title's.
@@ -327,6 +339,7 @@ static void prv_content_update(Layer *layer, GContext *ctx) {
   graphics_context_set_text_color(ctx, GColorBlack);
 
   const GFont text = prv_text_font();
+  const GFont name = prv_artist_font();
   const GFont bold = prv_title_font();
   const GRect area = prv_text_area(bounds);
 
@@ -341,16 +354,16 @@ static void prv_content_update(Layer *layer, GContext *ctx) {
 
   const int16_t line_h = prv_line_height(text, area.size.w);
   const int16_t max_shift = line_h / SLANT;
-  // One line for the artist, two at most for the title.
-  const int16_t artist_box = line_h + 4;
-  const int16_t title_box = 2 * prv_line_height(bold, area.size.w) + 8;
+  // One line for the artist, two at most for the title (one on a tight screen).
+  const int16_t artist_box = prv_line_height(name, area.size.w) + 4;
+  const int16_t title_box = (prv_tight_round() ? 1 : 2) * prv_line_height(bold, area.size.w) + 8;
   const bool lyric = s_lyric[0] != '\0';
   int16_t y = area.origin.y;
 
 #if defined(PBL_ROUND)
   // On a round screen the whole of it sits in the middle, where the circle is widest.
   {
-    const int16_t artist_h = prv_height(s_artist, text, GRect(0, 0, area.size.w, artist_box));
+    const int16_t artist_h = prv_height(s_artist, name, GRect(0, 0, area.size.w, artist_box));
     const int16_t title_h = prv_height(s_title, bold, GRect(0, 0, area.size.w * 9 / 10, title_box));
     int16_t whole = artist_h + ARTIST_GAP + title_h;
     if (lyric) {
@@ -367,7 +380,7 @@ static void prv_content_update(Layer *layer, GContext *ctx) {
   }
 #endif
 
-  y += prv_draw(ctx, s_artist, text, prv_row(area, y, artist_box));
+  y += prv_draw(ctx, s_artist, name, prv_row(area, y, artist_box));
   y += ARTIST_GAP;
   y += prv_draw(ctx, s_title, bold, prv_row(area, y, title_box));
   y += TITLE_GAP;
@@ -403,22 +416,21 @@ static void prv_content_update(Layer *layer, GContext *ctx) {
     lyric_room = 2 * line_h + DESCENDER_ROOM;
   }
 #endif
-  const bool fits = lyric_room >= line_h;
-  const GRect lyric_row = prv_row(area, y + RULE_SPACE, fits ? lyric_room : line_h);
-  prv_draw_rule(ctx, prv_row(area, y, RULE_SPACE), y);
-  if (!fits) {
-    return;
+  if (lyric_room >= line_h) {
+    const GRect row = prv_row(area, y + RULE_SPACE, lyric_room);
+    graphics_context_set_text_color(ctx, prv_accent());
+    graphics_draw_text(ctx, s_lyric, text,
+                       GRect(row.origin.x, row.origin.y, row.size.w - max_shift, row.size.h),
+                       GTextOverflowModeTrailingEllipsis, prv_alignment(), NULL);
+    // The content layer sits at the window's top left, so its coordinates are the screen's.
+    // A letter can start a pixel left of its box: the slant takes that in.
+    const GRect frame = layer_get_frame(layer);
+    prv_slant(ctx, GRect(frame.origin.x + row.origin.x - SLANT_MARGIN,
+                         frame.origin.y + row.origin.y, row.size.w + SLANT_MARGIN, row.size.h),
+              line_h);
   }
-  graphics_context_set_text_color(ctx, prv_accent());
-  graphics_draw_text(ctx, s_lyric, text,
-                     GRect(lyric_row.origin.x, lyric_row.origin.y, lyric_row.size.w - max_shift,
-                           lyric_row.size.h),
-                     GTextOverflowModeTrailingEllipsis, prv_alignment(), NULL);
-  // The content layer sits at the window's top left, so its coordinates are the screen's.
-  const GRect frame = layer_get_frame(layer);
-  prv_slant(ctx, GRect(frame.origin.x + lyric_row.origin.x, frame.origin.y + lyric_row.origin.y,
-                       lyric_row.size.w, lyric_row.size.h),
-            line_h);
+  // Last, so that the slant leaves the heart alone.
+  prv_draw_rule(ctx, prv_row(area, y, RULE_SPACE), y);
 }
 
 static void prv_update_icons(void) {

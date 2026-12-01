@@ -53,7 +53,7 @@ fun PlayOnScreen(locked: Boolean, send: (WearCommand) -> Unit) {
         } else {
             notice?.let { n -> item { Sentence(n.text) } }
             val list = outputs
-            list?.choices.orEmpty().forEach { choice ->
+            list?.choices.orEmpty().distinctBy { it.id }.forEach { choice ->
                 item(key = choice.id) {
                     WideButton(
                         spec,

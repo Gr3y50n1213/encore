@@ -4,6 +4,8 @@
 
 The release notes are `docs/releases/v1.1.0.md`. Upgrading from 1.0.0: `docs/install/upgrading.md`.
 
+- **Wear OS, polish:** a wavy progress ring that is flat when paused; play, pause and skips shaped like the phone's; scrolling screens with the time and a scroll bar; your mixes and Liked Songs in the app as well as on the tile; a long press removes one kept song; the crown's volume steps and a phone out of reach are shown; a tile that fills small and large watches; a black start screen.
+- **Pebble, polish:** the like heart sits on the rule, so long artist names keep their room; round Pebbles lay out inside the circle; a larger text size on the watch is followed; the Encore mark on the waiting screens and in the watch's list of apps.
 - **Small look fixes:** on a TV pages end above the mini player, with smaller album covers; full-screen lyrics on Windows and Linux fade out at the edges; the welcome screen there shows the app's mark with the name centred under it; the web player's button reads Sleep mode and the Roku queue panel is titled Queue.
 - **Volume normalization** also levels songs that have no ReplayGain, from the loudness the sound analysis measured (on this device, or on another through the companion server), and Opus files on the device with their own R128 gains.
 - **Companion server:** before upgrading its database it keeps a copy of it as it was; the Docker image carries the web player (set `ENCORE_WEB_DIR=/usr/share/encore/web`); the downloads and the image carry the licence texts of the libraries built into them.

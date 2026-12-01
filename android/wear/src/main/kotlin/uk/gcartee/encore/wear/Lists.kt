@@ -143,7 +143,7 @@ internal fun TransformingLazyColumnScope.mixItems(
             transformation = SurfaceTransformation(spec),
         ) { Text(stringResource(R.string.mixes)) }
     }
-    mixes.mixes.forEach { mix ->
+    mixes.mixes.distinctBy { it.id }.forEach { mix ->
         item(key = "mix:" + mix.id) { MixButton(spec, mix, onClick = { send(WearCommand.PlayMix(mix.id)) }) }
     }
     if (mixes.likedSongs) {

@@ -51,13 +51,23 @@ Read from github.com/coredevices/mobileapp (libpebble3, 27 November 2026; `Pebbl
 
 ## What isn't verified
 
-No Pebble ran. CI later gained pictures of the watchapp in the SDK's emulator (`tools/ci/pebble_shots.sh`: basalt, chalk, diorite and emery, playing and paused), which show the layout and the icons there; with no phone in it, nothing that talks to Encore ran. CI builds the .pbw for every platform and checks that each is in the bundle. The JVM tests cover the JSON, the privacy rule, the commands and the keys shared with the C code. These are untried:
+No Pebble ran. CI takes pictures of the watchapp in the SDK's emulator (`tools/ci/pebble_shots.sh`): the shipped .pbw on all seven platforms, sent each state with `pebble send-app-message` as the phone sends it, which shows the layout, the icons and the long press there; with no phone in it, nothing that talks to Encore ran. CI builds the .pbw for every platform and checks that each is in the bundle. The JVM tests cover the JSON, the privacy rule, the commands and the keys shared with the C code. These are untried:
 
 - the layout on each screen, and the slant on the black-and-white and the round ones;
 - the icons;
 - the long press;
 - the AppMessage round trip through Core's app and the original Pebble app, and its permission prompt;
 - whether a start with the player stopped is allowed from the background.
+
+## Refinements (30 November 2026)
+
+- The heart of a liked song sits on the rule (in its middle on a round screen, at its end on a rectangular one) instead of taking width from the artist, which cut common names short. With no lyric it follows the title.
+- On a round Pebble the song sits in the middle of the screen, and each part is as wide as the circle is at its height.
+- A text size above the watch's usual one (Pebble's settings) takes one step bigger fonts.
+- The Encore mark stands over "Open Encore on your phone" and "Encore", and is the app's icon in the watch's list of apps.
+- The screenshot build with invented music (`ENCORE_DEMO`) is gone: the shipped app is photographed.
+- Mixes still don't go to a Pebble. The roadmap named them as a goal; mock-up 50, screen 6, leaves them out, and this ADR sends no mixes because a Pebble has no lock and mix names come from listening history.
+- Letters the Pebble's system fonts don't carry (Japanese, Greek, Cyrillic and others) need the watch's language pack; Encore sends them as they are.
 
 ## Consequences
 
