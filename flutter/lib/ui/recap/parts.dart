@@ -359,7 +359,7 @@ class RecapPicture extends StatelessWidget {
           );
     final clipped = ClipPath(clipper: ShapeBorderClipper(shape: shape), child: child);
     final said = label;
-    return said == null ? ExcludeSemantics(child: clipped) : Semantics(image: true, label: said, child: clipped);
+    return said == null ? ExcludeSemantics(child: clipped) : Semantics(container: true, image: true, label: said, child: clipped);
   }
 }
 

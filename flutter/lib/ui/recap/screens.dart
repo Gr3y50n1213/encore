@@ -181,6 +181,7 @@ class RecapScreen extends StatelessWidget {
           chrome(Padding(
             padding: EdgeInsets.fromLTRB(wide ? 40 : 20, 10, wide ? 40 : 20, 0),
             child: Semantics(
+              container: true,
               label: 'Screen ${max(0, segments.indexOf(at)) + 1} of ${segments.length}',
               child: RepaintBoundary(
                 child: CustomPaint(
@@ -564,6 +565,7 @@ class _Songs extends StatelessWidget {
           left: 20,
           top: 20,
           child: Semantics(
+            container: true,
             label: 'Number 1',
             excludeSemantics: true,
             child: Container(
@@ -767,6 +769,7 @@ class _Album extends StatelessWidget {
                   after: 220,
                   from: 0.2,
                   child: Semantics(
+                    container: true,
                     label: RecapWords.albumBadgeSays(page),
                     excludeSemantics: true,
                     child: Container(
