@@ -61,6 +61,10 @@ Nothing here is set up, and each choice costs money or needs the owner's identit
 - **In the build:** the credentials as repository secrets, and a step in `.github/actions/desktop-package` that signs `encore.exe`, the DLLs, the installer and its uninstaller (Inno Setup's `SignTool` setting), with a timestamp.
 - A new certificate does not silence SmartScreen at once: the warning fades as the signed releases are downloaded and earn a reputation.
 
+### Slow computers and motion
+
+If "Animation effects" is off in Windows, Encore keeps still too. **Appearance**, **Motion** in the app turns its motion on or off whatever Windows says; off uses less of the processor.
+
 ## Linux
 
 64-bit Intel or AMD, with glibc 2.39 or later (Ubuntu 24.04, Fedora 40, Debian 13, or newer), GTK 3 and ALSA. Sign-ins need a keyring that offers the Secret Service (GNOME Keyring or KWallet). The Linux build is tested on build servers only, not yet on a real computer.
