@@ -4,7 +4,7 @@ Date: 1 December 2026
 Status: accepted (the owner approved the mock-up for every version but Apple's; supersedes the recap parts of ADR windows-0005, windows-0006 and windows-0008)
 
 ## Context
-The Android app replaced its recap of text-and-chart cards in four design packs with seven screens about music, albums and artists (the Android ADR on the year recap as seven music-first screens). Windows and Linux copy it.
+The Android app replaced its recap of text-and-chart cards in four design packs with seven screens about music, albums and artists (ADR android-0020). Windows and Linux copy it.
 
 ## Decision
 The same screens, words, story rules and colour numbers (`RecapPages`, `RecapWords`, `RecapRules`, `RecapTones` in `flutter/lib/recap/`), drawn from the same unchanged document. No new library and no core change. The core's `recap` call still asks which packs an app draws, so the four names are passed and the answer ignored.

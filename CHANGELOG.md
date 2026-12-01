@@ -26,7 +26,7 @@ The release notes are `docs/releases/v1.1.0.md`. Upgrading from 1.0.0: `docs/ins
 - **One look and wording:** the web player and Roku say Like and Liked Songs, as the apps do; the desktop title bar and About show the app's sign; the server's status page fits a phone screen.
 - **Licences:** the Apache 2.0 text ships beside the Material icons.
 - **Watch:** plays made on the watch join the history; removing a profile removes its songs from the watch; the watch's own player has a progress ring, seeking and the crown's volume; sending songs carries on with the phone app closed.
-- **Windows and Linux, the rest:** Share copies a song, album or mix in words; downloads check the free space; "Play on" in the narrow player bar; profile pictures; search in Settings; recap bars and song snippets; southern-hemisphere seasons; the licence page holds the Rust crates' licence texts; being offline is noticed even with virtual network adapters.
+- **Windows and Linux, the rest:** Share copies a song, album or mix in words; downloads check the free space; "Play on" in the narrow player bar; profile pictures; search in Settings; song snippets in the recap; southern-hemisphere seasons; the licence page holds the Rust crates' licence texts; being offline is noticed even with virtual network adapters.
 - **Play on a TV:** Chromecast and Google TV, Roku and DLNA players, from the phone.
 - **Roku channel, Wear OS app and Pebble watchapp.**
 - **Year recap:** the story, its card and a widget on Android.
