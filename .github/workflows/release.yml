@@ -9,8 +9,14 @@
 #                 with a throwaway certificate), as web-build.yml makes them
 #   desktop       the Windows installers and portable zips (x64 and arm64), and the Linux
 #                 tar.gz and AppImage, packaged and checked as in flutter.yml
-#   publish       a draft release with every file, their SHA-256 sums and the notes in
+#   assemble      every file checked against the list of downloads, with SHA256SUMS, as
+#                 one artifact (encore-<version>-release-files)
+#   publish       a draft release with those files and the notes in
 #                 docs/releases/<tag>.md; the owner (or the lead) checks it, then publishes
+# Dry run: started by hand (workflow_dispatch, once this file is on the default branch:
+# `gh workflow run release.yml --ref <branch>`), it builds every file as a release would
+# and stops after "assemble". It makes no release and pushes no image: only a pushed tag
+# does that. The version is then the app's own.
 # The tag must match the version in android/app/build.gradle.kts, android/wear/build.gradle.kts,
 # server/Cargo.toml, web/package.json and flutter/pubspec.yaml.
 # core.yml and android.yml test the same commit on main; this file only builds and ships.
@@ -21,6 +27,8 @@ name: release
 on:
   push:
     tags: ["v*"]
+    branches: [finish-release] # TEMPORARY dry run; remove before merging
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -40,21 +48,31 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.v.outputs.version }}
+      # "true" only for a pushed tag; every step that publishes asks for it.
+      publish: ${{ steps.v.outputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: v
         env:
           TAG: ${{ github.ref_name }}
+          PUBLISH: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}
         run: |
-          version="${TAG#v}"
           app="$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' android/app/build.gradle.kts)"
           wear="$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' android/wear/build.gradle.kts)"
           server="$(sed -n '0,/^version = /s/^version = "\(.*\)"/\1/p' server/Cargo.toml)"
           web="$(sed -n 's/^ *"version": "\(.*\)",$/\1/p' web/package.json)"
           desktop="$(tools/desktop/version.sh)"
-          echo "tag $version, app $app, watch $wear, server $server, web $web, desktop $desktop"
+          if [ "$PUBLISH" = true ]; then
+            version="${TAG#v}"
+          else
+            version="$app"
+            echo "::notice::Dry run: nothing will be published"
+          fi
+          echo "version $version, app $app, watch $wear, server $server, web $web, desktop $desktop"
           test "$version" = "$app" && test "$version" = "$wear" && test "$version" = "$server" && test "$version" = "$web" && test "$version" = "$desktop"
+          test -f "docs/releases/v$version.md" || { echo "docs/releases/v$version.md is missing" >&2; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
 
   apks:
     name: "Android: the phone app, Encore TV and the watch app, signed"
@@ -284,7 +302,7 @@ jobs:
           artifact: release-desktop-${{ matrix.id }}
 
   server-image:
-    name: "Server image: amd64 and arm64, to GHCR"
+    name: "Server image: amd64 and arm64 (to GHCR for a tag)"
     needs: version
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -293,16 +311,13 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Build, check and push
-        env:
-          VERSION: ${{ needs.version.outputs.version }}
-          GH_TOKEN: ${{ github.token }}
+      # amd64 first, loaded and started, so a broken image is never pushed.
+      - name: Build and check
         run: |
-          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/encore-server"
-          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker buildx create --use --name release
-          # amd64 first, loaded and started, so a broken image is never pushed.
           docker buildx build -f server/Dockerfile --platform linux/amd64 --load -t encore-server:check .
           docker run -d --name check -e ENCORE_JELLYFIN_URLS=http://127.0.0.1:9 encore-server:check
           ok=
@@ -314,16 +329,73 @@ jobs:
           docker exec check test -s /usr/share/encore/web/app.js
           docker exec check test -s /usr/share/doc/encore-server/THIRD_PARTY_LICENSES.txt
           docker rm -f check
+
+      - name: Sign in to GHCR
+        if: needs.version.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      # A dry run builds the same two images and leaves them in the builder's cache.
+      - name: Build both platforms (and push them, for a tag)
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          PUBLISH: ${{ needs.version.outputs.publish }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/encore-server"
+          if [ "$PUBLISH" = true ]; then output=--push; else output=--output=type=cacheonly; fi
           docker buildx build -f server/Dockerfile --platform linux/amd64,linux/arm64 \
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.version=$VERSION" \
             --label "org.opencontainers.image.licenses=AGPL-3.0-only" \
-            -t "$image:$VERSION" -t "$image:latest" --push .
-          docker logout ghcr.io
+            -t "$image:$VERSION" -t "$image:latest" "$output" .
+
+      - name: Sign out
+        if: always() && needs.version.outputs.publish == 'true'
+        run: docker logout ghcr.io
+
+  assemble:
+    name: "Every download, checked, with SHA256SUMS"
+    needs: [version, apks, server-files, pebble, roku, web, desktop, server-image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          path: files
+          merge-multiple: true
+
+      # Exactly the files the README and the install guides name: none missing, none more.
+      - name: The list of files, and the sums
+        env:
+          V: ${{ needs.version.outputs.version }}
+        run: |
+          printf '%s\n' \
+            "encore-$V.apk" "encore-tv-$V.apk" "encore-wear-$V.apk" \
+            "encore-pebble-$V.pbw" "encore-roku-$V.zip" \
+            "encore-web-$V.zip" "encore-webos-$V.ipk" "encore-tizen-$V-ci-signed.wgt" \
+            "encore-desktop-$V-windows-x64-setup.exe" "encore-desktop-$V-windows-x64.zip" \
+            "encore-desktop-$V-windows-arm64-setup.exe" "encore-desktop-$V-windows-arm64.zip" \
+            "encore-desktop-$V-linux-x64.tar.gz" "encore-desktop-$V-linux-x86_64.AppImage" \
+            "encore-server-$V-windows-x64.zip" "encore-server-$V-linux-x64.tar.gz" \
+            "encore-server-$V-linux-arm64.tar.gz" "encore-server-$V-macos-arm64.tar.gz" \
+            | LC_ALL=C sort > expected.txt
+          (cd files && ls -A | LC_ALL=C sort) > found.txt
+          diff -u expected.txt found.txt || { echo "the files differ from the list of downloads (- missing, + unexpected)" >&2; exit 1; }
+          (cd files && sha256sum * > ../SHA256SUMS && mv ../SHA256SUMS . && sha256sum -c --quiet SHA256SUMS && cat SHA256SUMS && ls -l)
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: encore-${{ needs.version.outputs.version }}-release-files
+          path: files/*
+          retention-days: 14
+          if-no-files-found: error
 
   publish:
     name: "A draft release with every file"
-    needs: [version, apks, server-files, pebble, roku, web, desktop, server-image]
+    needs: [version, assemble]
+    if: needs.version.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -332,17 +404,15 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: release-*
+          name: encore-${{ needs.version.outputs.version }}-release-files
           path: files
-          merge-multiple: true
 
-      - name: Sums and the draft
+      - name: The draft
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          test -f "docs/releases/$TAG.md" || { echo "docs/releases/$TAG.md is missing" >&2; exit 1; }
-          (cd files && sha256sum * > SHA256SUMS && cat SHA256SUMS)
+          (cd files && sha256sum -c SHA256SUMS)
           gh release create "$TAG" --draft --verify-tag --title "Encore $VERSION" \
             --notes-file "docs/releases/$TAG.md" files/*
