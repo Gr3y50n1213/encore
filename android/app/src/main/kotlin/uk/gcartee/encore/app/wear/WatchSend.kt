@@ -1,5 +1,8 @@
 package uk.gcartee.encore.app.wear
 
+import android.content.ComponentName
+import android.app.job.JobScheduler
+import android.app.job.JobInfo
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -42,8 +45,19 @@ object WatchSend {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val oneAtATime = Mutex()
+    private val queue = SendQueue
+    /** Where the phone's own toast goes, while the screen that asked is around. */
+    @Volatile private var speaker: ((String) -> Unit)? = null
 
-    /** Sends [songs]; [say] gets a sentence on the main thread, as does the watch. */
+    private const val JOB = 61_01
+    private const val BACKOFF_MS = 30_000L
+    private const val MOST_TRIES = 5
+
+    /**
+     * Puts [songs] in the queue for the watch and starts on it; [say] gets a sentence on
+     * the main thread, as does the watch. The queue is on disk and a job works through it
+     * ([WatchSendJobService]), so closing the app doesn't lose what is left.
+     */
     fun send(context: Context, songs: List<Song>, say: (String) -> Unit = {}) {
         val app = context.applicationContext
         scope.launch {
@@ -54,29 +68,96 @@ object WatchSend {
             val host = CoreHost.get(app)
             val refusal = refusal(host, app)
             if (refusal != null) return@launch tell(refusal)
-            val node = watch(app) ?: return@launch tell("No watch with Encore in reach")
+            if (watch(app) == null) return@launch tell("No watch with Encore in reach")
             val profile = runCatching { host.core.currentProfile() }.getOrNull() ?: return@launch
-            val wanted = songs.distinctBy { it.id }.take(MOST_SONGS)
+            val at = System.currentTimeMillis()
+            val wanted = songs.distinctBy { it.id }.take(MOST_SONGS).map { song ->
+                Waiting(profile, song.id, at, 0, song.durationMs, song.title, song.artist, song.albumTitle.orEmpty())
+            }
+            queue.add(app, wanted)
             if (wanted.size == 1) tell("Sending 1 song to your watch") else tell("Sending ${wanted.size} songs to your watch")
-            oneAtATime.withLock {
-                var sent = 0
-                var absent = 0
-                var failed = 0
-                for (song in wanted) {
-                    val audio = localAudio(host, app, song.id)
-                    if (audio == null) {
-                        absent++
-                        continue
-                    }
-                    val meta = KeptSong(key(profile, song.id), song.title, song.artist, song.albumTitle.orEmpty(), song.durationMs, audio.size)
-                    val ok = runCatching { transfer(app, node, meta, audio) }
-                        .onFailure { Log.w(TAG, "A song didn't reach the watch: ${it.javaClass.simpleName}") }
-                        .getOrDefault(false)
-                    if (ok) sent++ else failed++
-                }
-                tell(summary(sent, absent, failed))
+            speaker = say
+            start(app)
+        }
+    }
+
+    /** Carries on with what is still queued (the app opened, a profile opened). */
+    fun resume(context: Context) {
+        if (queue.read(context).isNotEmpty()) start(context.applicationContext)
+    }
+
+    private fun start(context: Context) {
+        schedule(context)
+        scope.launch { drain(context) }
+    }
+
+    private fun schedule(context: Context) {
+        val jobs = context.getSystemService(JobScheduler::class.java) ?: return
+        if (jobs.getPendingJob(JOB) != null) return
+        runCatching {
+            jobs.schedule(
+                JobInfo.Builder(JOB, ComponentName(context, WatchSendJobService::class.java))
+                    .setOverrideDeadline(0)
+                    .setBackoffCriteria(BACKOFF_MS, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
+                    .build(),
+            )
+        }.onFailure { Log.w(TAG, "No job for the watch: ${it.javaClass.simpleName}") }
+    }
+
+    /**
+     * Sends the open profile's queued songs, one at a time. True when some are left that
+     * another try may get there.
+     */
+    suspend fun drain(context: Context): Boolean = oneAtATime.withLock {
+        if (queue.read(context).isEmpty()) return@withLock false
+        val host = CoreHost.get(context)
+        if (!host.ensureProfile()) return@withLock false
+        val profile = runCatching { host.core.currentProfile() }.getOrNull() ?: return@withLock false
+        var sent = 0
+        var absent = 0
+        var failed = 0
+        var again = false
+        while (true) {
+            val next = queue.read(context).firstOrNull { it.profile == profile } ?: break
+            // Guest or a PIN since it was asked for: nothing of this profile goes.
+            val refusal = refusal(host, context)
+            if (refusal != null) {
+                queue.drop(context) { it.profile == profile }
+                break
+            }
+            val node = watch(context)
+            if (node == null) {
+                again = true
+                break
+            }
+            val audio = localAudio(host, context, next.songId)
+            if (audio == null) {
+                absent++
+                queue.drop(context) { it.same(next) }
+                continue
+            }
+            val meta = KeptSong(key(profile, next.songId), next.title, next.artist, next.album, next.durationMs, audio.size)
+            val ok = runCatching { transfer(context, node, meta, audio) }
+                .onFailure { Log.w(TAG, "A song didn't reach the watch: ${it.javaClass.simpleName}") }
+                .getOrDefault(false)
+            if (ok) {
+                sent++
+                queue.drop(context) { it.same(next) }
+            } else if (next.tries + 1 >= MOST_TRIES) {
+                failed++
+                queue.drop(context) { it.same(next) }
+            } else {
+                queue.tried(context, next)
+                again = true
+                break
             }
         }
+        if (sent + absent + failed > 0 && !again) {
+            val words = summary(sent, absent, failed)
+            WearOutputs.say(context, words)
+            withContext(Dispatchers.Main) { speaker?.invoke(words) }
+        }
+        again
     }
 
     fun summary(sent: Int, absent: Int, failed: Int): String {
@@ -89,11 +170,10 @@ object WatchSend {
     }
 
     /** The file's name on the watch: the profile is only a hash there. */
-    fun key(profileId: String, songId: Long): String {
-        val hash = MessageDigest.getInstance("SHA-256").digest(profileId.toByteArray())
-            .take(6).joinToString("") { "%02x".format(it.toInt() and 0xff) }
-        return "$hash-${songId.toString(16)}"
-    }
+    fun key(profileId: String, songId: Long): String = "${hash(profileId)}-${songId.toString(16)}"
+
+    fun hash(profileId: String): String = MessageDigest.getInstance("SHA-256").digest(profileId.toByteArray())
+        .take(6).joinToString("") { "%02x".format(it.toInt() and 0xff) }
 
     private fun refusal(host: CoreHost, context: Context): String? {
         val profile = runCatching { host.core.currentProfile() }.getOrNull() ?: return "Open Encore on your phone"

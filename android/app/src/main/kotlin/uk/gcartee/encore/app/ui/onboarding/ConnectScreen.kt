@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.onboarding
 
+import uk.gcartee.encore.app.ui.components.EncoreDialog
 import androidx.compose.foundation.layout.heightIn
 import android.util.Log
 import androidx.activity.compose.BackHandler
@@ -26,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
@@ -639,7 +639,7 @@ fun ConnectScreen(
     }
 
     (check as? Check.Untrusted)?.let { u ->
-        AlertDialog(
+        EncoreDialog(
             onDismissRequest = { check = Check.Failed("This server's certificate is not trusted.") },
             title = { Text("Trust this certificate?") },
             text = {

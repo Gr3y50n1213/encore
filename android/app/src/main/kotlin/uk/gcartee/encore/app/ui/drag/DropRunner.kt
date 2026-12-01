@@ -1,7 +1,7 @@
 package uk.gcartee.encore.app.ui.drag
 
+import uk.gcartee.encore.app.ui.components.EncoreDialog
 import android.os.SystemClock
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,6 +42,10 @@ class DropRunner(private val actions: AppActions) {
     private var lastAt = 0L
 
     fun drop(payload: DragPayload, place: DropPlace) {
+        if (place is DropPlace.Refused) {
+            refuse(place.reason)
+            return
+        }
         // A row moved within its own list: a reorder, never an add.
         if (payload is DragPayload.Songs && reordered(payload, place)) return
         scope.launch {
@@ -192,6 +196,7 @@ class DropRunner(private val actions: AppActions) {
         DropPlace.Liked -> DropTarget(DropTargetKind.LIKED_SONGS, null)
         DropPlace.PlayNext -> DropTarget(DropTargetKind.PLAY_NEXT, null)
         is DropPlace.UpNext -> DropTarget(DropTargetKind.UP_NEXT, null)
+        is DropPlace.Refused -> error("a refused drop never reaches the core")
     }
 
     private companion object {
@@ -204,7 +209,7 @@ class DropRunner(private val actions: AppActions) {
 @Composable
 fun DropDialogs(runner: DropRunner, host: uk.gcartee.encore.app.core.CoreHost) {
     runner.confirm?.let { p ->
-        AlertDialog(
+        EncoreDialog(
             onDismissRequest = runner::cancelled,
             title = { Text("Add ${p.songs.size} songs?") },
             text = { Text("That is a lot to look through afterwards. ${dropTip(p.place)}?") },

@@ -40,7 +40,24 @@ if [ "$form" = wear ]; then
   adb shell am force-stop "$app"
   adb shell input keyevent KEYCODE_WAKEUP
   adb shell am start -W -n "$app/uk.gcartee.encore.wear.DemoActivity"
-  shot 01-now-playing 8
+  # A just-booted watch emulator shows "Starting..." for a long while, and may drop the
+  # first start: wait until the demo song is on screen, asking again now and then.
+  seen=0
+  for attempt in $(seq 1 36); do
+    sleep 5
+    adb shell uiautomator dump /sdcard/encore-ui.xml > /dev/null 2>&1 || true
+    if adb shell cat /sdcard/encore-ui.xml 2>/dev/null | grep -q 'Low Water'; then seen=1; break; fi
+    if [ $((attempt % 6)) = 0 ]; then
+      adb shell input keyevent KEYCODE_WAKEUP
+      adb shell am force-stop "$app"
+      adb shell am start -W -n "$app/uk.gcartee.encore.wear.DemoActivity" || true
+    fi
+  done
+  if [ "$seen" != 1 ]; then
+    echo "the watch app never showed the demo song" >&2
+    adb logcat -d | grep -E -A 20 'FATAL EXCEPTION|E AndroidRuntime' | head -n 60 >&2 || true
+  fi
+  shot 01-now-playing 3
   size="$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -n 1)"
   w="${size%x*}"
   h="${size#*x}"

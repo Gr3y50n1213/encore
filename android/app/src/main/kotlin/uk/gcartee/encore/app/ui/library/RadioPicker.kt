@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.library
 
+import uk.gcartee.encore.app.ui.components.EncoreSheet
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,7 +17,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -77,7 +77,7 @@ private fun RadioSheet(host: CoreHost, onDone: () -> Unit) {
         if (wanted.isNotEmpty()) delay(TYPING_MS)
         value = withContext(Dispatchers.IO) { runCatching { radioChoices(host, wanted) }.getOrDefault(emptyList()) }
     }
-    ModalBottomSheet(
+    EncoreSheet(
         onDismissRequest = onDone,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = scheme.surfaceContainerLow,

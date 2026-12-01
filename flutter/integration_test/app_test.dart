@@ -444,12 +444,18 @@ void main() {
       await _until(tester, () => player.state.value.playing, 'MPRIS to play');
     } else {
       expect(media!.address, 'SMTC');
+      final asked = Stopwatch()..start();
       final listed = await tester.runAsync(() =>
           Process.run('powershell', ['-NoProfile', '-NonInteractive', '-Command', _smtcList]));
       final out = '${listed!.stdout}';
       if (out.contains('TITLE=')) {
-        expect(out, contains(first.song.title));
-        debugPrint('SMTC: the system lists the song');
+        // PowerShell can take as long as the 30-second song (seen on the ARM runner):
+        // by its answer, the next one may be playing.
+        await tester.runAsync(() => media.settled);
+        final now = player.state.value.current!.song.title;
+        expect(out, anyOf(contains('TITLE=${first.song.title} '), contains('TITLE=$now ')),
+            reason: 'the app plays $now');
+        debugPrint('SMTC: the system lists the song (asked for ${asked.elapsed.inSeconds} s)');
       } else {
         debugPrint('SMTC: this runner lists no sessions (${out.trim()} ${'${listed.stderr}'.split('\n').first})');
       }

@@ -1,5 +1,10 @@
 package uk.gcartee.encore.app.ui.components
 
+import androidx.compose.runtime.remember
+import uk.gcartee.encore.app.ui.drag.ALBUMS_REFUSE
+import uk.gcartee.encore.app.ui.drag.DropPlace
+import uk.gcartee.encore.app.ui.drag.Resolved
+import uk.gcartee.encore.app.ui.drag.dropZone
 import uk.gcartee.encore.app.ui.onboarding.reduceMotion
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -171,7 +176,9 @@ fun SongRow(
                     } else {
                         haptics.perform(Haptic.Reject)
                         shake.go()
-                        actions.toaster.show(NOT_DOWNLOADED)
+                        actions.toaster.show(downloads.whyNot())
+                        // A server may be back: ask it again, so the song undims by itself.
+                        if (song.id in downloads.outOfReach) actions.recheckServer(song.sourceId)
                     }
                 },
                 onLongClick = if (lifts) null else if (picking) holdAction else onLongClick?.let { { haptics.perform(Haptic.LongPress); it() } },
@@ -182,7 +189,7 @@ fun SongRow(
                 if (lifts) holdAction?.let { hold -> this.onLongClick(if (picking) "Select" else "More options") { hold(); true } }
                 if (picking) stateDescription = if (picked) "Selected" else "Not selected"
                 else if (playing) stateDescription = "Playing"
-                else if (!playable) stateDescription = "Not downloaded"
+                else if (!playable) stateDescription = if (song.id in downloads.outOfReach) "Server not reachable" else "Not downloaded"
             }
             .graphicsLayer { alpha = if (playable || picking) 1f else OFFLINE_DIM }
             .shaking(shake)
@@ -242,9 +249,6 @@ fun SongRow(
         Text(formatDuration(song.durationMs), style = type.rowValue, color = secondaryColor)
     }
 }
-
-/** Board 06, item 5: what a refused tap says offline. */
-const val NOT_DOWNLOADED = "Not downloaded. It plays when you're back online"
 
 /** Whether music is playing, for decorations that move only while it does. */
 val LocalPlaying = androidx.compose.runtime.compositionLocalOf { true }
@@ -320,6 +324,10 @@ fun AlbumTile(album: AlbumSummary, onClick: () -> Unit, onLongClick: (() -> Unit
                 androidx.compose.foundation.shape.RoundedCornerShape(TILE_RADIUS_DP.dp),
             )
             .onRightClick(onLongClick)
+            // Board 43, item 8: an album takes no drop; it dims and says why.
+            .dropZone(remember { Any() }) { _, p ->
+                if (p is DragPayload.Album && p.id == album.id) null else Resolved(DropPlace.Refused(ALBUMS_REFUSE))
+            }
             .dragSource({ DragPayload.Album(album.id, album.title, album.artist) }, onHold = onLongClick)
             .combinedClickable(
                 interactionSource = press,
@@ -382,6 +390,7 @@ private const val PHONE_MARK_DP = 16
 fun ListRow(title: String, subtitle: String?, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, drag: DragPayload? = null, leading: @Composable (() -> Unit)? = null) {
     val type = LocalEncoreType.current
     val lifts = drag != null && LocalDrag.current?.touchDrags == true
+    val zone = remember { Any() }
     // A rounded press highlight inset from the edges, larger type, room to breathe.
     Row(
         Modifier
@@ -389,6 +398,12 @@ fun ListRow(title: String, subtitle: String?, onClick: () -> Unit, onLongClick: 
             .padding(horizontal = Grid.base.dp)
             .clip(androidx.compose.foundation.shape.RoundedCornerShape(LIST_ROW_RADIUS_DP.dp))
             .onRightClick(onLongClick)
+            // Board 43, item 8: an album's row takes no drop either.
+            .let {
+                if (drag !is DragPayload.Album) it else it.dropZone(zone) { _, p ->
+                    if (p is DragPayload.Album && p.id == drag.id) null else Resolved(DropPlace.Refused(ALBUMS_REFUSE))
+                }
+            }
             .let { if (drag == null) it else it.dragSource({ drag }, onHold = onLongClick) }
             .combinedClickable(onClick = onClick, onLongClick = if (lifts) null else onLongClick)
             .semantics { if (lifts) onLongClick?.let { hold -> this.onLongClick("More options") { hold(); true } } }

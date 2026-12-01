@@ -55,7 +55,19 @@ sealed interface DropPlace {
     data object PlayNext : DropPlace
     /** Up Next: at the end, or before the entry at [position]. */
     data class UpNext(val position: Int? = null) : DropPlace
+    /** A place that takes nothing: it dims, and says [reason] (item 15). */
+    data class Refused(val reason: String) : DropPlace
 }
+
+/** Board 43, item 8: songs can't be added to an album. */
+const val ALBUMS_REFUSE = "Albums come from your server's files. Drop onto a playlist instead"
+
+/** Board 43, item 1: the same words the core refuses with. */
+const val GUEST_REFUSES = "Guest cannot save playlists"
+
+/** The places Guest can't save to. */
+fun guestRefuses(place: DropPlace): Boolean =
+    place is DropPlace.Playlist || place == DropPlace.NewPlaylist || place == DropPlace.Liked
 
 /** The tip on a target that will take the drop (item 11). */
 fun dropTip(place: DropPlace): String = when (place) {
@@ -64,6 +76,7 @@ fun dropTip(place: DropPlace): String = when (place) {
     DropPlace.Liked -> "Like"
     DropPlace.PlayNext -> "Play next"
     is DropPlace.UpNext -> if (place.position == null) "Add to Up Next" else "Insert here"
+    is DropPlace.Refused -> place.reason
 }
 
 /** The toast after a drop: "Added 2 songs to Road Trip · 1 already there". */

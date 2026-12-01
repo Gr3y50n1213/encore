@@ -37,4 +37,8 @@
     <string name="play_all">Play all</string>
     <string name="remove_all">Remove all</string>
     <string name="remove_all_sure">Tap again to remove all</string>
+    <!-- ADR android-0018: the player of the songs kept on the watch. -->
+    <string name="watch_volume_hint">Turn the crown or bezel for the watch\'s volume</string>
+    <string name="back_ten">Back 10 seconds</string>
+    <string name="on_ten">Forward 10 seconds</string>
 </resources>

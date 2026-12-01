@@ -1,4 +1,4 @@
-# ADR windows-0007: The desktop polish: the line, the names, the weak computer and the board's missing pieces
+# ADR windows-0008: The desktop polish: the line, the names, the weak computer and the board's missing pieces
 
 Date: 30 November 2026
 Status: accepted

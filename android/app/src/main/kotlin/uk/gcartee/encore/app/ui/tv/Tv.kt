@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.tv
 
+import uk.gcartee.encore.app.ui.components.EncoreDialog
 import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration
@@ -7,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LocalRippleThemeConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RippleThemeConfiguration
@@ -97,7 +97,7 @@ fun CrashReport() {
         )
     }
     val t = text ?: return
-    AlertDialog(
+    EncoreDialog(
         onDismissRequest = { text = null },
         title = { Text("Encore closed unexpectedly last time") },
         text = {

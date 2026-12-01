@@ -107,6 +107,10 @@ object WearLink {
         val pebble = PebbleLink.attach(context) { pebbleOpened(host) }
         if (!gms && !pebble) return
         if (gms) {
+            // ADR android-0018: plays that waited are written once the profile records again.
+            scope.launch { host.listening.privateOn.collect { catchUp(host) } }
+            scope.launch { host.listening.guestOn.collect { catchUp(host) } }
+            scope.launch { host.listening.learning.collect { catchUp(host) } }
             val capabilities = Wearable.getCapabilityClient(context)
             scope.launch {
                 val info = capabilities.getCapability(Paths.WATCH_CAPABILITY, CapabilityClient.FILTER_REACHABLE).awaitOrNull()
@@ -140,6 +144,21 @@ object WearLink {
         }
         scope.launch { sendLoop(nowSignal, ::anyWatch) { publishNow(host, context, gms) } }
         if (gms) scope.launch { sendLoop(mixesSignal, { watchNearby }) { publishMixes(host, context) } }
+    }
+
+    /** A profile opened, switched or left: the watch's songs, plays and queue follow. */
+    fun profileChanged(host: CoreHost) {
+        val context = host.context.applicationContext
+        scope.launch(Dispatchers.IO) {
+            runCatching { WatchForget.reconcile(context, host) }
+            catchUp(host)
+            if (host.profileOpen.value) runCatching { WatchSend.resume(context) }
+        }
+    }
+
+    private fun catchUp(host: CoreHost) {
+        if (!host.profileOpen.value) return
+        scope.launch(Dispatchers.IO) { runCatching { WatchPlays.apply(host.context.applicationContext, host) } }
     }
 
     /** After the watch liked or unliked the song: read it again and tell the watch. */

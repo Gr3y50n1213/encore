@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.player
 
+import uk.gcartee.encore.app.ui.components.SongName
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +15,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.app.playback.PlaybackHub
@@ -125,17 +124,16 @@ fun MiniPlayer(host: CoreHost, state: PlayerState, onExpand: () -> Unit, modifie
                     )
                     Spacer(Modifier.width((Grid.base * 1.5f).dp))
                     Column(Modifier.weight(1f)) {
-                        Text(song.title, style = type.songRowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
+                        SongName(song.title, Modifier.fillMaxWidth(), style = type.songRowTitle)
+                        SongName(
                             when {
                                 endOfQueue && slot == Slot.Current -> "End of queue"
                                 // Board 12: while another device plays, say which.
                                 there != null && slot == Slot.Current -> "On ${there?.name} · ${song.artist}"
                                 else -> song.artist
                             },
+                            Modifier.fillMaxWidth(),
                             style = type.body,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }

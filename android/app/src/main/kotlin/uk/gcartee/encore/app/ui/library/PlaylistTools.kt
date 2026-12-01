@@ -1,10 +1,10 @@
 package uk.gcartee.encore.app.ui.library
 
+import uk.gcartee.encore.app.ui.components.EncoreDialog
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -62,7 +62,7 @@ fun RenamePlaylistDialog(host: CoreHost, playlistId: Long, name: String, onDone:
                 actions.toaster.show(it.userMessage())
             }
     }
-    AlertDialog(
+    EncoreDialog(
         onDismissRequest = { onDone(false) },
         title = { Text("Rename playlist") },
         text = {
@@ -83,7 +83,7 @@ fun RenamePlaylistDialog(host: CoreHost, playlistId: Long, name: String, onDone:
 @Composable
 fun DeletePlaylistDialog(host: CoreHost, playlistId: Long, name: String, onDismiss: () -> Unit, onDeleted: () -> Unit) {
     val actions = LocalAppActions.current
-    AlertDialog(
+    EncoreDialog(
         onDismissRequest = onDismiss,
         title = { Text("Delete “$name”?") },
         text = { Text("It's removed from your server and every device. The songs stay in your library.") },

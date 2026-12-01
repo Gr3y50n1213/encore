@@ -181,4 +181,34 @@ impl EncoreCore {
         all.sort_by_key(|x| x.source_id);
         Ok(all)
     }
+
+    /// The listed songs nothing can stream now, because every server that has them
+    /// didn't answer (unreachable, certificate not trusted, sign-in ended) or is signed
+    /// out: lists dim them (board 18, item 3). Downloaded ones still play, which the
+    /// caller knows from `download_marks`. The device's own files are never listed.
+    pub fn songs_out_of_reach(&self) -> Result<Vec<i64>, EncoreError> {
+        let p = self.inner.profile()?;
+        let failed: Vec<i64> = lock(&p.server_problems)?
+            .values()
+            .filter(|x| {
+                matches!(
+                    x.kind,
+                    ErrorKind::Unreachable
+                        | ErrorKind::CertificateUntrusted
+                        | ErrorKind::SessionExpired
+                )
+            })
+            .map(|x| x.source_id)
+            .collect();
+        let signed_in: Vec<i64> = lock(&p.sources)?.keys().copied().collect();
+        let store = lock(&p.store)?;
+        let down: Vec<i64> = store
+            .sources()?
+            .into_iter()
+            .filter(|s| s.kind != "local")
+            .map(|s| s.id)
+            .filter(|id| failed.contains(id) || !signed_in.contains(id))
+            .collect();
+        Ok(store.songs_only_on(&down)?)
+    }
 }

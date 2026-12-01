@@ -130,6 +130,8 @@ class LibrarySync(private val host: CoreHost) {
                 partial = partial,
                 generation = _state.value.generation + 1,
             )
+            // Which songs a server that failed takes out of reach, or gives back.
+            host.downloads.refresh()
             if (error == null && !worthRetrying) {
                 failures = 0
                 lastOkAt = android.os.SystemClock.elapsedRealtime()

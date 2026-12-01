@@ -1,5 +1,8 @@
 package uk.gcartee.encore.app.ui.settings
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import uk.gcartee.encore.app.ui.components.EncoreSheet
 import android.app.StatusBarManager
 import android.content.Context
 import android.graphics.drawable.Icon as AndroidIcon
@@ -18,7 +21,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -189,8 +191,8 @@ private fun WidgetProfileSheet(
         add(Triple("", "Active profile", "Follows whichever profile is open"))
         profiles.forEach { add(Triple(it.id, it.name, if (it.locked) "Has a PIN" else null)) }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Column(Modifier.padding(bottom = (Grid.base * 3).dp)) {
+    EncoreSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = (Grid.base * 3).dp)) {
             Text("Widget profile", style = LocalEncoreType.current.sectionHeader, modifier = Modifier.padding(horizontal = (Grid.base * 3).dp))
             Body("New widgets start with this. A widget set to one profile keeps showing it after you switch.")
             RadioRows(options, selected, { id -> onPick(if (id.isEmpty()) WidgetProfileChoice.Active else WidgetProfileChoice.Fixed(id)) })

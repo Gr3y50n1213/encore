@@ -136,6 +136,17 @@ impl Store {
 
     /// Close a play, with how it reads and what moved on from it. Only a play that
     /// is still in progress can be closed.
+    /// Whether this song already has a play that started at that instant (a play
+    /// delivered twice is written once).
+    pub fn has_play_at(&self, song_key: &str, started_utc_ms: i64) -> Result<bool> {
+        Ok(self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM play_events
+                 WHERE song_key = ?1 AND started_utc_ms = ?2)",
+            rusqlite::params![song_key, started_utc_ms],
+            |r| r.get(0),
+        )?)
+    }
+
     pub fn finish_play_event(
         &self,
         id: &str,

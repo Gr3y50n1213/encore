@@ -37,11 +37,11 @@ As everywhere in this run, every build and test happens in CI: on Windows and Li
 - [x] **D5. Profiles, sync, mixes, handoff, downloads, the recap (Phases 4 to 11):** each on the core calls Android already uses (docs/adr/windows-0005 says what is left out).
 - [x] **D6. Release:** a Windows installer and a Linux bundle on the GitHub release, built in `release.yml` (docs/adr/windows-0004, docs/windows-linux/INSTALL.md).
 
-D1 to D6 are built and pass CI (docs/adr/windows-0001 to windows-0005). The polish after the owner's first use (docs/adr/windows-0007) built the recap's design packs, Windows Hello, the file chooser, a single running copy and the board's missing desktop pieces. Left over:
+D1 to D6 are built and pass CI (docs/adr/windows-0001 to windows-0005). The polish after the owner's first use (docs/adr/windows-0008) built the recap's design packs, Windows Hello, the file chooser, a single running copy and the board's missing desktop pieces. Left over:
 
 - A volume normalization change applies from the next song.
 - MPRIS `CanRaise` is still false.
-- What docs/adr/windows-0007 lists under "Not built".
+- What docs/adr/windows-0008 lists under "Not built".
 
 ## Only the owner can do
 

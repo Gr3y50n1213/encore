@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.sound
 
+import uk.gcartee.encore.app.ui.components.EncoreDialog
 import androidx.compose.foundation.layout.heightIn
 import android.content.Context
 import android.os.Build
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -290,7 +290,7 @@ fun SoundAnalysisPage(host: CoreHost, onBack: () -> Unit, contentPadding: Paddin
         }
     }
     if (confirmDelete) {
-        AlertDialog(
+        EncoreDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Delete sound analysis?") },
             text = { Text("Encore forgets what every song sounds like, on this device, your other devices and your companion server, and turns sound analysis off here. Suggestions fall back to tags and your listening. Turning it on again starts over.") },
