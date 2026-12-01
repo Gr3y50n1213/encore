@@ -272,7 +272,11 @@ shot "release-dark-api$sdk"
 adb shell cmd uimode night no || true
 
 adb logcat -d > "$out/logcat.txt"
-if grep -q 'FATAL EXCEPTION' "$out/logcat.txt"; then
+# Only the app's own crashes count (as in showcase.sh). A new emulator image's Google Play
+# services now and then falls over on its own, which says nothing about the app. (No
+# `grep -q` at the end of the pipe: with pipefail it would hide a match.)
+ours="$(grep -A 3 'FATAL EXCEPTION' "$out/logcat.txt" | grep 'Process: uk\.gcartee\.encore' || true)"
+if [ -n "$ours" ]; then
   grep -A 20 'FATAL EXCEPTION' "$out/logcat.txt" >&2
   exit 1
 fi
