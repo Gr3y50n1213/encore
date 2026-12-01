@@ -138,10 +138,11 @@ class _LyricsScreenState extends ConsumerState<LyricsScreen> {
         final albumId = song?.albumId;
         final palette = albumId == null ? null : ref.watch(albumPaletteProvider(albumId)).value;
         final wash = palette == null || palette.stops.isEmpty ? scheme.primaryContainer : paletteColor(palette.stops.first);
+        final field = Color.alphaBlend(wash.withValues(alpha: 0.32), scheme.surface);
         return Scaffold(
           key: const Key('lyrics-screen'),
           body: DecoratedBox(
-            decoration: BoxDecoration(color: Color.alphaBlend(wash.withValues(alpha: 0.32), scheme.surface)),
+            decoration: BoxDecoration(color: field),
             child: SafeArea(
               child: _Idle(
                 after: const Duration(seconds: 4),
@@ -203,9 +204,9 @@ class _LyricsScreenState extends ConsumerState<LyricsScreen> {
                         ],
                       ),
                     ),
-                    const Expanded(
+                    Expanded(
                       child: Center(
-                        child: SizedBox(width: 960, child: LyricsView(large: true)),
+                        child: SizedBox(width: 960, child: LyricsView(large: true, edge: field)),
                       ),
                     ),
                     _Fade(shown: shown, child: _Transport(player: player)),
