@@ -66,6 +66,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -214,7 +215,7 @@ fun RecapScreen(
                                 is RecapPage.Songs -> SongsScreen(view, page, status, actions, wide)
                                 is RecapPage.Album -> AlbumScreen(view, page, status, actions, wide)
                                 is RecapPage.Minutes -> MinutesScreen(view, page, status, actions, wide)
-                                is RecapPage.Share -> ShareScreen(view, page, status, actions)
+                                is RecapPage.Share -> ShareScreen(view, page, status, actions, wide)
                                 is RecapPage.Playlist -> PlaylistScreen(view, page, status, actions, wide)
                             }
                         }
@@ -324,7 +325,7 @@ private fun ColumnScope.Middle(content: @Composable ColumnScope.(width: Dp, heig
  * A picture and words in [height]: the words are measured first and the picture gets what
  * they leave, between [smallest] and [largest]. With more words than room it all scrolls,
  * so nothing is cut off. [artFirst] puts the picture above; [wordsAtFoot] keeps the words
- * at the bottom of the room.
+ * at the bottom of the room; with [fill] false it is only as tall as what it holds.
  */
 @Composable
 private fun ArtGivesWay(
@@ -334,6 +335,7 @@ private fun ArtGivesWay(
     art: @Composable (room: Dp) -> Unit,
     artFirst: Boolean = true,
     wordsAtFoot: Boolean = false,
+    fill: Boolean = true,
     words: @Composable ColumnScope.() -> Unit,
 ) {
     SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
@@ -341,7 +343,7 @@ private fun ArtGivesWay(
         val text = subcompose("words") { Column(Modifier.fillMaxWidth(), content = words) }.first().measure(across)
         val room = (height.roundToPx() - text.height).coerceIn(smallest.roundToPx(), maxOf(smallest.roundToPx(), largest.roundToPx()))
         val picture = subcompose("art") { Box(Modifier.fillMaxWidth()) { art(room.toDp()) } }.first().measure(across)
-        val total = maxOf(height.roundToPx(), picture.height + text.height)
+        val total = maxOf(if (fill) height.roundToPx() else 0, picture.height + text.height)
         layout(constraints.maxWidth, total) {
             if (artFirst) {
                 picture.place(0, 0)
@@ -399,6 +401,14 @@ private fun ColumnScope.Panes(
 }
 
 private val PANE_GAP = 48.dp
+
+/** A pane's content, centred in [height], scrolling when it is taller. */
+@Composable
+private fun PaneScroll(height: Dp, modifier: Modifier, content: @Composable () -> Unit) {
+    val scroll = rememberScrollState()
+    val scrolls = scroll.maxValue > 0 && scroll.maxValue != Int.MAX_VALUE
+    Column(modifier.verticalScroll(scroll, enabled = scrolls).heightIn(min = height), verticalArrangement = Arrangement.Center) { content() }
+}
 
 /** On a TV the remote starts on the screen's main button. */
 @Composable
@@ -623,7 +633,13 @@ private fun ColumnScope.SongsScreen(view: RecapView, page: RecapPage.Songs, stat
             val shape = RoundedCornerShape(44.dp)
             RecapPicture(view.pictures.songs[first.key], shape, Modifier.fillMaxSize().enters(status.still), variant = 0, description = "Cover of your number one song")
             Box(
-                Modifier.padding(20.dp).size(56.dp).background(Color.White, CircleShape).clearAndSetSemantics { contentDescription = "Number 1" },
+                Modifier
+                    .padding(20.dp)
+                    .size(56.dp)
+                    // A shadow keeps the badge apart from a white cover.
+                    .shadow(6.dp, CircleShape)
+                    .background(Color.White, CircleShape)
+                    .clearAndSetSemantics { contentDescription = "Number 1" },
                 contentAlignment = Alignment.Center,
             ) { Headline("1", 24, color = scheme.onPrimary, oneLine = true, align = TextAlign.Center) }
             SquirclePlay(
@@ -676,10 +692,15 @@ private fun ColumnScope.SongsScreen(view: RecapView, page: RecapPage.Songs, stat
         Panes(
             artFirst = true,
             art = { w, h ->
-                val size = min(w, h - 110.dp * textGrowth()).coerceAtLeast(180.dp)
-                Column(Modifier.width(size.coerceAtLeast(320.dp))) {
-                    hero(Modifier.fillMaxWidth().height(size))
-                    Box(Modifier.offset((-24).dp, 0.dp)) { name() }
+                val across = min(w, h - 110.dp * textGrowth()).coerceAtLeast(min(w, 300.dp))
+                PaneScroll(h, Modifier.width(across)) {
+                    ArtGivesWay(
+                        height = h,
+                        smallest = 150.dp,
+                        largest = across,
+                        fill = false,
+                        art = { room -> hero(Modifier.fillMaxWidth().height(room)) },
+                    ) { Box(Modifier.offset((-24).dp, 0.dp)) { name() } }
                 }
             },
         ) { _, _ ->
@@ -846,7 +867,7 @@ internal fun Mosaic(view: RecapView, still: Boolean, modifier: Modifier = Modifi
 // --- 6, share -------------------------------------------------------------------------------------
 
 @Composable
-private fun ColumnScope.ShareScreen(view: RecapView, page: RecapPage.Share, status: RecapStatus, actions: RecapActions) {
+private fun ColumnScope.ShareScreen(view: RecapView, page: RecapPage.Share, status: RecapStatus, actions: RecapActions, wide: Boolean) {
     val scheme = MaterialTheme.colorScheme
     val pager = rememberPagerState { page.pictures.size }
     val scope = rememberCoroutineScope()
@@ -902,26 +923,41 @@ private fun ColumnScope.ShareScreen(view: RecapView, page: RecapPage.Share, stat
         }
     }
     val playlist = view.pages.any { it is RecapPage.Playlist }
-    Foot {
-        // A TV has nowhere to send a picture.
-        if (!status.tv) {
-            RecapGroup(
-                listOf(
-                    GroupButton("Share", scheme.primary, scheme.onPrimary, weight = 2.05f, enabled = view.pictures.ready, onClick = {
-                        actions.share(page.pictures[pager.currentPage.coerceIn(0, page.pictures.lastIndex)])
-                    }),
-                    GroupButton("Save", scheme.secondaryContainer, scheme.onSecondaryContainer, enabled = view.pictures.ready, onClick = {
-                        actions.savePicture(page.pictures[pager.currentPage.coerceIn(0, page.pictures.lastIndex)])
-                    }),
-                ),
-                Modifier.widthIn(max = BUTTONS_MAX),
-            )
-        }
+    val send: @Composable (Modifier) -> Unit = { modifier ->
+        RecapGroup(
+            listOf(
+                GroupButton("Share", scheme.primary, scheme.onPrimary, weight = 2.05f, enabled = view.pictures.ready, onClick = {
+                    actions.share(page.pictures[pager.currentPage.coerceIn(0, page.pictures.lastIndex)])
+                }),
+                GroupButton("Save", scheme.secondaryContainer, scheme.onSecondaryContainer, enabled = view.pictures.ready, onClick = {
+                    actions.savePicture(page.pictures[pager.currentPage.coerceIn(0, page.pictures.lastIndex)])
+                }),
+            ),
+            modifier,
+        )
+    }
+    val onward: @Composable () -> Unit = {
         TextButton(
             onClick = if (playlist) actions.toPlaylist else actions.watchAgain,
             modifier = Modifier.heightIn(min = 48.dp).startsFocus(status.tv),
         ) {
             Words(if (playlist) RecapWords.playlistButton(view.recap) else "Watch again", 15, 800, color = scheme.onSurfaceVariant, align = TextAlign.Center)
+        }
+    }
+    // A TV has nowhere to send a picture.
+    if (wide && textGrowth() < 1.4f) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 40.dp, end = 40.dp, top = 12.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (!status.tv) send(Modifier.width(BUTTONS_WIDE))
+            onward()
+        }
+    } else {
+        Foot {
+            if (!status.tv) send(Modifier.widthIn(max = BUTTONS_MAX))
+            onward()
         }
     }
 }
@@ -945,6 +981,7 @@ private data class PeekShape(private val offset: Float) : Shape {
 
 private val PEEK = 40.dp
 private val BUTTONS_MAX = 440.dp
+private val BUTTONS_WIDE = 320.dp
 
 // --- 7, the playlist ----------------------------------------------------------------------------
 
@@ -1003,19 +1040,25 @@ private fun ColumnScope.PlaylistScreen(view: RecapView, page: RecapPage.Playlist
     }
     if (wide) {
         Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 40.dp), horizontalArrangement = Arrangement.spacedBy(PANE_GAP)) {
-            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-                val height = maxHeight
-                val size = min(min(maxWidth * 0.8f, height - 230.dp * textGrowth()), 320.dp).coerceAtLeast(120.dp)
-                val scroll = rememberScrollState()
-                Column(
-                    Modifier.fillMaxWidth().verticalScroll(scroll).heightIn(min = height).padding(bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    art(size)
-                    title()
-                    buttons()
-                    again()
+            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                val height = maxHeight - 16.dp
+                val across = min(maxWidth * 0.8f, 320.dp)
+                PaneScroll(height, Modifier.fillMaxWidth()) {
+                    ArtGivesWay(
+                        height = height,
+                        smallest = 134.dp,
+                        largest = across + 14.dp,
+                        fill = false,
+                        art = { room ->
+                            Box(Modifier.fillMaxWidth().padding(bottom = 14.dp), contentAlignment = Alignment.Center) { art(min(room - 14.dp, across)) }
+                        },
+                    ) {
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            title()
+                            buttons()
+                            again()
+                        }
+                    }
                 }
             }
             LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
