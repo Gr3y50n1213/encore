@@ -2865,11 +2865,16 @@ async fn a_players_sign_in_opens_only_what_a_player_calls() {
                 );
                 let (app, token, id) = one_device(player).await;
                 let path = path_for(route, &id, method);
+                // Without a sign-in first, which changes nothing: it tells whether the
+                // route takes this method at all, since a route that asks for a sign-in
+                // refuses before it looks at anything else.
+                let (nobody, _) = call(&app, method, &path, None, None).await;
                 let (as_player, body) = call(&app, method, &path, Some(&token), None).await;
-                if open || as_app == StatusCode::METHOD_NOT_ALLOWED {
+                if open || nobody == StatusCode::METHOD_NOT_ALLOWED {
                     assert_eq!(as_player, as_app, "{what}");
                     continue;
                 }
+                assert_eq!(nobody, StatusCode::UNAUTHORIZED, "no sign-in: {what}");
                 assert_ne!(as_app, StatusCode::UNAUTHORIZED, "{what}");
                 assert_ne!(as_app, StatusCode::FORBIDDEN, "{what}");
                 if PLAYER_ROUTES.contains(&(method, route.as_str())) {
@@ -2883,9 +2888,6 @@ async fn a_players_sign_in_opens_only_what_a_player_calls() {
                     }
                     refused += 1;
                 }
-                // And without a sign-in, nobody gets in.
-                let (s, _) = call(&app, method, &path, None, None).await;
-                assert_eq!(s, StatusCode::UNAUTHORIZED, "no sign-in: {what}");
             }
         }
     }
