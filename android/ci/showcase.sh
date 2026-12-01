@@ -87,6 +87,14 @@ show_tile() {
   adb shell am broadcast -a com.google.android.wearable.app.DEBUG_SYSUI --es operation show-tile --ei index 0 || true
 }
 
+# Whether Encore's tile (its title) is what the screen shows.
+tile_shows() {
+  adb shell uiautomator dump /sdcard/encore-ui.xml > /dev/null 2>&1 || true
+  local found
+  found="$(adb shell cat /sdcard/encore-ui.xml 2>/dev/null | grep -c 'text="Encore"' || true)"
+  [ "${found:-0}" != 0 ]
+}
+
 tile() { # scene, tile service, picture's name, seconds to wait: a tile added afresh
   scene "$1"
   adb shell input keyevent KEYCODE_HOME
@@ -95,8 +103,23 @@ tile() { # scene, tile service, picture's name, seconds to wait: a tile added af
   show_tile
   # The emulator's first tile shows "Starting..." for a while: wait, then ask again.
   sleep "$4"
-  show_tile
-  wear_shot "$3" 8
+  # A change of text size can leave a system tile in front: ask until Encore's shows,
+  # adding it once more half way.
+  local try shown=no
+  for try in 1 2 3 4; do
+    show_tile
+    sleep 8
+    if tile_shows; then shown=yes; break; fi
+    if [ "$try" = 2 ]; then
+      adb shell input keyevent KEYCODE_HOME
+      surface remove-tile "$2"
+      sleep 2
+      surface add-tile "$2"
+      sleep 3
+    fi
+  done
+  echo "tile $3: Encore's title seen: $shown (after $try)"
+  wear_shot "$3"
   surface remove-tile "$2"
   adb shell input keyevent KEYCODE_HOME
   sleep 2
