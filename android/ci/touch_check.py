@@ -156,7 +156,16 @@ def settings_button(tree):
             button = parents[button]
         left, top, right, bottom = bounds(button)
         margin = 20 if height > screen()[0] else 8
-        if bottom - top >= 44 * dp and bottom <= height - margin * dp:
+        limit = height - margin * dp
+        # A button cut by the end of the sheet's scrolling part reaches its edge; whole,
+        # it ends above it by the sheet's own space.
+        above = parents.get(button)
+        while above is not None and above.tag == "node":
+            if above.get("scrollable") == "true":
+                limit = min(limit, bounds(above)[3] - 4 * dp)
+                break
+            above = parents.get(above)
+        if bottom - top >= 44 * dp and bottom <= limit:
             return button
     return None
 
@@ -191,8 +200,10 @@ def profile_sheet(name, turned, scale, may_scroll):
         check(swipes == 0, f"{name}: Settings shows without a scroll")
     if button is not None:
         tap(button)
-        _, row = wait_for("Playback and quality")
-        check(row is not None, f"{name}: a tap on Settings opens Settings")
+        # The page's Back button: its rows can all be below the fold (sideways, 200% text).
+        tree, back = wait_for("Back")
+        check(back is not None and find(tree, "Who's listening?") is None, f"{name}: a tap on Settings opens Settings")
+        shot(f"touch-settings-{name}")
 
 
 def album_menu():

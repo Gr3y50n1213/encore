@@ -840,7 +840,7 @@ class _Album extends StatelessWidget {
         artFirst: true,
         art: (width, height) => art(min(width - 24, height - 48)),
         words: (_, _) => [words],
-        foot: (_, height) => buttons(recapShort(context, height)),
+        foot: (_, height) => buttons(height < shortUnder),
       );
     }
     return WhenShort(builder: (context, short) => Narrow(
@@ -1084,7 +1084,7 @@ class _Playlist extends StatelessWidget {
             Expanded(
               child: LayoutBuilder(builder: (context, constraints) {
                 final across = min(constraints.maxWidth * 0.8, 320.0);
-                final short = recapShort(context, constraints.maxHeight);
+                final short = constraints.maxHeight < shortUnder;
                 // The art and the title scroll if they must; Play stays under them.
                 return Column(
                   mainAxisAlignment: MainAxisAlignment.center,
