@@ -141,7 +141,7 @@ fun RecapStory(host: CoreHost, year: Int, onClose: () -> Unit) {
             if (recap.noneReason == "off") "Recap is off. Turn it on in Settings, Privacy and data." else "Play a few more songs and your recap appears here.",
             onClose,
         )
-        else -> Story(host, recap, place, onClose)
+        else -> RecapPlayer(host, recap, place, onClose)
     }
 }
 
@@ -213,8 +213,9 @@ private const val HOLD_HIDES_MS = 250L
 /** A pull this far down closes the story. */
 private const val CLOSE_PULL_DP = 96
 
+/** A recap that has screens, playing: [place] is where this profile stopped. */
 @Composable
-private fun Story(host: CoreHost, recap: Recap, place: StoryPlace?, onClose: () -> Unit) {
+internal fun RecapPlayer(host: CoreHost, recap: Recap, place: StoryPlace?, onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val toaster = LocalToaster.current

@@ -656,7 +656,7 @@ private fun ColumnScope.SongsScreen(view: RecapView, page: RecapPage.Songs, stat
             Modifier.fillMaxWidth().padding(start = 28.dp, end = 116.dp, top = 14.dp).heightIn(min = 60.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Headline(first.title, 28, maxLines = 3, smallest = 20)
+            Headline(first.title, 28, maxLines = 3, smallest = 20, preferOneLine = true)
             Words(status.note(first.key) ?: RecapWords.songLine(first), 15, 600, direction = TextDirection.Ltr)
         }
     }

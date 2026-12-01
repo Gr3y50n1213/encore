@@ -215,9 +215,11 @@ fun Headline(
     isHeading: Boolean = false,
 ) {
     val fontScale = LocalDensity.current.fontScale
-    val big = (size * min(fontScale, HEADLINE_SCALE_MAX) / fontScale)
-    val small = min(big, smallest * min(fontScale, HEADLINE_SCALE_MAX) / fontScale)
     val latin = tight(text)
+    // Other scripts' letters look larger at the same size and need taller lines.
+    val design = if (latin) size.toFloat() else size * OTHER_SCRIPTS
+    val big = (design * min(fontScale, HEADLINE_SCALE_MAX) / fontScale)
+    val small = min(big, smallest * min(fontScale, HEADLINE_SCALE_MAX) / fontScale)
     val tracking = when {
         !latin -> 0f
         size >= 80 -> -0.05f
@@ -280,6 +282,7 @@ fun Headline(
 }
 
 private const val MIN_NUMBER_SP = 16f
+private const val OTHER_SCRIPTS = 0.82f
 /** A name stays on one line if that takes no less than this share of its size. */
 private const val ONE_LINE_FROM = 0.72f
 

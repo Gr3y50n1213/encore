@@ -45,6 +45,7 @@ import uk.gcartee.encore.app.recap.RecapPages
 import uk.gcartee.encore.app.recap.SharePictureKind
 import uk.gcartee.encore.app.recap.SnippetState
 import uk.gcartee.encore.app.recap.parseRecap
+import uk.gcartee.encore.app.ui.recap.CapturePicture
 import uk.gcartee.encore.app.ui.recap.PICTURE_H
 import uk.gcartee.encore.app.ui.recap.PICTURE_W
 import uk.gcartee.encore.app.ui.recap.RecapActions
@@ -106,9 +107,12 @@ class RecapSnapshotTest {
     fun everyScreenOnTheExtremeHistories() {
         var shot by mutableStateOf<Shot?>(null)
         var picture by mutableStateOf<Pair<RecapView, SharePictureKind>?>(null)
+        var saving by mutableStateOf<RecapView?>(null)
+        var saved by mutableStateOf<Bitmap?>(null)
         rule.setContent {
             shot?.let { s -> key(s) { Screen(s) } }
             picture?.let { p -> key(p) { Picture(p.first, p.second) } }
+            saving?.let { v -> EncoreTheme(dark = true) { CapturePicture(v, SharePictureKind.ARTIST) { saved = it } } }
         }
         val golden = asset("recap-snapshots.txt")?.lineSequence()?.filter { it.isNotBlank() }
             ?.associate { it.substringBefore(' ') to it.substringAfter(' ') }.orEmpty()
@@ -156,6 +160,15 @@ class RecapSnapshotTest {
             save(File(files, "sheet-recapshot-picture-${k.name.lowercase()}.png"), capture())
         }
         File(files, "recap-snapshots.txt").writeText(made.toString())
+        // The way Share and Save make a picture: drawn off screen at its full size.
+        picture = null
+        rule.waitForIdle()
+        saving = main
+        rule.waitUntil(CAPTURE_TIMEOUT) { saved != null }
+        val full = requireNotNull(saved).copy(Bitmap.Config.ARGB_8888, false)
+        assertEquals(1080 to 1920, full.width to full.height)
+        if (fingerprint(full, Form.PHONE).chunked(6).toSet().size <= 1) faults += "the saved picture is blank"
+        save(File(files, "sheet-recapshot-saved.png"), Bitmap.createScaledBitmap(full, 540, 960, true))
         assertTrue("screens were drawn", made.isNotEmpty())
         assertEquals(faults.joinToString("\n"), 0, faults.size)
         assertEquals("screens that no longer match their fingerprint:\n" + changed.joinToString("\n"), 0, changed.size)
@@ -467,6 +480,7 @@ class RecapSnapshotTest {
         const val ART_PX = 684
         const val PICTURE_DENSITY = 2f
         const val GOLDEN_API = 36
+        const val CAPTURE_TIMEOUT = 15_000L
         const val TOLERANCE = 2.0
         const val REPEAT_TOLERANCE = 1.0
         val NAME_KEYS = setOf("title", "artist", "name", "album", "albumTitle", "albumArtist")
