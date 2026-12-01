@@ -5,7 +5,8 @@
 //! A name and a refreshed song list are kept beside the day's set, because the set is replaced
 //! whole (by a rebuild here, or by the companion server's copy) and would lose them. A name
 //! stays with the mix's ID; refreshed songs stay with the set they were made for. Regenerate
-//! starts over. Like pins and hides, they are this device's.
+//! starts over. They are this device's, except on a pinned mix, whose copy syncs with the
+//! pin (ADR core-0036).
 
 use std::collections::{BTreeMap, HashSet};
 
@@ -105,9 +106,9 @@ impl EncoreCore {
             });
         }
         let p = self.inner.profile()?;
-        {
+        let pinned = {
             let store = lock(&p.store)?;
-            let (mix, _, _) = self.inner.find_mix(&store, &mix_id).ok_or_else(gone)?;
+            let (mix, pinned, _) = self.inner.find_mix(&store, &mix_id).ok_or_else(gone)?;
             let mut edits = edits_of(&store);
             let edit = edits.entry(mix_id.clone()).or_default();
             let original = edit.original.clone().unwrap_or_else(|| mix.title.clone());
@@ -122,6 +123,11 @@ impl EncoreCore {
             };
             Inner::store_json(&store, EDITS_KEY, &edits)?;
             change_copies(&store, &mix_id, |m| m.title.clone_from(&shown))?;
+            pinned
+        };
+        if pinned {
+            self.inner.share_pin(&p, &mix_id)?;
+            self.send_soon();
         }
         self.inner.widgets_soon();
         Ok(())
@@ -181,6 +187,8 @@ impl EncoreCore {
         };
         // A downloaded mix is pinned: its downloads follow the new songs.
         if pinned {
+            self.inner.share_pin(&p, &mix_id)?;
+            self.send_soon();
             let _ = self.inner.reconcile_downloads(&p, None);
         }
         self.inner.widgets_soon();

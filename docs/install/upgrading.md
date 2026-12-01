@@ -13,7 +13,7 @@
 Update it too. Several 1.1.0 features need it, among them online lyrics, history and mixes from a Roku or the web player, finding the server by itself, turning recaps off everywhere, and keeping a signed-out lost device out.
 
 1. Make a backup with the **old** version: `encore-server backup <file>` (in Docker: see the comments in [server/compose.yaml](../../server/compose.yaml)).
-2. The new server upgrades its database when it starts, and 1.0.0 cannot open it afterwards. It makes no copy of its own, so keep your backup.
+2. The new server upgrades its database when it starts, and 1.0.0 cannot open it afterwards. 1.1.0 makes no copy of its own, so keep your backup. (Versions after 1.1.0 also keep a copy of the database as it was: see the [server guide](../server/INSTALL.md).)
 3. Replace the program, or pull the new image, and start it ([how](../server/INSTALL.md#10-updating)).
 
 **Finding the server by itself** uses UDP port 8097. If you want it, allow that port in the server's firewall for your private network only, and in Docker publish `8097:8097/udp`. The server stays quiet while it listens only on its own machine and no `ENCORE_ANNOUNCE_URL` is set. Typing the address works as before.

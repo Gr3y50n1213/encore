@@ -310,6 +310,8 @@ pub(super) async fn push_all(
 ) -> Result<u32, CompanionError> {
     // The profile's listening choices go too, so a TV's plays are judged by them.
     local(note_choices(inner, p).map_err(|e| e.to_string()))?;
+    // So do pins made before pins synced (ADR core-0036).
+    local(inner.share_old_pins(p).map_err(|e| e.to_string()))?;
     let mut sent = 0;
     loop {
         let batch: Vec<OutEvent> =
@@ -459,6 +461,11 @@ pub(super) async fn pull_once(
     let mut e = CoreEvent::of(EventKind::RemoteChange);
     e.remote_change = Some(change);
     inner.emit(e);
+    if applied.mixes {
+        inner.widgets_soon();
+        // A downloaded mix follows its pin's new songs.
+        let _ = inner.reconcile_downloads(p, None);
+    }
     if applied.sounds_cleared {
         inner.emit_sound(p);
     }

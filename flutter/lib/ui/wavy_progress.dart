@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
@@ -6,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../player/player_controller.dart';
 import '../theme/encore_theme.dart';
 import 'components.dart';
+import 'frame_clock.dart';
 import 'material.dart';
 import 'seen.dart';
 
@@ -87,7 +87,7 @@ typedef WaveFrame = ({double fraction, double waving, double phase, bool held});
 /// The wavy progress line, the same wherever a song's place is shown. The played
 /// part waves while the song plays and lies flat when it is paused, loading or being
 /// dragged; the wave grows in near the start and settles near the end. It glides
-/// between the player's reports, draws only its own area, about 30 times a second,
+/// between the player's reports, draws only its own area, 20 times a second,
 /// and not at all when paused, hidden or with animations off. A click seeks; a drag
 /// shows the time under the pointer; the arrow keys move 5 seconds.
 class WavyProgress extends StatefulWidget {
@@ -96,7 +96,7 @@ class WavyProgress extends StatefulWidget {
   final PlayerController player;
   final double height;
 
-  static const frame = Duration(milliseconds: 33);
+  static const frame = FrameClock.frame;
 
   @override
   State<WavyProgress> createState() => WavyProgressState();
@@ -111,7 +111,7 @@ class WavyProgressState extends State<WavyProgress> with Seen {
   static const _stepMs = 5000;
 
   final _frame = ValueNotifier<WaveFrame>((fraction: 0, waving: 0, phase: 0, held: false));
-  Timer? _timer;
+  bool _ticking = false;
   bool _still = false;
   double _waving = 0;
   double _phase = 0;
@@ -128,7 +128,7 @@ class WavyProgressState extends State<WavyProgress> with Seen {
   WaveFrame get shown => _frame.value;
 
   /// Whether the line is drawing frames of its own (for tests).
-  bool get animating => _timer != null;
+  bool get animating => _ticking;
 
   PlaybackState get _state => widget.player.state.value;
 
@@ -167,7 +167,7 @@ class WavyProgressState extends State<WavyProgress> with Seen {
   @override
   void dispose() {
     widget.player.state.removeListener(_changed);
-    _timer?.cancel();
+    FrameClock.remove(_tick);
     _frame.dispose();
     super.dispose();
   }
@@ -178,17 +178,18 @@ class WavyProgressState extends State<WavyProgress> with Seen {
     if (mounted && _words(_state.positionMs) != _said) setState(() {});
   }
 
-  /// Frames only while something moves and can be seen.
+  /// Frames only while something moves in the window in use; behind another window the
+  /// wave stays, still.
   void _run() {
-    if (_still || !seen) {
+    if (_still || !front) {
       _waving = _target;
     }
-    final moving = !_still && seen && (_target > 0 || _waving > 0);
+    final moving = !_still && front && (_target > 0 || _waving > 0);
+    _ticking = moving;
     if (moving) {
-      _timer ??= Timer.periodic(WavyProgress.frame, (_) => _tick());
+      FrameClock.add(_tick);
     } else {
-      _timer?.cancel();
-      _timer = null;
+      FrameClock.remove(_tick);
     }
   }
 

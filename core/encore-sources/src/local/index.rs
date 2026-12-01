@@ -70,7 +70,8 @@ pub struct LocalFile {
 }
 
 /// 2: ReplayGain, and a WAV file's INFO list. Files read before were not numbered.
-pub const TAGS_VERSION: u32 = 2;
+/// 3: an Opus file's R128 gains.
+pub const TAGS_VERSION: u32 = 3;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct LocalIndex {

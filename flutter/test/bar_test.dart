@@ -86,6 +86,15 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(state.shown.phase, isNot(phase));
 
+    // Behind another window: the wave stays, still.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(state.animating, isFalse);
+    expect(state.shown.waving, 1);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(state.animating, isTrue);
+
     // Minimized: no frames of its own.
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);

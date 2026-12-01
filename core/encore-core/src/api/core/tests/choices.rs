@@ -111,3 +111,52 @@ fn made_for_you_can_be_turned_off_and_keeps_pins() {
     // Back on, the same day's set shows again.
     assert_eq!(shown(&core), before);
 }
+
+/// ADR core-0036: a pin, its changes and a hide go to the profile's other devices.
+#[test]
+fn pins_and_hides_are_told_to_the_other_devices() {
+    let dir = temp_dir("mix-words");
+    let (core, _) = core_on_recording(&dir);
+    signed_in(&core);
+    block(core.sync_library()).unwrap();
+    let ids: Vec<i64> = core
+        .songs(SongSort::Title, 0, 1000)
+        .unwrap()
+        .iter()
+        .map(|s| s.id)
+        .collect();
+    listen(&core, &ids[..60], 60);
+    let mixes = block(core.regenerate_mixes()).unwrap().made_for_you.mixes;
+    let first = mixes[0].mix_id.clone();
+    let said = || -> Vec<(String, serde_json::Value)> {
+        let p = core.inner.profile().unwrap();
+        let store = p.store.lock().unwrap();
+        store
+            .pending_out("device-test", 500)
+            .unwrap()
+            .into_iter()
+            .filter(|e| e.kind.starts_with("mix"))
+            .map(|e| (e.kind, e.payload))
+            .collect()
+    };
+    core.pin_mix(first.clone(), true).unwrap();
+    core.rename_mix(first.clone(), "Mine".into()).unwrap();
+    // Hidden from the day's set, a pinned mix stays pinned.
+    core.hide_mix(first.clone()).unwrap();
+    core.pin_mix(first.clone(), false).unwrap();
+    // Unpinning what isn't pinned says nothing.
+    core.pin_mix(first.clone(), false).unwrap();
+    let words = said();
+    let kinds: Vec<&str> = words.iter().map(|w| w.0.as_str()).collect();
+    assert_eq!(kinds, ["mixPin", "mixPin", "mixHide", "mixPin"]);
+    assert_eq!(words[0].1["mix"]["id"], first.as_str());
+    assert!(!words[0].1["mix"]["songs"].as_array().unwrap().is_empty());
+    assert_eq!(words[1].1["mix"]["title"], "Mine");
+    assert_eq!(
+        words[2].1,
+        serde_json::json!({ "mixId": first, "hidden": true })
+    );
+    assert_eq!(words[3].1["pinned"], false);
+    let home = block(core.home()).unwrap();
+    assert!(home.made_for_you.mixes.iter().all(|m| m.mix_id != first));
+}

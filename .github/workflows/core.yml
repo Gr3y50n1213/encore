@@ -793,7 +793,7 @@ jobs:
             echo "::group::$a"
             docker run -d --name "encore-$a" --network host \
               -e ENCORE_SERVER_BIND="127.0.0.1:$port" -e ENCORE_JELLYFIN_URLS="$ENCORE_REPLAY_URL" \
-              "encore-server:$a"
+              -e ENCORE_WEB_DIR=/usr/share/encore/web "encore-server:$a"
             ok=
             for _ in $(seq 60); do
               if docker exec "encore-$a" encore-server health; then ok=1; break; fi
@@ -801,6 +801,13 @@ jobs:
             done
             test -n "$ok" || { docker logs "encore-$a"; exit 1; }
             docker exec "encore-$a" id
+            # The web player the image carries, and the licence texts.
+            curl -fsS "http://127.0.0.1:$port/web/" | grep -q 'app\.js'
+            for f in app.js app.css fonts/Inter-Regular.ttf Inter-OFL.txt LICENSE.txt; do
+              curl -fsS -o /dev/null "http://127.0.0.1:$port/web/$f" || { echo "/web/$f is missing" >&2; exit 1; }
+            done
+            docker exec "encore-$a" sh -c 'cd /usr/share/doc/encore-server && test -s LICENSE &&
+              grep -q "^crates: .*rusqlite" THIRD_PARTY_LICENSES.txt && grep -c "^crates: " THIRD_PARTY_LICENSES.txt'
             (cd server && ENCORE_COMPANION_URL="http://127.0.0.1:$port" \
               cargo test --locked --test two_devices through_the_docker_image -- --ignored --nocapture) \
               || { docker logs "encore-$a"; exit 1; }
@@ -867,11 +874,18 @@ jobs:
           kill "$pid" 2>/dev/null || true
           test -n "$ok"
 
+      - name: The licence texts of everything linked in
+        run: |
+          py=python3
+          "$py" -c '' >/dev/null 2>&1 || py=python
+          "$py" -I -B tools/desktop/rust_licences.py server encore-server server/target/THIRD_PARTY_LICENSES.txt
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: encore-server-${{ matrix.name }}
           path: |
             server/target/release/${{ matrix.exe }}
+            server/target/THIRD_PARTY_LICENSES.txt
             server/LICENSE
           if-no-files-found: error
 

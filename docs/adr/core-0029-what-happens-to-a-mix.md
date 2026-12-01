@@ -34,5 +34,5 @@ under the listener and a pin would lose its songs.
 
 ## Consequences
 A swapped song is marked as the app's choice, so skipping it teaches as strongly as any
-other suggestion. Syncing names and refreshes across devices would need new event kinds.
+other suggestion. Syncing names and refreshes across devices would need new event kinds. (Pins and hides sync since ADR core-0036, a pinned mix with its name and songs.)
 Removing the verdict step in `build_mixes` undoes the learning without data changes.
