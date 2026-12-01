@@ -2577,6 +2577,22 @@ fn home_follows_the_cold_start_table_and_the_mix_actions_work() {
                 .iter()
                 .all(|m| m.mix_id != other.mix_id)
         );
+        // Listed with its name, and shown again it is back in today's set.
+        let hidden = core.hidden_mixes().unwrap();
+        assert_eq!(hidden.len(), 1);
+        assert_eq!(
+            (&hidden[0].mix_id, &hidden[0].title),
+            (&other.mix_id, &other.title)
+        );
+        core.unhide_mix(other.mix_id.clone()).unwrap();
+        assert!(core.hidden_mixes().unwrap().is_empty());
+        let home = block(core.home()).unwrap();
+        assert!(
+            home.made_for_you
+                .mixes
+                .iter()
+                .any(|m| m.mix_id == other.mix_id)
+        );
     }
     let saved = core.save_mix_as_playlist(first.mix_id.clone()).unwrap();
     assert!(saved.playlist_id.is_some());

@@ -923,6 +923,15 @@ class FakeCore implements Encore {
     return mixSettings();
   }
 
+  List<HiddenMix> hidden = const [];
+  @override
+  List<HiddenMix> hiddenMixes() => hidden;
+  @override
+  void unhideMix({required String mixId}) {
+    log.add('unhide $mixId');
+    hidden = [for (final m in hidden) if (m.mixId != mixId) m];
+  }
+
   @override
   Adventurousness adventurousness() => Adventurousness.balanced;
   @override

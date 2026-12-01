@@ -152,10 +152,12 @@ fn pins_and_hides_are_told_to_the_other_devices() {
     assert_eq!(words[0].1["mix"]["id"], first.as_str());
     assert!(!words[0].1["mix"]["songs"].as_array().unwrap().is_empty());
     assert_eq!(words[1].1["mix"]["title"], "Mine");
+    // The hide carries the mix, so another device can name it and show it again.
     assert_eq!(
-        words[2].1,
-        serde_json::json!({ "mixId": first, "hidden": true })
+        (&words[2].1["mixId"], &words[2].1["hidden"]),
+        (&serde_json::json!(first), &serde_json::json!(true))
     );
+    assert_eq!(words[2].1["mix"]["id"], first.as_str());
     assert_eq!(words[3].1["pinned"], false);
     let home = block(core.home()).unwrap();
     assert!(home.made_for_you.mixes.iter().all(|m| m.mix_id != first));

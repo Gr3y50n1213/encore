@@ -2125,7 +2125,7 @@ impl EncoreCore {
                 let st = lock(&p.store)?;
                 st.set_setting(sync_loop::URL_KEY, "")?;
                 st.set_setting(sync_loop::DEVICE_KEY, "")?;
-                st.set_sync_cursor(0)?;
+                st.forget_sync_position()?;
             }
             sync_loop::credential(&inner, String::new());
             Ok(())

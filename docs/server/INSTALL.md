@@ -90,7 +90,7 @@ The TV apps for LG webOS and Samsung Tizen come from their own packages (see `we
 
 ## 6. Back it up
 
-`encore-server backup <file>` writes a consistent copy of the database while it runs. Copy that file somewhere safe (a nightly task is enough). To restore, stop the server, remove `encore-server.sqlite-wal` and `encore-server.sqlite-shm` from the data folder if they are there, and put the copy back as `encore-server.sqlite`.
+`encore-server backup <file>` writes a consistent copy of the database while it runs. Copy that file somewhere safe (a nightly task is enough). To restore, stop the server, remove `encore-server.sqlite-wal` and `encore-server.sqlite-shm` from the data folder if they are there, and put the copy back as `encore-server.sqlite`. Start the server again: devices notice the older data and send again what they made since the copy.
 
 ### The copy made before an upgrade
 
