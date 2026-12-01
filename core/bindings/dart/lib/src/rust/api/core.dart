@@ -2714,18 +2714,19 @@ final QueueEntry? current;
 final List<QueueEntry> upNext;
 final List<QueueEntry> autoplay;
 final bool shuffle;
+final bool smartShuffle;
 final RepeatMode repeat;
 final bool autoplayEnabled;
 final bool canUndo;
 
-                const QueueState({required this.history ,this.current ,required this.upNext ,required this.autoplay ,required this.shuffle ,required this.repeat ,required this.autoplayEnabled ,required this.canUndo ,});
+                const QueueState({required this.history ,this.current ,required this.upNext ,required this.autoplay ,required this.shuffle ,required this.smartShuffle ,required this.repeat ,required this.autoplayEnabled ,required this.canUndo ,});
 
 
 
 
 
         @override
-        int get hashCode => history.hashCode^current.hashCode^upNext.hashCode^autoplay.hashCode^shuffle.hashCode^repeat.hashCode^autoplayEnabled.hashCode^canUndo.hashCode;
+        int get hashCode => history.hashCode^current.hashCode^upNext.hashCode^autoplay.hashCode^shuffle.hashCode^smartShuffle.hashCode^repeat.hashCode^autoplayEnabled.hashCode^canUndo.hashCode;
 
 
 
@@ -2734,7 +2735,7 @@ final bool canUndo;
             identical(this, other) ||
             other is QueueState &&
                 runtimeType == other.runtimeType
-                && history == other.history&& current == other.current&& upNext == other.upNext&& autoplay == other.autoplay&& shuffle == other.shuffle&& repeat == other.repeat&& autoplayEnabled == other.autoplayEnabled&& canUndo == other.canUndo;
+                && history == other.history&& current == other.current&& upNext == other.upNext&& autoplay == other.autoplay&& shuffle == other.shuffle&& smartShuffle == other.smartShuffle&& repeat == other.repeat&& autoplayEnabled == other.autoplayEnabled&& canUndo == other.canUndo;
 
             }
 

@@ -8857,15 +8857,16 @@ chosenBy: dco_decode_chosen_by(arr[2]),); }
 
 @protected QueueState dco_decode_queue_state(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 final arr = raw as List<dynamic>;
-                if (arr.length != 8) throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+                if (arr.length != 9) throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
                 return QueueState(history: dco_decode_list_queue_entry(arr[0]),
 current: dco_decode_opt_box_autoadd_queue_entry(arr[1]),
 upNext: dco_decode_list_queue_entry(arr[2]),
 autoplay: dco_decode_list_queue_entry(arr[3]),
 shuffle: dco_decode_bool(arr[4]),
-repeat: dco_decode_repeat_mode(arr[5]),
-autoplayEnabled: dco_decode_bool(arr[6]),
-canUndo: dco_decode_bool(arr[7]),); }
+smartShuffle: dco_decode_bool(arr[5]),
+repeat: dco_decode_repeat_mode(arr[6]),
+autoplayEnabled: dco_decode_bool(arr[7]),
+canUndo: dco_decode_bool(arr[8]),); }
 
 @protected QuickConnectStart dco_decode_quick_connect_start(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 final arr = raw as List<dynamic>;
@@ -11017,10 +11018,11 @@ var var_current = sse_decode_opt_box_autoadd_queue_entry(deserializer);
 var var_upNext = sse_decode_list_queue_entry(deserializer);
 var var_autoplay = sse_decode_list_queue_entry(deserializer);
 var var_shuffle = sse_decode_bool(deserializer);
+var var_smartShuffle = sse_decode_bool(deserializer);
 var var_repeat = sse_decode_repeat_mode(deserializer);
 var var_autoplayEnabled = sse_decode_bool(deserializer);
 var var_canUndo = sse_decode_bool(deserializer);
-return QueueState(history: var_history, current: var_current, upNext: var_upNext, autoplay: var_autoplay, shuffle: var_shuffle, repeat: var_repeat, autoplayEnabled: var_autoplayEnabled, canUndo: var_canUndo); }
+return QueueState(history: var_history, current: var_current, upNext: var_upNext, autoplay: var_autoplay, shuffle: var_shuffle, smartShuffle: var_smartShuffle, repeat: var_repeat, autoplayEnabled: var_autoplayEnabled, canUndo: var_canUndo); }
 
 @protected QuickConnectStart sse_decode_quick_connect_start(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 var var_code = sse_decode_String(deserializer);
@@ -12896,6 +12898,7 @@ sse_encode_opt_box_autoadd_queue_entry(self.current, serializer);
 sse_encode_list_queue_entry(self.upNext, serializer);
 sse_encode_list_queue_entry(self.autoplay, serializer);
 sse_encode_bool(self.shuffle, serializer);
+sse_encode_bool(self.smartShuffle, serializer);
 sse_encode_repeat_mode(self.repeat, serializer);
 sse_encode_bool(self.autoplayEnabled, serializer);
 sse_encode_bool(self.canUndo, serializer);
