@@ -223,6 +223,7 @@ Future<void> _gallery(WidgetTester tester) async {
   router.go('/settings/suggestions');
   await _frames(tester, 800);
   app.container.read(powerSeenProvider.notifier).seen(const PowerNow(pluggedIn: false));
+  await _frames(tester, 300);
   await tester.ensureVisible(find.text('Waiting for the charger'));
   await _frames(tester, 300);
   await _shot(tester, '85-sound-on-battery');
