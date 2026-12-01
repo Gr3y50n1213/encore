@@ -233,8 +233,18 @@ function settle(el: HTMLElement, height: number): void {
 /** A small cover in a list; shapes in the screen's colours where there is none. */
 function thumb(song: Song | undefined, t: Tones, variant: number, extra: string = ""): HTMLElement {
   const box = h("span", { class: "rc-thumb " + extra });
-  box.appendChild(artwork(48, 48, 0, undefined, variant, t));
-  if (song && song.art !== "") setCover(box, song.art);
+  const shapes = artwork(48, 48, 0, undefined, variant, t);
+  box.appendChild(shapes);
+  if (song && song.art !== "") {
+    setCover(box, song.art);
+    // Once the cover is there, nothing shows from behind round its corners.
+    const img = box.querySelector("img");
+    if (img) {
+      img.addEventListener("load", () => {
+        if (shapes.parentNode === box) box.removeChild(shapes);
+      });
+    }
+  }
   return box;
 }
 
