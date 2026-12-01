@@ -226,6 +226,22 @@ void FlutterWindow::OnCall(const flutter::MethodCall<EncodableValue>& call,
                    MAKELPARAM(at.x, at.y));
   } else if (method == "systemMenu") {
     SystemMenu();
+  } else if (method == "power") {
+    // Plugged in: on the mains, or no battery at all. Saver: battery saver is on.
+    SYSTEM_POWER_STATUS status = {};
+    bool plugged = true;
+    bool saver = false;
+    if (::GetSystemPowerStatus(&status)) {
+      const bool no_battery =
+          status.BatteryFlag != 255 && (status.BatteryFlag & 128) != 0;
+      plugged = status.ACLineStatus == 1 || no_battery;
+      saver = status.SystemStatusFlag == 1;
+    }
+    EncodableMap power;
+    power[EncodableValue("pluggedIn")] = EncodableValue(plugged);
+    power[EncodableValue("saver")] = EncodableValue(saver);
+    result->Success(EncodableValue(power));
+    return;
   } else if (method == "setTitleBar") {
     title_bar_ = Flag(arguments);
   } else if (method == "setMini") {

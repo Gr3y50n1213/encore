@@ -11,7 +11,7 @@ The same screens, words, story rules and colour numbers (`RecapPages`, `RecapWor
 
 What a computer does differently:
 - **Story:** a click on the left 35 % goes back and elsewhere forward, Left and Right step, Space pauses, Escape closes, a held mouse pauses and hides the top row. There is no swipe to close. Every timed screen has Next. The story and its sound stop while another window is in front.
-- **Layout:** two panes in a window at least 700 wide and wider than tall, else one column; everything up to 1.35 times larger in a window of 600 or more both ways. In a short window the buttons scroll with the rest.
+- **Layout:** two panes in a window at least 700 wide and wider than tall, else one column; everything up to 1.35 times larger in a window of 600 or more both ways. A screen's main button stays whole at its foot in any window and text size; in a short window the rest (the song card, "Watch again", the way on from Share) scrolls, and large text keeps Play album and Next on one row. A cut edge fades and the scroll bar stays while there is more.
 - **Share:** no share sheet and no Copy picture. Save opens the system's Save box (a new `saveFile` call in both runners, beside the file chooser); without one the picture goes to `Pictures/Encore`.
 - **Sound:** a snippet runs on an engine of its own. Moving to another screen cuts it (Android lets the old one fade under the new one).
 - **Save to library:** songs are found by the core's keys, then by title and artist where the recap names them. Android also rebuilds the keys of the whole library for the rest; the desktop does not.

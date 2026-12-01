@@ -88,6 +88,10 @@ The Docker image carries the web player: set `ENCORE_WEB_DIR` to `/usr/share/enc
 
 The TV apps for LG webOS and Samsung Tizen come from their own packages (see `web/README.md`). If one of them can't connect to this server, set `ENCORE_PLAYER_ORIGINS=*`: a player signs in with its own key, never a cookie, so this gives other web pages nothing beyond what anything on your network can already ask.
 
+### What a player may do here
+
+A device that signs in as a player (`roku`, `web`, `webos` or `tizen`) can only send what it played (`POST /tv/plays`), read the day's mixes (`GET /tv/mixes`) and the kept year recap (`GET /tv/recap`, `GET /tv/recap/{year}`), and sign itself out (`DELETE /devices/{its own ID}?leave=true`). Anything else it asks with its sign-in is answered 403: no listening history, no other devices, no deleting the profile, no live link. The apps are not limited, and players signed in before this rule are, with nothing for you to do. The platform is what the device said when it signed in, and someone holding the device could sign in again with its media-server sign-in and say something else: for a lost browser or TV, sign it out here and on your media server (ADR server-0003).
+
 ## 6. Back it up
 
 `encore-server backup <file>` writes a consistent copy of the database while it runs. Copy that file somewhere safe (a nightly task is enough). To restore, stop the server, remove `encore-server.sqlite-wal` and `encore-server.sqlite-shm` from the data folder if they are there, and put the copy back as `encore-server.sqlite`. Start the server again: devices notice the older data and send again what they made since the copy.
@@ -100,7 +104,7 @@ To go back to the older server: stop the server, move `encore-server.sqlite` (an
 
 ## 7. A lost device
 
-From any other signed-in device: Settings > Devices > Sign out. On this machine, without signing in:
+From any other device signed in with an Encore app: Settings > Devices > Sign out (a browser or TV player can sign out only itself). On this machine, without signing in:
 
 - `encore-server devices` lists every profile's devices (ID, name, last seen, signed in or out);
 - `encore-server revoke-device <id>` signs one out: its requests stop at once, its live link within a minute;

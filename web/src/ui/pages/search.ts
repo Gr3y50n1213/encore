@@ -15,7 +15,8 @@ export function searchPage(ctx: Context): Page {
   const content = h("div", { class: "content" });
   const el = h("div", { class: "page scroll search" }, [
     h("h1", {}, ["Search"]),
-    h("div", { class: "searchbar" }, [icon("search"), input]),
+    // The ring comes right after the field: it shows the field's focus round the whole box.
+    h("div", { class: "searchbar" }, [icon("search"), input, h("span", { class: "ring" })]),
     content,
   ]);
   const page: Page = {

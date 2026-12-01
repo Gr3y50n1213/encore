@@ -10,6 +10,7 @@ import '../theme/encore_theme.dart';
 import 'components.dart';
 import 'material.dart';
 import 'player_pane.dart';
+import 'press.dart';
 import 'scrolling_text.dart';
 import 'wavy_progress.dart';
 
@@ -133,7 +134,11 @@ class _MiniWindowState extends ConsumerState<MiniWindow> {
                           WavyProgress(player: player, height: 18),
                           Row(
                             children: [
-                              small(Icons.skip_previous_rounded, 'Previous song', player.previous),
+                              Guarded(
+                                onPressed: player.previous,
+                                builder: (context, press) =>
+                                    small(Icons.skip_previous_rounded, 'Previous song', press),
+                              ),
                               const SizedBox(width: 4),
                               PlayButton(
                                 playing: state.playing,
@@ -142,7 +147,10 @@ class _MiniWindowState extends ConsumerState<MiniWindow> {
                                 onPressed: player.togglePlayPause,
                               ),
                               const SizedBox(width: 4),
-                              small(Icons.skip_next_rounded, 'Next song', player.next),
+                              Guarded(
+                                onPressed: player.next,
+                                builder: (context, press) => small(Icons.skip_next_rounded, 'Next song', press),
+                              ),
                               const Spacer(),
                               if (song != null) LikeButton(song: song),
                             ],

@@ -374,9 +374,10 @@ export class App {
     this.open({ el: el, key: () => false });
   }
 
+  /** A short message, in the strip above the page (layout.css): over no control. */
   toast(message: string): void {
     window.clearTimeout(this.toastTimer);
-    fill(this.toasts, [h("div", { class: "toast" }, [message])]);
+    fill(this.toasts, [h("div", { class: "toast" }, [h("span", {}, [message])])]);
     this.toastTimer = window.setTimeout(() => empty(this.toasts), 3500);
   }
 

@@ -172,11 +172,9 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> with TickerProvid
                       width: double.infinity,
                       child: FilledButton(
                         style: encoreWelcomeButton(white.withValues(alpha: 0.16), white),
-                        onPressed: hasProfile
-                            ? () {
-                                unawaited(_openExisting());
-                              }
-                            : null,
+                        // With no profile on this computer yet, signing in to the
+                        // server is how one comes back (as on Android).
+                        onPressed: () => unawaited(hasProfile ? _openExisting() : context.push('/connect')),
                         child: Text('I already have a profile', style: EncoreType.compact.sectionHeader),
                       ),
                     ),
@@ -219,12 +217,8 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> with TickerProvid
   }
 
   ButtonStyle encoreWelcomeButton(Color background, Color foreground) => ButtonStyle(
-        backgroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.disabled) ? Colors.white.withValues(alpha: 0.08) : background,
-        ),
-        foregroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.disabled) ? Colors.white.withValues(alpha: 0.38) : foreground,
-        ),
+        backgroundColor: WidgetStatePropertyAll(background),
+        foregroundColor: WidgetStatePropertyAll(foreground),
         minimumSize: const WidgetStatePropertyAll(Size.fromHeight(_buttonHeight)),
         shape: WidgetStateProperty.resolveWith(
           (s) => RoundedRectangleBorder(

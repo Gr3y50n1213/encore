@@ -11,6 +11,10 @@ import 'app_mark.dart';
 import 'material.dart';
 import 'shortcuts.dart' show searchAskedProvider;
 
+/// A page that covers the window in colours of its own (the recap's story) puts its
+/// theme here, under its own name, and the title bar wears it while it is there.
+final titleSkinProvider = Provider<ValueNotifier<({Object owner, ThemeData theme})?>>((ref) => ValueNotifier(null));
+
 /// Puts the app's title bar over the pages where the system leaves that to it
 /// (board 30, item 1). Full screen and the mini player have none.
 class WindowFrame extends ConsumerStatefulWidget {
@@ -86,7 +90,7 @@ class TitleBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final window = ref.watch(windowControlProvider);
-    final scheme = Theme.of(context).colorScheme;
+    final skin = ref.watch(titleSkinProvider);
     final type = EncoreType.of(context);
     final open = ref.watch(appProvider.select((s) => s.profileId != null));
     final name = ref.watch(appProvider.select((s) => s.appName));
@@ -96,9 +100,9 @@ class TitleBar extends ConsumerWidget {
       ref.read(searchAskedProvider.notifier).ask();
     }
 
-    return Directionality(
-      textDirection: TextDirection.ltr,
-      child: Material(
+    Widget bar(BuildContext context) {
+      final scheme = Theme.of(context).colorScheme;
+      return Material(
         key: const Key('title-bar'),
         color: scheme.surface,
         child: SizedBox(
@@ -206,6 +210,15 @@ class TitleBar extends ConsumerWidget {
             ],
           ),
         ),
+      );
+    }
+
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: ValueListenableBuilder(
+        valueListenable: skin,
+        // The same tree with and without, so a button under the pointer stays itself.
+        builder: (context, worn, _) => Theme(data: worn?.theme ?? Theme.of(context), child: Builder(builder: bar)),
       ),
     );
   }

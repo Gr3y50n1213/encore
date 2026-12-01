@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { copyFile, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { focused, holdOk, KEYS, press, remote, until, watched } from "./lib.mjs";
+import { arrived, focused, holdOk, KEYS, press, remote, until, watched } from "./lib.mjs";
 import { shownAs, standIn } from "./recap-standin.mjs";
 
 const out = join(dirname(fileURLToPath(import.meta.url)), "..", "dist", "shots");
@@ -75,6 +75,7 @@ export function recapScenarios({ chrome, fox, allowed, asked, signedIn, app, com
   /** The pictures have arrived, the pieces have settled: a screenshot that fits. */
   async function picture(page, shot, name, wait = 1300) {
     await settle(page, wait);
+    await arrived(page);
     await fits(page, name);
     await shot(page, name);
   }
@@ -235,6 +236,8 @@ export function recapScenarios({ chrome, fox, allowed, asked, signedIn, app, com
     await page.locator(".recap .rc-row").first().click();
     await until(async () => (await page.locator('.recap .rc-row[aria-pressed="true"]').count()) === 1, "the chosen song");
     assert.ok(asked("/Audio/s2x1/universal").length > 0);
+    // Chosen while the screen's pieces may still be arriving: the picture waits for them.
+    await arrived(page);
     await shot(page, "chosen-song");
     await page.waitForTimeout(10500);
     await on(page, "songs");
@@ -259,6 +262,7 @@ export function recapScenarios({ chrome, fox, allowed, asked, signedIn, app, com
     await page.locator(".recap-card").click();
     await ready(page, "songs");
     await page.getByRole("button", { name: "Start over" }).waitFor();
+    await arrived(page);
     await shot(page, "resumed");
     await page.getByRole("button", { name: "Start over" }).click();
     await ready(page, "welcome");
@@ -273,6 +277,7 @@ export function recapScenarios({ chrome, fox, allowed, asked, signedIn, app, com
     await ready(page, "album");
     await page.getByRole("button", { name: "Play album" }).click();
     await page.getByText("Playing Low Tide").waitFor();
+    await arrived(page);
     await shot(page, "playing-the-album");
 
     // A pull down closes.

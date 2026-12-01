@@ -54,7 +54,7 @@ The owner approved on 11 November 2026:
 
 **The settings page.** Settings > Lock screen and widgets: the "Live updates are off" banner, the two Live Update toggles, the history toggle, Widget profile (the default for new widgets) and the tile's Add button (Android 13 and later).
 
-**CI.** The Android workflow has an API 37 phone emulator (`google_apis` x86_64) next to API 28 and the two API 36 emulators. It is the only place a Live Update can be seen; no device the owner has runs Android 16 QPR1. It needed a 6 GB data disk, a wait for the package service before installs, and the `swangle_indirect` renderer (SurfaceFlinger aborted under `swiftshader_indirect`).
+**CI.** The Android workflow has an API 37 phone emulator (`google_apis` x86_64) next to API 28 and the two API 36 emulators. It is the only place a Live Update can be seen; no device the owner has runs Android 16 QPR1. It needed a 6 GB data disk, a wait for the package service before installs, and the `swangle_indirect` renderer (SurfaceFlinger aborted under `swiftshader_indirect`). Later (1 December 2026): those aborts came from the virtual device itself, which the runner's command-line tools 12.0 made with `target=android-0`; with tools 22.0 the image runs under `swiftshader_indirect` like the others.
 
 ## Alternatives considered
 - **Widgets that open the core to read.** That starts a process that opens the database and the network stack for a redraw, and puts the "never another profile's history" rule in widget code instead of in a file's folder.

@@ -42,7 +42,19 @@
       "wait": 5000
     },
     {
-      "shot": "01-playlists"
+      "shot": "01-playlists",
+      "shows": [
+        [335, 225, "#69a674"],
+        [335, 337, "#558963"],
+        [587, 225, "#2c7f87"],
+        [699, 225, "#d07d5a"],
+        [587, 337, "#d07d5a"],
+        [699, 337, "#2c7f87"],
+        [839, 225, "#2c7f87"],
+        [951, 225, "#d07d5a"],
+        [839, 337, "#649e6f"],
+        [951, 337, "#c9a24f"]
+      ]
     },
     {
       "key": "Down"
@@ -51,6 +63,18 @@
       "wait": 1200
     },
     {
+      "key": "Right"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 1200
+    },
+    {
       "key": "Select"
     },
     {
@@ -60,7 +84,13 @@
       "wait": 3000
     },
     {
-      "shot": "02-playlist-with-four-albums"
+      "shot": "02-playlist-with-four-albums",
+      "shows": [
+        [126, 126, "#2c7f87"],
+        [346, 126, "#d07d5a"],
+        [126, 346, "#649e6f"],
+        [346, 346, "#c9a24f"]
+      ]
     },
     {
       "key": "Back"
@@ -69,13 +99,13 @@
       "wait": 1200
     },
     {
-      "key": "Right"
+      "key": "Down"
     },
     {
       "wait": 1200
     },
     {
-      "key": "Right"
+      "key": "Left"
     },
     {
       "wait": 1200
@@ -90,7 +120,13 @@
       "wait": 3000
     },
     {
-      "shot": "03-playlist-with-two-albums"
+      "shot": "03-playlist-with-two-albums",
+      "shows": [
+        [126, 126, "#2c7f87"],
+        [346, 126, "#d07d5a"],
+        [126, 346, "#d07d5a"],
+        [346, 346, "#2c7f87"]
+      ]
     }
   ],
   "expect": [

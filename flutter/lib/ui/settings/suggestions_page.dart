@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/app_controller.dart';
+import '../../desktop/power.dart';
 import '../components.dart' show songsCount;
 import '../dialogs.dart';
 import '../material.dart';
@@ -130,7 +131,9 @@ class _SoundRowsState extends ConsumerState<_SoundRows> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(soundProvider.notifier).refresh();
+      if (!mounted) return;
+      final sound = ref.read(soundProvider.notifier)..refresh();
+      unawaited(sound.checkPower());
     });
   }
 
@@ -152,20 +155,22 @@ class _SoundRowsState extends ConsumerState<_SoundRows> {
     final status = ref.watch(soundProvider);
     if (status == null) return const SizedBox.shrink();
     final on = status.settings.enabled;
+    final power = ref.watch(powerSeenProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SettingsSwitch(
           'Sound analysis',
           line: 'Works out what songs sound like, for moods in Search and even volume. '
-              'Reads about 1 MB of each song, while the app is open',
+              'Reads about 1 MB of each song, while the app is open, the computer is plugged in '
+              'and battery saver is off',
           value: on,
           onChanged: (value) async => say(ref, await ref.read(soundProvider.notifier).setEnabled(value)),
         ),
         if (on || status.analysed > 0)
           SettingsRow(
             '${status.analysed} of ${songsCount(status.songs)} analysed',
-            line: soundLine(status),
+            line: soundLine(status, power),
             icon: Icons.graphic_eq_rounded,
           ),
         if (status.analysed > 0)
@@ -181,10 +186,14 @@ class _SoundRowsState extends ConsumerState<_SoundRows> {
 }
 
 /// Why the analysis isn't running, or that it is.
-String soundLine(SoundStatus status) {
+String soundLine(SoundStatus status, [PowerNow? power]) {
   if (!status.settings.enabled) return 'Off';
   if (!status.modelLoaded) return 'This copy of the app has no sound model';
   if (status.running) return 'Working';
+  if (power != null && status.analysed + status.unavailable < status.songs) {
+    if (!power.pluggedIn) return 'Waiting for the charger';
+    if (power.saver) return 'Paused: battery saver is on';
+  }
   return switch (status.lastStop) {
     SoundStop.offline => 'Waiting for the network',
     SoundStop.serverBusy => "The server didn't send songs; it is tried again after the next sync",

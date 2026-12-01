@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, firefox } from "playwright";
-import { focused, holdOk, KEYS, press, remote, shots, until, watched } from "./lib.mjs";
+import { arrived, focused, holdOk, KEYS, messageClear, press, remote, shots, until, watched } from "./lib.mjs";
 import { recapScenarios } from "./recap.mjs";
 import { companion, files, LONG_NAME, mediaServer } from "./standin.mjs";
 
@@ -36,6 +36,10 @@ const signedIn = (context) =>
 const kept = (page) => page.evaluate(() => JSON.stringify(Object.entries(localStorage)));
 const time = (page) => page.locator(".times .at").textContent();
 const playing = (page) => until(async () => (await time(page)) !== "0:00", "the music playing");
+const oneLine = async (page, what) => {
+  const lines = await page.evaluate(() => new Set(Array.from(document.querySelectorAll(".extras .chip"), (e) => Math.round(e.getBoundingClientRect().top))).size);
+  assert.equal(lines, 1, `${what}: the four buttons under the player on one line`);
+};
 
 async function computer(browser, shot) {
   const w = await watched(browser, { name: "computer", allowed, viewport: { width: 1280, height: 800 }, colorScheme: "light" });
@@ -142,6 +146,9 @@ async function computer(browser, shot) {
   await page.locator('.tab[data-section="search"]').click();
   await page.keyboard.type("lantern");
   await page.getByRole("heading", { name: "Songs" }).waitFor();
+  // Typed with the keyboard: the ring goes round the whole box, not the field inside it.
+  const rings = await page.evaluate(() => ["field", "ring"].map((part) => getComputedStyle(document.querySelector(`.searchbar .${part}`)).boxShadow !== "none"));
+  assert.deepEqual(rings, [false, true], "the search box's focus ring");
   await shot(page, "search");
   await page.locator(".row .more").first().click();
   await shot(page, "song-menu");
@@ -245,6 +252,7 @@ async function emby(browser, shot) {
   await page.locator(".controls .heart").click();
   await until(() => asked("/Users/u1/FavoriteItems/s0x1").length === 1, "Emby's favourite");
   await page.locator('.tab[data-section="home"]').click();
+  await page.getByRole("heading", { name: "Recently added" }).waitFor();
   await shot(page, "home-dark");
   await w.done();
 }
@@ -261,6 +269,7 @@ async function narrow(browser, shot, name, viewport) {
   await page.locator(".song").first().click();
   await playing(page);
   await shot(page, `${name}-playing`);
+  await oneLine(page, name);
   await page.locator(".show-queue").click();
   await page.locator('.tab[data-section="search"]').click();
   await page.getByLabel("Search your music").fill("harbor");
@@ -457,6 +466,127 @@ async function television(browser, shot, target, viewport) {
   await w.done();
 }
 
+/** The short messages and the queue, in one look: each mode's message, over the queue and
+ *  then over Home. */
+async function messages(browser, shot, name, options, target = "web") {
+  const w = await watched(browser, { name, allowed, ...options });
+  const { page } = w;
+  await signedIn(page.context());
+  await page.route("**/$WEBAPIS/**", (route) => route.fulfill({ body: "", contentType: "text/javascript" }));
+  await page.goto(`${APP}/${target}/`);
+  await page.getByRole("heading", { name: "Recently added" }).waitFor({ timeout: 20000 });
+  await page.locator('.tab[data-section="library"]').click();
+  await page.getByRole("button", { name: /Low Tide/ }).click();
+  await page.locator(".actions .first").click();
+  await page.locator('.tab[data-section="playing"]').click();
+  await playing(page);
+  await page.locator(".show-queue").click();
+  await page.locator(".panel .row").first().waitFor();
+  await oneLine(page, name);
+  // The queue's names keep room to be read.
+  const room = await page.evaluate(() => Math.min(...Array.from(document.querySelectorAll(".panel .row .title"), (e) => e.clientWidth)));
+  assert.ok(room >= 80, `a name in the queue has ${room} px`);
+  const said = [
+    ["shuffle", "Shuffle"],
+    ["smart", "Smart shuffle: shuffled, with suggestions"],
+    ["one", "Repeating this song"],
+    ["autoplay", "Autoplay: similar songs and ones you like"],
+    ["off", "Playing in order"],
+  ];
+  for (const [mode, words] of said) {
+    await page.locator(".controls .mode").click();
+    await page.locator(`.mode[data-mode="${mode}"]`).waitFor();
+    await page.locator(".toast", { hasText: words }).waitFor();
+    await messageClear(page, `${name}, ${mode}`);
+    if (mode === "smart" || mode === "autoplay") await shot(page, mode);
+  }
+  await page.locator('.tab[data-section="home"]').click();
+  await page.getByRole("heading", { name: "Recently added" }).waitFor();
+  await shot(page, "home");
+  await w.done();
+}
+
+/** A phone on its side: all of Now Playing is on the screen at once, the cover whole, with
+ *  several songs of the queue beside it. */
+async function sideways(browser, shot, name, viewport) {
+  const w = await watched(browser, { name, allowed, viewport, hasTouch: true, isMobile: true });
+  const { page } = w;
+  await signedIn(page.context());
+  await page.goto(`${APP}/web/`);
+  await page.getByRole("heading", { name: "Recently added" }).waitFor({ timeout: 20000 });
+  await page.locator('.tab[data-section="library"]').click();
+  await page.getByRole("button", { name: /Low Tide/ }).click();
+  await page.locator(".actions .first").click();
+  await page.locator('.tab[data-section="home"]').click();
+  await page.getByRole("heading", { name: "Recently added" }).waitFor();
+  await shot(page, "home");
+  await page.locator('.tab[data-section="playing"]').click();
+  await playing(page);
+  await page.locator(".lyrics .line.now").waitFor();
+
+  const fitting = () =>
+    page.evaluate(() => {
+      const found = [];
+      const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+      const shown = document.querySelector(".main .page");
+      if (shown.scrollHeight > shown.clientHeight + 1) found.push(`the page is ${shown.scrollHeight - shown.clientHeight} px too tall`);
+      if (shown.scrollWidth > shown.clientWidth + 1) found.push(`the page is ${shown.scrollWidth - shown.clientWidth} px too wide`);
+      const parts = ".np-left .big, .np-left .title, .np-left .sub, .scrub, .times, .controls button, .np-left .volume, .extras .chip, .np-right, .tab";
+      for (const el of document.querySelectorAll(parts)) {
+        const r = el.getBoundingClientRect();
+        if (!r.width) continue;
+        if (r.left < -0.5 || r.top < -0.5 || r.right > window.innerWidth + 0.5 || r.bottom > window.innerHeight + 0.5) found.push(`off the screen: ${el.className}`);
+      }
+      const art = box(".np-left .big");
+      if (Math.abs(art.width - art.height) > 1) found.push("the cover isn't square");
+      if (art.width < 90) found.push(`the cover is only ${art.width} px`);
+      for (const beside of [".np-left .title", ".np-left .sub"]) {
+        if (box(beside).left < art.right) found.push(`${beside} is under the cover`);
+      }
+      if (box(".scrub").top < art.bottom - 0.5) found.push("the bar is over the cover");
+      // Nothing of the left side sticks out of it.
+      const left = box(".np-left");
+      for (const el of document.querySelectorAll(".controls button, .extras .chip")) {
+        const r = el.getBoundingClientRect();
+        if (r.left < left.left - 0.5 || r.right > left.right + 0.5) found.push(`wider than its side: ${el.className}`);
+      }
+      return found;
+    });
+  assert.deepEqual(await fitting(), [], `${name}, the words`);
+  await oneLine(page, name);
+  await shot(page, "words");
+
+  await page.locator(".show-queue").click();
+  await page.locator(".panel .row").first().waitFor();
+  assert.deepEqual(await fitting(), [], `${name}, the queue`);
+  const queue = await page.evaluate(() => {
+    const view = document.querySelector(".panel").getBoundingClientRect();
+    const rows = Array.from(document.querySelectorAll(".panel .row"));
+    return {
+      whole: rows.filter((r) => r.getBoundingClientRect().top >= view.top - 1 && r.getBoundingClientRect().bottom <= view.bottom + 1).length,
+      room: Math.min(...rows.map((r) => r.querySelector(".title").clientWidth)),
+    };
+  });
+  assert.ok(queue.whole >= 4, `${queue.whole} whole songs of the queue in sight`);
+  assert.ok(queue.room >= 80, `a name in the queue has ${queue.room} px`);
+  await shot(page, "queue");
+
+  // Sleep mode: the words, the song's name and the buttons keep apart.
+  await page.locator(".sleep-button").click();
+  await page.locator(".sleep-words .now").waitFor();
+  await arrived(page);
+  const apart = await page.evaluate(() => {
+    const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+    const words = box(".sleep-words");
+    const song = box(".sleep .song-name");
+    const buttons = Array.from(document.querySelectorAll(".sleep-bar > button"), (b) => b.getBoundingClientRect());
+    return [words.top >= 0, words.bottom <= song.top + 0.5, buttons.every((b) => b.top >= song.bottom - 0.5 && b.bottom <= window.innerHeight)];
+  });
+  assert.deepEqual(apart, [true, true, true], `${name}, Sleep mode: words, name, buttons`);
+  await shot(page, "sleep");
+  await w.done();
+}
+
 /** How Now Playing looks: the wavy bar early and late, long names, volume, the cover's
  *  colours, and a playlist's name and order. */
 async function look(browser, shot, name, options) {
@@ -539,6 +669,7 @@ async function look(browser, shot, name, options) {
     await shot(page, "volume");
 
     await page.locator('.tab[data-section="library"]').click();
+    await page.locator(".library .tile").first().waitFor();
     await shot(page, "mini-volume");
     await page.getByRole("tab", { name: "Playlists" }).click();
     await page.getByRole("button", { name: /Long Drive/ }).click();
@@ -612,6 +743,11 @@ const scenarios = [
   ["phone", (s) => narrow(chrome, s, "phone", { width: 390, height: 844 })],
   ["tablet", (s) => narrow(chrome, s, "tablet", { width: 768, height: 1024 })],
   ["firefox", (s) => narrow(fox, s, "firefox", { width: 1000, height: 700 })],
+  // Phones on their sides, from the smallest to a large one.
+  ...[[568, 320], [667, 375], [740, 360], [844, 390], [932, 430]].map(([width, height]) => [
+    `sideways-${width}`,
+    (s) => sideways(chrome, s, `sideways-${width}`, { width, height }),
+  ]),
   ["webos", (s) => television(chrome, s, "webos", { width: 1920, height: 1080 })],
   ["tizen", (s) => television(chrome, s, "tizen", { width: 1280, height: 720 })],
   ["computer-look", (s) => look(chrome, s, "computer-look", { viewport: { width: 1280, height: 800 }, colorScheme: "light" })],
@@ -620,6 +756,17 @@ const scenarios = [
   ["still-look", (s) => look(chrome, s, "still-look", { viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" })],
   ["tv-look", (s) => look(chrome, s, "tv-look", { viewport: { width: 1920, height: 1080 } })],
   ["tv-playlist", (s) => tvPlaylist(chrome, s)],
+  ...[
+    ["computer", { viewport: { width: 1280, height: 800 } }],
+    ["tablet", { viewport: { width: 768, height: 1024 } }],
+    ["phone", { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+    ["small-phone", { viewport: { width: 320, height: 568 }, hasTouch: true }],
+    ["narrow-phone", { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true }],
+    ["landscape-phone", { viewport: { width: 844, height: 390 } }],
+    ["webos", { viewport: { width: 1920, height: 1080 } }, "webos"],
+    ["tizen", { viewport: { width: 1280, height: 720 } }, "tizen"],
+  ].map(([look, options, target]) => [`messages-${look}`, (s) => messages(chrome, s, `messages-${look}`, options, target)]),
+  ["messages-firefox", (s) => messages(fox, s, "messages-firefox", { viewport: { width: 1000, height: 700 } })],
   ...recapScenarios({ chrome, fox, allowed, asked, signedIn, app: APP, companion: COMPANION }),
 ];
 for (const [name, run] of scenarios) {

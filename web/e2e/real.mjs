@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { shots, until, watched } from "./lib.mjs";
+import { arrived, shots, until, watched } from "./lib.mjs";
 import { files } from "./standin.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -40,6 +40,33 @@ function api(base, emby) {
   return call;
 }
 
+/** Waits until the server lists all the songs. The first scan now and then stops short
+ *  while the server is still settling in, and nothing starts another (the files aren't
+ *  watched), so one is asked for every minute. A library that never fills still fails,
+ *  saying how far it got. */
+async function scanned(base, call, items, admin) {
+  let found = 0;
+  let asked = Date.now();
+  await until(
+    async () => {
+      found = (await items("IncludeItemTypes=Audio")).Items.length;
+      if (found === SONGS) return true;
+      if (Date.now() - asked >= 60000) {
+        asked = Date.now();
+        console.log(`${base}: ${found} of ${SONGS} songs, asking for another scan`);
+        await call("POST", "/Library/Refresh", undefined, admin);
+      }
+      await new Promise((r) => setTimeout(r, 1000));
+      return false;
+    },
+    `${base}'s ${SONGS} songs`,
+    420000,
+  ).catch((error) => {
+    console.log(`${base} listed ${found} of ${SONGS} songs`);
+    throw error;
+  });
+}
+
 async function setUp(base, emby) {
   const call = api(base, emby);
   await until(async () => (await fetch(`${base}/System/Info/Public`).catch(() => null))?.ok, `${base} answering`, 180000);
@@ -66,7 +93,7 @@ async function setUp(base, emby) {
   await call("POST", "/Library/VirtualFolders?name=Music&collectionType=music&refreshLibrary=true&paths=%2Fmusic", { LibraryOptions: { EnableRealtimeMonitor: false } }, token);
   const user = await call("POST", "/Users/AuthenticateByName", { Username: "listener", Pw: userPassword });
   const items = (query) => call("GET", `/Items?userId=${made.Id}&Recursive=true&${query}`, undefined, user.AccessToken);
-  await until(async () => (await items("IncludeItemTypes=Audio")).Items.length === SONGS, `${base}'s ${SONGS} songs`, 180000);
+  await scanned(base, call, items, token);
   if (!emby) {
     // Jellyfin lists them by file name at first: have it read each file's tags (and the
     // words beside one) again.
@@ -84,7 +111,7 @@ async function setUp(base, emby) {
       );
     },
     `${base}'s songs read`,
-    180000,
+    300000,
   ).catch((error) => {
     console.log(seen.map((s) => `${s.Name} | ${s.Artists} | lyrics ${s.HasLyrics}`).join("\n"));
     throw error;
@@ -180,6 +207,7 @@ async function recap(page, shot, media) {
   await page.getByRole("button", { name: "Play my year" }).click();
   await page.locator('.recap[data-page="artist"] .rc-snip').waitFor({ timeout: 30000 });
   await until(async () => (await page.locator(".recap").getAttribute("data-sound")) === "playing", "a real song's snippet", 30000);
+  await arrived(page);
   await shot(page, "recap-artist");
   await page.keyboard.press("ArrowRight");
   await page.locator('.recap[data-page="songs"] .rc-row').first().waitFor();
@@ -272,12 +300,13 @@ async function player(browser, shot, media, base, kind) {
   const lists = await media.items("IncludeItemTypes=Playlist");
   const evenings = lists.Items.find((p) => p.Name === "Evenings");
   const entries = async () => (await media.call("GET", `/Playlists/${evenings.Id}/Items?userId=${media.userId}`, undefined, media.token)).Items;
-  await until(async () => (await entries()).length === 1, "the song in the playlist");
+  // A server busy with the library it has just read can be slow to write a playlist.
+  await until(async () => (await entries()).length === 1, "the song in the playlist", 60000);
 
   // A second song, then the playlist's new name, and its order where it can be changed.
   const hum = (await media.items("IncludeItemTypes=Audio")).Items.find((s) => s.Name === "Hum");
   await media.call("POST", `/Playlists/${evenings.Id}/Items?${emby ? "Ids" : "ids"}=${hum.Id}&${emby ? "UserId" : "userId"}=${media.userId}`, undefined, media.token);
-  await until(async () => (await entries()).length === 2, "two songs in the playlist");
+  await until(async () => (await entries()).length === 2, "two songs in the playlist", 60000);
   await page.locator('.tab[data-section="library"]').click();
   await page.getByRole("tab", { name: "Playlists" }).click();
   await page.getByRole("button", { name: /Evenings/ }).click();

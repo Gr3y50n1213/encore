@@ -42,9 +42,10 @@ shot() { # name
   adb exec-out screencap -p > "$out/$1.png"
 }
 
-# The API 37 image reports "booted" while its package service is still settling: an
-# install right away failed with "Failure calling service package: Broken pipe" (run
-# 43058504996). Wait for the package service to answer, then retry an install a few times.
+# An emulator can report "booted" while its package service is still settling: wait for
+# the package service to answer, then retry an install a few times. (First seen on API 37,
+# whose installs failed with "Failure calling service package: Broken pipe" because the
+# system kept restarting: a wrongly made virtual device, see .github/workflows/android.yml.)
 wait_for_packages() {
   ready=0
   for _ in $(seq 1 60); do
@@ -66,10 +67,8 @@ wait_for_packages() {
   echo "the package service never answered" >&2
   return 1
 }
-# On the API 37 image a streamed install broke ("Failure calling service package: Broken
-# pipe") three times running on every run of 26 November 2026, while the package service
-# answered: after the first failure the APK is copied over first and installed from there
-# (--no-streaming).
+# After a first failure the APK is copied over first and installed from there
+# (--no-streaming), in case it is the streaming that broke.
 install() { # apk
   for attempt in 1 2 3; do
     wait_for_packages
@@ -179,6 +178,10 @@ adb shell am instrument -w -r -e class "$desk" "$runner" | tee "$out/instrument-
 adb shell wm size reset || true
 adb shell wm density reset || true
 sleep 3
+echo "== 1g7. Sheets opened by real touches and by keys (the demo library)"
+# Best effort until judged below: android/ci/touch_check.py says what it saw.
+touch_ok=0
+if python3 -I -B android/ci/touch_check.py "$out" 2>&1 | tee "$out/touch-check.txt"; then touch_ok=1; fi
 echo "== 1h. Phase 9 (WP8): the Start a mix tile, added and clicked from the shell"
 # Best effort, never fails the job: not every emulator image has the statusbar service's
 # add-tile and click-tile commands. A tap should start playback headlessly (the service
@@ -225,6 +228,7 @@ grep -q '^OK (' "$out/instrument-demo.txt" || { echo "the demo library and recap
 grep -q '^OK (1 test)' "$out/instrument-large-rtl.txt" || { echo "the 200% text and right to left check failed" >&2; exit 1; }
 grep -q '^OK (' "$out/instrument-desktop.txt" || { echo "the desktop window test failed" >&2; exit 1; }
 [ "$first_ok" = 1 ] || { echo "instrumented tests failed (instrument.txt)" >&2; exit 1; }
+[ "$touch_ok" = 1 ] || { echo "the touch check of the sheets failed (touch-check.txt)" >&2; exit 1; }
 [ "$gallery_ok" = 1 ] || { echo "the widget gallery found problems (instrument-gallery.txt)" >&2; exit 1; }
 # The release build below must start fresh again, on Welcome.
 adb uninstall uk.gcartee.encore.debug > /dev/null || true
@@ -257,6 +261,9 @@ grep -Fq "text=\"$name\"" "$out/ui-release.xml" \
   || { echo "the core's name ($name) is not on the release build's first screen" >&2; exit 1; }
 grep -Fq 'text="Get started"' "$out/ui-release.xml" \
   || { echo "Welcome's Get started is not on screen" >&2; exit 1; }
+# A tap on empty space puts Android in touch mode, as for a person: the tests' key presses
+# would otherwise leave a keyboard focus ring in these two pictures.
+adb shell input tap 5 300 || true
 shot "release-light-api$sdk"
 
 echo "== 3. Dark theme"

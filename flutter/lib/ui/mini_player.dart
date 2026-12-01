@@ -20,6 +20,7 @@ import 'drag.dart';
 import 'material.dart';
 import 'menus.dart';
 import 'player_pane.dart';
+import 'press.dart';
 import 'scrolling_text.dart';
 import 'sleep_timer.dart';
 import 'wavy_progress.dart';
@@ -88,7 +89,11 @@ class _CompactBar extends StatelessWidget {
                 const SizedBox(width: 8),
                 const PlayOnButton(),
                 PlayButton(playing: state.playing, loading: state.loading, size: 44, onPressed: player.togglePlayPause),
-                IconButton(tooltip: 'Next song', onPressed: () => player.next(), icon: const Icon(Icons.skip_next_rounded)),
+                Guarded(
+                  onPressed: () => player.next(),
+                  builder: (context, press) =>
+                      IconButton(tooltip: 'Next song', onPressed: press, icon: const Icon(Icons.skip_next_rounded)),
+                ),
               ],
             ),
             const SizedBox(height: 2),
@@ -188,9 +193,12 @@ class _WideBar extends ConsumerWidget {
           message: previous ? 'Previous song' : 'Next song',
           // A hold scans; the words show under the pointer.
           triggerMode: TooltipTriggerMode.manual,
-          child: IconButton(
+          child: Guarded(
             onPressed: go,
-            icon: Icon(previous ? Icons.skip_previous_rounded : Icons.skip_next_rounded),
+            builder: (context, press) => IconButton(
+              onPressed: press,
+              icon: Icon(previous ? Icons.skip_previous_rounded : Icons.skip_next_rounded),
+            ),
           ),
         ),
       );
@@ -471,6 +479,13 @@ class TransportArrow extends StatefulWidget {
 
 class TransportArrowState extends State<TransportArrow> {
   bool _pressed = false;
+  final _guard = PressGuard();
+
+  @override
+  void dispose() {
+    _guard.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -498,7 +513,7 @@ class TransportArrowState extends State<TransportArrow> {
             type: MaterialType.transparency,
             child: InkWell(
               customBorder: RoundedRectangleBorder(borderRadius: radius),
-              onTap: widget.onPressed,
+              onTap: () => _guard.press(widget.onPressed),
               onHighlightChanged: (v) => setState(() => _pressed = v),
               child: Icon(
                 widget.previous ? Icons.skip_previous_rounded : Icons.skip_next_rounded,

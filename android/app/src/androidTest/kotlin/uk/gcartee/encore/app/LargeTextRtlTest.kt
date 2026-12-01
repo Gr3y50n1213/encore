@@ -197,6 +197,8 @@ class LargeTextRtlTest {
 
     /** A screenshot for the review; android/ci/device-check.sh pulls them. */
     private fun shot(what: String) {
+        // As after a finger tap: no keyboard focus ring in the picture.
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
         // Quotes and bars would break the shell, and CI's upload refuses them in file names.
         val name = what.replace(Regex("[^A-Za-z0-9-]+"), "-").take(60)
         Thread.sleep(SHOT_MS)

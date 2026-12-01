@@ -171,10 +171,20 @@
       "wait": 1200
     },
     {
+      "key": "Left"
+    },
+    {
+      "wait": 1200
+    },
+    {
       "wait": 1500
     },
     {
-      "shot": "03-album-play-again"
+      "shot": "03-album-play-again",
+      "shows": [
+        [88, 806, "#ffffff"],
+        [312, 806, "#14111c"]
+      ]
     },
     {
       "key": "Select"

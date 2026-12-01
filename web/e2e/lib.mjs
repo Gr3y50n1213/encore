@@ -45,7 +45,48 @@ export function shots(folder) {
     // Covers still on their way would leave grey squares.
     await page.waitForFunction(() => Array.from(document.images).every((i) => i.complete), null, { timeout: 5000 }).catch(() => {});
     await page.screenshot({ path: `${folder}/${String(n).padStart(2, "0")}-${name}.png` });
+    await messageClear(page, name);
   };
+}
+
+/** A message on the screen covers no control, stays above where pages begin and shows all
+ *  of its words. Nothing to check without one. */
+export async function messageClear(page, what) {
+  const wrong = await page.evaluate(() => {
+    const toast = document.querySelector(".toast");
+    if (!toast) return [];
+    const found = [];
+    const t = toast.getBoundingClientRect();
+    if (t.top < -0.5 || t.left < -0.5 || t.right > window.innerWidth + 0.5) found.push("off the screen");
+    const shown = document.querySelector(".main .page");
+    if (shown && t.bottom > shown.getBoundingClientRect().top + 0.5) found.push("over the page");
+    const words = toast.querySelector("span");
+    if (words.scrollWidth > words.clientWidth + 1 || words.scrollHeight > words.clientHeight + 1) found.push("words cut");
+    for (const el of document.querySelectorAll("button, input, [tabindex]")) {
+      const r = el.getBoundingClientRect();
+      const left = Math.max(r.left, t.left);
+      const right = Math.min(r.right, t.right);
+      const top = Math.max(r.top, t.top);
+      const bottom = Math.min(r.bottom, t.bottom);
+      if (right - left < 0.5 || bottom - top < 0.5) continue;
+      // The message takes no pointer, so this finds what is under it: not the control,
+      // when that is scrolled out of sight or behind something else.
+      const under = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+      if (under && el.contains(under)) found.push(`over ${el.className}: ${el.getAttribute("aria-label") || el.textContent}`);
+    }
+    return found.map((f) => `"${toast.textContent}" ${f}`);
+  });
+  assert.deepEqual(wrong, [], `the message on ${what}`);
+}
+
+/** Waits until every entrance and fade on the page has finished, so a picture doesn't
+ *  catch one halfway. What turns or bobs for ever doesn't count. */
+export async function arrived(page) {
+  await page.waitForFunction(
+    () => document.getAnimations().every((a) => a.playState !== "running" || a.effect.getComputedTiming().iterations === Infinity),
+    null,
+    { timeout: 10000 },
+  );
 }
 
 /** Waits until `test` (run here, not in the page) answers true. */

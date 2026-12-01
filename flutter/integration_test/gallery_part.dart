@@ -206,6 +206,28 @@ Future<void> _gallery(WidgetTester tester) async {
 
   await _dragAndGlide(tester, app, play);
 
+  // A song the core refuses: its row shakes and a line says why.
+  app.core.failures['play'] = const ApiError(kind: ErrorKind.notAllowed, message: "This song isn't downloaded");
+  tester.view.physicalSize = const Size(500, 800);
+  router.go('/album/1');
+  await _frames(tester, 800);
+  await tester.tap(find.text(app.core.songsList[3 % app.core.songsList.length].title).first);
+  await _frames(tester, 600);
+  await _shot(tester, '84-refused-song', atOnce: true);
+  app.core.failures.remove('play');
+  tester.view.physicalSize = const Size(1280, 800);
+  app.container.read(toastProvider).messenger.currentState?.clearSnackBars();
+
+  // Sound analysis on a computer on its battery.
+  app.core.soundOn = true;
+  router.go('/settings/suggestions');
+  await _frames(tester, 800);
+  app.container.read(powerSeenProvider.notifier).seen(const PowerNow(pluggedIn: false));
+  await _frames(tester, 300);
+  await tester.ensureVisible(find.text('Waiting for the charger'));
+  await _frames(tester, 300);
+  await _shot(tester, '85-sound-on-battery');
+
   router.go('/home');
   await _frames(tester, 400);
   await tester.pumpWidget(const SizedBox.shrink());

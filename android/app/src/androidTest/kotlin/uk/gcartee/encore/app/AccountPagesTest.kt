@@ -165,6 +165,8 @@ class AccountPagesTest {
 
     /** A screenshot for the review; android/ci/device-check.sh pulls them. */
     private fun shot(name: String) {
+        // As after a finger tap: no keyboard focus ring in the picture.
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
         rule.waitForIdle()
         Thread.sleep(800)
         val pfd = instrumentation.uiAutomation.executeShellCommand("screencap -p /data/local/tmp/encore-shot-$name.png")

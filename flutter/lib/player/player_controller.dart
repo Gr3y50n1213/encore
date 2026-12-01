@@ -217,6 +217,10 @@ class PlayerController {
 
   // ------------------------------------------------------------ starting songs
 
+  /// Goes up each time the core refuses to play what was asked ([PlaybackState.problem]
+  /// says why), so what was pressed can shake.
+  int refusals = 0;
+
   /// Plays `songs` from `start` (an album, a playlist, search results).
   void playSongs(
     List<Song> songs,
@@ -227,7 +231,7 @@ class PlayerController {
     int startMs = 0,
   }) {
     if (songs.isEmpty) return;
-    _guard(() {
+    final done = _guard(() {
       final ids = Int64List.fromList([for (final s in songs) s.id]);
       final first = shuffle ? _random.nextInt(songs.length) : start.clamp(0, songs.length - 1);
       var queue = _core.play(songIds: ids, startIndex: first, startedFrom: from, contextId: contextId);
@@ -236,6 +240,7 @@ class PlayerController {
       _show(queue, play: true, reload: true);
       if (startMs > 0) seek(startMs);
     });
+    if (!done) refusals++;
   }
 
   /// Plays the seed, then Autoplay keeps to it (`start_radio`). True when it started.

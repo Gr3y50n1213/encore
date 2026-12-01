@@ -574,6 +574,46 @@ void main() {
       expect(tester.getBottomLeft(find.text('Save')).dy, lessThan(smallest.height));
     });
 
+    // Each screen's main button, whole in the window without scrolling.
+    const main = ['Play my year', 'Next', 'Next', 'Play album', 'Next', 'Save', 'Play'];
+    for (final scale in [1.0, 1.6, 2.0]) {
+      testWidgets('the main button is always whole, text $scale', (tester) async {
+        final app = await _open(tester);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        app.container.read(motionProvider.notifier).set('off');
+        for (var screen = 0; screen < 7; screen++) {
+          await _to(tester, screen);
+          await _key(tester, LogicalKeyboardKey.space);
+          for (final size in const [Size(360, 432), Size(420, 760), Size(720, 432), Size(720, 480)]) {
+            tester.view.physicalSize = size;
+            await Harness.settle(tester);
+            final button = find.widgetWithText(FilledButton, main[screen]);
+            final reason = 'screen $screen at $size';
+            expect(button, findsOneWidget, reason: reason);
+            final at = tester.getRect(button);
+            expect(at.top, greaterThanOrEqualTo(0), reason: reason);
+            expect(at.bottom, lessThanOrEqualTo(size.height), reason: reason);
+            expect(at.height, greaterThanOrEqualTo(48), reason: reason);
+            // Nothing lies over it, and no scroll view cuts it.
+            expect(button.hitTestable(), findsOneWidget, reason: reason);
+          }
+        }
+      });
+    }
+
+    testWidgets('a cut screen keeps its scroll bar, a whole one has none', (tester) async {
+      final app = await _open(tester, size: const Size(360, 432));
+      app.container.read(motionProvider.notifier).set('off');
+      await _to(tester, 2);
+      await _key(tester, LogicalKeyboardKey.space);
+      bool bar() => tester.widgetList<Scrollbar>(find.byType(Scrollbar)).any((b) => b.thumbVisibility ?? false);
+      expect(bar(), isTrue);
+      tester.view.physicalSize = const Size(1280, 800);
+      await Harness.settle(tester);
+      expect(bar(), isFalse);
+    });
+
     testWidgets('two panes in a wide window, one column in a narrow one', (tester) async {
       await _open(tester);
       await _to(tester, 1);

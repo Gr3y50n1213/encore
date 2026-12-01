@@ -189,6 +189,13 @@ class WindowControl {
   Future<String?> saveFile(String title, {required String name, required String kind, required String extension}) =>
       _ask<String>('saveFile', {'title': title, 'name': name, 'kind': kind, 'extensions': extension});
 
+  /// What the runner knows of the power: `saver`, and on Windows `pluggedIn`
+  /// (power.dart). Null without a runner.
+  Future<Map<Object?, Object?>?> power() async {
+    final answer = await _ask<Object>('power');
+    return answer is Map ? answer : null;
+  }
+
   Future<T?> _ask<T>(String method, [Object? argument]) async {
     try {
       return await channel.invokeMethod<T>(method, argument);

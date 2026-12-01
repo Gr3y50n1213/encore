@@ -18,20 +18,48 @@ use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::{RawQuery, State};
+use axum::http::Method;
 use encore_core::playlog::{EndReason, local_hour_and_weekday};
 use encore_core::queue::ChosenBy;
 use encore_core::signal::{Facts, classify};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::auth::Device;
+use crate::auth::{Device, asks_to_leave};
 use crate::db::Event;
 use crate::error::ApiError;
 use crate::recs::{HomeBody, build_home};
 use crate::{AppState, now_ms};
 
-/// The platforms these players sign in as: they make no choices of their own.
-const PLAYER_PLATFORMS: [&str; 4] = ["roku", "web", "webos", "tizen"];
+/// The platforms these players sign in as: they make no choices of their own, and their
+/// sign-in opens only what a player calls (`player_may`).
+pub(crate) const PLAYER_PLATFORMS: [&str; 4] = ["roku", "web", "webos", "tizen"];
+/// What a player is told when it asks for anything else.
+pub(crate) const PLAYERS_ONLY: &str = "A player's sign-in (browser, TV or Roku) can only send its plays, read its mixes \
+     and year recap, and sign itself out. Use an Encore app on a phone or computer for this.";
+
+/// Whether a player's sign-in opens this request (ADR server-0003). `route` is the pattern
+/// that matched, as `app` declares it; `path` and `query` are the request's own. Anything
+/// not listed here is closed to players, so a new route is closed until it is added.
+/// `/health`, `/auth/exchange` and `/auth/refresh` ask for no device sign-in, and so never
+/// come here.
+pub(crate) fn player_may(
+    method: &Method,
+    route: &str,
+    path: &str,
+    query: Option<&str>,
+    own_device: &str,
+) -> bool {
+    match (method.as_str(), route) {
+        ("POST", "/tv/plays") | ("GET", "/tv/mixes" | "/tv/recap" | "/tv/recap/{year}") => true,
+        // Its own Sign out, which keeps no record: never another device, and never a
+        // sign-out that would leave this install barred.
+        ("DELETE", "/devices/{id}") => {
+            path.strip_prefix("/devices/") == Some(own_device) && asks_to_leave(query)
+        }
+        _ => false,
+    }
+}
 /// The most plays in one request.
 const MOST_PLAYS: usize = 40;
 /// The kind of event a device tells its choices with.

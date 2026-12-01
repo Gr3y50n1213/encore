@@ -3,6 +3,7 @@
 import 'package:encore/core/bridge.dart';
 import 'package:encore/theme/encore_theme.dart';
 import 'package:encore/theme/size_class.dart';
+import 'package:encore/ui/connect_screen.dart';
 import 'package:encore/ui/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -14,6 +15,16 @@ void main() {
     await app.pump(tester);
     expect(find.text('Name from the core'), findsOneWidget);
     expect(find.text('Get started'), findsOneWidget);
+  });
+
+  testWidgets('with no profile, "I already have a profile" can be pressed and goes to sign in', (tester) async {
+    final app = Harness();
+    await app.pump(tester);
+    final button = find.widgetWithText(FilledButton, 'I already have a profile');
+    expect(tester.widget<FilledButton>(button).enabled, isTrue);
+    await tester.tap(button);
+    await Harness.settle(tester);
+    expect(find.byType(ConnectScreen), findsOneWidget);
   });
 
   testWidgets('a core that cannot start is said plainly', (tester) async {
