@@ -208,7 +208,8 @@ watch_pictures() {
   text_size 1.0
   echo "tile log:"
   adb logcat -d | grep -E "MixesTile|TileService|TileRenderer|ProtoTiles" | tail -n 15 || true
-  if adb logcat -d | grep -A 3 'FATAL EXCEPTION' | grep -q "Process: $app"; then
+  crashes="$(adb logcat -d | grep -A 3 'FATAL EXCEPTION' | grep -c "Process: $app" || true)"
+  if [ "${crashes:-0}" != 0 ]; then
     echo "the watch app crashed while its pictures were taken" >&2
     exit 1
   fi

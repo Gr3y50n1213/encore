@@ -26,6 +26,7 @@ import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -89,10 +90,12 @@ fun WavyRing(progress: Float, playing: Boolean, modifier: Modifier = Modifier) {
             // A point every few pixels along the arc.
             val steps = max(2, ceil(span * radius / STEP_PX).toInt())
             val path = Path()
-            val flat = swing * height
+            val full = swing * height
             for (i in 0..steps) {
                 val turned = span * i / steps
-                val r = radius + flat * sin(waves * turned - phase.floatValue)
+                // The wave grows over its first length, so the ring starts cleanly at the top.
+                val grown = min(1f, turned * radius / WAVELENGTH_DP.dp.toPx())
+                val r = radius + full * grown * sin(waves * turned - phase.floatValue)
                 val x = center.x + r * cos(start + turned)
                 val y = center.y + r * sin(start + turned)
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)

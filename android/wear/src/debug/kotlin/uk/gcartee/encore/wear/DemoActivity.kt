@@ -67,6 +67,9 @@ import uk.gcartee.encore.wearlink.Outputs
 class DemoActivity : ComponentActivity() {
     private val main = Handler(Looper.getMainLooper())
 
+    // A small cover and a few files written on the main thread, before the app reads them:
+    // debug builds only.
+    @SuppressLint("WrongThread", "ThreadConstraint")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val scene = intent.getStringExtra("scene") ?: "now"
@@ -181,9 +184,7 @@ class DemoActivity : ComponentActivity() {
         )
     }
 
-    // A small cover and a few files written on the main thread, before the app reads them:
-    // debug builds only.
-    @SuppressLint("WrongThread", "ApplySharedPref")
+    @SuppressLint("WrongThread", "ThreadConstraint", "ApplySharedPref")
     private fun save(scene: String) {
         val edit = getSharedPreferences("wear-link", MODE_PRIVATE).edit().clear()
         val now = song(scene)
