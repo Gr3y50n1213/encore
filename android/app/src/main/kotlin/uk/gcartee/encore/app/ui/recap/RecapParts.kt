@@ -485,6 +485,7 @@ fun RecapRow(
     last: Boolean,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
+    height: Dp = 68.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -496,7 +497,7 @@ fun RecapRow(
     )
     val colour = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer
     val body: @Composable () -> Unit = {
-        Box(Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart, content = content)
+        Box(Modifier.fillMaxWidth().heightIn(min = height).padding(horizontal = 14.dp, vertical = 6.dp), contentAlignment = Alignment.CenterStart, content = content)
     }
     if (onClick != null) {
         Surface(onClick = onClick, shape = shape, color = colour, modifier = modifier.fillMaxWidth(), content = body)

@@ -298,7 +298,7 @@ private fun ColumnScope.Middle(content: @Composable ColumnScope.(width: Dp, heig
 @Composable
 private fun Foot(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 16.dp),
+        Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         content = content,
@@ -358,7 +358,7 @@ private fun NextButton(status: RecapStatus, actions: RecapActions, soft: Boolean
         modifier = modifier.startsFocus(status.tv),
         container = if (soft) scheme.primaryContainer else scheme.primary,
         content = if (soft) scheme.onPrimaryContainer else scheme.onPrimary,
-        height = 56.dp,
+        height = 52.dp,
     )
 }
 
@@ -408,11 +408,11 @@ private fun ColumnScope.WelcomeScreen(view: RecapView, status: RecapStatus, acti
     } else {
         Middle { _, height ->
             Column(Modifier.fillMaxWidth().heightIn(min = height), verticalArrangement = Arrangement.SpaceBetween) {
-                Collage(view, status.still, Modifier.fillMaxWidth().height((height - 230.dp * textGrowth()).coerceIn(200.dp, 540.dp)))
+                Collage(view, status.still, Modifier.fillMaxWidth().height((height - 184.dp * textGrowth()).coerceIn(200.dp, 540.dp)))
                 Box(Modifier.padding(horizontal = 28.dp)) { words() }
             }
         }
-        Box(Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 24.dp, bottom = 32.dp)) { play() }
+        Box(Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 16.dp, bottom = 24.dp)) { play() }
     }
 }
 
@@ -585,6 +585,7 @@ private fun ColumnScope.SongsScreen(view: RecapView, page: RecapPage.Songs, stat
                 RecapRow(
                     first = i == 0,
                     last = i == rest.lastIndex,
+                    height = 64.dp,
                     selected = status.hearing == song.key,
                     onClick = { actions.hear(song.key) },
                     modifier = Modifier.enters(status.still, after = 120 + 60 * i, from = 0.96f),
@@ -593,7 +594,7 @@ private fun ColumnScope.SongsScreen(view: RecapView, page: RecapPage.Songs, stat
                         Box(Modifier.widthIn(min = 22.dp), contentAlignment = Alignment.Center) {
                             Words("${i + 2}", 18, 900, color = scheme.onSurface, align = TextAlign.Center)
                         }
-                        Cover(view, view.library.songs[song.key], song.key, 52.dp, 16.dp, variant = i + 1)
+                        Cover(view, view.library.songs[song.key], song.key, 48.dp, 16.dp, variant = i + 1)
                         Column(Modifier.weight(1f)) {
                             Words(song.title, 16, 800, color = scheme.onSurface)
                             Words(status.note(song.key)?.takeIf { status.hearing == song.key } ?: song.artist, 13, 500)
@@ -622,11 +623,11 @@ private fun ColumnScope.SongsScreen(view: RecapView, page: RecapPage.Songs, stat
     } else {
         Middle { width, height ->
             val others = page.top.size - 1
-            val reserved = 100.dp * textGrowth() + 71.dp * others * (1f + (textGrowth() - 1f) * 0.6f) + 20.dp
+            val reserved = 94.dp * textGrowth() + 67.dp * others * (1f + (textGrowth() - 1f) * 0.6f)
             val cover = (height - reserved).coerceIn(150.dp, min(width - 48.dp, 420.dp).coerceAtLeast(150.dp))
             hero(Modifier.padding(horizontal = 24.dp).fillMaxWidth().height(cover))
             name()
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(16.dp))
             rows()
             Spacer(Modifier.height(4.dp))
         }
@@ -732,7 +733,7 @@ private fun ColumnScope.MinutesScreen(view: RecapView, page: RecapPage.Minutes, 
             Spacer(Modifier.height(16.dp))
             Box(Modifier.padding(horizontal = 28.dp)) { words() }
             Spacer(Modifier.height(28.dp))
-            Mosaic(view, status.still, Modifier.padding(horizontal = 24.dp).fillMaxWidth().height((height - 290.dp * textGrowth()).coerceIn(180.dp, 400.dp)))
+            Mosaic(view, status.still, Modifier.padding(horizontal = 24.dp).fillMaxWidth().height((height - 256.dp * textGrowth()).coerceIn(180.dp, 400.dp)))
             Spacer(Modifier.height(8.dp))
         }
         Foot { NextButton(status, actions, soft = false) }
