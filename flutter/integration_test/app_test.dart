@@ -18,14 +18,18 @@ import 'package:encore/core/token_store.dart';
 import 'package:encore/desktop/window_control.dart';
 import 'package:encore/library/actions.dart';
 import 'package:encore/player/audio_backend.dart';
+import 'package:encore/recap/pages.dart' show SharePictureKind;
+import 'package:encore/recap/saver.dart';
 import 'package:encore/ui/library_screen.dart';
 import 'package:encore/ui/material.dart';
 import 'package:encore/ui/mix_page.dart';
 import 'package:encore/ui/player_pane.dart';
+import 'package:encore/ui/recap/story.dart' show RecapStoryState;
 import 'package:encore/ui/recap_pages.dart';
 import 'package:encore/ui/settings/servers_page.dart';
 import 'package:encore/ui/settings/settings_pages.dart';
 import 'package:encore/ui/shell.dart';
+import 'package:encore/ui/toast.dart';
 import 'package:encore/ui/wavy_progress.dart';
 import 'package:encore_core/encore_core.dart';
 import 'package:flutter/gestures.dart';
@@ -37,9 +41,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
 import '../test/support/fakes.dart' as fakes;
+import '../test/support/recap_demo.dart';
 
 part 'companion_part.dart';
 part 'gallery_part.dart';
+part 'recap_part.dart';
 
 const _replay = String.fromEnvironment('ENCORE_REPLAY_URL');
 const _shots = String.fromEnvironment('ENCORE_SHOTS');

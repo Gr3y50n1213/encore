@@ -277,6 +277,17 @@ void FlutterWindow::OnCall(const flutter::MethodCall<EncodableValue>& call,
       result->Success(EncodableValue(Utf8FromUtf16(path.c_str())));
     }
     return;
+  } else if (method == "saveFile") {
+    const std::wstring path = SaveFile(
+        window, Words(Field(arguments, "title")),
+        Words(Field(arguments, "name")), Words(Field(arguments, "kind")),
+        Words(Field(arguments, "extensions")));
+    if (path.empty()) {
+      result->Success();
+    } else {
+      result->Success(EncodableValue(Utf8FromUtf16(path.c_str())));
+    }
+    return;
   } else {
     result->NotImplemented();
     return;

@@ -78,6 +78,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       page(
         '/recap/story',
         (state) => RecapStory(
+          // Another recap is another story, from its own start.
+          key: ValueKey(state.uri.query),
           year: int.tryParse(state.uri.queryParameters['year'] ?? '') ?? DateTime.now().year,
           month: int.tryParse(state.uri.queryParameters['month'] ?? ''),
         ),
@@ -102,7 +104,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           page('/genre', (s) => GenrePage(name: s.uri.queryParameters['name'] ?? '')),
           page('/mix/:id', (s) => MixDetailPage(mixId: s.pathParameters['id'] ?? '')),
           page('/downloads', (_) => const DownloadsPage()),
-          page('/recap', (_) => const RecapPage()),
+          page('/recap', (_) => const RecapListPage()),
           page('/settings', (_) => const SettingsHome()),
           page('/settings/profiles', (_) => const ProfilesPage()),
           page('/settings/servers', (_) => const ServersPage()),
