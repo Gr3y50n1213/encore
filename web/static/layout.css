@@ -28,7 +28,9 @@ button > .in { display: flex; align-items: center; }
 .tab > .in { padding: 14px 16px; font-weight: 600; }
 .tab .icon { margin-right: 14px; }
 .main { flex: 1; min-width: 0; min-height: 0; position: relative; }
-.page { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow-y: auto; padding: 28px 32px 40px; }
+/* A page starts below a strip kept for the short messages, so nothing of it is ever under
+   one, scrolled or not. The strip is as tall as .toasts. */
+.page { position: absolute; top: 28px; right: 0; bottom: 0; left: 0; overflow-y: auto; padding: 0 32px 40px; }
 .app.bare .rail, .app.bare .mini { display: none; }
 
 .note { margin: 8px 0; max-width: 62ch; }
@@ -178,10 +180,10 @@ button > .in { display: flex; align-items: center; }
 .choice > .in { padding: 12px 16px; }
 .choice .icon { margin-right: 14px; }
 
-.toasts { position: absolute; left: 0; right: 0; bottom: 100px; display: flex; justify-content: center; pointer-events: none; z-index: 9; }
-.toast { border-radius: 28px; padding: 11px 20px; margin: 0 16px; font-weight: 600; }
-/* Now Playing has its buttons at the foot: a browser says things above the cover there. */
-.app.web.on-playing .toasts { bottom: auto; top: 12px; }
+/* Short messages, at the top: no control is there on any page, menu or story. */
+.toasts { position: absolute; top: 0; left: 0; right: 0; height: 28px; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 9; }
+.toast { display: flex; align-items: center; min-width: 0; height: 26px; margin: 0 8px; padding: 0 14px; border-radius: 14px; font-size: 13px; font-weight: 600; }
+.toast > span { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 18px; }
 
 .sleep { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 8vw; }
 .sleep-words p { margin: 12px 0; font-weight: 600; }
@@ -202,7 +204,8 @@ button > .in { display: flex; align-items: center; }
 @media (min-width: 840px) and (max-width: 1199px) {
   .app.web .np-left { width: 46%; min-width: 330px; margin-right: 24px; }
   .app.web .extras .chip { margin: 0 1px 8px; font-size: 13px; }
-  .app.web .extras .chip > .in { padding: 8px 6px; }
+  /* Firefox sets the words a little wider than other browsers. */
+  .app.web .extras .chip > .in { padding: 8px 4px; }
 }
 
 /* A tablet: the menu is narrow. */
@@ -228,7 +231,7 @@ button > .in { display: flex; align-items: center; }
   .brand { display: none; }
   .tab { flex: 1; margin: 0; }
   .tab > .in { padding: 6px 0; font-size: 11px; }
-  .page { padding: 20px 16px 32px; }
+  .page { padding: 0 16px 32px; }
   h1 { font-size: 26px; }
   .tiles { margin-right: -12px; }
   .tile { width: 140px; margin-right: 12px; }
@@ -245,7 +248,9 @@ button > .in { display: flex; align-items: center; }
   .mini { left: 0; bottom: 64px; padding: 0 10px; height: 72px; }
   .mini-controls { margin: 0 0 0 8px; }
   .mini-controls .side { display: none; }
-  .toasts { bottom: 150px; }
+  /* A narrow screen gives a long message two lines. */
+  .toast { height: 28px; font-size: 12px; text-align: center; }
+  .toast > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-height: 28px; white-space: normal; line-height: 14px; }
   .round.small.up, .round.small.down { display: none; }
   .code { font-size: 42px; }
   .controls > button { margin: 0 3px; }

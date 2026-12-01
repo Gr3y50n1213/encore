@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Web, LG and Samsung:** short messages ("Picture saved to your downloads", a mode's name, "Connected") show in a strip at the top that pages never reach, so they no longer cover buttons, queue rows or mix names. A narrow screen gives a long one two lines.
+- **Web player in Firefox:** in a small computer window the four buttons under the player stay on one line.
+
 ## 1.1.0 (2026)
 
 The release notes are `docs/releases/v1.1.0.md`. Upgrading from 1.0.0: `docs/install/upgrading.md`.
