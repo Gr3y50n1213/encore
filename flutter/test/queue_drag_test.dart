@@ -140,7 +140,9 @@ void main() {
     await gesture.up();
     await Harness.settle(tester);
     expect(app.core.lists[1]!.songs, [2, 3, 1]);
-    expect(at(0).dy, closeTo(first.dy, 0.5));
+    // The first place holds the second song now, and stands where the row stood.
+    final moved = find.descendant(of: find.byKey(const ValueKey('song-0')), matching: find.text('Song 2'));
+    expect(tester.getCenter(moved).dy, closeTo(first.dy, 0.5));
   });
 
   testWidgets('a song from a list opens room in Up next, and the room closes when it leaves', (tester) async {
