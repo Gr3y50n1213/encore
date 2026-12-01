@@ -894,6 +894,10 @@ class MediaTile extends StatelessWidget {
   final VoidCallback onTap;
   final double size;
 
+  /// The height a row of tiles needs: the art, then two lines at the reader's text
+  /// size.
+  static double rowHeight(BuildContext context, double art) => art + 10 + MediaQuery.textScalerOf(context).scale(42);
+
   @override
   Widget build(BuildContext context) {
     final type = EncoreType.of(context);

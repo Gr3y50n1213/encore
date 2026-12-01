@@ -51,6 +51,9 @@ const _album = AlbumSummary(
 class FakeCore implements Encore {
   FakeCore({this.signedInAlready = false}) : songsList = [song(1), song(2), song(3)];
 
+  /// The app's name, as the bridge gives it; pictures set the real one.
+  String brand = 'Name from the core';
+
   /// A profile is there to open at launch.
   bool signedInAlready;
   final List<Song> songsList;
@@ -1280,7 +1283,7 @@ class FakeBridge implements CoreBridge {
   @override
   Encore open() => core;
   @override
-  String appName() => 'Name from the core';
+  String appName() => core.brand;
   @override
   String greeting() => 'Hello from the core.';
   @override

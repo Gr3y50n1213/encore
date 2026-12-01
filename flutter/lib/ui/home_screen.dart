@@ -68,7 +68,7 @@ class HomeScreen extends ConsumerWidget {
         children: [
           SectionTitle(title),
           SizedBox(
-            height: tile + 52,
+            height: MediaTile.rowHeight(context, tile),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: EdgeInsets.symmetric(horizontal: EncoreSpace.grid * 2),
@@ -127,7 +127,7 @@ class MadeForYou extends ConsumerWidget {
     }
     const tile = 160.0;
     return SizedBox(
-      height: tile + 52,
+      height: MediaTile.rowHeight(context, tile),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.symmetric(horizontal: EncoreSpace.grid * 2),
