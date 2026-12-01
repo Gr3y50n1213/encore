@@ -103,10 +103,8 @@ class RecapStoryState extends ConsumerState<RecapStory> with Seen {
     super.initState();
     _snippet = RecapSnippet(ref.read(coreProvider), ref.read(playerProvider), ref.read(audioBackendProvider));
     _snippet.state.addListener(_heard);
-    // No player bar here: messages float just above the screens' own buttons.
     _toast = ref.read(toastProvider);
     _toastUnder = _toast.under;
-    _toast.under = 120;
     unawaited(_load());
   }
 
@@ -134,6 +132,14 @@ class RecapStoryState extends ConsumerState<RecapStory> with Seen {
     _focus.dispose();
     _frame.dispose();
     super.dispose();
+  }
+
+  /// A message at the window's foot: there is no player bar here, and it floats
+  /// above the screens' own buttons.
+  void _say(String message, {Duration duration = Toaster.stays}) {
+    _toast
+      ..under = 120
+      ..show(message, duration: duration);
   }
 
   void _heard() {
@@ -352,7 +358,7 @@ class RecapStoryState extends ConsumerState<RecapStory> with Seen {
     _wanted = null;
     _snippet.stop(resume: false);
     ref.read(playerProvider).playSongs(songs, at, from, contextId: contextId, shuffle: shuffle);
-    _toast.show('Playing $label');
+    _say('Playing $label');
     _sync();
   }
 
@@ -404,7 +410,7 @@ class RecapStoryState extends ConsumerState<RecapStory> with Seen {
         if (id != null) ids.add(id);
       }
       if (ids.isEmpty) {
-        _toast.show('None of these songs are in your library now');
+        _say('None of these songs are in your library now');
       } else {
         final name = _playlistName(view);
         final edit = _core.addTo(
@@ -417,12 +423,12 @@ class RecapStoryState extends ConsumerState<RecapStory> with Seen {
         ref.read(playlistsProvider.notifier).bump();
         final wanted = closer.songKeys.length;
         _saved = true;
-        _toast.show(ids.length >= wanted
+        _say(ids.length >= wanted
             ? 'Saved $name to your library'
             : "Saved ${ids.length} of $wanted songs. The rest aren't in your library now.");
       }
     } on ApiError catch (e) {
-      _toast.show(e.message);
+      _say(e.message);
     }
     setState(() => _saving = false);
   }
@@ -436,18 +442,18 @@ class RecapStoryState extends ConsumerState<RecapStory> with Seen {
     try {
       final png = await capture();
       if (png == null) {
-        _toast.show("Couldn't make the picture");
+        _say("Couldn't make the picture");
         return;
       }
       final saved = await saver.save('$app ${view.recap.label} ${kind.name}.png', png);
       if (saved == null) return;
       // A path takes longer to read.
-      _toast.show(
+      _say(
         saved.chosen ? 'Picture saved' : 'Saved to ${saved.path}',
         duration: saved.chosen ? Toaster.stays : const Duration(seconds: 12),
       );
     } on IOException {
-      _toast.show("Couldn't save the picture");
+      _say("Couldn't save the picture");
     } finally {
       _savingPicture = false;
     }

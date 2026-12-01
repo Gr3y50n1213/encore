@@ -462,6 +462,8 @@ void main() {
       expect(header.getUint32(20), 1920);
       await Harness.settle(tester);
       expect(find.text('Picture saved'), findsOneWidget);
+      // The message stands clear of the button.
+      expect(tester.getBottomLeft(find.text('Picture saved')).dy, lessThan(tester.getTopLeft(find.text('Save')).dy));
     });
 
     testWidgets('a month keeps no place', (tester) async {
