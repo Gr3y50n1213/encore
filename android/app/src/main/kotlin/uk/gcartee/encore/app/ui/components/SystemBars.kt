@@ -22,6 +22,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
@@ -47,6 +48,10 @@ fun Modifier.topBarsPadding(): Modifier = composed {
 fun Modifier.windowTopPadding(): Modifier = composed {
     windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.captionBar).only(WindowInsetsSides.Top))
 }
+
+/** How tall that room is, in pixels. */
+@Composable
+fun windowTopPx(): Int = WindowInsets.statusBars.union(WindowInsets.captionBar).getTop(LocalDensity.current)
 
 private fun Context.activity(): Activity? = when (this) {
     is Activity -> this

@@ -46,7 +46,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
@@ -207,7 +209,10 @@ fun QueuePanel(
         item {
             // Item 1: the title, then Shuffle, Repeat and Autoplay as tonal toggles whose
             // shape tells the state (section 22).
-            Row(Modifier.fillMaxWidth().padding(start = (Grid.base * 2).dp, end = Grid.base.dp, top = (Grid.base * 2).dp, bottom = Grid.base.dp), horizontalArrangement = Arrangement.spacedBy(Grid.base.dp), verticalAlignment = Alignment.CenterVertically) {
+            // In Now Playing a toast stays under these toggles while they show.
+            DisposableEffect(Unit) { onDispose { if (layer == NOW_PLAYING_LAYER) actions.toaster.keepClearPx = 0 } }
+            val clear = Modifier.onGloballyPositioned { if (layer == NOW_PLAYING_LAYER) actions.toaster.keepClearPx = (it.positionInRoot().y + it.size.height).toInt() }
+            Row(clear.fillMaxWidth().padding(start = (Grid.base * 2).dp, end = Grid.base.dp, top = (Grid.base * 2).dp, bottom = Grid.base.dp), horizontalArrangement = Arrangement.spacedBy(Grid.base.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Queue", style = type.sheetTitle, color = colour, modifier = Modifier.weight(1f))
                 // Each glyph answers its change: Shuffle flips, Repeat and Autoplay turn once,
                 // all with a small pop, while the button morphs round <-> square (board 35).
