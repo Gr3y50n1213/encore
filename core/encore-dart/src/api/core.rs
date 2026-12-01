@@ -536,6 +536,7 @@ pub struct _QueueState {
     pub up_next: Vec<QueueEntry>,
     pub autoplay: Vec<QueueEntry>,
     pub shuffle: bool,
+    pub smart_shuffle: bool,
     pub repeat: RepeatMode,
     pub autoplay_enabled: bool,
     pub can_undo: bool,

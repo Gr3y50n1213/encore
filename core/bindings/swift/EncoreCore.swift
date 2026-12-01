@@ -11367,6 +11367,11 @@ public struct QueueState: Equatable, Hashable {
     public var upNext: [QueueEntry]
     public var autoplay: [QueueEntry]
     public var shuffle: Bool
+    /**
+     * The shuffle on is Smart shuffle: suggestions are mixed in, and turning
+     * shuffle off drops them.
+     */
+    public var smartShuffle: Bool
     public var `repeat`: RepeatMode
     public var autoplayEnabled: Bool
     /**
@@ -11379,7 +11384,11 @@ public struct QueueState: Equatable, Hashable {
     public init(
         /**
          * Oldest first.
-         */history: [QueueEntry], current: QueueEntry?, upNext: [QueueEntry], autoplay: [QueueEntry], shuffle: Bool, `repeat`: RepeatMode, autoplayEnabled: Bool, 
+         */history: [QueueEntry], current: QueueEntry?, upNext: [QueueEntry], autoplay: [QueueEntry], shuffle: Bool, 
+        /**
+         * The shuffle on is Smart shuffle: suggestions are mixed in, and turning
+         * shuffle off drops them.
+         */smartShuffle: Bool, `repeat`: RepeatMode, autoplayEnabled: Bool, 
         /**
          * Whether `undo_queue` has something to undo (the Undo toasts, board 11).
          */canUndo: Bool) {
@@ -11388,6 +11397,7 @@ public struct QueueState: Equatable, Hashable {
         self.upNext = upNext
         self.autoplay = autoplay
         self.shuffle = shuffle
+        self.smartShuffle = smartShuffle
         self.`repeat` = `repeat`
         self.autoplayEnabled = autoplayEnabled
         self.canUndo = canUndo
@@ -11414,6 +11424,7 @@ public struct FfiConverterTypeQueueState: FfiConverterRustBuffer {
                 upNext: FfiConverterSequenceTypeQueueEntry.read(from: &buf), 
                 autoplay: FfiConverterSequenceTypeQueueEntry.read(from: &buf), 
                 shuffle: FfiConverterBool.read(from: &buf), 
+                smartShuffle: FfiConverterBool.read(from: &buf), 
                 repeat: FfiConverterTypeRepeatMode.read(from: &buf), 
                 autoplayEnabled: FfiConverterBool.read(from: &buf), 
                 canUndo: FfiConverterBool.read(from: &buf)
@@ -11426,6 +11437,7 @@ public struct FfiConverterTypeQueueState: FfiConverterRustBuffer {
         FfiConverterSequenceTypeQueueEntry.write(value.upNext, into: &buf)
         FfiConverterSequenceTypeQueueEntry.write(value.autoplay, into: &buf)
         FfiConverterBool.write(value.shuffle, into: &buf)
+        FfiConverterBool.write(value.smartShuffle, into: &buf)
         FfiConverterTypeRepeatMode.write(value.`repeat`, into: &buf)
         FfiConverterBool.write(value.autoplayEnabled, into: &buf)
         FfiConverterBool.write(value.canUndo, into: &buf)
