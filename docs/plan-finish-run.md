@@ -88,7 +88,7 @@ Stages D1 to D6 of `plan-desktop.md`.
 - [x] The Windows app runs nicely on a slow PC: on a two-core Celeron, playing uses about 18% of the processor with motion on, about 3% with it off, 1% paused; the wave and names rest behind another window.
 - [ ] Everything planned is implemented; what a platform can't do is listed with why. Windows, Linux, the web player, the LG and Samsung builds, Roku and the status page were checked on 1 December (docs/platforms.md).
 - [x] Then: a Windows on ARM build (ADR windows-0007, built, tested and packaged on GitHub's ARM runner, 5e09a2b and the runtime fix); not tried on a real ARM PC.
-- [ ] Later, after everything works elsewhere: Android with mouse and keyboard on a Googlebook.
+- [x] Android with mouse and keyboard, in resizable desktop windows (asked for later, then now; ADR android-0019, passes CI, c3732b6). Partly: no mouse scrollbars, resizable panes, drop-down menus or pinch zoom; not tried on a Googlebook, DeX or a desktop-mode device, and the tablet emulator shows the title bar buttons white on white on light pages.
 
 ## F4. Release
 
