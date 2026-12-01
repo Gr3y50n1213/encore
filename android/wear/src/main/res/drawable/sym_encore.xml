@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Encore mark (the app icon's repeat sign, ic_launcher_foreground.xml) on its own, for
+     the watch's empty and locked screens. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <group
+        android:translateX="-34.4"
+        android:translateY="-34">
+        <!-- The dots -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M37.5,46.2a4.7,4.7 0,1 0,9.4 0a4.7,4.7 0,1 0,-9.4 0ZM37.5,61.8a4.7,4.7 0,1 0,9.4 0a4.7,4.7 0,1 0,-9.4 0Z" />
+        <!-- The thin bar and the thick bar -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M51.5,37.4a2.4,2.4 0,0 1,4.8 0v33.2a2.4,2.4 0,0 1,-4.8 0ZM60.9,40.2a5.2,5.2 0,0 1,10.4 0v27.6a5.2,5.2 0,0 1,-10.4 0Z" />
+    </group>
+</vector>

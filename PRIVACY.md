@@ -36,7 +36,7 @@ Plain http is used only for addresses on your home network. Everywhere else it i
 
 ## Watches
 
-- **Wear OS:** your phone and watch talk through Google Play services' Wearable Data Layer, which only the two Encore apps can read from each other. A locked watch shows no titles, covers or lyrics. Guest, Private listening and profiles with a PIN send no mixes. If you send songs to the watch, they are copied into the watch app's private storage until you remove them ("Remove all"); plays on the watch aren't recorded. To play them with the screen off, the watch app can keep running in the background.
+- **Wear OS:** your phone and watch talk through Google Play services' Wearable Data Layer, which only the two Encore apps can read from each other. A locked watch shows no titles, covers or lyrics. Guest, Private listening and profiles with a PIN send no mixes. If you send songs to the watch, they are copied into the watch app's private storage until you remove them (one song with a long press, or "Remove all"). A play of such a song goes back to the phone (which song, when, for how long and how it ended; no titles) and joins your history, unless Private listening, Guest or "Learn from my listening" off kept nothing at that time. To play them with the screen off, the watch app can keep running in the background.
 - **Pebble:** the phone sends the song, artist, lyric line and Like state to the Pebble app on your phone, which passes them to the watch.
 
 ## Music on this phone

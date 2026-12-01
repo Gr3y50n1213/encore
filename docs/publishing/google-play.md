@@ -43,7 +43,7 @@ Give this list to whoever writes the code.
 | 4 | TV banner must show the app's name | `android/app/src/tv/res/drawable/tv_banner.xml` | It shows only the logo mark today; the name is required (TV-BN) [7] |
 | 5 | Mark the TV build as TV-only (`android.software.leanback` required) and remove the phone-only parts it inherits: Android Auto entry, watch link, phone launcher entry | `android/app/src/tv/AndroidManifest.xml` | My advice, to avoid the TV app being offered to phones or reviewed as a car app |
 | 6 | Show a watch "ongoing activity" while songs kept on the watch play, if it doesn't already | `android/wear/` (`KeptPlayerService`) | Required (WO-V4) [8]. No `OngoingActivity` code was found |
-| 7 | Check the watch app: black backgrounds, black start screen with the icon, round screens, large fonts | `android/wear/` | WO-V13 to WO-V16 [8] |
+| 7 | Black backgrounds, a black start screen with the icon, round screens and large fonts are built in 1.1.0 and photographed in CI on emulators; check them on a real watch | `android/wear/` | WO-V13 to WO-V16 [8] |
 | 8 | Privacy policy additions (see README) | `PRIVACY.md` | [9] |
 | 9 | A public web page explaining how to delete data (draft in section 8) | new page | [10] |
 

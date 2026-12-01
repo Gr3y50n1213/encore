@@ -36,6 +36,22 @@ The owner wants Encore on a Wear OS watch (the Galaxy Watch 4 and later, the Pix
 - **Starting music with Encore closed.** Android 12 and later may refuse a foreground-service start from the background. Then a mix or Play from a watch with Encore closed on the phone does nothing, and the reason is logged. The tile on the phone opens the app instead, which a watch can't do.
 - **The complication and the lock.** Wear OS doesn't tell a data source when the watch locks. The complication is redrawn whenever the song or its play state changes, and at least every 5 minutes, so a watch face may keep the last text for up to that long after the watch locks.
 
+## Refinements (30 November 2026)
+
+After the owner asked for the watch to be finished and polished before 1.1.0. The protocol and the privacy rules are unchanged, and the phone app isn't touched.
+
+- **The ring** round Now Playing (and the kept songs' player) is drawn as the phone draws its progress bar: a wave at full height while playing, flat when paused, with a gap before the plain track. With animations off it is flat, as the phone's.
+- **The controls** keep the phone's proportions (board 35): Play the widest, round while paused and a rounded square while playing; Previous and Next round at the end their arrow points to.
+- **Lists** (More, Play on, the kept songs, the empty screen) are Material 3 Expressive's: the time at the top, a scroll bar, items that shrink at the round edge, icons, and "Look again" as an edge button on Play on.
+- **Mixes in the app,** not only on the tile (the roadmap asks for both): under More, and on the empty screen once the phone has been heard from, which then says "Nothing playing". A locked watch shows none.
+- **Feedback:** a turn of the crown shows "Phone volume"; a sentence from the phone shows over Now Playing; a command that can't be sent says "Your phone isn't in reach".
+- **One kept song** can be removed with a long press and a second tap; before, only "Remove all".
+- **The tile** is laid out with ProtoLayout Material 3's button groups, so its chips fill small and large screens; the hint shows where there is room. "Liked" reads "Liked Songs", as on the phone.
+- **Start screen:** black with the icon, before and after Android 12.
+- **Small watches and large text:** each line of Now Playing is as wide as the round screen is at its height, and the lyric takes one line on a small watch with large text. A name written right to left starts and glides from the right.
+- **Pictures:** CI photographs every screen on a large and a small round emulator, also with the largest text and with reduced motion, the tile (also locked and empty), and a preview of the complication's text (`android/ci/showcase.sh`; artifacts `encore-showcase-wear` and `encore-showcase-wear-small`). An emulator can't be told to put a complication on a watch face, so that picture is drawn by the debug build.
+- **Not done:** an "ongoing activity" on the watch face while a kept song plays (Google Play asks for it) needs the `androidx.wear:wear-ongoing` library, which the owner hasn't approved.
+
 ## Consequences
 
 - The phone app now links Google Play services' wearable, base, basement and tasks libraries (Android Software Development Kit License, closed, not copyleft). The phone already relies on Play services for Android Auto. An F-Droid build, if one ever comes, would leave the watch link out.

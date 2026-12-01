@@ -5,7 +5,9 @@ A watchapp that shows what Encore is playing on your phone: the artist, the titl
 - **Up:** the previous song.
 - **Select:** play or pause.
 - **Down:** the next song.
-- **Hold select:** like the song, or unlike it if you liked it already. The watch buzzes once, and a heart shows that the song is liked.
+- **Hold select:** like the song, or unlike it if you liked it already. The watch buzzes once, and a heart on the line under the title shows that the song is liked.
+
+If you set a larger text size on the watch, Encore uses bigger letters too. Names in alphabets the watch's own fonts don't carry (Japanese or Greek, for example) need the matching language pack on the watch.
 
 It runs on every Pebble: the original Pebble and Pebble Steel, Pebble Time, Time Steel, Time Round, Pebble 2, Time 2, and Core Devices' new Pebbles. The design is mock-up 50, screen 6, and the decisions are in `docs/adr/android-0009-pebble.md`.
 
@@ -28,9 +30,9 @@ The music plays on the phone; the watch is its remote. The watchapp and Encore t
 
 ## Build it
 
-CI builds it (`.github/workflows/pebble.yml`, through `tools/ci/build_pebble.sh`) with Core Devices' Pebble SDK, and takes pictures of it playing and paused in the SDK's emulator (`tools/ci/pebble_shots.sh`, with invented music; the `encore-pebble-pictures` artifact). To build it yourself, install the SDK (developer.repebble.com/sdk), then run `pebble build` in this folder. The .pbw lands in `build/`.
+CI builds it (`.github/workflows/pebble.yml`, through `tools/ci/build_pebble.sh`) with Core Devices' Pebble SDK, and takes pictures of every screen on every Pebble in the SDK's emulator (`tools/ci/pebble_shots.sh`: the same .pbw, sent invented music as the phone would send it; the `encore-pebble-pictures` artifact). To build it yourself, install the SDK (developer.repebble.com/sdk), then run `pebble build` in this folder. The .pbw lands in `build/`.
 
-`tools/make_icons.py` draws the action bar's icons in `resources/images/`.
+`tools/make_icons.py` draws the action bar's icons and the app's own icon in `resources/images/`.
 
 ## Not tried yet
 

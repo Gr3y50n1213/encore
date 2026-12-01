@@ -18,8 +18,13 @@
     <string name="tile_hint">Tap a mix to play</string>
     <string name="tile_locked">Unlock your watch to see your mixes</string>
     <string name="tile_empty">Open %1$s on your phone</string>
-    <string name="tile_liked">Liked</string>
     <string name="complication_label">Now playing</string>
+    <!-- The phone's name for the same list (its Library, Android Auto). -->
+    <string name="liked_songs">Liked Songs</string>
+    <string name="mixes">Mixes</string>
+    <string name="nothing_playing">Nothing playing</string>
+    <string name="volume">Phone volume</string>
+    <string name="phone_away">Your phone isn\'t in reach</string>
     <!-- ADR android-0017: Play on, and songs kept on the watch. -->
     <string name="play_on">Play on</string>
     <string name="playing_here">Playing</string>
@@ -37,6 +42,12 @@
     <string name="play_all">Play all</string>
     <string name="remove_all">Remove all</string>
     <string name="remove_all_sure">Tap again to remove all</string>
+    <string name="remove_song">Tap to remove</string>
+    <string name="remove_from_watch">Remove from this watch</string>
+    <plurals name="kept_count">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
     <!-- ADR android-0018: the player of the songs kept on the watch. -->
     <string name="watch_volume_hint">Turn the crown or bezel for the watch\'s volume</string>
     <string name="back_ten">Back 10 seconds</string>
