@@ -116,6 +116,7 @@ Future<void> _recapGallery(WidgetTester tester) async {
             };
   }
 
+  app.core.brand = 'Encore';
   give(app.core, RecapDemo());
   tester.view.physicalSize = const Size(1280, 800);
   tester.view.devicePixelRatio = 1;
