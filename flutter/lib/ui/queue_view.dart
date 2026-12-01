@@ -11,6 +11,7 @@ import 'components.dart';
 import 'drag.dart';
 import 'material.dart';
 import 'menus.dart';
+import 'new_rows.dart';
 
 /// The queue (boards 11, 42 and 43): history, the song playing, Up next and
 /// Autoplay. Rows drag to reorder, songs dropped between them go there, and the top
@@ -156,45 +157,45 @@ class QueueView extends ConsumerWidget {
                       trailing: upNext.isEmpty ? null : TextButton(onPressed: player.clearUpNext, child: const Text('Clear')),
                     ),
                     if (upNext.isEmpty) line("Nothing queued. Autoplay continues with songs you'll like."),
-                    SliverList.list(
-                      children: [
-                        for (var i = 0; i < upNext.length; i++)
-                          InsertZone(
-                            key: ValueKey('next-${upNext[i].uid}'),
-                            index: i,
-                            tip: (load, at) => Dragging.toEnd
-                                ? 'Add to the end'
-                                : at == 0
-                                    ? 'Insert first'
-                                    : 'Insert after ${upNext[at - 1].song.title}\nAlt: add to end instead',
-                            onDrop: (load, at) => into(context, load, at),
-                            child: _QueueRow(
-                              entry: upNext[i],
-                              moves: true,
-                              onTap: () => player.jumpTo(upNext[i].uid),
-                              onRemove: () => player.remove(upNext[i].uid),
-                              trailing: [
-                                IconButton(
-                                  tooltip: 'Remove ${upNext[i].song.title}',
-                                  onPressed: () => player.remove(upNext[i].uid),
-                                  icon: Icon(Icons.close_rounded, size: 18, color: scheme.onSurfaceVariant),
-                                ),
-                                MouseRegion(
-                                  cursor: SystemMouseCursors.grab,
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(8),
-                                    child: Icon(
-                                      Icons.drag_handle_rounded,
-                                      size: 20,
-                                      color: scheme.onSurfaceVariant,
-                                      semanticLabel: 'Drag to move ${upNext[i].song.title}',
-                                    ),
-                                  ),
-                                ),
-                              ],
+                    // Built as they come into view: Up next can hold hundreds.
+                    SliverList.builder(
+                      itemCount: upNext.length,
+                      itemBuilder: (context, i) => InsertZone(
+                        key: ValueKey('next-${upNext[i].uid}'),
+                        index: i,
+                        wrap: (row) => FlashRow(place: NewRows.queue, songId: upNext[i].song.id, child: row),
+                        tip: (load, at) => Dragging.toEnd
+                            ? 'Add to the end'
+                            : at == 0
+                                ? 'Insert first'
+                                : 'Insert after ${upNext[at - 1].song.title}\nAlt: add to end instead',
+                        onDrop: (load, at) => into(context, load, at),
+                        child: _QueueRow(
+                          entry: upNext[i],
+                          moves: true,
+                          onTap: () => player.jumpTo(upNext[i].uid),
+                          onRemove: () => player.remove(upNext[i].uid),
+                          trailing: [
+                            IconButton(
+                              tooltip: 'Remove ${upNext[i].song.title}',
+                              onPressed: () => player.remove(upNext[i].uid),
+                              icon: Icon(Icons.close_rounded, size: 18, color: scheme.onSurfaceVariant),
                             ),
-                          ),
-                      ],
+                            MouseRegion(
+                              cursor: SystemMouseCursors.grab,
+                              child: Padding(
+                                padding: const EdgeInsets.all(8),
+                                child: Icon(
+                                  Icons.drag_handle_rounded,
+                                  size: 20,
+                                  color: scheme.onSurfaceVariant,
+                                  semanticLabel: 'Drag to move ${upNext[i].song.title}',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                     label(
                       'Autoplay',

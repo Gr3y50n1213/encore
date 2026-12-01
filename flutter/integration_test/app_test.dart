@@ -26,6 +26,7 @@ import 'package:encore/ui/recap_pages.dart';
 import 'package:encore/ui/settings/servers_page.dart';
 import 'package:encore/ui/settings/settings_pages.dart';
 import 'package:encore/ui/shell.dart';
+import 'package:encore/ui/wavy_progress.dart';
 import 'package:encore_core/encore_core.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -35,7 +36,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
+import '../test/support/fakes.dart' as fakes;
+
 part 'companion_part.dart';
+part 'gallery_part.dart';
 
 const _replay = String.fromEnvironment('ENCORE_REPLAY_URL');
 const _shots = String.fromEnvironment('ENCORE_SHOTS');
@@ -370,7 +374,9 @@ void main() {
     var container = _container(data);
     await tester.pumpWidget(_app(container));
     await _see(tester, find.text('Get started'));
-    expect(find.text(appName()), findsOneWidget);
+    // On Windows the app's own title bar names it too (the runner says it may).
+    if (Platform.isWindows) await _see(tester, find.byKey(const Key('title-bar')));
+    expect(find.text(appName()), findsNWidgets(Platform.isWindows ? 2 : 1));
     await _shot(tester, '01-welcome');
 
     await _tap(tester, find.text('Get started'));
@@ -526,6 +532,8 @@ void main() {
   }, timeout: const Timeout(Duration(minutes: 9)));
 
   _companionTest();
+
+  _galleryTest();
 
   testWidgets('the engine plays a file through the bundle', (tester) async {
     await tester.runAsync(() async {

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/app_controller.dart';
+import '../../desktop/window_control.dart';
 import '../avatar.dart';
 import '../dialogs.dart';
 import '../material.dart';
@@ -55,14 +56,23 @@ class _ProfilesPageState extends ConsumerState<ProfilesPage> {
       keep = choice;
     }
     String? pin;
+    var verified = false;
     if (p.locked) {
       if (!mounted) return;
-      pin = await askText(context, title: '${p.displayName} is locked', label: 'PIN', yes: 'Unlock', secret: true);
-      if (pin == null) return;
+      final window = ref.read(windowControlProvider);
+      if (window.features.value.hello && ref.read(preferencesProvider).windowsHello(p.profileId)) {
+        verified = await window.hello('Open ${p.displayName} in Encore');
+        if (!mounted) return;
+      }
+      // Hello cancelled or not passed: the PIN, as always.
+      if (!verified) {
+        pin = await askText(context, title: '${p.displayName} is locked', label: 'PIN', yes: 'Unlock', secret: true);
+        if (pin == null) return;
+      }
     }
     if (!mounted) return;
     setState(() => _busy = true);
-    final problem = await _app.switchTo(p.profileId, pin: pin, keepPlaying: keep);
+    final problem = await _app.switchTo(p.profileId, pin: pin, verified: verified, keepPlaying: keep);
     if (!mounted) return;
     setState(() => _busy = false);
     if (problem != null) {
@@ -94,19 +104,52 @@ class _ProfilesPageState extends ConsumerState<ProfilesPage> {
   }
 
   Future<void> _removePin(ProfileSummary p) async {
-    await run(ref, () => ref.read(coreProvider).removeProfilePin(profileId: p.profileId), done: 'PIN removed');
+    final removed = await run(ref, () => ref.read(coreProvider).removeProfilePin(profileId: p.profileId), done: 'PIN removed');
+    // A new PIN starts without Hello.
+    if (removed) ref.read(preferencesProvider).setWindowsHello(p.profileId, false);
+    _reload();
+  }
+
+  /// Lets Windows Hello stand in for the open profile's PIN on this computer.
+  Future<void> _hello(ProfileSummary p) async {
+    final prefs = ref.read(preferencesProvider);
+    if (prefs.windowsHello(p.profileId)) {
+      prefs.setWindowsHello(p.profileId, false);
+      ref.read(toastProvider).show('Windows Hello no longer opens this profile');
+      _reload();
+      return;
+    }
+    final yes = await confirm(
+      context,
+      title: 'Use Windows Hello for ${p.displayName}?',
+      line: 'Anyone who can pass Windows Hello on this Windows account, with a face, a finger or the Windows PIN, '
+          'can then open this profile. Its own PIN keeps working.',
+      yes: 'Use Windows Hello',
+    );
+    if (!yes || !mounted) return;
+    final passed = await ref.read(windowControlProvider).hello('Use Windows Hello for ${p.displayName} in Encore');
+    if (!mounted) return;
+    if (passed) prefs.setWindowsHello(p.profileId, true);
+    ref.read(toastProvider).show(passed ? 'Windows Hello opens this profile now' : "Windows Hello didn't confirm it was you");
     _reload();
   }
 
   /// A picture from a file on this computer: its middle square is kept (board 14).
   Future<void> _picture(ProfileSummary p) async {
-    final typed = await askText(
-      context,
-      title: 'Picture for ${p.displayName}',
-      label: "The picture file's full path",
-      line: 'A PNG, JPEG or WebP. Its middle square is used, and it stays on this computer.',
-      yes: 'Use it',
-    );
+    final window = ref.read(windowControlProvider);
+    final typed = window.features.value.chooser
+        ? await window.chooseFile(
+            'Picture for ${p.displayName}',
+            kind: 'Pictures',
+            extensions: const ['png', 'jpg', 'jpeg', 'webp'],
+          )
+        : await askText(
+            context,
+            title: 'Picture for ${p.displayName}',
+            label: "The picture file's full path",
+            line: 'A PNG, JPEG or WebP. Its middle square is used, and it stays on this computer.',
+            yes: 'Use it',
+          );
     if (typed == null || !mounted) return;
     // "Copy as path" puts quotes round it.
     final path = typed.trim().replaceAll(RegExp(r'^"|"$'), '');
@@ -222,6 +265,11 @@ class _ProfilesPageState extends ConsumerState<ProfilesPage> {
                 if (p.profileId == open && !p.locked) MenuAction('Set a PIN', () => unawaited(_setPin(p))),
                 if (p.profileId == open && p.locked) MenuAction('Change PIN', () => unawaited(_setPin(p))),
                 if (p.profileId == open && p.locked) MenuAction('Remove PIN', () => unawaited(_removePin(p))),
+                if (p.profileId == open && p.locked && ref.read(windowControlProvider).features.value.hello)
+                  MenuAction(
+                    ref.read(preferencesProvider).windowsHello(p.profileId) ? 'Stop using Windows Hello' : 'Use Windows Hello',
+                    () => unawaited(_hello(p)),
+                  ),
                 if (i > 0) MenuAction('Move up', () => unawaited(_move(profiles, i, -1))),
                 if (i < profiles.length - 1) MenuAction('Move down', () => unawaited(_move(profiles, i, 1))),
                 MenuAction('Sign out', () => unawaited(_signOut(p))),

@@ -399,8 +399,12 @@ class InsertZone extends ConsumerStatefulWidget {
     required this.onDrop,
     required this.child,
     this.accepts,
+    this.wrap,
     super.key,
   });
+
+  /// Something to put around the row itself.
+  final Widget Function(Widget row)? wrap;
 
   /// This row's place; a drop gives it or the one after.
   final int index;
@@ -446,7 +450,7 @@ class _InsertZoneState extends ConsumerState<InsertZone> {
       builder: (context, over, rejected) => Stack(
         fit: StackFit.passthrough,
         children: [
-          widget.child,
+          widget.wrap?.call(widget.child) ?? widget.child,
           if (over.isNotEmpty && _after != null)
             Positioned(
               left: 12,

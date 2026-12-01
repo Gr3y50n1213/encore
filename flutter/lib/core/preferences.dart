@@ -55,6 +55,38 @@ class Preferences {
 
   void setRecentPlaylists(String profile, List<int> ids) => _put('recentPlaylists $profile', ids);
 
+  /// Motion in the app: "system" (as the computer says), "on" or "off".
+  String get motion => switch (_values['motion']) { 'on' => 'on', 'off' => 'off', _ => 'system' };
+
+  set motion(String v) => _put('motion', v);
+
+  /// The song table's widths for title, artist and album, as shares of what they
+  /// have together.
+  List<double> get columnShares {
+    final v = _values['columnShares'];
+    if (v is List && v.length == 3 && v.every((x) => x is num && x > 0)) {
+      return [for (final x in v.cast<num>()) x.toDouble()];
+    }
+    return const [0.4, 0.3, 0.3];
+  }
+
+  set columnShares(List<double> v) => _put('columnShares', v);
+
+  /// Whether a profile on this computer may be unlocked with Windows Hello.
+  bool windowsHello(String profile) => _values['hello $profile'] == true;
+
+  void setWindowsHello(String profile, bool on) => _put('hello $profile', on);
+
+  /// The mini player stays above other windows.
+  bool get miniOnTop => _values['miniOnTop'] != false;
+
+  set miniOnTop(bool on) => _put('miniOnTop', on);
+
+  /// An icon with a menu in the notification area (off unless asked for).
+  bool get trayIcon => _values['trayIcon'] == true;
+
+  set trayIcon(bool on) => _put('trayIcon', on);
+
   /// The width of the pane docked beside the page in a large window.
   double get paneWidth {
     final v = _values['paneWidth'];

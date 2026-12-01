@@ -857,7 +857,8 @@ class FakeCore implements Encore {
 
   @override
   void unlockProfile({required String profileId, String? pin}) {
-    if (pin != this.pin) throw const ApiError(kind: ErrorKind.notAllowed, message: 'Wrong PIN');
+    // No PIN: the system's own check passed, as the core takes it.
+    if (pin != null && pin != this.pin) throw const ApiError(kind: ErrorKind.notAllowed, message: 'Wrong PIN');
     log.add('unlock $profileId');
   }
 

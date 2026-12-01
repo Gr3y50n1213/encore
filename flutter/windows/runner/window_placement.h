@@ -14,4 +14,9 @@ void SaveWindowPlacement(HWND window);
 // WM_GETMINMAXINFO: the app's smallest useful size, at the window's scale.
 void LimitWindowSize(HWND window, MINMAXINFO* limits);
 
+// Where the mini player was left, in screen pixels; false when it never was or the
+// place is on no screen now.
+bool LoadMiniPlace(int width, int height, POINT* place);
+void SaveMiniPlace(HWND window);
+
 #endif  // RUNNER_WINDOW_PLACEMENT_H_

@@ -6,11 +6,13 @@ import '../core/app_controller.dart';
 import '../library/actions.dart';
 import '../theme/encore_theme.dart';
 import '../theme/size_class.dart';
+import 'box_select.dart';
 import 'components.dart';
 import 'downloads_page.dart' show DownloadBadge;
 import 'drag.dart';
 import 'material.dart';
 import 'menus.dart';
+import 'new_rows.dart';
 
 /// A song as a list shows it: `key` tells rows apart (the song's ID, or its place in
 /// a playlist, which may hold a song twice).
@@ -56,6 +58,17 @@ class SongSelection extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The rows a selection box crosses.
+  void set(Iterable<int> chosen) {
+    final next = chosen.take(most).toSet();
+    if (next.length == keys.length && next.containsAll(keys)) return;
+    keys
+      ..clear()
+      ..addAll(next);
+    _anchor = next.firstOrNull;
+    notifyListeners();
+  }
+
   void all(List<int> order) {
     keys
       ..clear()
@@ -83,13 +96,18 @@ class _Scope extends InheritedWidget {
 /// Gives the rows inside it a selection, the keyboard's keys for it, and their place
 /// in a playlist.
 class SongListScope extends ConsumerStatefulWidget {
-  const SongListScope({required this.rows, required this.child, this.playlist, super.key});
+  const SongListScope({required this.rows, required this.child, this.playlist, this.reorder = true, super.key});
 
   /// The rows in the order shown.
   final List<ListedSong> Function() rows;
 
   /// The playlist shown, when its rows can be moved and removed.
   final PlaylistSummary? playlist;
+
+  /// The rows show in the playlist's own order, so they can be moved in it.
+  final bool reorder;
+
+  /// May be a sliver: nothing here puts a box around it.
   final Widget child;
 
   @override
@@ -156,6 +174,7 @@ class _SongListScopeState extends ConsumerState<SongListScope> {
     return Focus(
       focusNode: focus,
       onKeyEvent: _onKey,
+      includeSemantics: false,
       child: _Scope(state: this, child: widget.child),
     );
   }
@@ -221,10 +240,11 @@ class _SongBehaviourState extends ConsumerState<_SongBehaviour> {
     final actions = ref.read(actionsProvider);
     final positions = [for (final r in rows) ?r.position];
     final count = scope?.order.length ?? 0;
+    final reorder = scope?.widget.reorder ?? false;
     final extras = <MenuAction>[
-      if (list != null && positions.length == 1 && positions.single > 0)
+      if (reorder && list != null && positions.length == 1 && positions.single > 0)
         MenuAction('Move up', () => actions.moveInPlaylist(list.id, positions.single, positions.single - 1)),
-      if (list != null && positions.length == 1 && positions.single < count - 1)
+      if (reorder && list != null && positions.length == 1 && positions.single < count - 1)
         MenuAction('Move down', () => actions.moveInPlaylist(list.id, positions.single, positions.single + 1)),
       if (list != null && positions.isNotEmpty)
         MenuAction('Remove from playlist', () => actions.removeFromPlaylist(list.id, positions, list.name)),
@@ -271,13 +291,20 @@ class _SongBehaviourState extends ConsumerState<_SongBehaviour> {
     }
 
     if (scope == null) return row(false);
-    Widget child = ListenableBuilder(
-      listenable: scope.selection,
-      builder: (context, _) => row(scope.selection.has(widget.row.key)),
+    Widget child = BoxRow(
+      rowKey: widget.row.key,
+      selection: scope.selection,
+      focus: scope.focus,
+      gutter: widget.clickSelects ? _gutter : 8,
+      child: ListenableBuilder(
+        listenable: scope.selection,
+        builder: (context, _) => row(scope.selection.has(widget.row.key)),
+      ),
     );
     final list = scope.widget.playlist;
     final position = widget.row.position;
-    if (list != null && position != null) {
+    if (list != null) child = FlashRow(place: NewRows.playlist(list.id), songId: widget.row.song.id, child: child);
+    if (list != null && position != null && scope.widget.reorder) {
       final actions = ref.read(actionsProvider);
       child = InsertZone(
         index: position,
@@ -364,7 +391,177 @@ class SongRow extends StatelessWidget {
   }
 }
 
-class _TableRow extends StatelessWidget {
+/// The table's columns. The core gives no play counts per song, so board 30's Plays
+/// column is not among them.
+enum SongColumn { number, title, artist, album, time }
+
+/// How a list is sorted.
+typedef SongSorting = ({SongColumn column, bool ascending});
+
+/// `rows` in the order asked for; equal ones keep the order they had.
+List<ListedSong> sortedSongs(List<ListedSong> rows, SongSorting? sorting) {
+  if (sorting == null) return rows;
+  final column = sorting.column;
+  int compare(Song a, Song b) => switch (column) {
+        SongColumn.number => 0,
+        SongColumn.title => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+        SongColumn.artist => a.artist.toLowerCase().compareTo(b.artist.toLowerCase()),
+        SongColumn.album => (a.albumTitle ?? '').toLowerCase().compareTo((b.albumTitle ?? '').toLowerCase()),
+        SongColumn.time => a.durationMs.compareTo(b.durationMs),
+      };
+  final order = [for (var i = 0; i < rows.length; i++) i];
+  order.sort((a, b) {
+    var by = compare(rows[a].song, rows[b].song);
+    if (!sorting.ascending) by = -by;
+    return by != 0 ? by : a.compareTo(b);
+  });
+  return [for (final i in order) rows[i]];
+}
+
+/// The widths of the title, artist and album columns, kept on this computer.
+class ColumnShares extends Notifier<List<double>> {
+  static const _least = 80.0;
+
+  @override
+  List<double> build() => ref.watch(preferencesProvider).columnShares;
+
+  /// The border after column `left` (0 title, 1 artist) dragged `by` pixels, where
+  /// the shown columns have `width` pixels together.
+  void drag(int left, double by, double width, {required bool album}) {
+    final shown = album ? 3 : 2;
+    final total = state.take(shown).fold(0.0, (a, b) => a + b);
+    if (width <= 0 || total <= 0 || left + 1 >= shown) return;
+    final least = _least / width * total;
+    final pair = state[left] + state[left + 1];
+    if (pair < 2 * least) return;
+    final first = (state[left] + by / width * total).clamp(least, pair - least).toDouble();
+    final next = [...state];
+    next[left] = first;
+    next[left + 1] = pair - first;
+    state = next;
+  }
+
+  void keep() => ref.read(preferencesProvider).columnShares = state;
+}
+
+final columnSharesProvider = NotifierProvider<ColumnShares, List<double>>(ColumnShares.new);
+
+int _flex(double share) => (share * 1000).round().clamp(1, 100000);
+
+/// The table's fixed widths: the gutter a selection box starts in, the number, the
+/// download mark, the time and the menu.
+const _gutter = 24.0;
+const _inset = 16.0;
+const _numberWidth = 40.0;
+const _markWidth = 28.0;
+const _timeWidth = 56.0;
+const _menuWidth = 48.0;
+
+/// The album column shows where the page has room for it.
+bool _showsAlbum(BuildContext context) => SizeClass.of(context).hasExpandedRail;
+
+/// A click sorts by the column and shows an arrow; the borders between title, artist
+/// and album drag to size them (board 30, item 3).
+class _TableHeader extends ConsumerWidget {
+  const _TableHeader({required this.sorting, required this.sortable, required this.onSort});
+
+  final SongSorting? sorting;
+  final Set<SongColumn> sortable;
+  final void Function(SongColumn column) onSort;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final type = EncoreType.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final shares = ref.watch(columnSharesProvider);
+    final album = _showsAlbum(context);
+    Widget cell(SongColumn column, String label, {TextAlign align = TextAlign.start}) {
+      final by = sorting?.column == column ? sorting : null;
+      final can = sortable.contains(column);
+      final text = Text(
+        by == null ? label : '$label ${by.ascending ? '▲' : '▼'}',
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
+        textAlign: align,
+        style: type.tableHeader.copyWith(color: by == null ? scheme.onSurfaceVariant : scheme.primary),
+      );
+      return Semantics(
+        button: can,
+        label: can ? 'Sort by $label' : null,
+        child: InkWell(
+          key: Key('sort-${column.name}'),
+          borderRadius: BorderRadius.circular(6),
+          onTap: can ? () => onSort(column) : null,
+          child: SizedBox(
+            height: 32,
+            child: Align(
+              alignment: align == TextAlign.end ? Alignment.centerRight : Alignment.centerLeft,
+              child: text,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(_gutter + _inset, 8, _gutter, 4),
+      child: LayoutBuilder(builder: (context, box) {
+        final flexible = box.maxWidth - _numberWidth - _markWidth - _timeWidth - _menuWidth;
+        Widget sized(int left, Widget child) => Stack(
+              clipBehavior: Clip.none,
+              children: [
+                SizedBox(width: double.infinity, child: child),
+                // Inside the cell: what lies outside it can't be clicked.
+                Positioned(
+                  right: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: 10,
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.resizeColumn,
+                    child: GestureDetector(
+                      key: Key('resize-$left'),
+                      behavior: HitTestBehavior.opaque,
+                      onHorizontalDragUpdate: (d) =>
+                          ref.read(columnSharesProvider.notifier).drag(left, d.delta.dx, flexible, album: album),
+                      onHorizontalDragEnd: (_) => ref.read(columnSharesProvider.notifier).keep(),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: Container(width: 1, height: 16, color: scheme.outlineVariant),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+        return Row(
+          children: [
+            SizedBox(width: _numberWidth, child: cell(SongColumn.number, '#')),
+            Expanded(flex: _flex(shares[0]), child: sized(0, cell(SongColumn.title, 'Title'))),
+            Expanded(
+              flex: _flex(shares[1]),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: album ? sized(1, cell(SongColumn.artist, 'Artist')) : cell(SongColumn.artist, 'Artist'),
+              ),
+            ),
+            if (album)
+              Expanded(
+                flex: _flex(shares[2]),
+                child: Padding(padding: const EdgeInsets.only(left: 8), child: cell(SongColumn.album, 'Album')),
+              ),
+            const SizedBox(width: _markWidth),
+            SizedBox(width: _timeWidth, child: cell(SongColumn.time, 'Time', align: TextAlign.end)),
+            const SizedBox(width: _menuWidth),
+          ],
+        );
+      }),
+    );
+  }
+}
+
+class _TableRow extends ConsumerWidget {
   const _TableRow({
     required this.song,
     required this.number,
@@ -382,14 +579,16 @@ class _TableRow extends StatelessWidget {
   final MenuBuilder menu;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final type = EncoreType.of(context);
     final scheme = Theme.of(context).colorScheme;
+    final shares = ref.watch(columnSharesProvider);
     final tonal = playing || selected;
     final on = tonal ? scheme.onSecondaryContainer : scheme.onSurface;
     final soft = tonal ? scheme.onSecondaryContainer : scheme.onSurfaceVariant;
+    Widget words(String text, TextStyle style) => Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: _gutter, vertical: 1),
       child: Semantics(
         selected: selected,
         child: Material(
@@ -403,20 +602,40 @@ class _TableRow extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 2, 0, 2),
+              padding: const EdgeInsets.fromLTRB(_inset, 2, 0, 2),
               child: Row(
                 children: [
                   SizedBox(
-                    width: 40,
+                    width: _numberWidth,
                     child: playing
-                        ? Icon(Icons.graphic_eq_rounded, size: 18, color: scheme.primary)
-                        : Text('$number', style: type.body.copyWith(color: soft)),
+                        ? Align(
+                            alignment: Alignment.centerLeft,
+                            child: Icon(Icons.graphic_eq_rounded, size: 18, color: scheme.primary),
+                          )
+                        : Text('$number', maxLines: 1, softWrap: false, style: type.body.copyWith(color: soft)),
                   ),
-                  Expanded(flex: 4, child: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: type.songRowTitle.copyWith(color: on))),
-                  Expanded(flex: 3, child: Text(song.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: type.body.copyWith(color: soft))),
-                  DownloadBadge(songId: song.id),
-                  SizedBox(width: 56, child: Text(formatTime(song.durationMs), textAlign: TextAlign.end, style: type.body.copyWith(color: soft))),
-                  MoreButton(tooltip: 'More for ${song.title}', actions: menu),
+                  Expanded(flex: _flex(shares[0]), child: words(song.title, type.songRowTitle.copyWith(color: on))),
+                  Expanded(
+                    flex: _flex(shares[1]),
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: words(song.artist, type.body.copyWith(color: soft)),
+                    ),
+                  ),
+                  if (_showsAlbum(context))
+                    Expanded(
+                      flex: _flex(shares[2]),
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: words(song.albumTitle ?? '', type.body.copyWith(color: soft)),
+                      ),
+                    ),
+                  SizedBox(width: _markWidth, child: DownloadBadge(songId: song.id)),
+                  SizedBox(
+                    width: _timeWidth,
+                    child: Text(formatTime(song.durationMs), textAlign: TextAlign.end, style: type.body.copyWith(color: soft)),
+                  ),
+                  SizedBox(width: _menuWidth, child: MoreButton(tooltip: 'More for ${song.title}', actions: menu)),
                 ],
               ),
             ),
@@ -427,9 +646,19 @@ class _TableRow extends StatelessWidget {
   }
 }
 
-/// A song list for a page: a table on wide windows (number, title, artist, time) and
-/// rows on narrow ones (board 30, item 3).
-class SongList extends ConsumerWidget {
+/// A line between the songs that isn't one: a disc's heading, or an entry that left
+/// the library.
+class _Between {
+  const _Between(this.child);
+
+  final Widget child;
+}
+
+/// A page's songs, as a sliver (in a [SongScroll]): a table on wide windows and rows
+/// on narrow ones (board 30, item 3). Rows are built as they come into view. A click
+/// on a column's name sorts, a second click turns the order round, a third gives the
+/// list its own order back.
+class SongList extends ConsumerStatefulWidget {
   const SongList({
     required this.rows,
     required this.onPlay,
@@ -438,13 +667,17 @@ class SongList extends ConsumerWidget {
     this.playlist,
     this.place = const SongPlace(),
     this.missing = const {},
+    this.sorting,
+    this.onSort,
+    this.sortable,
+    this.onNearEnd,
     super.key,
   });
 
   final List<ListedSong> rows;
 
-  /// Plays the list from the row at this index of `rows`.
-  final void Function(int index) onPlay;
+  /// Plays `songs` (the list as it shows) from `index`.
+  final void Function(List<Song> songs, int index) onPlay;
   final bool numbered;
   final bool discs;
   final PlaylistSummary? playlist;
@@ -454,88 +687,140 @@ class SongList extends ConsumerWidget {
   /// entries whose song left the library.
   final Map<int, Widget> missing;
 
+  /// For a list its owner sorts (a long one, read a page at a time): how it is
+  /// sorted, what a click on a column's name does, and which columns can be.
+  final SongSorting? sorting;
+  final void Function(SongColumn column)? onSort;
+  final Set<SongColumn>? sortable;
+
+  /// The last rows are coming into view: read more.
+  final VoidCallback? onNearEnd;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SongList> createState() => _SongListState();
+}
+
+class _SongListState extends ConsumerState<SongList> {
+  SongSorting? _sorting;
+
+  void _sort(SongColumn column) {
+    final owner = widget.onSort;
+    if (owner != null) {
+      owner(column);
+      return;
+    }
+    final now = _sorting;
+    setState(() {
+      if (column == SongColumn.number) {
+        _sorting = null;
+      } else if (now == null || now.column != column) {
+        _sorting = (column: column, ascending: true);
+      } else if (now.ascending) {
+        _sorting = (column: column, ascending: false);
+      } else {
+        _sorting = null;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final player = ref.watch(playerProvider);
     final type = EncoreType.of(context);
     final scheme = Theme.of(context).colorScheme;
     final wide = SizeClass.of(context) != SizeClass.compact;
-    final manyDiscs = discs && rows.map((r) => r.song.discNumber ?? 1).toSet().length > 1;
+    // A narrow window has no header to sort by, so the list shows its own order.
+    final sorting = widget.onSort != null || !wide ? null : _sorting;
+    final rows = sortedSongs(widget.rows, sorting);
+    final songs = [for (final r in rows) r.song];
+    final ownOrder = sorting == null;
+    final manyDiscs = ownOrder && widget.discs && rows.map((r) => r.song.discNumber ?? 1).toSet().length > 1;
+
+    // The rows and what stands between them, in order.
+    final items = <Object>[];
+    final gaps = widget.missing.keys.toList()..sort();
+    var gap = 0;
+    int? disc;
+    for (var i = 0; i < rows.length; i++) {
+      final s = rows[i].song;
+      while (ownOrder && gap < gaps.length && gaps[gap] < (rows[i].position ?? i)) {
+        items.add(_Between(widget.missing[gaps[gap++]]!));
+      }
+      if (manyDiscs && s.discNumber != disc) {
+        disc = s.discNumber;
+        items.add(_Between(Padding(
+          padding: const EdgeInsets.fromLTRB(_gutter, 16, 16, 4),
+          child: Semantics(header: true, child: Text('Disc ${disc ?? 1}', style: type.groupLabel.copyWith(color: scheme.onSurfaceVariant))),
+        )));
+      }
+      items.add(i);
+    }
+    while (gap < gaps.length) {
+      items.add(_Between(widget.missing[gaps[gap++]]!));
+    }
+
     return SongListScope(
       rows: () => rows,
-      playlist: playlist,
+      playlist: widget.playlist,
+      reorder: ownOrder,
       child: PlayerSelect<int?>(
         player: player,
         select: (state) => state.current?.song.id,
-        builder: (context, playingId) {
-          final children = <Widget>[];
-          if (wide) {
-            children.add(Padding(
-              padding: const EdgeInsets.fromLTRB(32, 8, 16, 4),
-              child: DefaultTextStyle(
-                style: type.tableHeader.copyWith(color: scheme.onSurfaceVariant),
-                child: const Row(
-                  children: [
-                    SizedBox(width: 40, child: Text('#')),
-                    Expanded(flex: 4, child: Text('Title')),
-                    Expanded(flex: 3, child: Text('Artist')),
-                    SizedBox(width: 56, child: Text('Time', textAlign: TextAlign.end)),
-                    SizedBox(width: 48),
-                  ],
+        builder: (context, playingId) => SliverMainAxisGroup(
+          slivers: [
+            if (wide)
+              SliverToBoxAdapter(
+                child: _TableHeader(
+                  sorting: widget.onSort != null ? widget.sorting : sorting,
+                  sortable: widget.sortable ?? SongColumn.values.toSet(),
+                  onSort: _sort,
                 ),
               ),
-            ));
-          }
-          int? disc;
-          final gaps = missing.keys.toList()..sort();
-          var gap = 0;
-          for (var i = 0; i < rows.length; i++) {
-            final row = rows[i];
-            final s = row.song;
-            while (gap < gaps.length && gaps[gap] < (row.position ?? i)) {
-              children.add(missing[gaps[gap++]]!);
-            }
-            if (manyDiscs && s.discNumber != disc) {
-              disc = s.discNumber;
-              children.add(Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                child: Semantics(header: true, child: Text('Disc ${disc ?? 1}', style: type.groupLabel.copyWith(color: scheme.onSurfaceVariant))),
-              ));
-            }
-            final playing = playingId == s.id;
-            final number = numbered ? (s.trackNumber ?? i + 1) : i + 1;
-            children.add(KeyedSubtree(
-              key: ValueKey('song-${row.key}'),
-              child: wide
-                  ? _SongBehaviour(
-                      row: row,
-                      onPlay: () => onPlay(i),
-                      clickSelects: true,
-                      place: place,
-                      builder: (context, selected, tap, menu) => _TableRow(
-                        song: s,
-                        number: number,
-                        playing: playing,
-                        selected: selected,
-                        onTap: tap,
-                        menu: menu,
-                      ),
-                    )
-                  : SongRow(
-                      song: s,
-                      row: row,
-                      place: place,
-                      number: numbered ? number : null,
-                      playing: playing,
-                      onTap: () => onPlay(i),
-                    ),
-            ));
-          }
-          while (gap < gaps.length) {
-            children.add(missing[gaps[gap++]]!);
-          }
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
-        },
+            SliverList.builder(
+              itemCount: items.length,
+              itemBuilder: (context, at) {
+                final item = items[at];
+                if (item is _Between) return item.child;
+                final i = item as int;
+                if (widget.onNearEnd != null && i >= rows.length - 20) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) widget.onNearEnd?.call();
+                  });
+                }
+                final row = rows[i];
+                final s = row.song;
+                final playing = playingId == s.id;
+                final number = widget.numbered && ownOrder ? (s.trackNumber ?? i + 1) : i + 1;
+                return KeyedSubtree(
+                  key: ValueKey('song-${row.key}'),
+                  child: wide
+                      ? _SongBehaviour(
+                          row: row,
+                          onPlay: () => widget.onPlay(songs, i),
+                          clickSelects: true,
+                          place: widget.place,
+                          builder: (context, selected, tap, menu) => _TableRow(
+                            song: s,
+                            number: number,
+                            playing: playing,
+                            selected: selected,
+                            onTap: tap,
+                            menu: menu,
+                          ),
+                        )
+                      : SongRow(
+                          song: s,
+                          row: row,
+                          place: widget.place,
+                          number: widget.numbered ? number : null,
+                          playing: playing,
+                          onTap: () => widget.onPlay(songs, i),
+                        ),
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

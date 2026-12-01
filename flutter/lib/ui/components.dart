@@ -81,6 +81,50 @@ class _PlayerSelectState<T> extends State<PlayerSelect<T>> {
   }
 }
 
+/// Builds again when anything of the player's state but its position changes: the
+/// position moves twice a second, and only the progress line and the times show it.
+class PlayerFaceBuilder extends StatelessWidget {
+  const PlayerFaceBuilder({required this.player, required this.builder, super.key});
+
+  final PlayerController player;
+  final Widget Function(BuildContext context, PlaybackState state) builder;
+
+  @override
+  Widget build(BuildContext context) => PlayerSelect<Object>(
+        player: player,
+        select: (s) => (s.queue, s.playing, s.loading, s.problem, s.volume, s.normalise),
+        builder: (context, _) => builder(context, player.state.value),
+      );
+}
+
+/// The song's place, or its length, as "3:41", in a space that doesn't change as
+/// the digits do. Builds again once a second.
+class PlayerTime extends StatelessWidget {
+  const PlayerTime({required this.player, this.length = false, this.align = TextAlign.start, this.fixed = true, super.key});
+
+  final PlayerController player;
+  final bool length;
+  final TextAlign align;
+  final bool fixed;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = EncoreType.of(context).caption.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return PlayerSelect<(String, bool)>(
+      player: player,
+      select: (s) => (formatTime(length ? s.durationMs : s.positionMs), s.durationMs >= 3600000),
+      builder: (context, shown) {
+        final text = Text(shown.$1, maxLines: 1, softWrap: false, textAlign: align, style: style);
+        if (!fixed) return text;
+        return SizedBox(width: MediaQuery.textScalerOf(context).scale(shown.$2 ? 56 : 40), child: text);
+      },
+    );
+  }
+}
+
 /// A cover as a file on this computer, read again after a library sync.
 final artworkProvider = FutureProvider.autoDispose.family<File?, ({ArtworkOf of, int id, int px})>(
   (ref, key) {
@@ -138,6 +182,8 @@ class Artwork extends ConsumerWidget {
             width: size,
             height: size,
             fit: BoxFit.cover,
+            // Never decoded larger than the size it was asked for.
+            cacheWidth: px,
             gaplessPlayback: true,
             excludeFromSemantics: true,
             errorBuilder: (_, _, _) => placeholder,
@@ -677,9 +723,70 @@ class AlbumTile extends ConsumerWidget {
             subtitle: album.artist,
             onTap: onTap,
             size: size,
-            art: Artwork(of: ArtworkOf.album, id: album.id, size: size, radius: 16, hasArtwork: album.hasArtwork),
+            art: HoverPlay(
+              label: 'Play ${album.title}',
+              onPlay: () {
+                final songs = albumSongs(ref.read(coreProvider), album.id);
+                if (songs.isEmpty) return;
+                ref.read(playerProvider).playSongs(songs, 0, StartedFrom.album, contextId: '${album.id}');
+              },
+              child: Artwork(of: ArtworkOf.album, id: album.id, size: size, radius: 16, hasArtwork: album.hasArtwork),
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A cover that shows a play button while the pointer is on it (board 30, item 6).
+class HoverPlay extends StatefulWidget {
+  const HoverPlay({required this.label, required this.onPlay, required this.child, super.key});
+
+  final String label;
+  final VoidCallback onPlay;
+  final Widget child;
+
+  @override
+  State<HoverPlay> createState() => _HoverPlayState();
+}
+
+class _HoverPlayState extends State<HoverPlay> {
+  bool _over = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _over = true),
+      onExit: (_) => setState(() => _over = false),
+      child: Stack(
+        children: [
+          widget.child,
+          if (_over)
+            Positioned(
+              right: 8,
+              bottom: 8,
+              child: Semantics(
+                button: true,
+                label: widget.label,
+                child: Material(
+                  key: const Key('hover-play'),
+                  color: scheme.primary,
+                  shape: const CircleBorder(),
+                  elevation: 3,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: widget.onPlay,
+                    child: SizedBox.square(
+                      dimension: 44,
+                      child: Icon(Icons.play_arrow_rounded, color: scheme.onPrimary),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

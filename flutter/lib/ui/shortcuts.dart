@@ -35,6 +35,7 @@ const shortcutHelp = <(String, String)>[
   ('F11', 'Full screen'),
   ('Ctrl + T', 'Sleep timer'),
   ('Ctrl + B', 'Sleep mode'),
+  ('Ctrl + Shift + M', 'Mini player'),
   ('Ctrl + Z', 'Undo the last drop or playlist edit'),
   ('Ctrl + A', 'Select every song in the list'),
   ('Ctrl or Shift + click', 'Select songs'),
@@ -160,6 +161,10 @@ class _AppShortcutsState extends ConsumerState<AppShortcuts> {
     if (alt) return KeyEventResult.ignored;
     // Nothing else works before a profile is open.
     if (ref.read(appProvider).profileId == null) return KeyEventResult.ignored;
+    if (control && shift && key == LogicalKeyboardKey.keyM) {
+      if (!repeat && ref.read(windowControlProvider).features.value.mini) _toggle('/mini');
+      return KeyEventResult.handled;
+    }
     final player = ref.read(playerProvider);
     final state = player.state.value;
 
