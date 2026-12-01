@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import uk.gcartee.encore.app.ui.input.onRightClick
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -219,7 +220,7 @@ private fun SettingRowBody(rows: List<Row0>, i: Int) {
                     when {
                         r.onClick == null -> m
                         r.onHold == null -> m.clickable(onClick = r.onClick)
-                        else -> m.combinedClickable(onClick = r.onClick, onLongClickLabel = "More actions", onLongClick = r.onHold)
+                        else -> m.onRightClick(r.onHold).combinedClickable(onClick = r.onClick, onLongClickLabel = "More actions", onLongClick = r.onHold)
                     }
                 }
                 .padding(horizontal = (Grid.base * 2).dp, vertical = (Grid.base * 1.5f).dp),

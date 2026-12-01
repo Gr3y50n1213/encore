@@ -98,7 +98,16 @@ import uk.gcartee.encore.tokens.EncoreTokens.Grid
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun QueuePanel(host: CoreHost, colour: Color, onPlayer: () -> Unit, modifier: Modifier = Modifier, onColour: Color = Color.Black, layer: Int = NOW_PLAYING_LAYER) {
+fun QueuePanel(
+    host: CoreHost,
+    colour: Color,
+    onPlayer: () -> Unit,
+    modifier: Modifier = Modifier,
+    onColour: Color = Color.Black,
+    layer: Int = NOW_PLAYING_LAYER,
+    // The caller keeps it where a resize moves the queue between layouts (Now Playing).
+    listState: LazyListState = rememberLazyListState(),
+) {
     val highlight = colour.copy(alpha = HIGHLIGHT_ALPHA)
     val queue by host.queue.collectAsState()
     val q = queue ?: return
@@ -131,7 +140,6 @@ fun QueuePanel(host: CoreHost, colour: Color, onPlayer: () -> Unit, modifier: Mo
     val upShown = shown.take(boundary)
     val autoShown = shown.drop(boundary)
     val autoUids = remember(q.autoplay) { q.autoplay.map { it.uid }.toSet() }
-    val listState = rememberLazyListState()
     // The held row changed places: a tick, and the list keeps its place by position. Left
     // alone it would follow whichever row was first on screen, and jump when that row is
     // the one that just moved.

@@ -45,6 +45,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.combinedClickable
+import uk.gcartee.encore.app.ui.input.onRightClick
+import uk.gcartee.encore.app.ui.input.shiftWheelScrolls
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -387,6 +389,7 @@ private fun ArtistsList(host: CoreHost, generation: Int, onOpen: (Route) -> Unit
             Column(
                 Modifier
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(ARTIST_PRESS_RADIUS_DP.dp))
+                    .onRightClick { menu = true }
                     .combinedClickable(
                         onLongClickLabel = "More options",
                         onLongClick = { haptics.perform(Haptic.LongPress); menu = true },
@@ -526,10 +529,11 @@ internal fun <T> ChoiceGroup(
     val needed = options.sumOf { it.second.length } * GROUP_TEXT_SP * CHAR_EM * fontScale +
         options.size * (2 * GROUP_SIDE_DP + GROUP_SLACK_DP)
     val scrolls = needed > (maxWidth - edge * 2).value
+    val sideways = androidx.compose.foundation.rememberScrollState()
     Row(
         Modifier
             .fillMaxWidth()
-            .let { if (scrolls) it.horizontalScroll(androidx.compose.foundation.rememberScrollState()) else it }
+            .let { if (scrolls) it.shiftWheelScrolls(sideways).horizontalScroll(sideways) else it }
             .padding(horizontal = edge),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
     ) {

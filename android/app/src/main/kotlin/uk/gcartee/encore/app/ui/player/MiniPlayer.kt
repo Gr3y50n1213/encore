@@ -43,6 +43,7 @@ import uk.gcartee.encore.app.ui.drag.DropPlace
 import uk.gcartee.encore.app.ui.drag.Resolved
 import uk.gcartee.encore.app.ui.drag.dragSource
 import uk.gcartee.encore.app.ui.drag.dropZone
+import uk.gcartee.encore.app.ui.input.onRightClick
 import uk.gcartee.encore.app.ui.theme.LocalEncoreType
 import uk.gcartee.encore.core.ArtworkOf
 import uk.gcartee.encore.tokens.EncoreTokens.Grid
@@ -63,6 +64,9 @@ fun MiniPlayer(host: CoreHost, state: PlayerState, onExpand: () -> Unit, modifie
     val context = LocalContext.current
     val type = LocalEncoreType.current
     var endOfQueue by remember { mutableStateOf(false) }
+    // A right click (or Menu key) on the bar: the playing song's menu.
+    var songMenu by remember { mutableStateOf(false) }
+    uk.gcartee.encore.app.ui.components.SongMenu(entry.song, expanded = songMenu, onDismiss = { songMenu = false })
     // Board 04: a tonal container lightly tinted by the album's dominant stop.
     val field = rememberFieldColours(host, entry.song.albumId)
     val container = androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.secondaryContainer, field.stops.first(), MINI_TINT)
@@ -83,6 +87,7 @@ fun MiniPlayer(host: CoreHost, state: PlayerState, onExpand: () -> Unit, modifie
             .dropZone("mini-player") { _, _ -> Resolved(DropPlace.PlayNext) }
             .fillMaxWidth()
             .padding(horizontal = Grid.base.dp)
+            .onRightClick { songMenu = true }
             .semantics(mergeDescendants = false) {
                 customActions = listOf(
                     CustomAccessibilityAction("Next song") { PlaybackHub.next(context); true },

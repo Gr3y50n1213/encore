@@ -26,7 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -288,7 +288,7 @@ fun SelectionTopBar(selection: SongSelection, modifier: Modifier = Modifier) {
         exit = fadeOut(tween(BAR_MS)) + slideOutVertically(tween(BAR_MS, easing = FastOutSlowInEasing)) { -it / 2 },
         modifier = modifier,
     ) {
-        Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Grid.base.dp, vertical = 4.dp)) {
+        Box(Modifier.fillMaxWidth().windowTopPadding().padding(horizontal = Grid.base.dp, vertical = 4.dp)) {
             Surface(
                 shape = RoundedCornerShape(TOP_RADIUS_DP.dp),
                 color = scheme.primaryContainer,

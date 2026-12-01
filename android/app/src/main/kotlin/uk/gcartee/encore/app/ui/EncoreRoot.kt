@@ -22,7 +22,7 @@ import uk.gcartee.encore.app.ui.fold.LocalPosture
 import uk.gcartee.encore.app.ui.fold.Posture
 import uk.gcartee.encore.app.ui.fold.rememberPosture
 import uk.gcartee.encore.app.ui.input.Shortcut
-import uk.gcartee.encore.app.ui.input.Shortcuts
+import uk.gcartee.encore.app.ui.input.LocalShortcuts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -34,6 +34,9 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -48,7 +51,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
+
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
@@ -106,6 +109,7 @@ import uk.gcartee.encore.app.ui.components.LocalToaster
 import uk.gcartee.encore.app.ui.components.Toaster
 import uk.gcartee.encore.app.ui.components.rememberHaptics
 import uk.gcartee.encore.app.ui.components.topBarsPadding
+import uk.gcartee.encore.app.ui.components.windowTopPadding
 import uk.gcartee.encore.app.ui.home.HomeData
 import uk.gcartee.encore.app.ui.home.HomeScreen
 import uk.gcartee.encore.app.ui.home.MixesScreen
@@ -219,6 +223,7 @@ private fun Onboarding(host: CoreHost) {
     }
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun Shell(host: CoreHost, toaster: Toaster) {
     val context = LocalContext.current
@@ -449,11 +454,59 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
     val backPreview = PagePredictiveBack(enabled = !nowPlaying && nav.canGoBack, still = still) { nav.back() }
     // Mock-up 46: picking songs ends when the page changes, Now Playing opens, or on Back.
     val selection = remember { uk.gcartee.encore.app.ui.components.SongSelection() }
-    // Board 29, "Input": the keyboard's shortcuts.
-    DisposableEffect(nav, selection, drops) {
+    // Board 29, "Input": the keyboard's shortcuts, this window's own.
+    val shortcuts = LocalShortcuts.current
+    val backOwner = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current
+    val playerNow by androidx.compose.runtime.rememberUpdatedState(player)
+    DisposableEffect(shortcuts, nav, selection, drops, backOwner) {
+        fun seek(by: Long): Boolean {
+            val p = playerNow
+            if (p.entry == null) return false
+            val end = if (p.durationMs > 0) p.durationMs else Long.MAX_VALUE
+            PlaybackHub.seekTo(context, (p.positionMs + by).coerceIn(0L, end))
+            return true
+        }
+        fun go(tab: Tab): Boolean {
+            nowPlaying = false
+            nav.select(tab)
+            return true
+        }
         val handler: (Shortcut) -> Boolean = { shortcut ->
-            // The recap story and Sleep mode cover the app and read keys themselves.
-            if (recapYear != 0 || sleepMode) false else when (shortcut) {
+            // Alt+Left is Back everywhere, over the recap and Sleep mode too.
+            if (shortcut == Shortcut.Back) {
+                backOwner?.onBackPressedDispatcher?.let { if (it.hasEnabledCallbacks()) it.onBackPressed() }
+                true
+            } else if (recapYear != 0 || sleepMode) {
+                // The recap story and Sleep mode cover the app and read keys themselves.
+                false
+            } else when (shortcut) {
+                Shortcut.Back -> true
+                Shortcut.SeekBack -> seek(-SEEK_KEY_MS)
+                Shortcut.SeekForward -> seek(SEEK_KEY_MS)
+                Shortcut.Home -> go(Tab.Home)
+                Shortcut.Mixes -> go(Tab.Mixes)
+                Shortcut.Library -> go(Tab.Library)
+                Shortcut.SearchPage -> go(Tab.Search)
+                Shortcut.Settings -> {
+                    nowPlaying = false
+                    if (nav.top !is Route.Settings) nav.push(Route.Settings())
+                    true
+                }
+                // A mouse can't pull the page down.
+                Shortcut.Refresh -> {
+                    host.sync.syncNow()
+                    true
+                }
+                Shortcut.Copy -> {
+                    val picked = if (selection.active) selection.songs() else emptyList()
+                    if (picked.isNotEmpty()) {
+                        val words = picked.joinToString("\n") { uk.gcartee.encore.app.ui.drag.dragText(it.title, it.artist) }
+                        context.getSystemService(android.content.ClipboardManager::class.java)
+                            ?.setPrimaryClip(android.content.ClipData.newPlainText("Encore", words))
+                        toaster.show(if (picked.size == 1) "Copied 1 song" else "Copied ${picked.size} songs")
+                    }
+                    picked.isNotEmpty()
+                }
                 Shortcut.PlayPause -> (PlaybackHub.isConnected.value != null || uk.gcartee.encore.app.playback.RemoteControl.active)
                     .also { if (it) PlaybackHub.togglePlay(context) }
                 Shortcut.Next -> { PlaybackHub.next(context); true }
@@ -464,7 +517,7 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                         nav.select(Tab.Search)
                         if (nav.top != null) nav.select(Tab.Search)
                     }
-                    Shortcuts.searchRequests++
+                    shortcuts.searchRequests++
                     true
                 }
                 Shortcut.SelectAll -> (selection.available.isNotEmpty() && !nowPlaying)
@@ -472,8 +525,8 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                 Shortcut.Undo -> drops.undoLast()
             }
         }
-        Shortcuts.handler = handler
-        onDispose { if (Shortcuts.handler === handler) Shortcuts.handler = null }
+        shortcuts.handler = handler
+        onDispose { if (shortcuts.handler === handler) shortcuts.handler = null }
     }
     LaunchedEffect(nav.tab, nav.top, nowPlaying, switches) { selection.clear() }
     // Mock-up 47: the last playlist added to, for the swipe that can add to it.
@@ -531,7 +584,7 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                     ExpandedRail(host, nav.tab, onTab = { nav.select(it) }, onOpen = actions.open, onProfile = { profiles = true }, modifier = aboveHinge)
                 } else if (wide) {
                     // Board 29: an 80 dp rail with labels under the icons from 600 dp.
-                    NavigationRail(aboveHinge.statusBarsPadding().testTag("nav-rail")) {
+                    NavigationRail(aboveHinge.windowTopPadding().testTag("nav-rail")) {
                         Tab.entries.forEach { tab ->
                             val selected = nav.tab == tab
                             NavigationRailItem(
@@ -555,6 +608,9 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                         ) {
                         AnimatedContent(
                             targetState = nav.tab to top,
+                            // Library's pages are one piece of content, so a window dragged
+                            // across the two-pane width moves them instead of making them again.
+                            contentKey = { (t, r) -> if (t == Tab.Library && r !is Route.Settings) LIBRARY_PANES else t to r },
                             transitionSpec = {
                                 if (still) fadeIn(tween(Timing.reduceMotionCrossfadeMs)) togetherWith fadeOut(tween(Timing.reduceMotionCrossfadeMs))
                                 else fadeIn(tween(220)) togetherWith fadeOut(tween(160))
@@ -605,20 +661,15 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                                 )
                                 return@AnimatedContent
                             }
-                            // Board 29, item 2: on expanded windows Library is a 340 dp list with the
-                            // chosen album, artist or playlist open beside it, two panes 12 dp apart.
-                            if (expanded && tab == Tab.Library && route != null && route !is Route.Settings) {
-                                Row(Modifier.fillMaxSize().topBarsPadding().padding(PANE_GAP_DP.dp)) {
-                                    Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(PANE_RADIUS_DP.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.width((if (docked) DOCKED_LIST_PANE_DP else LIST_PANE_DP).dp).fillMaxSize()) {
-                                        LibraryScreen(host, actions.open, playingSongId, inner)
-                                    }
-                                    androidx.compose.foundation.layout.Spacer(Modifier.width(PANE_GAP_DP.dp))
-                                    Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(PANE_RADIUS_DP.dp), modifier = Modifier.weight(1f).fillMaxSize()) {
-                                        CompositionLocalProvider(uk.gcartee.encore.app.ui.components.LocalInPane provides true) {
-                                            Page(route, host, playingSongId, nav::back, inner, onProfiles = { profiles = true }, onAddServer = { if (demo) addingAccount = true else addingServer = true })
-                                        }
-                                    }
-                                }
+                            if (tab == Tab.Library && route !is Route.Settings) {
+                                LibraryPanes(
+                                    route,
+                                    twoPane = expanded,
+                                    listWidth = if (docked) DOCKED_LIST_PANE_DP else LIST_PANE_DP,
+                                    still = still,
+                                    list = root,
+                                    page = { r -> Page(r, host, playingSongId, nav::back, inner, onProfiles = { profiles = true }, onAddServer = addServer) },
+                                )
                                 return@AnimatedContent
                             }
                             if (route == null) root() else Page(route, host, playingSongId, nav::back, inner, onProfiles = { profiles = true }, onAddServer = addServer)
@@ -702,7 +753,7 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                                 player,
                                 Modifier
                                     .align(Alignment.TopEnd)
-                                    .statusBarsPadding()
+                                    .windowTopPadding()
                                     .padding(top = PANE_GAP_DP.dp, end = PANE_GAP_DP.dp, bottom = with(density) { miniHeight.toDp() })
                                     .width(DOCKED_PANE_DP.dp)
                                     .fillMaxSize(),
@@ -806,9 +857,24 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                 // The page behind, dimmed while Now Playing covers it, clears as it goes.
                 Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = SCRIM * expand.value.coerceIn(0f, 1f))))
             }
+            // A keyboard stays inside Now Playing while it covers the pages, as in a dialog,
+            // and starts there (ADR android-0019).
+            val playerFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+            val inputMode = androidx.compose.ui.platform.LocalInputModeManager.current.inputMode
+            val keyboardLeads = inputMode == androidx.compose.ui.input.InputMode.Keyboard
+            LaunchedEffect(visible && !sleepMode, keyboardLeads) {
+                if (visible && !sleepMode && keyboardLeads) {
+                    androidx.compose.runtime.withFrameNanos { }
+                    runCatching { playerFocus.requestFocus() }
+                }
+            }
             if (shown) Box(
                 Modifier
                     .fillMaxSize()
+                    .testTag("now-playing")
+                    .focusRequester(playerFocus)
+                    .focusProperties { onExit = { if (nowPlaying && !sleepMode && recapYear == 0) cancelFocusChange() } }
+                    .focusGroup()
                     .onSizeChanged { screen = it }
                     // Outside the layer below, so the finger is read in screen terms however
                     // small the screen has become.
@@ -917,7 +983,7 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                 toaster.host,
                 Modifier
                     .align(if (visible) Alignment.TopCenter else Alignment.BottomCenter)
-                    .let { if (visible) it.statusBarsPadding().padding(top = TOAST_UNDER_TOP_BAR_DP.dp) else it.padding(bottom = with(density) { miniHeight.toDp() } + Grid.base.dp) }
+                    .let { if (visible) it.windowTopPadding().padding(top = TOAST_UNDER_TOP_BAR_DP.dp) else it.padding(bottom = with(density) { miniHeight.toDp() } + Grid.base.dp) }
                     .widthIn(max = TOAST_MAX_DP.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
             ) { data ->
@@ -960,6 +1026,54 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
     }
 }
 
+/**
+ * Library at any width (ADR android-0019). Board 29, item 2: on expanded windows a 340 dp
+ * list with the chosen album, artist or playlist open beside it, two panes 12 dp apart;
+ * narrower, one or the other. The list and each page are movable content, so a window
+ * dragged across that width keeps their scroll and whatever they hold open; the list's
+ * scroll also comes back after a page covered it.
+ */
+@Composable
+private fun LibraryPanes(
+    route: Route?,
+    twoPane: Boolean,
+    listWidth: Int,
+    still: Boolean,
+    list: @Composable () -> Unit,
+    page: @Composable (Route) -> Unit,
+) {
+    val saved = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    val currentList by androidx.compose.runtime.rememberUpdatedState(list)
+    val currentPage by androidx.compose.runtime.rememberUpdatedState(page)
+    val movedList = remember(saved) { androidx.compose.runtime.movableContentOf { saved.SaveableStateProvider("list") { currentList() } } }
+    val pages = remember { HashMap<Route, @Composable (Boolean) -> Unit>() }
+    fun pageFor(r: Route): @Composable (Boolean) -> Unit = pages.getOrPut(r) {
+        androidx.compose.runtime.movableContentOf { inPane: Boolean ->
+            CompositionLocalProvider(uk.gcartee.encore.app.ui.components.LocalInPane provides inPane) { currentPage(r) }
+        }
+    }
+    if (twoPane && route != null) {
+        Row(Modifier.fillMaxSize().topBarsPadding().padding(PANE_GAP_DP.dp)) {
+            Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(PANE_RADIUS_DP.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.width(listWidth.dp).fillMaxSize().testTag("library-list-pane")) {
+                movedList()
+            }
+            androidx.compose.foundation.layout.Spacer(Modifier.width(PANE_GAP_DP.dp))
+            Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(PANE_RADIUS_DP.dp), modifier = Modifier.weight(1f).fillMaxSize().testTag("library-detail-pane")) {
+                androidx.compose.animation.Crossfade(route, animationSpec = tween(if (still) Timing.reduceMotionCrossfadeMs else 220), label = "detail") { r -> pageFor(r)(true) }
+            }
+        }
+    } else {
+        AnimatedContent(
+            targetState = route,
+            transitionSpec = {
+                if (still) fadeIn(tween(Timing.reduceMotionCrossfadeMs)) togetherWith fadeOut(tween(Timing.reduceMotionCrossfadeMs))
+                else fadeIn(tween(220)) togetherWith fadeOut(tween(160))
+            },
+            label = "library",
+        ) { r -> if (r == null) movedList() else pageFor(r)(false) }
+    }
+}
+
 /** A pushed page, for the detail pane. */
 @Composable
 private fun Page(route: Route, host: CoreHost, playingSongId: Long?, onBack: () -> Unit, inner: PaddingValues, onProfiles: () -> Unit, onAddServer: () -> Unit) {
@@ -987,7 +1101,7 @@ private fun ExpandedRail(host: CoreHost, tab: Tab, onTab: (Tab) -> Unit, onOpen:
     val playlists = remember(changes) { runCatching { host.core.playlists(0u, 8u) }.getOrDefault(emptyList()) }
     val profile = remember { runCatching { host.core.profiles().firstOrNull { it.active } }.getOrNull() }
     androidx.compose.material3.PermanentDrawerSheet(
-        modifier.width(EXPANDED_RAIL_DP.dp).statusBarsPadding().testTag("nav-rail"),
+        modifier.width(EXPANDED_RAIL_DP.dp).windowTopPadding().testTag("nav-rail"),
         drawerContainerColor = MaterialTheme.colorScheme.surface,
     ) {
         androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -1053,7 +1167,7 @@ private fun OfflineBanner(visible: Boolean, modifier: Modifier = Modifier, onHei
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val container = uk.gcartee.encore.app.ui.theme.tokenColor(if (dark) Amber.Dark.primaryContainer else Amber.Light.primaryContainer)
     val content = uk.gcartee.encore.app.ui.theme.tokenColor(if (dark) Amber.Dark.onPrimaryContainer else Amber.Light.onPrimaryContainer)
-    Box(modifier.fillMaxWidth().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
+    Box(modifier.fillMaxWidth().windowTopPadding(), contentAlignment = Alignment.TopCenter) {
     androidx.compose.animation.AnimatedVisibility(
         visible,
         enter = androidx.compose.animation.slideInVertically(tween(BANNER_MS)) { -it } + fadeIn(tween(BANNER_MS)),
@@ -1086,7 +1200,7 @@ private fun OfflineBanner(visible: Boolean, modifier: Modifier = Modifier, onHei
 @Composable
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 private fun DemoBanner(modifier: Modifier = Modifier, onHeight: (Int) -> Unit, onConnect: () -> Unit) {
-    Box(modifier.fillMaxWidth().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
+    Box(modifier.fillMaxWidth().windowTopPadding(), contentAlignment = Alignment.TopCenter) {
         Box(Modifier.padding(horizontal = (Grid.base * 2).dp, vertical = 6.dp).onSizeChanged { onHeight(it.height) }) {
             Surface(
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(BANNER_RADIUS_DP.dp),
@@ -1154,6 +1268,9 @@ private fun NotificationPrimer(forSleepTimer: Boolean, onDone: () -> Unit) {
 /** How far Now Playing closes under a back gesture before it commits. */
 private const val BACK_PEEK = 0.2f
 private const val BANNER_MS = 280
+/** Shift and an arrow move this far in the song. */
+private const val SEEK_KEY_MS = 10_000L
+private const val LIBRARY_PANES = "library-panes"
 private const val GUEST_CHECK_MS = 60_000L
 private const val BANNER_LIFT_DP = 3
 private const val BANNER_RADIUS_DP = 16

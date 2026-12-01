@@ -44,12 +44,24 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Encore">
 
+        <!-- Desktop windows (ADR android-0019): freely resizable, and every change a window
+             can meet (size, another display's density and colour, a keyboard, mouse or
+             touchscreen coming and going) is handled without a restart. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
+            android:resizeableActivity="true"
             android:windowSoftInputMode="adjustResize"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation|uiMode|fontScale|layoutDirection|locale">
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|touchscreen|keyboard|keyboardHidden|navigation|uiMode|fontScale|fontWeightAdjustment|grammaticalGender|colorMode|layoutDirection|locale|mcc|mnc"
+            tools:ignore="UnusedAttribute">
+            <!-- A desktop window opens roomy, and doesn't shrink past what the screens fit. -->
+            <layout
+                android:defaultWidth="1100dp"
+                android:defaultHeight="760dp"
+                android:gravity="center"
+                android:minWidth="340dp"
+                android:minHeight="380dp" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
