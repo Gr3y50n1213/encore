@@ -35,11 +35,13 @@ import androidx.compose.ui.test.rightClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotSame
+
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -60,7 +62,7 @@ import uk.gcartee.encore.core.StartedFrom
  * Desktop windows (ADR android-0019) on a device, with the demo library: a window dragged
  * to many sizes (the display is resized, which the activity meets as a window resize),
  * everything reached by keyboard, a mouse's hover, wheel, right click and Back button, and
- * a second window. Takes pictures of the app at desktop sizes for the review.
+ * a request for another window. Takes pictures of the app at desktop sizes for the review.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -310,7 +312,7 @@ class DesktopWindowTest {
     }
 
     @Test
-    fun aSecondWindowClosingLeavesTheFirstPlaying() {
+    fun askingForAnotherWindowKeepsOneAndItsMusic() {
         window(1280, 800)
         val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val one = start(open)
@@ -319,16 +321,15 @@ class DesktopWindowTest {
             host.core.play(songs(), 0u, StartedFrom.ALBUM, null)
             instrumentation.runOnMainSync { PlaybackHub.playCurrent(one) }
             await("it plays") { playing() }
-            val two = start(Intent(open).addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK))
-            assertNotSame(one, two)
-            SystemClock.sleep(1_500)
-            instrumentation.runOnMainSync { two.finishAndRemoveTask() }
+            // Android hands such a request to the window already in front (singleTop).
+            context.startActivity(Intent(open).addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK))
             SystemClock.sleep(2_500)
+            assertEquals("one window", listOf(one), windows())
             assertTrue("still connected", PlaybackHub.isConnected.value != null)
             assertTrue("still playing", playing())
             press(KeyEvent.KEYCODE_TAB)
             press(KeyEvent.KEYCODE_SPACE)
-            await("the first window's Space still pauses") { !playing() }
+            await("Space still pauses") { !playing() }
         } finally {
             instrumentation.runOnMainSync {
                 if (playing()) PlaybackHub.togglePlay(one)
@@ -338,6 +339,18 @@ class DesktopWindowTest {
     }
 
     // --- Helpers ---
+
+    /** The app's windows that are alive. */
+    private fun windows(): List<MainActivity> {
+        val found = LinkedHashSet<MainActivity>()
+        instrumentation.runOnMainSync {
+            val monitor = ActivityLifecycleMonitorRegistry.getInstance()
+            Stage.values().filter { it != Stage.DESTROYED }.forEach { stage ->
+                found.addAll(monitor.getActivitiesInStage(stage).filterIsInstance<MainActivity>())
+            }
+        }
+        return found.toList()
+    }
 
     /**
      * Starts a window and hands it back. Not `startActivitySync`: it waits for the main

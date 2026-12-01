@@ -173,7 +173,7 @@ sleep 3
 adb shell am instrument -w -r -e class "$bigtext" -e largeTextRtl true "$runner" | tee "$out/instrument-large-rtl.txt" || true
 adb shell settings put system font_scale 1.0 || true
 sleep 3
-echo "== 1g6. Desktop windows: sizes, keyboard, mouse, a second window (the demo library)"
+echo "== 1g6. Desktop windows: sizes, keyboard, mouse (the demo library)"
 adb shell am instrument -w -r -e class "$desk" "$runner" | tee "$out/instrument-desktop.txt" || true
 # The test puts the display back; again here in case it was cut off.
 adb shell wm size reset || true
@@ -289,7 +289,7 @@ if adb shell getprop ro.build.characteristics | grep -q tablet; then
     install "$debug"
     app=uk.gcartee.encore.debug
     # The demo library, made by one of the desktop tests, which also leaves it open.
-    adb shell am instrument -w -r -e class "$desk#aSecondWindowClosingLeavesTheFirstPlaying" "$app.test/androidx.test.runner.AndroidJUnitRunner"
+    adb shell am instrument -w -r -e class "$desk#askingForAnotherWindowKeepsOneAndItsMusic" "$app.test/androidx.test.runner.AndroidJUnitRunner"
     adb shell am force-stop "$app"
     adb shell am start -W --windowingMode 5 -n "$app/uk.gcartee.encore.app.MainActivity"
     sleep 6

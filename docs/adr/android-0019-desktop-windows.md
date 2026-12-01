@@ -18,7 +18,7 @@ The app also runs in resizable windows: Samsung DeX, Android's desktop mode on P
 
 **Mouse and trackpad.** Right click wherever a long press opens a menu, and on the mini player. Tooltips on the player's icon buttons, Back and the profile picture, shown to a pointer only. A hand over words that act as links. Shift and the wheel move sideways rows. Ctrl and the wheel size the lyrics. A moving mouse brings up Sleep mode's controls. A mouse's Back button is Android's Back.
 
-**Second window.** The app doesn't offer one ("New window"): it has one queue and one player. Should the system open one anyway, each window has its own shortcuts, and closing one leaves the other connected to the player.
+**Second window.** The app doesn't offer one ("New window"): it has one queue and one player, and a request to open it again goes to the window already in front. Should the system make a second one anyway, each window has its own shortcuts, and the player stays connected while any is showing (no emulator test makes such a window).
 
 ## What isn't done, and why
 
