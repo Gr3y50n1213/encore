@@ -22,8 +22,11 @@ sub StartHistory()
     m.theirs = ""
     ' What the next queue was started from.
     m.source = invalid
-    ' Settings' row: "", "looking", "found", "none", "connecting", "confirm", or a failure.
+    ' Settings' row: "", "looking", "checking", "found", "none", "nothing" (nothing at a
+    ' typed address), "connecting", "confirm", or a failure.
     m.step = ""
+    ' The typed address being looked at.
+    m.typedAt = ""
     ' What the server last said: "ok", "waiting", "off", "learningOff", "private",
     ' "noList", "old", "away" or "".
     m.said = ""
@@ -102,7 +105,7 @@ sub BeginPlay()
     if from = "" then from = "songs"
     chosen = "user"
     if song.pick = true then
-        from = "autoplay"
+        if from <> "smartShuffle" then from = "autoplay"
         chosen = "app"
     else if from = "mix" then
         chosen = "app"
@@ -264,7 +267,7 @@ sub OnEncoreRow()
         link = { url: "", name: m.found.name, refresh: "", access: "", device: "", current: false, dropped: false }
         m.connecting = link
         Send({ kind: "connect", method: "POST", path: "/auth/exchange", body: FormatJson(body), urls: m.found.urls }, link)
-    else if m.step <> "looking" and m.step <> "connecting" then
+    else if m.step <> "looking" and m.step <> "checking" and m.step <> "connecting" then
         m.step = "looking"
         m.finderOfEncore = CreateObject("roSGNode", "FindCompanion")
         m.finderOfEncore.ObserveField("done", "onEncoreFound")
@@ -285,9 +288,44 @@ sub onEncoreFound()
     ShowEncore()
 end sub
 
+' An address typed in Settings. Asked what it is first: nothing is sent there until the
+' row is pressed again, as with a server the search found.
+sub OnEncoreAddress(typed as String)
+    if m.link <> invalid or m.step = "connecting" then return
+    address = typed.Trim()
+    if address = "" then return
+    if Instr(1, address, "://") = 0 then address = "http://" + address
+    while Right(address, 1) = "/"
+        address = Left(address, Len(address) - 1)
+    end while
+    shaped = CreateObject("roRegex", "^https?://[^@\s?#]+$", "i")
+    m.found = invalid
+    m.typedAt = address
+    if not shaped.IsMatch(address) then
+        m.step = "nothing"
+    else
+        m.step = "checking"
+        Send({ kind: "check", method: "GET", path: "/health", body: "", urls: [] }, { url: address, name: "", refresh: "", access: "", device: "", current: false, dropped: false })
+    end if
+    ShowEncore()
+end sub
+
+' What answered at a typed address.
+sub Checked(link as Object, result as Object)
+    ' Another address, or another way, meanwhile.
+    if m.step <> "checking" or link.url <> m.typedAt then return
+    if result.ok and Words(result.data, "core_version") <> "" then
+        m.found = { name: "your Encore server", urls: [link.url] }
+        m.step = "found"
+    else
+        m.step = "nothing"
+    end if
+    ShowEncore()
+end sub
+
 ' Leaving Settings drops a half-made choice.
 sub ForgetEncoreStep()
-    if m.step = "confirm" or m.step = "found" or m.step = "none" then m.step = ""
+    if m.step = "confirm" or m.step = "found" or m.step = "none" or m.step = "nothing" or m.step = "checking" then m.step = ""
     ShowEncore()
 end sub
 
@@ -349,8 +387,18 @@ sub ShowEncore()
         about = "Connecting didn't work. Check that the Encore server is up to date and running."
     else if m.step = "signedout" then
         about = "This TV was signed out from another device."
+    else if m.step = "checking" then
+        value = "Looking…"
+        about = "Looking for an Encore server at " + m.typedAt
+    else if m.step = "nothing" then
+        value = "Search again"
+        about = "No Encore server answered at " + m.typedAt
     end if
-    m.settingsNode.encore = { value: value, about: about }
+    ' The keyboard starts with the usual place: the music server's computer, port 8097.
+    suggest = ""
+    host = CreateObject("roRegex", "^https?://([^/:]+)", "i").Match(Saved("server"))
+    if host.Count() > 1 then suggest = host[1] + ":8097"
+    m.settingsNode.encore = { value: value, about: about, linked: m.link <> invalid, suggest: suggest }
 end sub
 
 ' --- One request at a time. ---
@@ -400,6 +448,8 @@ sub onCompanion(event as Object)
     print "[encore] companion "; job.kind; " "; result.code
     if job.kind = "connect" then
         Connected(link, result)
+    else if job.kind = "check" then
+        Checked(link, result)
     else if link.current then
         if result.signedOut then
             ' Signed out from another device.

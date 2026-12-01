@@ -1,6 +1,7 @@
 package uk.gcartee.encore.wear
 
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
 import androidx.wear.watchface.complications.data.ComplicationData
@@ -11,7 +12,22 @@ import androidx.wear.watchface.complications.data.PlainComplicationText
 import androidx.wear.watchface.complications.data.ShortTextComplicationData
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
+import uk.gcartee.encore.wearlink.NowPlaying
 import uk.gcartee.encore.wearlink.WatchPrivacy
+
+/** What a watch face is given: a title and artist, or only the app's name. */
+data class FaceText(val title: String, val artist: String?) {
+    /** What a screen reader says. */
+    val spoken: String get() = if (artist.isNullOrBlank()) title else "$title, $artist"
+}
+
+/** The song if a watch face may show it (WatchPrivacy, onWatchFace), else the app's name. */
+fun faceText(context: Context, now: NowPlaying?, locked: Boolean): FaceText =
+    if (now != null && WatchPrivacy.showSong(locked, now, onWatchFace = true)) {
+        FaceText(now.title, now.artist)
+    } else {
+        FaceText(context.getString(R.string.app_name), null)
+    }
 
 /**
  * Mock-up 50, screen 5: a complication with the song playing on the phone; a tap opens Now
@@ -23,21 +39,14 @@ class NowPlayingComplicationService : SuspendingComplicationDataSourceService() 
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? {
         WatchStore.load(this)
-        val now = WatchStore.now.value
-        val show = WatchPrivacy.showSong(watchLocked(this), now, onWatchFace = true)
-        val name = getString(R.string.app_name)
-        return if (show && now != null) {
-            data(request.complicationType, now.title, now.artist, "${now.title}, ${now.artist}")
-        } else {
-            data(request.complicationType, name, null, name)
-        }
+        return data(request.complicationType, faceText(this, WatchStore.now.value, watchLocked(this)))
     }
 
     override fun getPreviewData(type: ComplicationType): ComplicationData? =
         // Mock-up 50's made-up song.
-        data(type, "Slow Burn Season", "Marigold Ave", "Slow Burn Season, Marigold Ave", tap = false)
+        data(type, FaceText("Slow Burn Season", "Marigold Ave"), tap = false)
 
-    private fun data(type: ComplicationType, text: String, title: String?, description: String, tap: Boolean = true): ComplicationData? {
+    private fun data(type: ComplicationType, face: FaceText, tap: Boolean = true): ComplicationData? {
         val icon = MonochromaticImage.Builder(Icon.createWithResource(this, R.drawable.sym_music_note)).build()
         val open = if (tap) {
             PendingIntent.getActivity(
@@ -51,13 +60,13 @@ class NowPlayingComplicationService : SuspendingComplicationDataSourceService() 
         }
         return when (type) {
             ComplicationType.SHORT_TEXT ->
-                ShortTextComplicationData.Builder(plain(text), plain(description))
+                ShortTextComplicationData.Builder(plain(face.title), plain(face.spoken))
                     .setMonochromaticImage(icon)
                     .setTapAction(open)
                     .build()
             ComplicationType.LONG_TEXT ->
-                LongTextComplicationData.Builder(plain(text), plain(description))
-                    .apply { if (title != null) setTitle(plain(title)) }
+                LongTextComplicationData.Builder(plain(face.title), plain(face.spoken))
+                    .apply { face.artist?.takeIf { it.isNotBlank() }?.let { setTitle(plain(it)) } }
                     .setMonochromaticImage(icon)
                     .setTapAction(open)
                     .build()

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:encore_core/encore_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -30,7 +31,18 @@ class _LaunchScreenState extends ConsumerState<LaunchScreen> {
     if (!mounted) return;
     final app = ref.read(appProvider);
     if (app.phase != StartPhase.ready) return;
-    context.go(app.profileId == null ? '/welcome' : '/home');
+    if (app.profileId != null) {
+      context.go('/home');
+      return;
+    }
+    // A profile that didn't open by itself (a PIN, say): pick one.
+    var any = false;
+    try {
+      any = app.core?.profiles().isNotEmpty ?? false;
+    } on ApiError {
+      any = false;
+    }
+    context.go(any ? '/profiles' : '/welcome');
   }
 
   @override

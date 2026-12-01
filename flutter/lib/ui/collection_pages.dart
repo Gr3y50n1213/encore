@@ -1,12 +1,20 @@
+import 'dart:async';
+
 import 'package:encore_core/encore_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/app_controller.dart';
+import '../library/actions.dart';
 import '../theme/encore_theme.dart';
 import '../theme/size_class.dart';
+import 'box_select.dart';
 import 'components.dart';
+import 'drag.dart';
 import 'material.dart';
+import 'menus.dart';
+import 'settings/common.dart' show tryRead;
+import 'song_list.dart';
 
 /// An album's colours (`album_palette`), made once per cover.
 final albumPaletteProvider = FutureProvider.autoDispose.family<ArtworkPalette?, int>(
@@ -17,29 +25,31 @@ final playlistPaletteProvider = FutureProvider.autoDispose.family<ArtworkPalette
   (ref, id) => ref.watch(coreProvider).playlistPalette(playlistId: id),
 );
 
+List<ListedSong> _listed(List<Song> songs) => [for (final s in songs) ListedSong(s.id, s)];
+
 /// Board 04, album and playlist pages: the cover sits on one tint taken from the
 /// palette, fading to the page. No palette: the profile accent's tonal surface.
-class _Tint {
-  const _Tint(this.field, this.content, this.secondary);
+class CollectionTint {
+  const CollectionTint(this.field, this.content, this.secondary);
 
   final Color field;
   final Color content;
   final Color secondary;
 
-  static _Tint of(BuildContext context, ArtworkPalette? palette) {
+  static CollectionTint of(BuildContext context, ArtworkPalette? palette) {
     final scheme = Theme.of(context).colorScheme;
     if (palette == null || palette.stops.isEmpty) {
-      return _Tint(scheme.surfaceContainerHigh, scheme.onSurface, scheme.onSurfaceVariant);
+      return CollectionTint(scheme.surfaceContainerHigh, scheme.onSurface, scheme.onSurfaceVariant);
     }
     final text = paletteColor(palette.text);
-    return _Tint(paletteColor(palette.stops.first), text, text.withValues(alpha: 0.78));
+    return CollectionTint(paletteColor(palette.stops.first), text, text.withValues(alpha: 0.78));
   }
 }
 
 /// The header every collection page shares: back, cover, title, a line, Play and
 /// Shuffle as a connected pair (board 08).
-class _Header extends StatelessWidget {
-  const _Header({
+class CollectionHeader extends StatelessWidget {
+  const CollectionHeader({
     required this.tint,
     required this.cover,
     required this.title,
@@ -48,9 +58,13 @@ class _Header extends StatelessWidget {
     required this.meta,
     this.onPlay,
     this.onShuffle,
+    this.more,
+    super.key,
   });
 
-  final _Tint tint;
+  /// The collection's menu, across from Back.
+  final MenuBuilder? more;
+  final CollectionTint tint;
   final Widget cover;
   final String title;
   final String? subtitle;
@@ -84,8 +98,11 @@ class _Header extends StatelessWidget {
         const SizedBox(height: 4),
         Text(meta, style: type.body.copyWith(color: tint.secondary)),
         SizedBox(height: g * 2),
-        Row(
-          mainAxisSize: MainAxisSize.min,
+        // Side by side, or one under the other where there isn't room.
+        Wrap(
+          spacing: 2,
+          runSpacing: 4,
+          alignment: wide ? WrapAlignment.start : WrapAlignment.center,
           children: [
             FilledButton.icon(
               style: encoreButtonStyle(background: scheme.primary, foreground: scheme.onPrimary).copyWith(
@@ -97,7 +114,6 @@ class _Header extends StatelessWidget {
               icon: const Icon(Icons.play_arrow_rounded),
               label: const Text('Play'),
             ),
-            const SizedBox(width: 2),
             FilledButton.icon(
               style: encoreButtonStyle(background: scheme.secondaryContainer, foreground: scheme.onSecondaryContainer).copyWith(
                 shape: const WidgetStatePropertyAll(
@@ -126,10 +142,16 @@ class _Header extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          IconButton(
-            tooltip: 'Back',
-            onPressed: () => context.canPop() ? context.pop() : context.go('/library'),
-            icon: Icon(Icons.arrow_back_rounded, color: tint.content),
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'Back',
+                onPressed: () => context.canPop() ? context.pop() : context.go('/library'),
+                icon: Icon(Icons.arrow_back_rounded, color: tint.content),
+              ),
+              const Spacer(),
+              if (more != null) MoreButton(tooltip: 'More for $title', actions: more!, color: tint.content, size: 24),
+            ],
           ),
           SizedBox(height: g),
           if (wide)
@@ -145,113 +167,7 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// A song list for a page: a table on wide windows (number, title, artist, time)
-/// and rows on narrow ones (board 30, item 3).
-class _SongList extends ConsumerWidget {
-  const _SongList({required this.songs, required this.onPlay, this.numbered = true, this.discs = false});
-
-  final List<Song> songs;
-  final void Function(int index) onPlay;
-  final bool numbered;
-  final bool discs;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final player = ref.watch(playerProvider);
-    final type = EncoreType.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final wide = SizeClass.of(context) != SizeClass.compact;
-    final manyDiscs = discs && songs.map((s) => s.discNumber ?? 1).toSet().length > 1;
-    return PlayerSelect<int?>(
-      player: player,
-      select: (state) => state.current?.song.id,
-      builder: (context, playingId) {
-        final children = <Widget>[];
-        if (wide) {
-          children.add(Padding(
-            padding: const EdgeInsets.fromLTRB(32, 8, 16, 4),
-            child: DefaultTextStyle(
-              style: type.tableHeader.copyWith(color: scheme.onSurfaceVariant),
-              child: const Row(
-                children: [
-                  SizedBox(width: 40, child: Text('#')),
-                  Expanded(flex: 4, child: Text('Title')),
-                  Expanded(flex: 3, child: Text('Artist')),
-                  SizedBox(width: 56, child: Text('Time', textAlign: TextAlign.end)),
-                  SizedBox(width: 48),
-                ],
-              ),
-            ),
-          ));
-        }
-        int? disc;
-        for (var i = 0; i < songs.length; i++) {
-          final s = songs[i];
-          if (manyDiscs && s.discNumber != disc) {
-            disc = s.discNumber;
-            children.add(Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-              child: Semantics(header: true, child: Text('Disc ${disc ?? 1}', style: type.groupLabel.copyWith(color: scheme.onSurfaceVariant))),
-            ));
-          }
-          final playing = playingId == s.id;
-          final number = numbered ? (s.trackNumber ?? i + 1) : i + 1;
-          children.add(wide
-              ? SongContextMenu(song: s, child: _TableRow(song: s, number: number, playing: playing, onTap: () => onPlay(i)))
-              : SongRow(song: s, number: numbered ? number : null, playing: playing, onTap: () => onPlay(i)));
-        }
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
-      },
-    );
-  }
-}
-
-class _TableRow extends StatelessWidget {
-  const _TableRow({required this.song, required this.number, required this.playing, required this.onTap});
-
-  final Song song;
-  final int number;
-  final bool playing;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final type = EncoreType.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final on = playing ? scheme.onSecondaryContainer : scheme.onSurface;
-    final soft = playing ? scheme.onSecondaryContainer : scheme.onSurfaceVariant;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Material(
-        color: playing ? scheme.secondaryContainer : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 2, 0, 2),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 40,
-                  child: playing
-                      ? Icon(Icons.graphic_eq_rounded, size: 18, color: scheme.primary)
-                      : Text('$number', style: type.body.copyWith(color: soft)),
-                ),
-                Expanded(flex: 4, child: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: type.songRowTitle.copyWith(color: on))),
-                Expanded(flex: 3, child: Text(song.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: type.body.copyWith(color: soft))),
-                SizedBox(width: 56, child: Text(formatTime(song.durationMs), textAlign: TextAlign.end, style: type.body.copyWith(color: soft))),
-                SongMenuButton(song: song),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-double _coverSize(BuildContext context) => switch (SizeClass.of(context)) {
+double collectionCoverSize(BuildContext context) => switch (SizeClass.of(context)) {
       SizeClass.compact => 220,
       SizeClass.medium => 180,
       _ => 220,
@@ -271,63 +187,70 @@ class AlbumPage extends ConsumerWidget {
     try {
       detail = core.album(albumId: albumId);
     } on ApiError {
-      return const _Missing("This album isn't in your library", 'It may have been removed from the server.');
+      return const MissingPage("This album isn't in your library", 'It may have been removed from the server.');
     }
     final album = detail.album;
     final palette = ref.watch(albumPaletteProvider(albumId)).value;
     final player = ref.watch(playerProvider);
     final type = EncoreType.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final artistId = _artistIdFor(core, album.artist);
-    void play(int i, {bool shuffle = false}) =>
-        player.playSongs(detail.songs, i, StartedFrom.album, contextId: '${album.id}', shuffle: shuffle);
-    return ListView(
-      key: PageStorageKey('album-$albumId'),
-      padding: EdgeInsets.only(bottom: EncoreSpace.grid * 2),
-      children: [
-        _Header(
-          tint: _Tint.of(context, palette),
-          cover: Artwork(of: ArtworkOf.album, id: album.id, size: _coverSize(context), radius: 20, hasArtwork: album.hasArtwork),
+    final artistId = artistIdFor(core, album.artist);
+    void play(List<Song> songs, int i, {bool shuffle = false}) =>
+        player.playSongs(songs, i, StartedFrom.album, contextId: '${album.id}', shuffle: shuffle);
+    return SongScroll(
+      storageKey: PageStorageKey('album-$albumId'),
+      slivers: [
+        SliverToBoxAdapter(
+            child: CollectionHeader(
+          tint: CollectionTint.of(context, palette),
+          cover: DropZone(
+            // Albums refuse drops and say why.
+            place: DropPlace.album(album.id, album.title),
+            radius: 20,
+            child: DragSource(
+              load: () => DragLoad(songs: () => detail.songs, label: album.title, art: (of: ArtworkOf.album, id: album.id)),
+              child: ContextMenuRegion(
+                actions: (context) => albumActions(context, ref, album, onPage: true),
+                child: Artwork(of: ArtworkOf.album, id: album.id, size: collectionCoverSize(context), radius: 20, hasArtwork: album.hasArtwork),
+              ),
+            ),
+          ),
+          more: (context) => albumActions(context, ref, album, onPage: true),
           title: album.title,
           subtitle: album.artist,
           onSubtitle: artistId == null ? null : () => context.push('/artist/$artistId'),
           meta: [if (album.year != null) '${album.year}', songsCount(album.songCount), formatLength(album.durationMs)].join(' · '),
-          onPlay: detail.songs.isEmpty ? null : () => play(0),
-          onShuffle: detail.songs.isEmpty ? null : () => play(0, shuffle: true),
-        ),
+          onPlay: detail.songs.isEmpty ? null : () => play(detail.songs, 0),
+          onShuffle: detail.songs.isEmpty ? null : () => play(detail.songs, 0, shuffle: true),
+        )),
         // States: a partial album.
         if (detail.songs.length < album.songCount)
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: EncoreSpace.grid * 2),
-            child: Text(
-              '${detail.songs.length} of ${album.songCount} songs in your library',
-              style: type.caption.copyWith(color: scheme.onSurfaceVariant),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: EncoreSpace.grid * 2),
+              child: Text(
+                '${detail.songs.length} of ${album.songCount} songs in your library',
+                style: type.caption.copyWith(color: scheme.onSurfaceVariant),
+              ),
             ),
           ),
-        _SongList(songs: detail.songs, onPlay: play, discs: true),
-        Padding(
-          padding: EdgeInsets.fromLTRB(EncoreSpace.grid * 3, EncoreSpace.grid * 2, EncoreSpace.grid * 3, 0),
-          child: Text(
-            [if (album.year != null) 'Released ${album.year}', '${songsCount(album.songCount)}, ${formatLength(album.durationMs)}'].join('\n'),
-            style: type.caption.copyWith(color: scheme.onSurfaceVariant),
+        SongList(rows: _listed(detail.songs), onPlay: play, discs: true, place: SongPlace(albumId: album.id)),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(EncoreSpace.grid * 3, EncoreSpace.grid * 2, EncoreSpace.grid * 3, 0),
+            child: Text(
+              [if (album.year != null) 'Released ${album.year}', '${songsCount(album.songCount)}, ${formatLength(album.durationMs)}'].join('\n'),
+              style: type.caption.copyWith(color: scheme.onSurfaceVariant),
+            ),
           ),
         ),
       ],
     );
   }
-
-  /// The album's artist page, found by name (the album summary carries no artist ID).
-  static int? _artistIdFor(Encore core, String name) {
-    try {
-      final hit = core.search(query: name).artists.where((a) => a.name == name).firstOrNull;
-      return hit?.id;
-    } on ApiError {
-      return null;
-    }
-  }
 }
 
-/// The artist page: albums newest first, then their songs.
+/// The artist page (as on Android): what you play most of theirs, their albums newest
+/// first, their songs, and artists like them.
 class ArtistPage extends ConsumerWidget {
   const ArtistPage({required this.artistId, super.key});
 
@@ -343,27 +266,55 @@ class ArtistPage extends ConsumerWidget {
       detail = core.artist(artistId: artistId);
       songs = core.artistSongs(artistId: artistId, offset: 0, limit: 200);
     } on ApiError {
-      return const _Missing("This artist isn't in your library", 'They may have been removed from the server.');
+      return const MissingPage("This artist isn't in your library", 'They may have been removed from the server.');
     }
+    // Most played here, then in other apps, then newest (`artist_top_songs`).
+    final top = tryRead(() => core.artistTopSongs(artistId: artistId, limit: _topSongs)) ?? const <Song>[];
+    final similar =
+        tryRead(() => core.similarArtists(artistId: artistId, limit: _similar)) ?? const <ArtistSummary>[];
     final player = ref.watch(playerProvider);
     final n = detail.albums.length;
-    void play(int i, {bool shuffle = false}) => player.playSongs(songs, i, StartedFrom.artist, contextId: '$artistId', shuffle: shuffle);
-    return ListView(
-      key: PageStorageKey('artist-$artistId'),
-      padding: EdgeInsets.only(bottom: EncoreSpace.grid * 2),
-      children: [
-        _Header(
-          tint: _Tint.of(context, null),
-          cover: Artwork(of: ArtworkOf.artist, id: artistId, size: _coverSize(context) * 0.8, round: true),
+    void play(List<Song> shown, int i, {bool shuffle = false}) =>
+        player.playSongs(shown, i, StartedFrom.artist, contextId: '$artistId', shuffle: shuffle);
+    return SongScroll(
+      storageKey: PageStorageKey('artist-$artistId'),
+      slivers: [
+        SliverToBoxAdapter(
+            child: CollectionHeader(
+          tint: CollectionTint.of(context, null),
+          cover: Artwork(of: ArtworkOf.artist, id: artistId, size: collectionCoverSize(context) * 0.8, round: true),
           title: detail.artist.name,
+          more: (context) => artistActions(context, ref, artistId, detail.artist.name, onPage: true),
           meta: n == 1 ? '1 album' : '$n albums',
-          onPlay: songs.isEmpty ? null : () => play(0),
-          onShuffle: songs.isEmpty ? null : () => play(0, shuffle: true),
-        ),
+          onPlay: songs.isEmpty ? null : () => play(songs, 0),
+          onShuffle: songs.isEmpty ? null : () => play(songs, 0, shuffle: true),
+        )),
+        if (top.isNotEmpty) ...[
+          const SliverToBoxAdapter(child: SectionTitle('Top songs')),
+          SliverToBoxAdapter(
+            child: Column(
+              key: const Key('artist-top'),
+              children: [
+                for (final (i, s) in top.indexed)
+                  EncoreRow(
+                    key: ValueKey('top-${s.id}'),
+                    title: s.title,
+                    subtitle: s.albumTitle,
+                    leading: Artwork(of: ArtworkOf.song, id: s.id, size: 44, radius: 8),
+                    trailing: MoreButton(
+                      tooltip: 'More for ${s.title}',
+                      actions: (context) => songActions(context, ref, [s], place: SongPlace(artist: detail.artist.name)),
+                    ),
+                    onTap: () => play(top, i),
+                  ),
+              ],
+            ),
+          ),
+        ],
         if (detail.albums.isNotEmpty) ...[
-          const SectionTitle('Albums'),
-          SizedBox(
-            height: 160 + 52,
+          const SliverToBoxAdapter(child: SectionTitle('Albums')),
+          SliverToBoxAdapter(child: SizedBox(
+            height: MediaTile.rowHeight(context, 160),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: EdgeInsets.symmetric(horizontal: EncoreSpace.grid * 2),
@@ -374,63 +325,75 @@ class ArtistPage extends ConsumerWidget {
                 return AlbumTile(album: a, onTap: () => context.push('/album/${a.id}'));
               },
             ),
-          ),
+          )),
         ],
         if (songs.isNotEmpty) ...[
-          const SectionTitle('Songs'),
-          _SongList(songs: songs, onPlay: play, numbered: false),
+          const SliverToBoxAdapter(child: SectionTitle('Songs')),
+          SongList(rows: _listed(songs), onPlay: play, numbered: false, place: SongPlace(artist: detail.artist.name)),
+        ],
+        if (similar.isNotEmpty) ...[
+          const SliverToBoxAdapter(child: SectionTitle('Similar artists')),
+          SliverToBoxAdapter(child: _ArtistShelf(similar)),
         ],
       ],
     );
   }
+
+  static const _topSongs = 5;
+  static const _similar = 12;
 }
 
-/// A playlist, from the expanded rail or the Playlists shelf.
-class PlaylistPage extends ConsumerWidget {
-  const PlaylistPage({required this.playlistId, super.key});
+/// A row of round portraits, each opening its artist.
+class _ArtistShelf extends StatelessWidget {
+  const _ArtistShelf(this.artists);
 
-  final int playlistId;
+  final List<ArtistSummary> artists;
+
+  static const _art = 104.0;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final core = ref.watch(coreProvider);
-    ref.watch(syncProvider.select((s) => s.generation));
-    final PlaylistDetail detail;
-    try {
-      detail = core.playlist(playlistId: playlistId);
-    } on ApiError {
-      return const _Missing("This playlist isn't in your library", 'It may have been removed from the server.');
-    }
-    final palette = ref.watch(playlistPaletteProvider(playlistId)).value;
-    final player = ref.watch(playerProvider);
-    // An entry whose song left the library stays listed on Android (board 20); here
-    // it is left out until the row for it is drawn in stage D4.
-    final songs = [for (final e in detail.entries) ?e.song];
-    void play(int i, {bool shuffle = false}) =>
-        player.playSongs(songs, i, StartedFrom.playlist, contextId: '$playlistId', shuffle: shuffle);
-    return ListView(
-      key: PageStorageKey('playlist-$playlistId'),
-      padding: EdgeInsets.only(bottom: EncoreSpace.grid * 2),
-      children: [
-        _Header(
-          tint: _Tint.of(context, palette),
-          cover: Artwork(of: ArtworkOf.playlist, id: playlistId, size: _coverSize(context), radius: 20),
-          title: detail.playlist.name,
-          meta: '${songsCount(detail.playlist.songCount)} · ${formatLength(detail.playlist.durationMs)}',
-          onPlay: songs.isEmpty ? null : () => play(0),
-          onShuffle: songs.isEmpty ? null : () => play(0, shuffle: true),
-        ),
-        if (detail.entries.isEmpty)
-          const EmptyState('This playlist is empty', 'Add songs from their menu, Add to Playlist.')
-        else
-          _SongList(songs: songs, onPlay: play, numbered: false),
-      ],
+  Widget build(BuildContext context) {
+    final type = EncoreType.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return SingleChildScrollView(
+      key: const Key('similar-artists'),
+      scrollDirection: Axis.horizontal,
+      padding: EdgeInsets.symmetric(horizontal: EncoreSpace.grid * 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final a in artists)
+            Padding(
+              padding: EdgeInsets.only(right: EncoreSpace.grid * 2),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => unawaited(context.push('/artist/${a.id}')),
+                child: SizedBox(
+                  width: _art,
+                  child: Column(
+                    children: [
+                      Artwork(of: ArtworkOf.artist, id: a.id, size: _art, round: true),
+                      const SizedBox(height: 8),
+                      Text(
+                        a.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: type.caption.copyWith(color: scheme.onSurface),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
 
-class _Missing extends StatelessWidget {
-  const _Missing(this.title, this.line);
+class MissingPage extends StatelessWidget {
+  const MissingPage(this.title, this.line, {super.key});
 
   final String title;
   final String line;

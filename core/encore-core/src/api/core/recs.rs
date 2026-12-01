@@ -21,9 +21,9 @@ use crate::queue::{ChosenBy as QueueChosen, NewItem, StartedFrom as QueueFrom};
 
 const MODEL_MAX_AGE_MS: i64 = 10 * 60_000;
 const SESSION_GAP_MS: i64 = 30 * 60_000;
-pub(super) const MIX_SET_KEY: &str = "mixSet";
-pub(super) const PINNED_KEY: &str = "pinnedMixes";
-const HIDDEN_KEY: &str = "hiddenMixes";
+pub(super) const MIX_SET_KEY: &str = encore_store::MIX_SET_KEY;
+pub(super) const PINNED_KEY: &str = encore_store::PINNED_MIXES_KEY;
+const HIDDEN_KEY: &str = encore_store::HIDDEN_MIXES_KEY;
 const TITLES_KEY: &str = "recentTitles";
 const ADVENTURE_KEY: &str = "recs.adventurousness";
 /// The mood mixes opened (Browse by mood), kept so pins, downloads and widgets find them.
@@ -653,7 +653,85 @@ impl Inner {
     }
 
     pub(super) fn pinned(&self, store: &Store) -> Vec<recs::Mix> {
-        Self::stored(store, PINNED_KEY).unwrap_or_default()
+        // One at a time: a pin from a newer app that this one can't read is left out,
+        // not the whole list.
+        Self::stored::<Vec<serde_json::Value>>(store, PINNED_KEY)
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|m| serde_json::from_value(m).ok())
+            .collect()
+    }
+
+    /// Say a mix is pinned (as it is now) or unpinned, to the profile's other devices
+    /// and the companion server (ADR core-0036). A Guest's word stays here.
+    pub(super) fn share_pin(&self, p: &Profile, mix_id: &str) -> Result<(), EncoreError> {
+        let guest = self.in_guest(p)?;
+        let hlc = lock(&p.edits_clock)?.tick(now_ms()).to_string();
+        let store = lock(&p.store)?;
+        let mix = self.pinned(&store).into_iter().find(|m| m.id == mix_id);
+        let payload = serde_json::json!({
+            "mixId": mix_id, "pinned": mix.is_some(), "mix": mix,
+        });
+        self.keep_mix_word(&store, guest, "mixPin", &hlc, payload)
+    }
+
+    /// Mark a pin or a hide as said now and, outside Guest, keep its event to send.
+    fn keep_mix_word(
+        &self,
+        store: &Store,
+        guest: bool,
+        kind: &str,
+        hlc: &str,
+        payload: serde_json::Value,
+    ) -> Result<(), EncoreError> {
+        // A Guest's mark has no clock, so any device's word replaces it and it is
+        // never taken for one still to be announced.
+        let (hlc, device) = if guest {
+            ("", "")
+        } else {
+            (hlc, self.config.device_id.as_str())
+        };
+        let id = payload["mixId"].as_str().unwrap_or_default();
+        if kind == "mixPin" {
+            let pinned = payload["pinned"].as_bool().unwrap_or(false);
+            store.apply_mix_pin(id, pinned, &payload["mix"], hlc, device)?;
+        } else {
+            let hidden = payload["hidden"].as_bool().unwrap_or(false);
+            store.apply_mix_hide(id, hidden, &payload["mix"], hlc, device)?;
+        }
+        if !guest {
+            store.insert_event(&EventRecord {
+                id: crate::edits::new_id(),
+                device_id: self.config.device_id.clone(),
+                hlc: hlc.to_owned(),
+                kind: kind.to_owned(),
+                payload: payload.to_string(),
+                created_utc_ms: now_ms(),
+            })?;
+        }
+        Ok(())
+    }
+
+    /// Announce the pins made before pins synced: each once.
+    pub(super) fn share_old_pins(&self, p: &Profile) -> Result<(), EncoreError> {
+        if self.in_guest(p)? {
+            return Ok(());
+        }
+        let unsaid: Vec<String> = {
+            let store = lock(&p.store)?;
+            let mut ids = Vec::new();
+            // Oldest first, so the other devices list them in the same order.
+            for m in self.pinned(&store).into_iter().rev() {
+                if !store.mix_pin_marked(&m.id)? {
+                    ids.push(m.id);
+                }
+            }
+            ids
+        };
+        for id in unsaid {
+            self.share_pin(p, &id)?;
+        }
+        Ok(())
     }
 
     /// Today's set as it was last built or fetched, without building one (None
@@ -834,7 +912,7 @@ impl EncoreCore {
             })
             .collect();
         lock(&p.playback)?.radio_seed = None;
-        Ok(self.inner.with_queue(|pb, _| pb.queue.play(items, 0))?.1)
+        Ok(self.inner.with_queue(|pb, _| pb.queue.play_smart(items))?.1)
     }
 
     /// Why this song (board 38): one or two reasons and up to two "sounds like".
@@ -985,6 +1063,7 @@ impl EncoreCore {
         lock(&p.store)?.set_recs_state(MIX_SET_KEY, None)?;
         lock(&p.store)?.set_recs_state(RANKER_KEY, None)?;
         lock(&p.store)?.set_recs_state(MOOD_MIXES_KEY, None)?;
+        lock(&p.store)?.forget_mix_copies()?;
         self.inner.record_event(
             &p,
             "resetSuggestions",
@@ -1011,6 +1090,7 @@ impl EncoreCore {
             // A ranker learned from those plays goes with them, and the mood mixes it ordered.
             store.set_recs_state(RANKER_KEY, None)?;
             store.set_recs_state(MOOD_MIXES_KEY, None)?;
+            store.forget_mix_copies()?;
             n
         };
         self.inner.record_event(
@@ -1046,7 +1126,9 @@ impl EncoreCore {
         self.spawn(async move {
             // A new set starts over: no kept names or refreshed songs.
             if let Ok(p) = inner.profile() {
-                super::mix_edits::forget_edits(&*lock(&p.store)?)?;
+                let store = lock(&p.store)?;
+                super::mix_edits::forget_edits(&store)?;
+                store.forget_shown_mixes()?;
             }
             let from_server = server_set(&inner, true).await;
             let home = tokio::task::block_in_place(|| home_of(&inner, true, from_server));
@@ -1145,6 +1227,7 @@ impl EncoreCore {
         let p = self.inner.profile()?;
         let store = lock(&p.store)?;
         let mut list = self.inner.pinned(&store);
+        let was = list.iter().any(|m| m.id == mix_id);
         list.retain(|m| m.id != mix_id);
         if pinned {
             if list.len() >= 10 {
@@ -1161,6 +1244,11 @@ impl EncoreCore {
             list.insert(0, m);
         }
         Inner::store_json(&store, PINNED_KEY, &list)?;
+        drop(store);
+        if pinned || was {
+            self.inner.share_pin(&p, &mix_id)?;
+            self.send_soon();
+        }
         // The Mixes widget and the tile show pins (Phase 9).
         self.inner.widgets_soon();
         Ok(())
@@ -1169,18 +1257,59 @@ impl EncoreCore {
     /// Hide a mix from today's set (Undo: `unhide_mix`).
     pub fn hide_mix(&self, mix_id: String) -> Result<(), EncoreError> {
         let p = self.inner.profile()?;
-        let store = lock(&p.store)?;
-        let mut hidden: Vec<String> = Inner::stored(&store, HIDDEN_KEY).unwrap_or_default();
-        if !hidden.contains(&mix_id) {
-            hidden.push(mix_id.clone());
+        // Only a day's mixes hide; any other ID changes nothing.
+        if mix_id.starts_with("mix-") {
+            let guest = self.inner.in_guest(&p)?;
+            let hlc = lock(&p.edits_clock)?.tick(now_ms()).to_string();
+            let store = lock(&p.store)?;
+            // The mix goes with the word, so any device can list it and show it again.
+            let mix = Inner::stored::<recs::MixSet>(&store, MIX_SET_KEY)
+                .and_then(|set| set.mixes.into_iter().find(|m| m.id == mix_id));
+            let payload = serde_json::json!({ "mixId": mix_id, "hidden": true, "mix": mix });
+            self.inner
+                .keep_mix_word(&store, guest, "mixHide", &hlc, payload)?;
         }
-        hidden.retain(|h| h.starts_with("mix-"));
-        Inner::store_json(&store, HIDDEN_KEY, &hidden)?;
-        if let Some(mut set) = Inner::stored::<recs::MixSet>(&store, MIX_SET_KEY) {
-            set.mixes.retain(|m| m.id != mix_id);
-            Inner::store_json(&store, MIX_SET_KEY, &set)?;
-        }
+        self.send_soon();
         // Next up may have been this one (Phase 9).
+        self.inner.widgets_soon();
+        Ok(())
+    }
+
+    /// The mixes hidden from today's set, the latest hidden first. Earlier days'
+    /// mixes don't come back, so they aren't listed.
+    pub fn hidden_mixes(&self) -> Result<Vec<HiddenMix>, EncoreError> {
+        let p = self.inner.profile()?;
+        let store = lock(&p.store)?;
+        Ok(store
+            .hidden_mixes_of_the_day()?
+            .into_iter()
+            .filter_map(|m| serde_json::from_value::<recs::Mix>(m).ok())
+            .map(|m| HiddenMix {
+                song_count: m.songs.len() as u32,
+                mix_id: m.id,
+                title: m.title,
+                subtitle: m.subtitle,
+            })
+            .collect())
+    }
+
+    /// Show a hidden mix again: it goes back into today's set, here and on the
+    /// profile's other devices. An ID that isn't hidden changes nothing.
+    pub fn unhide_mix(&self, mix_id: String) -> Result<(), EncoreError> {
+        let p = self.inner.profile()?;
+        let guest = self.inner.in_guest(&p)?;
+        let hlc = lock(&p.edits_clock)?.tick(now_ms()).to_string();
+        {
+            let store = lock(&p.store)?;
+            let hidden: Vec<String> = Inner::stored(&store, HIDDEN_KEY).unwrap_or_default();
+            if !hidden.contains(&mix_id) {
+                return Ok(());
+            }
+            let payload = serde_json::json!({ "mixId": mix_id, "hidden": false });
+            self.inner
+                .keep_mix_word(&store, guest, "mixHide", &hlc, payload)?;
+        }
+        self.send_soon();
         self.inner.widgets_soon();
         Ok(())
     }
@@ -1189,7 +1318,7 @@ impl EncoreCore {
     /// mood learns it doesn't fit (Fewer like this at this time of day).
     pub fn not_in_this_mix(&self, mix_id: String, song_id: i64) -> Result<(), EncoreError> {
         let p = self.inner.profile()?;
-        {
+        let was_pinned = {
             let store = lock(&p.store)?;
             let key = Inner::key_of(&store, song_id).unwrap_or_default();
             let mut pinned = self.inner.pinned(&store);
@@ -1203,6 +1332,10 @@ impl EncoreCore {
                 }
                 Inner::store_json(&store, MIX_SET_KEY, &set)?;
             }
+            pinned.iter().any(|m| m.id == mix_id)
+        };
+        if was_pinned {
+            self.inner.share_pin(&p, &mix_id)?;
         }
         // A mix's cover may have been that song's (Phase 9).
         self.inner.widgets_soon();
@@ -1598,6 +1731,16 @@ async fn server_set(inner: &Arc<Inner>, regenerate: bool) -> Option<recs::MixSet
     };
     let mut set: recs::MixSet = serde_json::from_value(reply).ok()?;
     if let Ok(store) = lock(&p.store) {
+        // The server's set of today may be older than a hide.
+        let hidden: Vec<String> = Inner::stored(&store, HIDDEN_KEY).unwrap_or_default();
+        set.mixes.retain(|m| !hidden.contains(&m.id));
+        // It may also be older than a Show again: that mix goes back in.
+        if let Ok(mut v) = serde_json::to_value(&set)
+            && store.put_back_shown_mixes(&mut v, None).unwrap_or(false)
+            && let Ok(back) = serde_json::from_value(v)
+        {
+            set = back;
+        }
         super::mix_edits::apply_edits(&store, set.made_utc_ms, &mut set.mixes);
         let _ = Inner::store_json(&store, MIX_SET_KEY, &set);
     }

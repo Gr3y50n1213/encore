@@ -7,6 +7,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show
 
 import 'audio_backend.dart';
 import 'loudness.dart';
+import 'sleep_fade.dart';
 
 /// What the screens and the media keys see of playback.
 @immutable
@@ -104,12 +105,17 @@ class PlayerController {
     bool normalise = false,
     Random? random,
     int Function()? utcOffsetMinutes,
-  })  : _random = random ?? Random(),
+    int Function()? clockMs,
+  })  : _clock = clockMs ?? (() => DateTime.now().millisecondsSinceEpoch),
+        _random = random ?? Random(),
         _utcOffset = utcOffsetMinutes ?? (() => DateTime.now().timeZoneOffset.inMinutes),
         _state = ValueNotifier(PlaybackState(volume: volume, normalise: normalise)) {
     _audio.setVolume(volume);
     _events = _audio.events.listen(_onAudio);
   }
+
+  /// How often the volume is set while the sleep timer fades it out.
+  static const fadeStep = Duration(milliseconds: 60);
 
   /// Songs that fail one after another before playback stops.
   static const maxFailures = 3;
@@ -118,6 +124,18 @@ class PlayerController {
   final AudioBackend _audio;
   final Random _random;
   final int Function() _utcOffset;
+  final int Function() _clock;
+  late final SleepFade _fade = SleepFade(_clock);
+  final ValueNotifier<SleepTimer?> _sleep = ValueNotifier(null);
+  Timer? _fadeTicks;
+  Timer? _sleepExpiry;
+
+  /// Previous or Next held (board 09, item 6): the ticks, and where it began.
+  Timer? _scanTicks;
+  int _scanFrom = 0;
+
+  /// When the last position came, to know the position between two of them.
+  int _positionAt = 0;
   final ValueNotifier<PlaybackState> _state;
   late final StreamSubscription<AudioEvent> _events;
 
@@ -138,6 +156,17 @@ class PlayerController {
   bool _disposed = false;
 
   ValueListenable<PlaybackState> get state => _state;
+
+  /// The running sleep timer (the core owns it), or null.
+  ValueListenable<SleepTimer?> get sleepTimer => _sleep;
+
+  /// The position now, carried on from the engine's last report while playing.
+  int get smoothPositionMs {
+    final s = _now;
+    if (!s.playing || s.loading || !(_loaded?.started ?? false)) return s.positionMs;
+    final since = (_clock() - _positionAt).clamp(0, 700).toInt();
+    return min(s.positionMs + since, max(s.durationMs, s.positionMs));
+  }
   PlaybackState get _now => _state.value;
   set _now(PlaybackState next) {
     if (!_disposed) _state.value = next;
@@ -157,6 +186,8 @@ class PlayerController {
       _now = PlaybackState(queue: _core.queue(), volume: _now.volume, normalise: _now.normalise);
       _core.setVolumeLevel(level: _now.volume);
     });
+    // The timer is the device's: it carries on through a profile switch.
+    _guard(() => _timerIs(_core.sleepTimer()));
   }
 
   /// Closes the open play and stops the sound: before the app quits, or before the
@@ -174,6 +205,8 @@ class PlayerController {
   }
 
   void _forget() {
+    _endScan();
+    _endFade();
     _audio.stop();
     _loaded = null;
     _next = null;
@@ -191,6 +224,7 @@ class PlayerController {
     StartedFrom from, {
     String? contextId,
     bool shuffle = false,
+    int startMs = 0,
   }) {
     if (songs.isEmpty) return;
     _guard(() {
@@ -200,7 +234,27 @@ class PlayerController {
       if (shuffle != queue.shuffle) queue = _core.setShuffle(on_: shuffle);
       _failures = 0;
       _show(queue, play: true, reload: true);
+      if (startMs > 0) seek(startMs);
     });
+  }
+
+  /// Plays the seed, then Autoplay keeps to it (`start_radio`). True when it started.
+  bool startRadio(RadioSeed seed, int id) => _guard(() {
+        final queue = _core.startRadio(seed: seed, id: id);
+        _failures = 0;
+        _show(queue, play: true, reload: true);
+      });
+
+  /// A click on a lyric line: logged with the play, and the song goes there.
+  void tapLyricLine(int index, int startMs) {
+    _guard(() => _core.lyricLineTapped(lineIndex: index, lineStartMs: startMs));
+    seek(startMs);
+  }
+
+  /// Songs left the library or came back, or an edit changed the queue.
+  void refreshQueue() {
+    if (_now.queue == null) return;
+    _guard(() => _onQueue(_core.queue()));
   }
 
   void playMix(String mixId) => _guard(() {
@@ -208,6 +262,22 @@ class PlayerController {
         _failures = 0;
         _show(queue, play: true, reload: true);
       });
+
+  /// The list shuffled with suggestions between (board 35).
+  void smartShuffle(List<Song> songs, StartedFrom from, {String? contextId}) {
+    if (songs.isEmpty) return;
+    _guard(() {
+      final queue = _core.smartShuffle(
+        songIds: Int64List.fromList([for (final s in songs) s.id]),
+        startedFrom: from,
+        contextId: contextId,
+      );
+      _failures = 0;
+      _show(queue, play: true, reload: true);
+    });
+  }
+
+  bool smartShuffleUpNext() => _edit(_core.smartShuffleUpNext);
 
   void jumpTo(int uid) => _guard(() {
         _failures = 0;
@@ -218,6 +288,73 @@ class PlayerController {
         _failures = 0;
         _show(_core.replayFromHistory(uid: uid), play: true);
       });
+
+  // ------------------------------------------------------------ handoff
+
+  /// Another device's music arrives (`HandoffIncoming`): the queue is already in
+  /// place; the song is loaded, and starts where the core says.
+  void takeOver(HandoffInfo handoff) {
+    if (_disposed) return;
+    try {
+      final queue = _core.queue();
+      final entry = handoff.entry ?? queue.current;
+      if (entry == null) {
+        _core.handoffFailed(transferId: handoff.transferId, reason: "Those songs aren't in this library");
+        return;
+      }
+      final stream = _core.streamFor(songId: entry.song.id, network: Network.wifi);
+      final startMs = _core.handoffReady(transferId: handoff.transferId);
+      _forget();
+      _now = _now.copyWith(queue: queue, clearProblem: true);
+      _open(entry, stream, play: handoff.playing, startMs: startMs);
+    } on ApiError catch (e) {
+      _guard(() => _core.handoffFailed(transferId: handoff.transferId, reason: e.message));
+    }
+  }
+
+  /// A controlling device's button, done as if pressed here. Queue edits are the
+  /// core's own.
+  void obey(RemoteCommand command) {
+    switch (command.kind) {
+      case RemoteCommandKind.play:
+        play();
+      case RemoteCommandKind.pause:
+        pause();
+      case RemoteCommandKind.next:
+        next();
+      case RemoteCommandKind.previous:
+        previous();
+      case RemoteCommandKind.seekTo:
+        final to = command.positionMs;
+        if (to != null) seek(to);
+      case RemoteCommandKind.setVolume:
+        final level = command.level;
+        if (level != null) setVolume(level);
+      default:
+        break;
+    }
+  }
+
+  /// A profile switch that kept the music: the queue moved over, the sound carries on,
+  /// and the rest of the song counts for the new profile.
+  void keptThroughSwitch() {
+    final loaded = _loaded;
+    _guard(() {
+      _core.setPlaybackCapabilities(
+        directPlayContainers: _audio.directPlayContainers,
+        transcodeCodec: TranscodeCodec.aac,
+      );
+      _core.setVolumeLevel(level: _now.volume);
+      _onQueue(_core.queue());
+      if (loaded != null && identical(loaded, _loaded) && loaded.started) {
+        // Counting starts again from here.
+        loaded.listenedBefore -= loaded.listenedMs;
+        loaded.listenedMs = 0;
+        loaded.reportedListenedMs = 0;
+        _core.playbackStarted(uid: loaded.entry.uid, utcOffsetMinutes: _utcOffset());
+      }
+    });
+  }
 
   // ------------------------------------------------------------ transport
 
@@ -233,6 +370,7 @@ class PlayerController {
       _guard(() => _load(current, play: true, startMs: loaded == null ? _now.positionMs : 0));
       return;
     }
+    _positionAt = _clock();
     _audio.play();
     _now = _now.copyWith(playing: true, loading: !loaded.started, clearProblem: true);
     if (loaded.started) _guard(() => _core.playbackResumed(positionMs: _now.positionMs));
@@ -240,6 +378,7 @@ class PlayerController {
 
   void pause() {
     if (!_now.playing) return;
+    _endFade();
     _audio.pause();
     _now = _now.copyWith(playing: false, loading: false);
     if (_loaded?.started ?? false) {
@@ -256,6 +395,7 @@ class PlayerController {
         final result = _core.skipPrevious(origin: origin, positionMs: _now.positionMs);
         if (result == PreviousResult.restarted) {
           if (_loaded != null) _audio.seek(0);
+          _positionAt = _clock();
           _now = _now.copyWith(positionMs: 0);
           onSeeked?.call(0);
         } else {
@@ -274,6 +414,7 @@ class PlayerController {
         _audio.seek(to);
         if (_loaded!.started) _core.playbackSeeked(fromMs: from, toMs: to);
       }
+      _positionAt = _clock();
       _now = _now.copyWith(positionMs: to);
       onSeeked?.call(to);
     });
@@ -281,9 +422,50 @@ class PlayerController {
 
   void seekBy(int deltaMs) => seek(_now.positionMs + deltaMs);
 
+  /// How often a held button moves the song, and how many times faster than
+  /// playing it goes.
+  static const scanStep = Duration(milliseconds: 250);
+  static const scanSpeed = 4;
+
+  /// Previous or Next held: the song runs on or back at four times its speed until
+  /// [stopScan]. The core hears of one seek, when it ends.
+  void startScan({required bool forward}) {
+    _endScan();
+    if (_loaded == null) return;
+    _scanFrom = _now.positionMs;
+    _scanTicks = Timer.periodic(scanStep, (_) => _scan(forward));
+  }
+
+  void _scan(bool forward) {
+    final current = _now.current;
+    if (current == null || _loaded == null) return _endScan();
+    // While playing, the song itself moves one step of the four.
+    final own = _now.playing ? 1 : 0;
+    final delta = scanStep.inMilliseconds * (forward ? scanSpeed - own : -scanSpeed - own);
+    // Short of the very end, so letting go doesn't land on the next song.
+    final to = (_now.positionMs + delta).clamp(0, max(0, current.song.durationMs - 1000)).toInt();
+    _guard(() => _audio.seek(to));
+    _positionAt = _clock();
+    _now = _now.copyWith(positionMs: to);
+  }
+
+  void stopScan() {
+    if (_scanTicks == null) return;
+    _endScan();
+    final loaded = _loaded;
+    final to = _now.positionMs;
+    if (loaded != null && loaded.started) _guard(() => _core.playbackSeeked(fromMs: _scanFrom, toMs: to));
+    onSeeked?.call(to);
+  }
+
+  void _endScan() {
+    _scanTicks?.cancel();
+    _scanTicks = null;
+  }
+
   void setVolume(double level) {
     final v = level.clamp(0.0, 1.0);
-    _audio.setVolume(v);
+    _audio.setVolume(v * _fade.level(smoothPositionMs));
     _now = _now.copyWith(volume: v);
     _guard(() => _core.setVolumeLevel(level: v));
   }
@@ -300,6 +482,17 @@ class PlayerController {
   // ------------------------------------------------------------ the queue
 
   void setShuffle(bool on) => _edit(() => _core.setShuffle(on_: on));
+
+  /// Off, shuffle, Smart shuffle, and off again. With nothing up next there is
+  /// nothing to be smart about, so shuffle goes straight off.
+  void cycleShuffle() {
+    final queue = _now.queue;
+    if (!(queue?.shuffle ?? false)) {
+      setShuffle(true);
+    } else if (queue!.smartShuffle || queue.upNext.isEmpty || !smartShuffleUpNext()) {
+      setShuffle(false);
+    }
+  }
 
   void setRepeat(RepeatMode mode) => _edit(() => _core.setRepeat(mode: mode));
 
@@ -320,13 +513,119 @@ class PlayerController {
 
   void undo() => _edit(_core.undoQueue);
 
-  void playNext(List<Song> songs) =>
+  bool playNext(List<Song> songs) =>
       _edit(() => _core.playNext(songIds: Int64List.fromList([for (final s in songs) s.id])));
 
-  void addToQueue(List<Song> songs) =>
+  bool addToQueue(List<Song> songs) =>
       _edit(() => _core.addToUpNext(songIds: Int64List.fromList([for (final s in songs) s.id])));
 
-  void _edit(QueueState Function() change) => _guard(() => _onQueue(change()));
+  bool _edit(QueueState Function() change) => _guard(() => _onQueue(change()));
+
+  // ------------------------------------------------------------ the sleep timer
+
+  /// Starts a timer, replacing any other. Null: the core refused, and `problem` says why.
+  SleepTimer? setSleepTimer(SleepTimerSpec spec) => _changeTimer(() => _core.setSleepTimer(spec: spec));
+
+  SleepTimer? extendSleepTimer(int minutes) => _changeTimer(() => _core.extendSleepTimer(minutes: minutes));
+
+  /// The cancelled timer, for Undo.
+  SleepTimer? cancelSleepTimer() {
+    SleepTimer? cancelled;
+    _guard(() {
+      cancelled = _core.cancelSleepTimer();
+      _timerIs(null);
+    });
+    return cancelled;
+  }
+
+  SleepTimer? restoreSleepTimer(SleepTimer timer) => _changeTimer(() => _core.restoreSleepTimer(timer: timer));
+
+  SleepTimer? _changeTimer(SleepTimer Function() change) {
+    SleepTimer? made;
+    _guard(() {
+      final timer = change();
+      made = timer;
+      // A new end: a fade that runs starts again from the core's next plan.
+      _endFade();
+      _timerIs(timer);
+    });
+    return made;
+  }
+
+  void _timerIs(SleepTimer? timer) {
+    if (_disposed) return;
+    _sleep.value = timer;
+    if (timer == null) _endFade();
+    _sleepExpiry?.cancel();
+    _sleepExpiry = null;
+    if (timer != null && timer.mode == SleepTimerMode.minutes) {
+      // The player's reports run the fade. This is for an end that comes while paused
+      // or with no reports at all.
+      final wait = max<int>(0, timer.endsAtUtcMs - _clock()) + 1500;
+      _sleepExpiry = Timer(Duration(milliseconds: wait), () {
+        if (_sleep.value?.endsAtUtcMs == timer.endsAtUtcMs) _finishSleep();
+      });
+    }
+    _keepNext();
+  }
+
+  /// No next song past the sleep timer's stop point.
+  bool get _stopsAfterThis {
+    final uid = _loaded?.entry.uid;
+    return _fade.phase == FadePhase.songEnd || (uid != null && _sleep.value?.stopAfterUid == uid);
+  }
+
+  void _tickSleep(_Loaded loaded, int positionMs) {
+    if (_sleep.value == null || !_now.playing) return;
+    final before = _fade.phase;
+    _fade.update(_core.sleepFadePlan(positionMs: positionMs, durationMs: loaded.entry.song.durationMs), positionMs);
+    if (_fade.fading) {
+      _fadeTicks ??= Timer.periodic(fadeStep, (_) => _fadeTick());
+    } else if (before != FadePhase.idle) {
+      _fadeTicks?.cancel();
+      _fadeTicks = null;
+      _audio.setVolume(_now.volume);
+    }
+    if (before != _fade.phase) _keepNext();
+    if (_fade.fading) _fadeTick();
+  }
+
+  void _fadeTick() {
+    if (!_fade.fading) return;
+    final at = smoothPositionMs;
+    _audio.setVolume(_now.volume * _fade.level(at));
+    if (_fade.timeIsUp(at)) _finishSleep();
+  }
+
+  void _endFade() {
+    _fadeTicks?.cancel();
+    _fadeTicks = null;
+    if (!_fade.fading) return;
+    _fade.clear();
+    _audio.setVolume(_now.volume);
+  }
+
+  /// The timer's end: pause, and the play is closed as ended by the system, never a
+  /// skip. Play then starts a new play of the song from here.
+  void _finishSleep() {
+    _guard(() {
+      final loaded = _loaded;
+      if (_now.playing) {
+        _audio.pause();
+        _now = _now.copyWith(playing: false, loading: false);
+        if (loaded?.started ?? false) _core.playbackPaused(positionMs: _now.positionMs);
+      }
+      _core.sleepTimerEnded(listenedMs: loaded?.listenedMs ?? 0);
+      if (loaded?.started ?? false) {
+        _audio.stop();
+        _loaded = null;
+        _next = null;
+        _preloadDue = false;
+      }
+      _endFade();
+      _timerIs(_core.sleepTimer());
+    });
+  }
 
   // ------------------------------------------------------------ the core's events
 
@@ -335,6 +634,8 @@ class PlayerController {
       case EventKind.queueChanged || EventKind.nowPlaying:
         // Read afresh: an event can be older than what was just done here.
         _guard(() => _onQueue(_core.queue()));
+      case EventKind.sleepTimerChanged:
+        _guard(() => _timerIs(event.sleepTimer));
       case EventKind.preload:
         final entry = event.preload;
         if (entry == null || _loaded == null) return;
@@ -379,6 +680,7 @@ class PlayerController {
   }
 
   void _load(QueueEntry entry, {required bool play, int startMs = 0}) {
+    _endScan();
     _next = null;
     _preloadDue = false;
     _nextFailedUid = null;
@@ -403,10 +705,11 @@ class PlayerController {
       stream: stream,
       gainDb: _gain(entry),
       startMs: startMs,
-      certificate: _certificate(stream),
+      certificate: certificate(stream),
       play: play,
     );
     _loaded = _Loaded(entry, ticket, stream);
+    _positionAt = _clock();
     _now = _now.copyWith(playing: play, loading: play, positionMs: startMs);
   }
 
@@ -414,7 +717,7 @@ class PlayerController {
 
   /// The certificate trusted for the stream's server, and the request counted in
   /// "What this app connects to".
-  String? _certificate(StreamInfo stream) {
+  String? certificate(StreamInfo stream) {
     if (stream.local) return null;
     _core.recordConnection(url: stream.url);
     return _core.trustedCertificate(url: stream.url);
@@ -430,6 +733,10 @@ class PlayerController {
   }
 
   void _keepNext() {
+    if (_loaded != null && _stopsAfterThis) {
+      _dropNext();
+      return;
+    }
     if (_loaded == null || !_preloadDue) return;
     final target = _songAfterThis();
     if (target == null || target.uid == _nextFailedUid) {
@@ -451,7 +758,7 @@ class PlayerController {
         id: target.uid,
         stream: stream,
         gainDb: _gain(target),
-        certificate: _certificate(stream),
+        certificate: certificate(stream),
       );
       _next = ticket == 0 ? null : _Loaded(target, ticket, stream);
     } on ApiError {
@@ -503,6 +810,7 @@ class PlayerController {
 
   void _onStarted(_Loaded loaded) {
     _failures = 0;
+    _positionAt = _clock();
     _now = _now.copyWith(loading: false, clearProblem: true);
     if (loaded.started) return;
     loaded.started = true;
@@ -511,6 +819,7 @@ class PlayerController {
 
   void _onPosition(_Loaded loaded, AudioEvent event) {
     loaded.listenedMs = loaded.listenedBefore + event.listenedMs;
+    _positionAt = _clock();
     _now = _now.copyWith(positionMs: event.positionMs);
     if (!loaded.started) return;
     // The engine tells twice a second; the core wants about once.
@@ -520,11 +829,15 @@ class PlayerController {
       loaded.reportedPositionMs = event.positionMs;
       _core.playbackProgress(positionMs: event.positionMs, listenedMs: loaded.listenedMs);
     }
+    _tickSleep(loaded, event.positionMs);
   }
 
   void _onEnded(_Loaded loaded, AudioEvent event) {
     final listened = loaded.listenedBefore + event.listenedMs;
+    // The uid held as the song ended: the stop point moves once the queue does.
+    final sleepStops = _fade.fading || _sleep.value?.stopAfterUid == loaded.entry.uid;
     final prepared = _next;
+    _endScan();
     _loaded = null;
     _next = null;
     _preloadDue = false;
@@ -535,6 +848,16 @@ class PlayerController {
     final following = _core.playbackEnded(reason: EndReason.finished, listenedMs: listened);
     final queue = _core.queue();
     _now = _now.copyWith(queue: queue, positionMs: 0);
+    if (sleepStops) {
+      // Pause with the next song loaded.
+      _audio.stop();
+      _endFade();
+      _now = _now.copyWith(playing: false, loading: false);
+      _core.sleepTimerEnded(listenedMs: 0);
+      _timerIs(_core.sleepTimer());
+      if (following != null) _load(following, play: false);
+      return;
+    }
     if (following == null) {
       _audio.stop();
       _now = _now.copyWith(playing: false, loading: false);
@@ -626,18 +949,25 @@ class PlayerController {
 
   static const noOutput = 'No sound output. Connect one and press Play.';
 
-  void _guard(void Function() body) {
-    if (_disposed) return;
+  /// True when `body` ran to its end.
+  bool _guard(void Function() body) {
+    if (_disposed) return false;
     try {
       body();
+      return true;
     } on ApiError catch (e) {
       // The core's sentence is written for people and holds no address or token.
       _now = _now.copyWith(loading: false, problem: e.message);
+      return false;
     }
   }
 
   void dispose() {
     _disposed = true;
+    _endScan();
+    _fadeTicks?.cancel();
+    _sleepExpiry?.cancel();
+    _sleep.dispose();
     unawaited(_events.cancel());
     _audio.dispose();
     _state.dispose();

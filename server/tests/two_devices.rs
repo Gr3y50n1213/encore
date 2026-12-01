@@ -537,10 +537,32 @@ fn changes_wait_while_the_server_is_away_and_arrive_when_it_is_back() {
     // The server is restored from the backup, which never saw the like.
     drop(server);
     copy_files(&backup.0, &server_dir.0);
+    // Before the phone can look, another device pushes the restored log well past the
+    // phone's cursor (here on another port, which the phone doesn't know).
+    {
+        let (other_addr, _other) = start_server(&server_dir);
+        let (_dir, laptop, _, _) = device("laptop", other_addr);
+        block(laptop.connect_companion(format!("http://127.0.0.1:{}", other_addr.port()))).unwrap();
+        let spare = laptop
+            .songs(SongSort::Title, 0, 1000)
+            .unwrap()
+            .into_iter()
+            .find(|s| s.id != song)
+            .expect("another song")
+            .id;
+        for _ in 0..20 {
+            laptop.like(vec![spare]).unwrap();
+            laptop.unlike(vec![spare]).unwrap();
+        }
+        block(laptop.sync_now()).unwrap();
+        assert_eq!(laptop.sync_status().unwrap().pending, 0);
+        block(laptop.disconnect_companion()).unwrap();
+    }
     let (_, _server) = start_server_at(&server_dir, addr.port());
     phone
         .set_connectivity(true, Network::Wifi, Vec::new())
         .unwrap();
+    block(phone.sync_now()).unwrap();
     // A device that joins now still gets it: the phone noticed and sent it again.
     let (_td, tablet, tablet_events, _) = device("tablet", addr);
     block(tablet.connect_companion(url)).unwrap();
@@ -754,12 +776,14 @@ fn the_server_and_a_device_make_the_same_recap_and_the_card_is_shared() {
     let url = format!("http://127.0.0.1:{}", addr.port());
     let (_pd, phone, _pe, _) = device("phone", addr);
     let (_md, mac, mac_events, _) = device("mac", addr);
-    let ids: Vec<i64> = phone
-        .songs(SongSort::Title, 0, 1000)
-        .unwrap()
-        .iter()
-        .map(|s| s.id)
-        .collect();
+    let songs = phone.songs(SongSort::Title, 0, 1000).unwrap();
+    let ids: Vec<i64> = songs.iter().map(|s| s.id).collect();
+    // Both recaps are drawn from the same cover colours: have them all before the first,
+    // or a busy runner can build the phone's with seeded colours.
+    let albums: std::collections::BTreeSet<i64> = songs.iter().filter_map(|s| s.album_id).collect();
+    for album in albums {
+        block(phone.album_palette(album)).unwrap();
+    }
     for k in 0..12 {
         let state = phone
             .play(vec![ids[k % ids.len()]], 0, StartedFrom::Songs, None)

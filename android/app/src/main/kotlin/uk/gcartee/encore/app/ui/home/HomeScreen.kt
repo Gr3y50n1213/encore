@@ -1,8 +1,13 @@
 package uk.gcartee.encore.app.ui.home
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import uk.gcartee.encore.app.ui.input.HoverTip
+import uk.gcartee.encore.app.ui.input.focusOutline
+import uk.gcartee.encore.app.ui.input.onRightClick
+import uk.gcartee.encore.app.ui.input.shiftWheelScrolls
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -244,6 +249,12 @@ fun ProfileButton(host: CoreHost, onProfile: () -> Unit, size: androidx.compose.
     val pressed by press.collectIsPressedAsState()
     val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.9f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.6f), label = "press")
     var quick by remember { mutableStateOf<List<uk.gcartee.encore.core.ProfileSummary>?>(null) }
+    val switch: () -> Unit = {
+        val others = runCatching { host.core.profiles() }.getOrDefault(emptyList()).filterNot { it.active }
+        // Nobody else here: the sheet offers Add account and Guest.
+        if (others.isEmpty()) onProfile() else quick = others
+    }
+    HoverTip("Profiles and settings") {
     Box {
         Box(
             Modifier
@@ -253,15 +264,12 @@ fun ProfileButton(host: CoreHost, onProfile: () -> Unit, size: androidx.compose.
                     scaleY = scale
                 }
                 .clip(CircleShape)
+                .onRightClick(switch)
                 .combinedClickable(
                     interactionSource = press,
                     indication = androidx.compose.material3.ripple(),
                     onLongClickLabel = "Switch profile",
-                    onLongClick = {
-                        val others = runCatching { host.core.profiles() }.getOrDefault(emptyList()).filterNot { it.active }
-                        // Nobody else here: the sheet offers Add account and Guest.
-                        if (others.isEmpty()) onProfile() else quick = others
-                    },
+                    onLongClick = switch,
                     onClick = onProfile,
                 )
                 .semantics { contentDescription = "Profiles and settings" },
@@ -281,6 +289,7 @@ fun ProfileButton(host: CoreHost, onProfile: () -> Unit, size: androidx.compose.
                 )
             }
         }
+    }
     }
 }
 
@@ -321,6 +330,7 @@ private fun MadeForYou(home: Home, data: HomeData, onOpenMix: (String) -> Unit, 
         val tile = ((maxWidth - side * 2) / MIX_ROW_TILES).coerceIn(MIX_ROW_MIN_DP.dp, MIX_ROW_MAX_DP.dp)
         val row = rememberLazyListState()
         LazyRow(
+            modifier = Modifier.shiftWheelScrolls(row),
             state = row,
             flingBehavior = rememberSnapFlingBehavior(row, SnapPosition.Start),
             contentPadding = PaddingValues(horizontal = side),
@@ -341,6 +351,8 @@ private fun MadeForYou(home: Home, data: HomeData, onOpenMix: (String) -> Unit, 
                             scaleX = scale
                             scaleY = scale
                         }
+                        .focusOutline(press, MaterialTheme.shapes.extraLarge)
+                        .onRightClick { menu = true }
                         .combinedClickable(
                             interactionSource = press,
                             indication = uk.gcartee.encore.app.ui.components.tvIndication(),
@@ -425,7 +437,7 @@ private fun JumpBackIn(song: Song) {
     val albumId = song.albumId ?: return
     val tint = uk.gcartee.encore.app.ui.library.rememberAlbumTint(actions.host, albumId)
     val downloads = uk.gcartee.encore.app.ui.components.LocalDownloads.current
-    val dim = !downloads.online && downloads.album(albumId) == null && !downloads.canPlay(song.id)
+    val dim = !downloads.canPlay(song.id) && (downloads.online || downloads.album(albumId) == null)
     val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by press.collectIsPressedAsState()
     val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) PRESSED_SCALE else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.6f), label = "press")
@@ -485,7 +497,7 @@ private fun QuickPicks(songs: List<Song>) {
                         onClick = { actions.open(Route.Album(albumId)) },
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(QUICK_RADIUS_DP.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.weight(1f).height(QUICK_HEIGHT_DP.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = QUICK_HEIGHT_DP.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Artwork(uk.gcartee.encore.core.ArtworkOf.ALBUM, albumId, QUICK_HEIGHT_DP.dp, Modifier.size(QUICK_HEIGHT_DP.dp), cornerRadius = 0.dp)
@@ -519,7 +531,7 @@ fun MixTile(m: MixSummary, wide: Boolean, onOpen: () -> Unit, modifier: Modifier
     val downloads = uk.gcartee.encore.app.ui.components.LocalDownloads.current
     val dim = !downloads.online && downloads.mix(m.mixId) == null
     // 2xTAP does nothing, so nobody likes a playlist by accident.
-    Column(modifier.width(w.dp).graphicsLayer { alpha = if (dim) uk.gcartee.encore.app.ui.components.OFFLINE_DIM else 1f }.combinedClickable(onClick = onOpen, onLongClickLabel = onHold?.let { "More options" }, onLongClick = onHold)) {
+    Column(modifier.width(w.dp).graphicsLayer { alpha = if (dim) uk.gcartee.encore.app.ui.components.OFFLINE_DIM else 1f }.onRightClick(onHold).combinedClickable(onClick = onOpen, onLongClickLabel = onHold?.let { "More options" }, onLongClick = onHold)) {
         // Board 23: the mix's own Material shape with a tonal ring, the mosaic inside it.
         val shape = shapeFor(m.mixId)
         val ring = if (Math.floorMod(m.mixId.hashCode(), 2) == 0) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.tertiaryContainer
@@ -548,7 +560,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.shelf(title: String, 
     item { SectionTitle(title) }
     item {
         val actions = LocalAppActions.current
-        LazyRow(contentPadding = PaddingValues(horizontal = (Grid.base * 2).dp), horizontalArrangement = Arrangement.spacedBy((Grid.base * 2).dp)) {
+        val row = rememberLazyListState()
+        LazyRow(state = row, modifier = Modifier.shiftWheelScrolls(row), contentPadding = PaddingValues(horizontal = (Grid.base * 2).dp), horizontalArrangement = Arrangement.spacedBy((Grid.base * 2).dp)) {
             items(albums.size) { i ->
                 val s = albums[i]
                 SongAlbumTile(s, tileDp, onOpen = { s.albumId?.let { actions.open(Route.Album(it)) } })
@@ -567,9 +580,9 @@ private fun SongAlbumTile(song: Song, tileDp: Int, onOpen: () -> Unit) {
     var hiding by remember { mutableStateOf(false) }
     if (hiding) uk.gcartee.encore.app.ui.components.NotInterestedSheet(song, song.artist) { hiding = false }
     val downloads = uk.gcartee.encore.app.ui.components.LocalDownloads.current
-    val dim = !downloads.online && (song.albumId?.let(downloads::album) == null) && !downloads.canPlay(song.id)
+    val dim = !downloads.canPlay(song.id) && (downloads.online || song.albumId?.let(downloads::album) == null)
     Box {
-        Column(Modifier.width(tileDp.dp).graphicsLayer { alpha = if (dim) uk.gcartee.encore.app.ui.components.OFFLINE_DIM else 1f }.combinedClickable(onClick = onOpen, onLongClick = { haptics.perform(Haptic.LongPress); menu = true })) {
+        Column(Modifier.width(tileDp.dp).graphicsLayer { alpha = if (dim) uk.gcartee.encore.app.ui.components.OFFLINE_DIM else 1f }.onRightClick { menu = true }.combinedClickable(onClick = onOpen, onLongClick = { haptics.perform(Haptic.LongPress); menu = true })) {
             Artwork(uk.gcartee.encore.core.ArtworkOf.SONG, song.id, tileDp.dp, Modifier.fillMaxWidth(), cornerRadius = (tileDp / 7).dp)
             Spacer(Modifier.height(6.dp))
             Text(song.albumTitle ?: song.title, style = type.tileTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -720,7 +733,8 @@ private fun TimeCapsules(host: CoreHost, data: HomeData) {
     if (capsules.isEmpty()) return
     Column {
         Text("Time capsules", style = type.sectionHeader, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(bottom = (Grid.base * 1.5f).dp).semantics { heading() })
-        LazyRow(horizontalArrangement = Arrangement.spacedBy((Grid.base * 2).dp)) {
+        val row = rememberLazyListState()
+        LazyRow(state = row, modifier = Modifier.shiftWheelScrolls(row), horizontalArrangement = Arrangement.spacedBy((Grid.base * 2).dp)) {
             items(capsules, key = { it.mixId }) { m ->
                 var menu by remember { mutableStateOf(false) }
                 if (menu) uk.gcartee.encore.app.ui.library.MixMenu(data, m) { menu = false }
@@ -775,7 +789,7 @@ private fun MixesLearning(host: CoreHost, plays: Int, needed: Int, onProfile: ()
                 val ids = runCatching { host.core.songs(SongSort.RECENTLY_ADDED, 0u, PLAY_SOMETHING_SONGS.toUInt()).map { it.id } }.getOrDefault(emptyList())
                 if (ids.isNotEmpty()) actions.play(ids, ids.indices.random(), StartedFrom.SONGS, null, "Your library", shuffle = true)
             },
-            modifier = Modifier.height(56.dp),
+            modifier = Modifier.heightIn(min = 56.dp),
         ) {
             Icon(Icons.shuffle(), contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(Grid.base.dp))

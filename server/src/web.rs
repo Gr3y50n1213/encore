@@ -71,12 +71,16 @@ pub fn with_web_player(app: Router, dir: Option<PathBuf>, origins: Vec<String>) 
 
 /// The routes a player on its own calls.
 fn players_route(path: &str) -> bool {
+    // A route with one part of its own after it: a device, or a recap's year.
+    let one_more = |prefix: &str| {
+        path.strip_prefix(prefix)
+            .is_some_and(|last| !last.is_empty() && !last.contains('/'))
+    };
     matches!(
         path,
-        "/health" | "/auth/exchange" | "/auth/refresh" | "/tv/plays" | "/tv/mixes"
-    ) || path
-        .strip_prefix("/devices/")
-        .is_some_and(|id| !id.is_empty() && !id.contains('/'))
+        "/health" | "/auth/exchange" | "/auth/refresh" | "/tv/plays" | "/tv/mixes" | "/tv/recap"
+    ) || one_more("/devices/")
+        || one_more("/tv/recap/")
 }
 
 async fn cross_origin(

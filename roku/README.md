@@ -11,8 +11,8 @@ Roku channels outside the Channel Store are installed through the Roku's develop
 
 1. **Let the phone control the Roku.** On the Roku, open Settings, System, Advanced system settings, Control by mobile apps, and choose **Enabled** (under Network access on some Rokus). With "Limited", the Roku refuses what Encore sends it. "Enabled" answers devices on your own network only; you don't need "Permissive".
 2. **Turn on developer mode.** On the Roku remote, press Home three times, Up twice, then Right, Left, Right, Left, Right. Accept the terms, choose a password, and let the Roku restart. It shows its address, for example `http://192.168.1.x`.
-3. **Get the channel.** Download `encore-roku.zip` from the Releases page, or from the `roku` workflow's run in GitHub Actions. (A zip made from the source alone has no fonts: the workflow makes them, with `tools/roku/fonts.py`.)
-4. **Install it.** Open the Roku's address in a browser on the same Wi-Fi. Sign in as `rokudev` with the password from step 2, choose Upload, pick `encore-roku.zip`, then Install.
+3. **Get the channel.** Download `encore-roku-<version>.zip` from the [Releases page](https://github.com/Gr3y50n1213/encore/releases/latest), under **Assets** (no GitHub account needed), and don't unpack it. Developers can instead take `encore-roku.zip` from the `roku` workflow's run in GitHub Actions. (A zip made from the source alone has no fonts: the workflow makes them, with `tools/roku/fonts.py`.)
+4. **Install it.** Open the Roku's address in a browser on the same Wi-Fi. Sign in as `rokudev` with the password from step 2, choose Upload, pick the zip, then Install.
 
 Encore appears among the Roku's channels.
 
@@ -25,7 +25,7 @@ The TV keeps its own sign-in. On a home network it talks to Jellyfin over plain 
 
 ## History and mixes (with an Encore companion server)
 
-If you run the Encore companion server, choose Settings, **Listening history and mixes** on the TV. It looks for the server on your network; press OK again to connect to the one it names. From then on, what the TV plays on its own joins your Encore history (so mixes and the year recap see it), and your mixes show on Home under **Made for you**.
+If you run the Encore companion server, choose Settings, **Listening history and mixes** on the TV. It looks for the server on your network; press OK again to connect to the one it names. If the search finds nothing, choose **Type the Encore server's address** (it starts with your music server's computer and port 8097); once a server answers there, press OK on the row above to connect. From then on, what the TV plays on its own joins your Encore history (so mixes and the year recap see it), and your mixes show on Home under **Made for you**.
 
 - The server and the phone app must be this version or newer. Open the phone app once after updating it: the TV waits to hear your privacy choices, and keeps up to 20 plays meanwhile.
 - With Learn from my listening off, Private listening on or "Sync listening to my server" off on a phone, the TV's plays aren't kept and no mixes show.
@@ -43,9 +43,11 @@ Without a companion server nothing changes.
 
 While a Roku plays, Now Playing has **Bring it back to this phone** (also "This phone" in Play on) and **TV sleep mode**. A song chosen on the phone plays on the TV. Starting something on the TV itself hands the phone's session back, paused.
 
-**On the TV.** The menu on the left goes to Home, Library, Search, Playing and Settings. The * button opens a menu for the selected song or album (Play next, Add to queue, Add to playlist, favourites, Go to album, Go to artist, Play similar songs). In the queue, * moves a coming song up or down, or removes it. During a phone's session, Play next and Add to queue go to the phone's queue.
+**On the TV.** The menu on the left goes to Home, Library, Search, Playing and Settings. The * button opens a menu for the selected song or album (Play next, Add to queue, Add to playlist, Like, Go to album, Go to artist, Play similar songs). In the queue, * moves a coming song up or down, or removes it. During a phone's session, Play next and Add to queue go to the phone's queue.
 
-**The mode button** on Now Playing goes through: in order, **Shuffle**, **Repeat this song** and **Autoplay**. On the TV's own music, Autoplay mixes songs like what you're playing (the server's instant mix, the same artist) and songs you like into the queue, two of yours then one pick, never the same artist twice running when there's a choice, and carries on as it runs low; the picks are marked in the queue. During a phone's session the button sets the phone's Shuffle, Repeat and Autoplay.
+A song or artist name too long for Now Playing or Sleep mode waits two seconds, glides to its end, waits and glides back. While a song plays, the progress bar keeps its full wave from start to end; paused, it lies flat.
+
+**The mode button** on Now Playing goes through: in order, **Shuffle**, **Smart shuffle** (the spark symbol: shuffled, with a suggestion after every four songs, which leave when you turn it off; on the TV's own music the suggestions come from the music server's instant mix, the same artist and songs you like), **Repeat this song** and **Autoplay**. On the TV's own music, Autoplay mixes songs like what you're playing (the server's instant mix, the same artist) and songs you like into the queue, two of yours then one pick, never the same artist twice running when there's a choice, and carries on as it runs low; the picks are marked in the queue. During a phone's session the button sets the phone's Shuffle, Smart shuffle, Repeat and Autoplay.
 
 On the Roku remote: the arrows and OK use the buttons on screen; Play pauses; a press of Rewind or Fast Forward goes to the previous or next song and holding one moves within the song; Replay starts the song again; Back closes what is open.
 

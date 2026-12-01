@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.settings
 
+import uk.gcartee.encore.app.ui.components.EncoreDialog
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -234,7 +234,7 @@ private const val PICTURE_QUALITY = 90
 @Composable
 internal fun NameDialog(title: String, initial: String, max: Int, reset: String? = null, onDismiss: () -> Unit, onSave: (String?) -> Unit) {
     var name by remember { mutableStateOf(initial) }
-    AlertDialog(
+    EncoreDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {

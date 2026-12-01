@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Encore companion server
-  version: 1.0.0
+  version: 1.1.0
   summary: Profiles, sign-in by media-server token, the synced event log, the mixes, the live link for handoff, shared sound analysis, online lyrics, the year recap, household learning and the owner's status page.
   description: |
     The optional companion server (plan section 5). It never stores music. Owned by
@@ -242,6 +242,8 @@ paths:
                 type: object
                 properties:
                   accepted: { type: array, items: { type: string } }
+                  log: { type: string, description: The event log's current run (ADR core-0037). Older servers send none. }
+                  seq: { type: integer, description: The log's highest sequence number. }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
   /sync/pull:
@@ -255,6 +257,8 @@ paths:
           description: Seconds to wait when there is nothing yet (at most 25). Answered the moment another device of the profile pushes.
           schema: { type: integer, default: 0, maximum: 25 }
         - { name: limit, in: query, schema: { type: integer, default: 1000, maximum: 1000 } }
+        - { name: log, in: query, schema: { type: string }, description: The log run from the last reply (ADR core-0037). }
+        - { name: seen, in: query, schema: { type: integer, default: 0 }, description: The highest sequence number the device saw during that run. }
       responses:
         "200":
           description: Events oldest first, the next cursor, and whether more wait.
@@ -266,6 +270,8 @@ paths:
                   events: { type: array, items: { $ref: "#/components/schemas/Event" } }
                   cursor: { type: integer }
                   more: { type: boolean }
+                  log: { type: string, description: The log's current run. Older servers send none. }
+                  restored: { type: boolean, description: "Sent (true) when the log lacks something the device saw: this reply starts over, and the device sends its own events again." }
         "401": { $ref: "#/components/responses/Error" }
   /catalog:
     put:
@@ -482,6 +488,53 @@ paths:
                 joinedUtcMs: { type: [integer, "null"], description: When the device added the profile's first source. }
       responses:
         "204": { description: Kept. }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /tv/recap:
+    get:
+      summary: The years a player on its own may show, newest first; read only (web-0002).
+      security: [{ access: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  state: { type: string, enum: [ok, waiting, "off", learningOff, private, noList, recapOff] }
+                  years: { type: array, items: { type: integer } }
+        "401": { $ref: "#/components/responses/Error" }
+  /tv/recap/{year}:
+    get:
+      summary: One kept year cut down to what a player's screens draw, songs as the media server's items; never built here (web-0002).
+      security: [{ access: [] }]
+      parameters:
+        - { name: year, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  state: { type: string, enum: [ok, none, waiting, "off", learningOff, private, noList, recapOff] }
+                  recap:
+                    type: object
+                    description: Present only when state is ok. Each part only when the year has it and the media server has a song for it.
+                    properties:
+                      year: { type: integer }
+                      kind: { type: string, enum: [short, full] }
+                      soFar: { type: boolean }
+                      countedThroughUtcMs: { type: integer }
+                      since: { type: string }
+                      colours: { type: array, items: { type: string } }
+                      artist: { type: object, description: "name, plays, listenedMs, item (a song of theirs), song (of the year's ranked ones, to hear; may be absent), seconds" }
+                      songs: { type: object, description: "seconds, snippetStartMs, top (up to 5 of item, title, artist, plays)" }
+                      album: { type: object, description: "name, artist, plays, listenedMs, playThroughs, item (a song on it), song (of the year's ranked ones, to hear; may be absent), seconds" }
+                      time: { type: object, description: "minutes, peakHour, peakPart, seconds" }
+                      playlist: { type: object, description: "title, items (up to 100)" }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
   /recap:

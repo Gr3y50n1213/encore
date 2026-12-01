@@ -131,7 +131,68 @@ async function phone(media, serverId) {
     { events: [{ id: `choices-${serverId}`, kind: "listeningChoices", hlc: `${at}-00000`, version: 0, created_utc_ms: at, payload: { learning: true, private: false, sync: true, hideExplicit: false } }] },
     signed.access_token,
   );
-  return { plays: async () => (await call("GET", "/sync/pull?cursor=0", undefined, signed.access_token)).events.filter((e) => e.kind === "play") };
+  return {
+    plays: async () => (await call("GET", "/sync/pull?cursor=0", undefined, signed.access_token)).events.filter((e) => e.kind === "play"),
+    recap: () => lastYearsRecap(call, signed.access_token, media, serverId),
+  };
+}
+
+/** What a phone does for a year recap: it sends its song list with the media server's
+ *  items, plays from last year and the recap's context, and asks for the year, which the
+ *  server builds and keeps. */
+async function lastYearsRecap(call, token, media, serverId) {
+  const songs = (await media.items("IncludeItemTypes=Audio&SortBy=SortName")).Items;
+  const year = new Date().getUTCFullYear() - 1;
+  const listed = songs.map((s) => ({
+    key: `ci-${s.Id}`, title: s.Name, artists: [s.Artists[0]], album: s.Album, album_artist: s.AlbumArtist, genres: [], year: year,
+    duration_ms: 20000, added_utc_ms: 1, server_play_count: 0, server_last_played_utc_ms: null, server_favorite: false, explicit: false,
+    items: { [serverId]: s.Id },
+  }));
+  await call("PUT", "/catalog", { hash: "ci-recap", songs: listed }, token);
+  const june = Date.UTC(year, 5, 1);
+  const events = Array.from({ length: 24 }, (_, i) => {
+    const song = listed[i % 3 === 0 ? 0 : i % listed.length];
+    const at = june + i * 3600000;
+    return {
+      id: `ci-recap-${i}`, kind: "play", hlc: `${at}-00000`, version: 1, created_utc_ms: at,
+      payload: {
+        songKey: song.key, title: song.title, artist: song.artists[0], album: song.album, startedUtcMs: at, utcOffsetMinutes: 0,
+        listenedMs: 20000, durationMs: 20000, endReason: "finished", signal: "finished", chosenBy: "user", startedFrom: "album",
+      },
+    };
+  });
+  await call("POST", "/sync/push", { events }, token);
+  await call("PUT", "/recap/context", { profileId: "ci", packs: [], southern: false, utcOffsetMinutes: 0 }, token);
+  await call("GET", `/recap/${year}`, undefined, token);
+  return year;
+}
+
+/** The player, apart from the companion, shows that recap from the real servers: its card,
+ *  and the screens a short year has, the songs the media server's own. */
+async function recap(page, shot, media) {
+  const serverId = await page.evaluate(() => JSON.parse(localStorage.getItem("encore.session")).id);
+  const year = await (await phone(media, serverId)).recap();
+  await page.locator('.tab[data-section="home"]').click();
+  const card = page.locator(`.recap-card[data-year="${year}"]`);
+  await card.waitFor({ timeout: 30000 });
+  await shot(page, "recap-card");
+  await card.click();
+  await page.getByRole("button", { name: "Play my year" }).click();
+  await page.locator('.recap[data-page="artist"] .rc-snip').waitFor({ timeout: 30000 });
+  await until(async () => (await page.locator(".recap").getAttribute("data-sound")) === "playing", "a real song's snippet", 30000);
+  await shot(page, "recap-artist");
+  await page.keyboard.press("ArrowRight");
+  await page.locator('.recap[data-page="songs"] .rc-row').first().waitFor();
+  await page.waitForTimeout(1200);
+  await shot(page, "recap-songs");
+  await page.keyboard.press("ArrowRight");
+  await page.locator('.recap[data-page="minutes"]').waitFor();
+  await page.keyboard.press("ArrowRight");
+  await page.locator('.recap[data-page="share"] canvas').first().waitFor({ state: "attached" });
+  await page.waitForTimeout(1200);
+  await shot(page, "recap-share");
+  await page.keyboard.press("Escape");
+  await until(async () => (await page.locator(".recap").count()) === 0, "the recap closed");
 }
 
 const time = (page) => page.locator(".times .at").textContent();
@@ -210,7 +271,32 @@ async function player(browser, shot, media, base, kind) {
   await page.getByText("Added to Evenings").waitFor();
   const lists = await media.items("IncludeItemTypes=Playlist");
   const evenings = lists.Items.find((p) => p.Name === "Evenings");
-  await until(async () => (await media.call("GET", `/Playlists/${evenings.Id}/Items?userId=${media.userId}`, undefined, media.token)).Items.length === 1, "the song in the playlist");
+  const entries = async () => (await media.call("GET", `/Playlists/${evenings.Id}/Items?userId=${media.userId}`, undefined, media.token)).Items;
+  await until(async () => (await entries()).length === 1, "the song in the playlist");
+
+  // A second song, then the playlist's new name, and its order where it can be changed.
+  const hum = (await media.items("IncludeItemTypes=Audio")).Items.find((s) => s.Name === "Hum");
+  await media.call("POST", `/Playlists/${evenings.Id}/Items?${emby ? "Ids" : "ids"}=${hum.Id}&${emby ? "UserId" : "userId"}=${media.userId}`, undefined, media.token);
+  await until(async () => (await entries()).length === 2, "two songs in the playlist");
+  await page.locator('.tab[data-section="library"]').click();
+  await page.getByRole("tab", { name: "Playlists" }).click();
+  await page.getByRole("button", { name: /Evenings/ }).click();
+  await page.locator(".collection .song").nth(1).waitFor();
+  await page.getByRole("button", { name: "Rename" }).click();
+  await page.getByLabel("Playlist name").fill("Late evenings");
+  await page.keyboard.press("Enter");
+  await page.getByRole("heading", { name: "Late evenings" }).waitFor({ timeout: 20000 });
+  await until(async () => (await media.items("IncludeItemTypes=Playlist")).Items.some((p) => p.Name === "Late evenings"), "the new name on the server");
+  if (emby) {
+    assert.equal(await page.getByRole("button", { name: "Change order" }).count(), 0);
+  } else {
+    const before = (await entries()).map((s) => s.Name);
+    await page.getByRole("button", { name: "Change order" }).click();
+    await page.getByRole("button", { name: `Move ${before[0]} down` }).click();
+    await until(async () => (await entries()).map((s) => s.Name).join() === [before[1], before[0]].join(), "the new order on the server", 20000);
+    await shot(page, `${kind}-reordered`);
+  }
+  await page.locator('.tab[data-section="playing"]').click();
 
   // A file the browser can't play: the server converts it, and seeking asks again.
   await page.locator('.tab[data-section="search"]').click();
@@ -238,6 +324,8 @@ async function apart(browser, shot, media, base, kind) {
   await page.goto(`${APART}/web/`);
   await signIn(page, media, base, kind === "emby");
   await connect(page);
+  // The song list names Jellyfin's items only, as the apps' does.
+  if (kind === "jellyfin") await recap(page, shot, media);
   await w.done();
   const tv = await watched(browser, { name: `${kind} tv`, allowed, viewport: { width: 1920, height: 1080 } });
   await tv.page.goto(`${APART}/webos/`);

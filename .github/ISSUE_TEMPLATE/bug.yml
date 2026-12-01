@@ -1,0 +1,66 @@
+name: Something doesn't work
+description: A bug, a crash, or an install that fails.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. **This page is public.** Leave out passwords, tokens, your server's address and anything personal, also in logs and screenshots (a song address can contain a key).
+        For a security problem, use the repository's Security tab instead.
+  - type: dropdown
+    id: app
+    attributes:
+      label: Which part?
+      options:
+        - Android phone or tablet
+        - Android TV, Google TV or projector
+        - Wear OS watch
+        - Pebble
+        - Roku
+        - Web browser
+        - LG TV
+        - Samsung TV
+        - Windows
+        - Linux
+        - Companion server
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Encore version
+      placeholder: "1.1.0"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and system version
+      description: No serial numbers.
+      placeholder: "For example: Pixel 8, Android 15"
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Music server and its version
+      placeholder: "For example: Jellyfin, Navidrome, Plex, or files on the phone"
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: What you did, step by step, and what you saw.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Screenshots or logs
+      description: Optional. Check them for personal details first.

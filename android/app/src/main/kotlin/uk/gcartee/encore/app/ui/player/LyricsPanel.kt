@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.player
 
+import androidx.compose.runtime.mutableFloatStateOf
 import uk.gcartee.encore.app.core.userMessage
 import uk.gcartee.encore.core.OnlineLyricsState
 import androidx.compose.foundation.layout.heightIn
@@ -65,6 +66,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.combinedClickable
+import uk.gcartee.encore.app.ui.input.handPointer
+import uk.gcartee.encore.app.ui.input.onCtrlScroll
+import uk.gcartee.encore.app.ui.input.onRightClick
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
@@ -136,7 +140,13 @@ fun LyricsPanel(
     LaunchedEffect(song.id) {
         load = runCatching { host.core.lyrics(song.id) }.getOrNull()?.let { LyricsLoad.Ready(it) } ?: LyricsLoad.None
     }
-    Box(modifier.testTag(LYRICS_TAG).pointerInput(Unit) { detectTapGestures { emptyTap() } }) {
+    // Ctrl and the wheel: bigger or smaller words, the same setting as Settings, Lyrics.
+    val resize = Modifier.onCtrlScroll { bigger ->
+        val choice = LyricsPrefs.choice.value
+        val next = LyricSize.entries[(choice.size.ordinal + if (bigger) 1 else -1).coerceIn(0, LyricSize.entries.lastIndex)]
+        if (next != choice.size) LyricsPrefs.set(context, choice.copy(size = next))
+    }
+    Box(modifier.testTag(LYRICS_TAG).then(resize).pointerInput(Unit) { detectTapGestures { emptyTap() } }) {
         when (val l = load) {
             LyricsLoad.Loading -> Column(Modifier.fillMaxSize().padding((Grid.base * 2).dp)) {
                 // Five shimmer lines.
@@ -306,6 +316,8 @@ private fun Lines(
                     Modifier
                         .clip(RoundedCornerShape(LINE_RADIUS_DP.dp))
                         .background(if (chosen) colour.copy(alpha = PICKED_ALPHA) else Color.Transparent)
+                        .handPointer()
+                        .onRightClick(if (words.isNotBlank()) ({ hold() }) else null)
                         .combinedClickable(
                             enabled = words.isNotBlank(),
                             onLongClickLabel = "Select lines to share",
@@ -505,7 +517,12 @@ private const val FILL_EDGE_DP = 14
 /** Item 6: three dots breathe in time and fill one by one before the next line. */
 @Composable
 private fun BreathingDots(colour: Color, progress: () -> Float) {
-    val breathe by rememberInfiniteTransition(label = "dots").animateFloat(0.85f, 1.15f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "b")
+    // With animations off the dots keep their size; they still fill as the gap passes.
+    val breathe by if (reduceMotion()) {
+        remember { mutableFloatStateOf(1f) }
+    } else {
+        rememberInfiniteTransition(label = "dots").animateFloat(0.85f, 1.15f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "b")
+    }
     // Drawn, not composed: each dot brightens smoothly as its third of the gap passes.
     androidx.compose.foundation.Canvas(Modifier.padding(vertical = 8.dp).size(width = DOTS_W_DP.dp, height = DOTS_H_DP.dp).clearAndSetSemantics { }) {
         val p = progress()

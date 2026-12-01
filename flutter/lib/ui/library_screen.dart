@@ -1,21 +1,35 @@
+import 'dart:async';
+
 import 'package:encore_core/encore_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/app_controller.dart';
+import '../core/downloads.dart';
+import '../library/actions.dart';
 import '../theme/encore_theme.dart';
 import '../theme/size_class.dart';
+import 'box_select.dart';
+import 'collection_rows.dart';
 import 'components.dart';
+import 'downloads_page.dart' show itemWords;
+import 'drag.dart';
 import 'material.dart';
+import 'mix_page.dart' show mixPath;
+import 'playlist_pages.dart';
+import 'settings/common.dart' show tryRead;
+import 'song_list.dart';
 
-/// Board 06's shelves, in the Android app's order. Downloaded comes with stage D5.
-enum Shelf { albums, playlists, artists, songs }
+/// Board 06's shelves, in the Android app's order.
+enum Shelf { albums, playlists, artists, songs, genres, downloaded }
 
 const _shelfLabels = {
   Shelf.albums: 'Albums',
   Shelf.playlists: 'Playlists',
   Shelf.artists: 'Artists',
   Shelf.songs: 'Songs',
+  Shelf.genres: 'Genres',
+  Shelf.downloaded: 'Downloaded',
 };
 
 /// Board 06's sort menu, limited to the orders the core offers.
@@ -24,7 +38,9 @@ enum SortChoice {
   title('Title', AlbumSort.title, SongSort.title),
   artist('Artist', AlbumSort.artist, SongSort.artist),
   year('Year', AlbumSort.year, null),
-  album('Album', null, SongSort.album);
+  album('Album', null, SongSort.album),
+  mostPlayed('Most played', AlbumSort.mostPlayed, SongSort.mostPlayed),
+  fewestSkips('Fewest skips', AlbumSort.fewestSkips, SongSort.fewestSkips);
 
   const SortChoice(this.label, this.albums, this.songs);
 
@@ -79,7 +95,7 @@ class LibraryScreen extends ConsumerWidget {
         PageTitleRow(title: 'Library', showProfile: compact),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: EncoreSpace.grid * 2, vertical: EncoreSpace.grid),
-          // Item 1: Albums, Playlists, Artists, Songs as one connected group.
+          // Item 1: the shelves as one connected group.
           child: Align(
             alignment: Alignment.centerLeft,
             child: ChoiceGroup<Shelf>(
@@ -94,8 +110,11 @@ class LibraryScreen extends ConsumerWidget {
           child: Row(
             children: [
               // Item 2: the order is its own menu, named by what it is.
-              if (sortable)
-                PopupMenuButton<SortChoice>(
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: sortable
+                      ? PopupMenuButton<SortChoice>(
                   tooltip: 'Sort',
                   initialValue: sort,
                   onSelected: (c) => set(prefs.shelf == Shelf.songs ? prefs.copyWith(songSort: c) : prefs.copyWith(albumSort: c)),
@@ -109,19 +128,26 @@ class LibraryScreen extends ConsumerWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(sort.label, style: type.groupLabel.copyWith(color: scheme.onSurfaceVariant)),
+                        Flexible(
+                          child: Text(
+                            sort.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: type.groupLabel.copyWith(color: scheme.onSurfaceVariant),
+                          ),
+                        ),
                         const SizedBox(width: 4),
                         Icon(Icons.expand_more_rounded, size: 18, color: scheme.onSurfaceVariant),
                       ],
                     ),
                   ),
                 )
-              else
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                  child: Text(_shelfLabels[prefs.shelf]!, style: type.groupLabel.copyWith(color: scheme.onSurfaceVariant)),
+                      : Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                          child: Text(_shelfLabels[prefs.shelf]!, style: type.groupLabel.copyWith(color: scheme.onSurfaceVariant)),
+                        ),
                 ),
-              const Spacer(),
+              ),
               // Item 3: grid or list, a compact connected pair.
               if (prefs.shelf == Shelf.albums)
                 ChoiceGroup<bool>(
@@ -137,9 +163,22 @@ class LibraryScreen extends ConsumerWidget {
         Expanded(
           child: switch (prefs.shelf) {
             Shelf.albums => AlbumsView(key: ValueKey('albums-${prefs.albumSort}-${prefs.grid}-$generation'), sort: prefs.albumSort.albums!, grid: prefs.grid),
-            Shelf.playlists => _PlaylistsView(key: ValueKey('playlists-$generation')),
+            Shelf.playlists => _PlaylistsView(key: ValueKey('playlists-$generation-${ref.watch(playlistsProvider)}')),
             Shelf.artists => _ArtistsView(key: ValueKey('artists-$generation')),
-            Shelf.songs => _SongsView(key: ValueKey('songs-${prefs.songSort}-$generation'), sort: prefs.songSort.songs!),
+            Shelf.genres => _GenresView(key: ValueKey('genres-$generation')),
+            Shelf.downloaded => _DownloadedView(onBrowse: () => set(prefs.copyWith(shelf: Shelf.albums))),
+            Shelf.songs => _SongsView(
+                key: ValueKey('songs-${prefs.songSort}-$generation'),
+                sort: prefs.songSort.songs!,
+                // A click on a column's name picks the order, as the Sort menu does.
+                onSort: (column) => set(prefs.copyWith(
+                      songSort: switch (column) {
+                        SongColumn.title when prefs.songSort != SortChoice.title => SortChoice.title,
+                        SongColumn.album when prefs.songSort != SortChoice.album => SortChoice.album,
+                        _ => SortChoice.recentlyAdded,
+                      },
+                    )),
+              ),
           },
         ),
       ],
@@ -193,12 +232,7 @@ class _AlbumsViewState extends ConsumerState<AlbumsView> {
         itemBuilder: (context, i) {
           _more(i);
           final a = items[i];
-          return EncoreRow(
-            title: a.title,
-            subtitle: a.artist,
-            leading: Artwork(of: ArtworkOf.album, id: a.id, size: 48, radius: 8, hasArtwork: a.hasArtwork),
-            onTap: () => context.push('/album/${a.id}'),
-          );
+          return albumRow(a, () => context.push('/album/${a.id}'));
         },
       );
     }
@@ -255,13 +289,106 @@ class _ArtistsViewState extends ConsumerState<_ArtistsView> {
           });
         }
         final a = items[i];
+        return artistRow(a, () => context.push('/artist/${a.id}'));
+      },
+    );
+  }
+}
+
+/// A genre's page: its name goes in the query, as it may hold any character.
+String genrePath(String name) => Uri(path: '/genre', queryParameters: {'name': name}).toString();
+
+class _GenresView extends ConsumerWidget {
+  const _GenresView({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final core = ref.watch(coreProvider);
+    final genres = tryRead(core.genres) ?? const <GenreSummary>[];
+    if (genres.isEmpty) {
+      return const EmptyState('Nothing here yet', 'Genres appear when your songs are tagged with them.');
+    }
+    final scheme = Theme.of(context).colorScheme;
+    return ListView.builder(
+      itemCount: genres.length,
+      itemBuilder: (context, i) {
+        final genre = genres[i];
         return EncoreRow(
-          title: a.name,
-          subtitle: a.albumCount == 1 ? '1 album' : '${a.albumCount} albums',
-          leading: Artwork(of: ArtworkOf.artist, id: a.id, size: 48, round: true),
-          onTap: () => context.push('/artist/${a.id}'),
+          title: genre.name,
+          subtitle: songsCount(genre.songCount),
+          leading: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(color: scheme.secondaryContainer, borderRadius: BorderRadius.circular(8)),
+            child: Icon(Icons.library_music_outlined, color: scheme.onSecondaryContainer),
+          ),
+          onTap: () => unawaited(context.push(genrePath(genre.name))),
         );
       },
+    );
+  }
+}
+
+/// What is saved on this computer, the newest first; managing it is on Downloads.
+class _DownloadedView extends ConsumerWidget {
+  const _DownloadedView({required this.onBrowse});
+
+  final VoidCallback onBrowse;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Read again as downloads come and go.
+    ref.watch(downloadsProvider);
+    final core = ref.watch(coreProvider);
+    final items = [...?tryRead(core.downloadsOverview)?.items]..sort((a, b) => b.addedUtcMs.compareTo(a.addedUtcMs));
+    if (items.isEmpty) {
+      return ListView(
+        children: [
+          EmptyState(
+            'Nothing downloaded yet',
+            'Download an album or playlist to play it without a connection.',
+            action: FilledButton.tonal(onPressed: onBrowse, child: const Text('Browse albums')),
+          ),
+        ],
+      );
+    }
+    final player = ref.watch(playerProvider);
+    Widget rowFor(DownloadedItem item) {
+      final target = item.target;
+      final song = target.kind == DownloadKind.song ? tryRead(() => core.song(songId: target.id)) : null;
+      final VoidCallback open = switch (target.kind) {
+        DownloadKind.album => () => unawaited(context.push('/album/${target.id}')),
+        DownloadKind.playlist => () => unawaited(context.push('/playlist/${target.id}')),
+        DownloadKind.mix when target.mixId != null => () => unawaited(context.push(mixPath(target.mixId!))),
+        DownloadKind.likedSongs => () => unawaited(context.push('/liked')),
+        DownloadKind.song when song != null => () => player.playSongs([song], 0, StartedFrom.other),
+        _ => () => unawaited(context.push('/downloads')),
+      };
+      return EncoreRow(
+        key: ValueKey('saved-${target.kind.name}-${target.id}-${target.mixId}'),
+        title: item.title,
+        subtitle: itemWords(item),
+        leading: switch (target.kind) {
+          DownloadKind.album => Artwork(of: ArtworkOf.album, id: target.id, size: 48, radius: 8),
+          DownloadKind.playlist => Artwork(of: ArtworkOf.playlist, id: target.id, size: 48, radius: 8),
+          DownloadKind.song => Artwork(of: ArtworkOf.song, id: target.id, size: 48, radius: 8),
+          DownloadKind.likedSongs => const LikedCover(size: 48),
+          _ => const Icon(Icons.download_done_rounded, size: 32),
+        },
+        onTap: open,
+      );
+    }
+
+    return ListView(
+      key: const Key('downloaded-shelf'),
+      children: [
+        for (final item in items) rowFor(item),
+        EncoreRow(
+          title: 'Manage downloads',
+          leading: const SizedBox(width: 48, child: Icon(Icons.tune_rounded)),
+          onTap: () => unawaited(context.push('/downloads')),
+        ),
+      ],
     );
   }
 }
@@ -286,31 +413,38 @@ class _PlaylistsViewState extends ConsumerState<_PlaylistsView> {
   @override
   Widget build(BuildContext context) {
     final items = _lists.items;
-    if (items.isEmpty) return _empty('playlists');
+    final liked = DropZone(
+      place: DropPlace.liked,
+      child: EncoreRow(
+        title: 'Liked Songs',
+        subtitle: "Every song you've liked",
+        leading: const LikedCover(size: 48),
+        onTap: () => context.push('/liked'),
+      ),
+    );
     return ListView.builder(
-      itemCount: items.length,
-      itemBuilder: (context, i) {
+      itemCount: items.length + 1 + (items.isEmpty ? 1 : 0),
+      itemBuilder: (context, index) {
+        if (index == 0) return liked;
+        if (items.isEmpty) return _empty('playlists');
+        final i = index - 1;
         if (i >= items.length - 20 && !_lists.done) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted && _lists.ensure(items.length)) setState(() {});
           });
         }
         final p = items[i];
-        return EncoreRow(
-          title: p.name,
-          subtitle: '${songsCount(p.songCount)} · ${formatLength(p.durationMs)}',
-          leading: Artwork(of: ArtworkOf.playlist, id: p.id, size: 48, radius: 8),
-          onTap: () => context.push('/playlist/${p.id}'),
-        );
+        return playlistRow(p, () => context.push('/playlist/${p.id}'));
       },
     );
   }
 }
 
 class _SongsView extends ConsumerStatefulWidget {
-  const _SongsView({required this.sort, super.key});
+  const _SongsView({required this.sort, required this.onSort, super.key});
 
   final SongSort sort;
+  final void Function(SongColumn column) onSort;
 
   @override
   ConsumerState<_SongsView> createState() => _SongsViewState();
@@ -326,31 +460,32 @@ class _SongsViewState extends ConsumerState<_SongsView> {
     _songs = Paged((offset, limit) => core.songs(sort: widget.sort, offset: offset, limit: limit))..ensure(0);
   }
 
+  void _more() {
+    if (!_songs.done && _songs.ensure(_songs.items.length)) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final player = ref.watch(playerProvider);
     final items = _songs.items;
     if (items.isEmpty) return _empty('songs');
-    return PlayerSelect<int?>(
-      player: player,
-      select: (state) => state.current?.song.id,
-      builder: (context, playingId) => ListView.builder(
-        itemCount: items.length,
-        itemBuilder: (context, i) {
-          if (i >= items.length - 20 && !_songs.done) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted && _songs.ensure(items.length)) setState(() {});
-            });
-          }
-          final s = items[i];
-          return SongRow(
-            song: s,
-            playing: playingId == s.id,
-            // The songs loaded so far play from this one, as on Android.
-            onTap: () => player.playSongs(List.of(items), i, StartedFrom.songs),
-          );
-        },
-      ),
+    return SongScroll(
+      slivers: [
+        SongList(
+          rows: [for (final s in items) ListedSong(s.id, s)],
+          // The songs loaded so far play from this one, as on Android.
+          onPlay: (songs, i) => player.playSongs(songs, i, StartedFrom.songs),
+          numbered: false,
+          sortable: const {SongColumn.number, SongColumn.title, SongColumn.album},
+          sorting: switch (widget.sort) {
+            SongSort.title => (column: SongColumn.title, ascending: true),
+            SongSort.album => (column: SongColumn.album, ascending: true),
+            _ => null,
+          },
+          onSort: widget.onSort,
+          onNearEnd: _more,
+        ),
+      ],
     );
   }
 }

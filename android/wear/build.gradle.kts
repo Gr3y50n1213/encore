@@ -13,6 +13,11 @@ val repoRoot: Directory = rootProject.layout.projectDirectory.dir("..")
 android {
     namespace = "uk.gcartee.encore.wear"
     compileSdk = 37
+    // Reproducible builds, as in app/build.gradle.kts.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
 
     defaultConfig {
         // The phone app's ID: the Data Layer pairs the two by it (and by the signing key).
@@ -20,8 +25,8 @@ android {
         // Wear OS 3 and later (Galaxy Watch 4 and later, Pixel Watch).
         minSdk = 30
         targetSdk = 36
-        versionCode = 10000
-        versionName = "1.0.0"
+        versionCode = 1010100
+        versionName = "1.1.0"
     }
 
     // Signed exactly as the phone app (app/build.gradle.kts): the owner's test key when

@@ -1,10 +1,12 @@
 package uk.gcartee.encore.app.ui.library
 
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import uk.gcartee.encore.app.ui.components.EncoreDialog
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -62,7 +64,7 @@ fun RenamePlaylistDialog(host: CoreHost, playlistId: Long, name: String, onDone:
                 actions.toaster.show(it.userMessage())
             }
     }
-    AlertDialog(
+    EncoreDialog(
         onDismissRequest = { onDone(false) },
         title = { Text("Rename playlist") },
         text = {
@@ -83,7 +85,7 @@ fun RenamePlaylistDialog(host: CoreHost, playlistId: Long, name: String, onDone:
 @Composable
 fun DeletePlaylistDialog(host: CoreHost, playlistId: Long, name: String, onDismiss: () -> Unit, onDeleted: () -> Unit) {
     val actions = LocalAppActions.current
-    AlertDialog(
+    EncoreDialog(
         onDismissRequest = onDismiss,
         title = { Text("Delete “$name”?") },
         text = { Text("It's removed from your server and every device. The songs stay in your library.") },
@@ -143,7 +145,7 @@ fun PlaylistMenu(host: CoreHost, playlist: PlaylistSummary, onDismiss: () -> Uni
             onDismiss = { sheet = false },
             header = {
                 SheetHeader(playlist.name, listOf(if (n == 1) "1 song" else "$n songs", formatLength(playlist.durationMs)).joinToString(" · ")) {
-                    Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp))) { MosaicFill(coverSongs(list), Modifier.fillMaxSize()) }
+                    Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp))) { PlaylistCover(playlist.id, Modifier.fillMaxSize()) }
                 }
             },
             quick = if (empty) emptyList() else listOf(
@@ -175,28 +177,35 @@ fun PlaylistMenu(host: CoreHost, playlist: PlaylistSummary, onDismiss: () -> Uni
 }
 
 /**
- * A playlist's cover (owner, 24 November 2026): its first four songs were often one album
- * four times. Four different albums, in the playlist's order; with fewer than four, the
- * first song's cover alone, as Spotify does.
+ * The cells of a 2x2 mix from different covers in order, as the core's `playlist_cover`
+ * lays them out: four, with two or three repeating diagonally; one stays whole.
  */
-fun coverSongs(songs: List<Song>): List<Long> {
-    val firsts = songs.distinctBy { it.albumId ?: -it.id }.map { it.id }
-    return if (firsts.size >= COVER_TILES) firsts.take(COVER_TILES) else songs.take(1).map { it.id }
+fun coverCells(firsts: List<Long>): List<Long> = when (firsts.size) {
+    2 -> listOf(firsts[0], firsts[1], firsts[1], firsts[0])
+    3 -> firsts + firsts[0]
+    else -> firsts.take(COVER_TILES)
 }
 
-/** A playlist's cover anywhere it is listed, from its songs (read once, off the main thread). */
+/** The cover of a list of songs that is no playlist (Liked Songs, a genre): a mix of its albums. */
+fun coverSongs(songs: List<Song>): List<Long> =
+    coverCells(songs.asSequence().distinctBy { it.albumId ?: -it.id }.take(COVER_TILES).map { it.id }.toList())
+
+/** A playlist's cover anywhere it is listed (read off the main thread); a note when it is empty. */
 @Composable
 fun PlaylistCover(playlistId: Long, modifier: Modifier = Modifier) {
     val host = LocalAppActions.current.host
     val changes by host.remoteChanges.collectAsState()
-    val ids by produceState(coverCache[playlistId].orEmpty(), playlistId, changes) {
-        value = withContext(Dispatchers.IO) {
-            runCatching { coverSongs(host.core.playlist(playlistId).entries.mapNotNull { it.song }) }.getOrDefault(emptyList())
-        }
-        coverCache[playlistId] = value
+    val ids by produceState(coverCache[playlistId], playlistId, changes) {
+        value = withContext(Dispatchers.IO) { runCatching { host.core.playlistCover(playlistId) }.getOrDefault(emptyList()) }
+        value?.let { coverCache[playlistId] = it }
     }
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-        if (ids.isNotEmpty()) MosaicFill(ids, Modifier.fillMaxSize())
+    Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
+        val found = ids ?: return@Box
+        if (found.isEmpty()) {
+            Icon(Icons.queue(), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            MosaicFill(found, Modifier.fillMaxSize())
+        }
     }
 }
 

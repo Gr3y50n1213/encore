@@ -1,5 +1,7 @@
 package uk.gcartee.encore.app.ui.onboarding
 
+import uk.gcartee.encore.app.ui.components.EncoreDialog
+import androidx.compose.foundation.layout.heightIn
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -153,7 +155,7 @@ fun WelcomeScreen(onGetStarted: () -> Unit, onExistingProfile: (() -> Unit)?) {
                     onGetStarted()
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = tokenColor(Iris.Light.onPrimaryContainer)),
-                modifier = Modifier.fillMaxWidth().height(BUTTON_DP.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = BUTTON_DP.dp),
             ) { Text("Get started", style = type.sectionHeader) }
             Spacer(Modifier.height(Grid.base.dp))
             // Signing in to your media server is how an existing profile comes back.
@@ -166,7 +168,7 @@ fun WelcomeScreen(onGetStarted: () -> Unit, onExistingProfile: (() -> Unit)?) {
                     disabledContainerColor = Color.White.copy(alpha = 0.08f),
                     disabledContentColor = Color.White.copy(alpha = 0.38f),
                 ),
-                modifier = Modifier.fillMaxWidth().height(BUTTON_DP.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = BUTTON_DP.dp),
             ) { Text("I already have a profile", style = type.sectionHeader) }
             Spacer(Modifier.height(Grid.base.dp))
             // Item 5: the policy links, readable on the dark field and always working. The
@@ -174,12 +176,12 @@ fun WelcomeScreen(onGetStarted: () -> Unit, onExistingProfile: (() -> Unit)?) {
             // policy says in plain words what the app does with data.
             Row(Modifier.align(Alignment.CenterHorizontally), horizontalArrangement = Arrangement.Center) {
                 TextButton(onClick = { info = Info.Privacy }) { Text("Privacy policy", style = type.buttonLabelSelected, color = Color.White.copy(alpha = LINK_ALPHA)) }
-                TextButton(onClick = { info = Info.Licences }) { Text("Open-source licenses", style = type.buttonLabelSelected, color = Color.White.copy(alpha = LINK_ALPHA)) }
+                TextButton(onClick = { info = Info.Licences }) { Text("Open-source licences", style = type.buttonLabelSelected, color = Color.White.copy(alpha = LINK_ALPHA)) }
             }
         }
     }
     when (info) {
-        Info.Privacy -> androidx.compose.material3.AlertDialog(
+        Info.Privacy -> EncoreDialog(
             onDismissRequest = { info = null },
             title = { Text("Privacy") },
             text = {
@@ -194,6 +196,7 @@ fun WelcomeScreen(onGetStarted: () -> Unit, onExistingProfile: (() -> Unit)?) {
             onDismissRequest = { info = null },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         ) {
+            uk.gcartee.encore.app.ui.components.GuardWindow()
             androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                 uk.gcartee.encore.app.ui.settings.LicencesScreen(onBack = { info = null })
             }

@@ -1,12 +1,45 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2026)
 
+The release notes are `docs/releases/v1.1.0.md`. Upgrading from 1.0.0: `docs/install/upgrading.md`.
+
+- **The same on every version:** a playlist's cover mixes the albums in it (one album is shown whole), never four copies of one cover; the shuffle button goes off, shuffle, Smart shuffle (the spark symbol), on Android, the web, TVs and Roku, with the music server's picks as suggestions on the web and Roku; the web and Roku progress wave keeps its full height from start to end while playing.
+- **Wear OS, polish:** a wavy progress ring that is flat when paused; play, pause and skips shaped like the phone's; scrolling screens with the time and a scroll bar; your mixes and Liked Songs in the app as well as on the tile; a long press removes one kept song; the crown's volume steps and a phone out of reach are shown; a tile that fills small and large watches; a black start screen.
+- **Pebble, polish:** the like heart sits on the rule, so long artist names keep their room; round Pebbles lay out inside the circle; a larger text size on the watch is followed; the Encore mark on the waiting screens and in the watch's list of apps.
+- **Small look fixes:** on a TV pages end above the mini player, with smaller album covers; full-screen lyrics on Windows and Linux fade out at the edges; the welcome screen there shows the app's mark with the name centred under it; the web player's button reads Sleep mode and the Roku queue panel is titled Queue.
+- **Windows and Linux, caught up with Android:** Genres and Downloaded in the Library, sorting by plays and skips, an artist's top songs and similar artists, searching downloads only, sound analysis and moods, lyrics choices, a Guest banner, holding Previous or Next to scan, the time left on the progress line, and messages that no longer cover the player bar. What each app can and can't do: `docs/platforms.md`.
+- **Windows and Linux, the year recap anew:** the same seven music-first screens as the Android app (welcome, top artist, your songs, top album, time listened, share, playlist) in colours taken from the art, two panes in a wide window; a song on each screen, Play album, and the Top Songs playlist with Play, Shuffle and Save to library; share pictures saved through the system's Save box. The chart cards and design packs are gone (ADR windows-0009).
+- **Companion server status page** in the apps' look.
+- **Android in desktop windows:** resizable at any size without restarting, a focus ring on every control, more shortcuts, right click, tooltips and the mouse's Back button (ADR android-0019).
+- **Volume normalization** also levels songs that have no ReplayGain, from the loudness the sound analysis measured (on this device, or on another through the companion server), and Opus files on the device with their own R128 gains.
+- **Companion server:** before upgrading its database it keeps a copy of it as it was; the Docker image carries the web player (set `ENCORE_WEB_DIR=/usr/share/encore/web`); the downloads and the image carry the licence texts of the libraries built into them.
+- **Made for you:** pinned and hidden mixes sync between your devices, and a TV on its own shows the pins and leaves the hidden ones out.
+- **Year recap on Android, remade:** seven screens about the music (your top artist, songs, album and time, pictures to share and your top songs playlist), with colours from the artwork and layouts for phones, tablets and TVs. It replaces the card story and its design packs (ADR android-0020).
+- **Pebble:** the lyric line sits at the foot of rectangular screens, as in the design.
+- **Windows and Linux, polish:** a cleaner wavy progress line; a player bar that never moves with a song's name, with long names scrolling; far less work while playing and idle; a table that sorts and sizes its columns, box selection, a keyboard focus ring, softer past lyric lines and lyric pictures; a mini player; the system's file chooser; a Motion choice under Appearance. On Windows also the app's own title bar, one copy at a time, taskbar buttons, progress and Jump List, an optional notification area icon and Windows Hello for PIN profiles.
+- **Android, TV and watch:** a long song name scrolls in the players instead of being cut, and nothing moves with it.
+- **Android:** songs of a server that can't be reached are dimmed, and a tap on the server retries it; refusing drop targets dim and say why; large screens dock Up next, Lyrics and Info; foldables keep the player, sheets and dialogs off the hinge.
+- **Year recap on the web, LG and Samsung:** with the companion server connected, Home offers the newest year as the seven music-first screens, with snippets of your songs, Play album, the year's playlist and, in a browser, 9:16 pictures to save as PNG. The updated server is needed; it gives a player only its own profile's recap, under your choices (ADR web-0002).
+- **Web, LG and Samsung, polish:** a wavy progress bar, scrolling names, volume in a browser, cover colours, and playlist renaming and (on Jellyfin) reordering.
+- **Roku, polish:** long names glide, the progress wave moves smoothly, the Encore server's address can be typed, and the tile, splash and waiting screens carry the Encore logo.
+- **Android TV:** Sleep mode after a while untouched (off until chosen).
+- **One look and wording:** the web player and Roku say Like and Liked Songs, as the apps do; the desktop title bar and About show the app's sign; the server's status page fits a phone screen.
+- **Licences:** the Apache 2.0 text ships beside the Material icons.
+- **Watch:** plays made on the watch join the history; removing a profile removes its songs from the watch; the watch's own player has a progress ring, seeking and the crown's volume; sending songs carries on with the phone app closed.
+- **Windows and Linux, the rest:** Share copies a song, album or mix in words; downloads check the free space; "Play on" in the narrow player bar; profile pictures; search in Settings; song snippets in the recap; southern-hemisphere seasons; the licence page holds the Rust crates' licence texts; being offline is noticed even with virtual network adapters.
+- **Play on a TV:** Chromecast and Google TV, Roku and DLNA players, from the phone.
+- **Roku channel, Wear OS app and Pebble watchapp.**
+- **Year recap:** the story, its card and a widget on Android.
+- **Android:** a 10-band equalizer and crossfade; online lyrics (LRCLIB, off by default, through the companion server); Hide explicit songs; profile PINs, server pages, sign-out and a Devices list; Liked Songs, genres, playlist reordering, smart shuffle, radio, time capsules and library sorts; several servers in one profile; finding the companion server; opt-in household learning; volume normalization and lyric sharing; a demo library and a choice of server libraries.
+- **Windows on ARM:** a native arm64 installer and portable zip.
+- **Windows and Linux downloads:** a Windows installer (for one person, no administrator rights) and a portable zip, a Linux `tar.gz` and AppImage, all with the Encore icon. How to install them: `docs/windows-linux/INSTALL.md`.
 - **Tablets, foldables and keyboards:** drag songs and albums onto playlists and the queue; fold layouts; keyboard shortcuts, right-click menus and predictive back; a touch that wakes the screen does nothing.
 - **Watch:** "Play on" from the watch, and songs the phone has downloaded can be kept on the watch and played without it.
+- **Windows and Linux, lyrics and playlists:** synced lyrics (also full screen), Sleep mode, the sleep timer, likes and Liked Songs, playlists you make, reorder, rename and delete, song and album menus with radio and Why this song, drag and drop, and a pane you can resize.
 - **Windows and Linux, sign in and play:** Jellyfin (with Quick Connect), Emby, Navidrome and other Subsonic servers, and Plex; sign-ins kept in Windows Credential Manager or the Linux keyring; Home, Mixes, Library, album, artist and playlist pages, Search, the queue, Now Playing; media keys and the system's media controls; keyboard shortcuts; the window's size is remembered.
 - **Web, LG and Samsung:** a player for a browser, LG webOS TVs and Samsung Tizen TVs, signed in to Jellyfin or Emby itself, with history and mixes through the companion server. The server can serve it at `/web/` (`ENCORE_WEB_DIR`, off unless set). Not yet tried on a real TV.
-- **Recap:** turning it off now holds on every device and on the companion server; past recaps can be deleted (also when clearing listening history); years the server keeps are listed; monthly recaps and the household card show.
+- **Recap:** turning it off now holds on every device and on the companion server; past recaps can be deleted (also when clearing listening history); years the server keeps are listed; monthly recaps show.
 - **Made for you** can be turned off, and its refresh time chosen.
 - **Lyrics:** Search again on "No lyrics", when Find lyrics online is on.
 - **Several servers:** a song that fails moves to its copy on another server. Swipe a server left to remove it.

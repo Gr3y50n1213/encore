@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.player
 
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -10,6 +11,15 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import uk.gcartee.encore.app.ui.input.focusOutline
+import uk.gcartee.encore.app.ui.input.handPointer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
@@ -170,6 +180,8 @@ fun ScrubBar(
     val haptics = rememberHaptics()
     val still = reduceMotion()
     val duration = durationMs.coerceAtLeast(1)
+    // The bar is drawn from the right in right-to-left languages, so a touch is read from there too.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     var scrub by remember { mutableStateOf<Float?>(null) }
     // Board 09, States: "Buffering: bar shows a moving stripe", after 500 ms of stalling so a
     // quick load never flashes (board 20). The play button keeps its glyph (owner's choice).
@@ -183,17 +195,33 @@ fun ScrubBar(
         }
     }
     val reported = (scrub ?: (positionMs.toFloat() / duration)).coerceIn(0f, 1f)
+    // A keyboard can stop here, and the arrows then move in the song (ADR android-0019). A
+    // TV's remote walks past, as before.
+    val tv = uk.gcartee.encore.app.ui.tv.LocalTv.current
+    val focus = remember { MutableInteractionSource() }
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .height(BAR_TOUCH_DP.dp)
+            .onKeyEvent { e ->
+                val left = e.key == Key.DirectionLeft
+                if (tv || (!left && e.key != Key.DirectionRight)) return@onKeyEvent false
+                if (e.type == KeyEventType.KeyDown) {
+                    val back = left != rtl
+                    onSeek((positionMs + if (back) -ARROW_SEEK_MS else ARROW_SEEK_MS).coerceIn(0L, duration))
+                }
+                true
+            }
+            .focusOutline(focus, RoundedCornerShape(50))
+            .focusable(enabled = !tv, interactionSource = focus)
+            .handPointer()
             .semantics {
                 contentDescription = "Song position"
                 stateDescription = "${formatDuration((reported * duration).toLong())} of ${formatDuration(duration)}"
                 progressBarRangeInfo = ProgressBarRangeInfo(reported, 0f..1f)
                 setProgress { v -> onSeek((v.coerceIn(0f, 1f) * duration).toLong()); true }
             }
-            .pointerInput(duration) {
+            .pointerInput(duration, rtl) {
                 val bands = Motion.scrubSlowdown
                 val band = BAND_DP.dp.toPx()
                 awaitEachGesture {
@@ -201,7 +229,7 @@ fun ScrubBar(
                     down.consume()
                     onHeld(true)
                     haptics.perform(Haptic.ScrubStart)
-                    var f = (down.position.x / size.width).coerceIn(0f, 1f)
+                    var f = (down.position.x / size.width).let { if (rtl) 1f - it else it }.coerceIn(0f, 1f)
                     scrub = f
                     onScrub((f * duration).toLong())
                     var lastX = down.position.x
@@ -212,7 +240,8 @@ fun ScrubBar(
                         change.consume()
                         val below = (change.position.y - size.height).coerceAtLeast(0f)
                         val speed = bands[(below / band).toInt().coerceAtMost(bands.lastIndex)].toFloat()
-                        f = (f + (change.position.x - lastX) / size.width * speed).coerceIn(0f, 1f)
+                        val moved = if (rtl) lastX - change.position.x else change.position.x - lastX
+                        f = (f + moved / size.width * speed).coerceIn(0f, 1f)
                         lastX = change.position.x
                         scrub = f
                         onScrub((f * duration).toLong())
@@ -288,6 +317,7 @@ fun ScrubBar(
 
 // Board 09's handle, measured from the Android render.
 private const val BAR_TOUCH_DP = 48
+private const val ARROW_SEEK_MS = 5_000L
 private const val BAND_DP = 56
 private const val HANDLE_W_DP = 4
 private const val HANDLE_H_DP = 24

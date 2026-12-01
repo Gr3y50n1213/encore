@@ -1,5 +1,7 @@
 package uk.gcartee.encore.app.ui.player
 
+import uk.gcartee.encore.app.ui.components.SongName
+import androidx.compose.foundation.layout.heightIn
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -54,6 +56,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -63,7 +67,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -201,6 +204,18 @@ fun SleepModeScreen(host: CoreHost, onExit: () -> Unit, onSleepTimer: () -> Unit
                 }
             }
             .pointerInput(Unit) { detectTapGestures { shown = !shown; poke++ } }
+            // A mouse that moves brings the controls up, as in a video player.
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.type == PointerEventType.Move && event.changes.any { it.type == PointerType.Mouse }) {
+                            shown = true
+                            poke++
+                        }
+                    }
+                }
+            }
             .pointerInput(Unit) {
                 // A swipe down leaves (phones).
                 var dragged = 0f
@@ -246,8 +261,8 @@ fun SleepModeScreen(host: CoreHost, onExit: () -> Unit, onSleepTimer: () -> Unit
                     verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(song?.title.orEmpty(), style = type.body.copy(fontSize = now * 0.9f, lineHeight = now * 1.1f, fontWeight = FontWeight.Bold), color = SLEEP_NOW, textAlign = TextAlign.Center)
-                    Text(song?.artist.orEmpty(), style = type.body.copy(fontSize = near), color = SLEEP_NEAR, textAlign = TextAlign.Center)
+                    SongName(song?.title.orEmpty(), style = type.body.copy(fontSize = now * 0.9f, lineHeight = now * 1.1f, fontWeight = FontWeight.Bold), color = SLEEP_NOW)
+                    SongName(song?.artist.orEmpty(), style = type.body.copy(fontSize = near, lineHeight = near * 1.25f), color = SLEEP_NEAR)
                 }
                 SleepView.LYRICS -> SleepLyrics(
                     lines = lineTexts,
@@ -266,12 +281,10 @@ fun SleepModeScreen(host: CoreHost, onExit: () -> Unit, onSleepTimer: () -> Unit
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp, start = 32.dp, end = 32.dp),
         ) {
             androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
+                SongName(
                     song?.let { "${it.title} · ${it.artist}" }.orEmpty(),
                     style = type.caption,
                     color = SLEEP_FAR,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 l?.provider?.takeIf { synced }?.let { Text("Lyrics from $it", style = type.caption, color = SLEEP_FAR) }
             }
@@ -296,7 +309,7 @@ fun SleepModeScreen(host: CoreHost, onExit: () -> Unit, onSleepTimer: () -> Unit
                 SleepButton(Icons.next(), "Next", SLEEP_BUTTON) { poke++; PlaybackHub.next(context) }
                 // The projector also gets the sleep timer and a way out; a phone swipes down.
                 if (tv) {
-                    Surface(onClick = { poke++; onSleepTimer() }, shape = CircleShape, color = SLEEP_BUTTON, contentColor = SLEEP_ICON, modifier = Modifier.height(52.dp)) {
+                    Surface(onClick = { poke++; onSleepTimer() }, shape = CircleShape, color = SLEEP_BUTTON, contentColor = SLEEP_ICON, modifier = Modifier.heightIn(min = 52.dp)) {
                         Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.sleepTimer(), contentDescription = null, modifier = Modifier.size(20.dp))
                             Text(if (timer == null) "Sleep timer" else sleepSummary(context, timer), style = type.buttonLabel)

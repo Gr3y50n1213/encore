@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.search
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -33,6 +34,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -107,10 +114,11 @@ fun SearchScreen(host: CoreHost, playingSongId: Long?, onOpen: (Route) -> Unit, 
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     // Ctrl+F (board 29): the field takes the keyboard.
     val fieldRequest = remember { androidx.compose.ui.focus.FocusRequester() }
-    LaunchedEffect(uk.gcartee.encore.app.ui.input.Shortcuts.searchRequests) {
-        val asked = uk.gcartee.encore.app.ui.input.Shortcuts.searchRequests
-        if (asked != uk.gcartee.encore.app.ui.input.Shortcuts.searchAnswered) {
-            uk.gcartee.encore.app.ui.input.Shortcuts.searchAnswered = asked
+    val shortcuts = uk.gcartee.encore.app.ui.input.LocalShortcuts.current
+    LaunchedEffect(shortcuts.searchRequests) {
+        val asked = shortcuts.searchRequests
+        if (asked != shortcuts.searchAnswered) {
+            shortcuts.searchAnswered = asked
             runCatching { fieldRequest.requestFocus() }
         }
     }
@@ -144,9 +152,19 @@ fun SearchScreen(host: CoreHost, playingSongId: Long?, onOpen: (Route) -> Unit, 
                 keyboard?.hide()
             }),
             modifier = Modifier
+                // A field the width of a desktop window is hard to read along.
+                .widthIn(max = SEARCH_MAX_DP.dp)
                 .fillMaxWidth()
                 .padding(horizontal = (Grid.base * 2).dp, vertical = Grid.base.dp)
                 .focusRequester(fieldRequest)
+                // Escape clears what was typed, then leaves the field.
+                .onPreviewKeyEvent { e ->
+                    if (e.key != Key.Escape) return@onPreviewKeyEvent false
+                    if (e.type == KeyEventType.KeyDown) {
+                        if (query.isNotEmpty()) query = "" else focusManager.clearFocus()
+                    }
+                    true
+                }
                 .onFocusChanged { fieldFocused = it.isFocused },
         )
         // Item 1: Android's scopes, as the same connected group as Library's shelves.
@@ -282,6 +300,8 @@ fun SearchScreen(host: CoreHost, playingSongId: Long?, onOpen: (Route) -> Unit, 
     }
 }
 
+private const val SEARCH_MAX_DP = 720
+
 private fun isEmpty(r: SearchResults) =
     r.top == null && r.songs.isEmpty() && r.albums.isEmpty() && r.artists.isEmpty() && r.playlists.isEmpty() && r.lyrics.isEmpty()
 
@@ -325,7 +345,7 @@ private fun BrowseTiles(host: CoreHost, onLibrary: () -> Unit) {
                         onClick = { haptics.perform(uk.gcartee.encore.app.ui.components.Haptic.Soft); open() },
                         shape = leaf,
                         color = colour,
-                        modifier = Modifier.weight(1f).height(TILE_HEIGHT_DP.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = TILE_HEIGHT_DP.dp),
                     ) {
                         androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = (Grid.base * 2).dp), contentAlignment = androidx.compose.ui.Alignment.CenterStart) {
                             Text(label, style = type.sectionHeader)

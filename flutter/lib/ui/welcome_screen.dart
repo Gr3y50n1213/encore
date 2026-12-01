@@ -8,9 +8,12 @@ import 'package:go_router/go_router.dart';
 import '../core/app_controller.dart';
 import '../theme/encore_theme.dart';
 import 'material.dart';
+import 'seen.dart';
+import 'settings/settings_pages.dart' show addLicences;
 
-/// Board 22. Dark in both themes by design; the field and the shape are decorative
-/// and hidden from screen readers, so the buttons are the only stops.
+/// Board 22. Dark in both themes by design; the field and the mark are decorative
+/// and hidden from screen readers, so the buttons are the only stops. The board gives
+/// its turning cookie shape to Android; here the app's own mark sits above the name.
 class WelcomeScreen extends ConsumerStatefulWidget {
   const WelcomeScreen({super.key});
 
@@ -18,20 +21,24 @@ class WelcomeScreen extends ConsumerStatefulWidget {
   ConsumerState<WelcomeScreen> createState() => _WelcomeScreenState();
 }
 
-class _WelcomeScreenState extends ConsumerState<WelcomeScreen> with TickerProviderStateMixin {
+class _WelcomeScreenState extends ConsumerState<WelcomeScreen> with TickerProviderStateMixin, Seen {
   // Board 22's own numbers.
   static const _guard = Duration(milliseconds: 300);
   static const _fadeUp = Duration(milliseconds: 500);
   static const _stagger = Duration(milliseconds: 120);
-  static const _shapeSize = 136.0;
+  static const _markSize = 136.0;
   static const _buttonHeight = 56.0;
   static const _column = 420.0;
 
-  late final AnimationController _drift = AnimationController(
-    vsync: this,
-    duration: Duration(seconds: EncoreTokens.motion.timing.gradientBlobLoopSeconds.min),
-  );
-  late final AnimationController _shape = AnimationController(vsync: this, duration: const Duration(seconds: 40));
+  /// The field moves slowly, so 30 steps a second are plenty.
+  static const _frame = Duration(milliseconds: 33);
+
+  /// From this window width the name and the line are centred under the mark.
+  static const _wide = 600.0;
+
+  final _drift = ValueNotifier<double>(0);
+  Timer? _moving;
+  bool _still = false;
   late final AnimationController _name = AnimationController(vsync: this, duration: _fadeUp);
   late final AnimationController _line = AnimationController(vsync: this, duration: _fadeUp);
   bool _armed = false;
@@ -49,14 +56,12 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> with TickerProvid
   void didChangeDependencies() {
     super.didChangeDependencies();
     final still = MediaQuery.disableAnimationsOf(context);
+    _still = still;
+    _run();
     if (still) {
-      _drift.stop();
-      _shape.stop();
       _name.value = 1;
       _line.value = 1;
     } else {
-      if (!_drift.isAnimating) unawaited(_drift.repeat());
-      if (!_shape.isAnimating) unawaited(_shape.repeat());
       // Item 1: the name and the line fade up over 500 ms, staggered by 120 ms.
       if (_name.value == 0) unawaited(_name.forward());
       _staggerTimer ??= Timer(_stagger, () {
@@ -66,11 +71,27 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> with TickerProvid
   }
 
   @override
+  void seenChanged() => _run();
+
+  /// Only while the screen can be seen and animations are on.
+  void _run() {
+    if (_still || !seen) {
+      _moving?.cancel();
+      _moving = null;
+      return;
+    }
+    _moving ??= Timer.periodic(_frame, (_) {
+      final drift = Duration(seconds: EncoreTokens.motion.timing.gradientBlobLoopSeconds.min);
+      _drift.value = (_drift.value + _frame.inMicroseconds / drift.inMicroseconds) % 1;
+    });
+  }
+
+  @override
   void dispose() {
+    _moving?.cancel();
     _armTimer?.cancel();
     _staggerTimer?.cancel();
     _drift.dispose();
-    _shape.dispose();
     _name.dispose();
     _line.dispose();
     super.dispose();
@@ -89,33 +110,36 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> with TickerProvid
       }
     })();
     final white = Colors.white;
+    final wide = MediaQuery.sizeOf(context).width >= _wide;
+    final textAlign = wide ? TextAlign.center : TextAlign.start;
     return Scaffold(
       backgroundColor: tokenColor(iris.dark.surfaceContainerLowest),
       body: Stack(
         fit: StackFit.expand,
         children: [
-          ExcludeSemantics(child: CustomPaint(painter: _DriftingField(_drift))),
+          ExcludeSemantics(child: RepaintBoundary(child: CustomPaint(painter: _DriftingField(_drift)))),
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: _column),
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: EncoreSpace.grid * 3, vertical: EncoreSpace.grid * 2),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: wide ? CrossAxisAlignment.center : CrossAxisAlignment.start,
                   children: [
                     const Spacer(flex: 6),
                     Center(
                       child: ExcludeSemantics(
                         child: SizedBox.square(
-                          dimension: _shapeSize,
-                          child: CustomPaint(painter: _WelcomeShape(_shape, white.withValues(alpha: 0.92))),
+                          key: const Key('welcome-mark'),
+                          dimension: _markSize,
+                          child: CustomPaint(painter: _RepeatSign(white.withValues(alpha: 0.92))),
                         ),
                       ),
                     ),
                     SizedBox(height: EncoreSpace.grid * 5),
                     _FadeUp(
                       animation: _name,
-                      child: Text(app.appName, style: type.displayTitle.copyWith(color: white)),
+                      child: Text(app.appName, textAlign: textAlign, style: type.displayTitle.copyWith(color: white)),
                     ),
                     SizedBox(height: EncoreSpace.grid),
                     _FadeUp(
@@ -123,6 +147,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> with TickerProvid
                       // Item 2: one sentence, the privacy stance, no feature list.
                       child: Text(
                         'Your music, from your own server, with nothing watching.',
+                        textAlign: textAlign,
                         style: EncoreType.compact.sectionHeader.copyWith(
                           color: white.withValues(alpha: 0.78),
                           fontWeight: FontWeight.w400,
@@ -165,8 +190,11 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> with TickerProvid
                           child: Text('Privacy policy', style: type.buttonLabelSelected.copyWith(color: white.withValues(alpha: 0.9))),
                         ),
                         TextButton(
-                          onPressed: () => showLicensePage(context: context, applicationName: app.appName),
-                          child: Text('Open-source licenses', style: type.buttonLabelSelected.copyWith(color: white.withValues(alpha: 0.9))),
+                          onPressed: () {
+                            addLicences();
+                            showLicensePage(context: context, applicationName: app.appName);
+                          },
+                          child: Text('Open-source licences', style: type.buttonLabelSelected.copyWith(color: white.withValues(alpha: 0.9))),
                         ),
                       ],
                     ),
@@ -181,7 +209,13 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> with TickerProvid
   }
 
   Future<void> _openExisting() async {
-    if (await ref.read(appProvider.notifier).openExisting() && mounted) context.go('/home');
+    final opened = await ref.read(appProvider.notifier).openExisting();
+    if (!mounted) return;
+    if (opened) {
+      context.go('/home');
+    } else {
+      unawaited(context.push('/profiles'));
+    }
   }
 
   ButtonStyle encoreWelcomeButton(Color background, Color foreground) => ButtonStyle(
@@ -230,47 +264,43 @@ class _FadeUp extends AnimatedWidget {
   }
 }
 
-/// The cookie shape, turning once every 40 s and swelling toward the sunny shape
-/// and back (item 1), drawn by hand since Flutter has no Material shapes.
-class _WelcomeShape extends CustomPainter {
-  _WelcomeShape(this.turn, this.colour) : super(repaint: turn);
+/// The Encore mark, a repeat sign, drawn as on the app icon (ADR android-0004):
+/// two dots beside a thin and a thick pill-shaped bar, in the icon's own units.
+class _RepeatSign extends CustomPainter {
+  _RepeatSign(this.colour);
 
-  final Animation<double> turn;
   final Color colour;
+
+  /// The sign's bounds on the icon's canvas.
+  static const _bounds = Rect.fromLTRB(37.5, 35, 71.3, 73);
+
+  /// How much of the square's height the sign takes.
+  static const _fill = 0.8;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final t = turn.value;
-    // Five morphs to sunny and back per turn: 8 s each, as on Android.
-    final morph = (1 - cos(t * 2 * pi * 5)) / 2;
-    final centre = size.center(Offset.zero);
-    final radius = size.shortestSide / 2;
-    final path = Path();
-    const steps = 360;
-    for (var i = 0; i <= steps; i++) {
-      final a = i / steps * 2 * pi;
-      final cookie = 0.9 + 0.1 * cos(9 * a);
-      final sunny = 0.86 + 0.14 * cos(8 * a);
-      final r = radius * (cookie + (sunny - cookie) * morph);
-      final p = centre + Offset(cos(a + t * 2 * pi), sin(a + t * 2 * pi)) * r;
-      if (i == 0) {
-        path.moveTo(p.dx, p.dy);
-      } else {
-        path.lineTo(p.dx, p.dy);
-      }
-    }
-    canvas.drawPath(path..close(), Paint()..color = colour);
+    final scale = size.shortestSide * _fill / _bounds.height;
+    canvas
+      ..translate(size.width / 2, size.height / 2)
+      ..scale(scale)
+      ..translate(-_bounds.center.dx, -_bounds.center.dy);
+    final paint = Paint()..color = colour;
+    canvas
+      ..drawCircle(const Offset(42.2, 46.2), 4.7, paint)
+      ..drawCircle(const Offset(42.2, 61.8), 4.7, paint)
+      ..drawRRect(RRect.fromLTRBR(51.5, 35, 56.3, 73, const Radius.circular(2.4)), paint)
+      ..drawRRect(RRect.fromLTRBR(60.9, 35, 71.3, 73, const Radius.circular(5.2)), paint);
   }
 
   @override
-  bool shouldRepaint(_WelcomeShape old) => old.colour != colour;
+  bool shouldRepaint(_RepeatSign old) => old.colour != colour;
 }
 
 /// Item 1: the app's own palette drifting, one loop every 40 s.
 class _DriftingField extends CustomPainter {
   _DriftingField(this.phase) : super(repaint: phase);
 
-  final Animation<double> phase;
+  final ValueNotifier<double> phase;
 
   @override
   void paint(Canvas canvas, Size size) {

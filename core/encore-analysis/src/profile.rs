@@ -157,6 +157,14 @@ impl SoundProfile {
         })
     }
 
+    /// The gain in dB that brings the song to ReplayGain's level (-18 LUFS), for a song
+    /// with no ReplayGain of its own. The analysis measures the channels mixed to one,
+    /// which reads about 3 dB under the stereo song it came from.
+    pub fn replay_gain_db(lufs: f32) -> f64 {
+        let stereo = f64::from(lufs) + 10.0 * 2f64.log10();
+        ((-18.0 - stereo) * 100.0).round() / 100.0
+    }
+
     /// How alike two textures are, 0 to 1 (cosine, integer arithmetic so every platform agrees).
     pub fn texture_similarity(&self, other: &SoundProfile) -> f64 {
         texture_cosine(&self.texture, &other.texture)

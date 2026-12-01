@@ -7,11 +7,18 @@ package uk.gcartee.encore.app.ui.input
  */
 class WakeTouchGuard(private val windowMs: Long = WINDOW_MS) {
     private var wokeAt: Long? = null
+    private var shared: Waking? = null
+
+    /** A guard for another window that wakes when [waking] says the screen did. */
+    constructor(waking: Waking) : this() {
+        shared = waking
+    }
     private var swallowing = false
 
     /** The screen came on. */
     fun woke(atMs: Long) {
         wokeAt = atMs
+        shared?.at = atMs
     }
 
     /**
@@ -21,7 +28,7 @@ class WakeTouchGuard(private val windowMs: Long = WINDOW_MS) {
      */
     fun swallow(starts: Boolean, ends: Boolean, downTimeMs: Long): Boolean {
         if (starts) {
-            val woke = wokeAt
+            val woke = shared?.at ?: wokeAt
             // A little before, too: the report that the screen is on can trail the touch.
             swallowing = woke != null && downTimeMs - woke >= -EARLY_MS && downTimeMs - woke < windowMs
         }
@@ -30,7 +37,14 @@ class WakeTouchGuard(private val windowMs: Long = WINDOW_MS) {
         return out
     }
 
+    /** When the screen last came on, as every window of the app sees it. */
+    class Waking {
+        @Volatile var at: Long? = null
+    }
+
     companion object {
+        /** The app's own: MainActivity writes it, sheets and dialogs read it. */
+        val shared = Waking()
         const val WINDOW_MS = 150L
         const val EARLY_MS = 50L
     }

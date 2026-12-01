@@ -6,16 +6,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/app_controller.dart';
+import '../desktop/window_control.dart';
 import '../player/player_controller.dart';
 import '../theme/encore_theme.dart';
 import 'collection_pages.dart';
 import 'components.dart';
+import 'devices.dart';
+import 'lyrics_view.dart';
 import 'material.dart';
+import 'menus.dart';
 import 'mini_player.dart';
+import 'player_pane.dart';
 import 'queue_view.dart';
+import 'scrolling_text.dart';
+import 'sleep_timer.dart';
+import 'wavy_progress.dart';
 
 /// Now Playing: the cover on a field of its own colour, the song, its progress, the
-/// transport and the volume. From 1000 px the queue sits beside it.
+/// transport and the volume. From 1000 px Up next or the lyrics sit beside it; on a
+/// narrower window the lyrics take the cover's place.
 class NowPlayingScreen extends ConsumerStatefulWidget {
   const NowPlayingScreen({super.key});
 
@@ -26,7 +35,7 @@ class NowPlayingScreen extends ConsumerStatefulWidget {
 }
 
 class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
-  bool _showQueue = true;
+  bool _showPane = true;
 
   void _close() => context.canPop() ? context.pop() : context.go('/home');
 
@@ -34,9 +43,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
   Widget build(BuildContext context) {
     final player = ref.watch(playerProvider);
     final scheme = Theme.of(context).colorScheme;
-    return ValueListenableBuilder<PlaybackState>(
-      valueListenable: player.state,
-      builder: (context, state, _) {
+    return PlayerFaceBuilder(
+      player: player,
+      builder: (context, state) {
         final song = state.current?.song;
         final albumId = song?.albumId;
         final palette = albumId == null ? null : ref.watch(albumPaletteProvider(albumId)).value;
@@ -59,17 +68,19 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
             child: SafeArea(
               child: LayoutBuilder(builder: (context, c) {
                 final wide = c.maxWidth >= NowPlayingScreen.queueBeside;
+                final tab = ref.watch(paneTabProvider);
+                final lyricsHere = !wide && tab == PaneTab.lyrics && song != null;
                 final main = Column(
                   children: [
                     _bar(context, player, state, wide),
                     Expanded(
                       child: song == null
                           ? const Center(child: EmptyState('Nothing is playing', 'Pick something from your library.'))
-                          : _Player(player: player, state: state, song: song),
+                          : _Player(player: player, state: state, song: song, lyrics: lyricsHere),
                     ),
                   ],
                 );
-                if (!wide || !_showQueue) return main;
+                if (!wide || !_showPane) return main;
                 return Row(
                   children: [
                     Expanded(child: main),
@@ -81,7 +92,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                         color: scheme.surfaceContainerLow,
                         borderRadius: BorderRadius.circular(EncoreSpace.pane),
                       ),
-                      child: const Material(type: MaterialType.transparency, child: QueueView()),
+                      child: const Material(type: MaterialType.transparency, child: PlayerPane()),
                     ),
                   ],
                 );
@@ -94,39 +105,92 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
   }
 
   Widget _bar(BuildContext context, PlayerController player, PlaybackState state, bool wide) {
+    final tab = ref.watch(paneTabProvider);
+    final tabs = ref.read(paneTabProvider.notifier);
+    final song = state.current?.song;
+    void pane(PaneTab wanted) {
+      if (wide) {
+        // The same button again puts the pane away.
+        setState(() => _showPane = !(_showPane && tab == wanted));
+        tabs.show(wanted);
+      } else if (wanted == PaneTab.lyrics) {
+        tabs.show(tab == PaneTab.lyrics ? PaneTab.upNext : PaneTab.lyrics);
+      } else {
+        unawaited(showModalBottomSheet<void>(
+          context: context,
+          showDragHandle: true,
+          isScrollControlled: true,
+          builder: (context) => const FractionallySizedBox(heightFactor: 0.85, child: QueueView()),
+        ));
+      }
+    }
+
     return Padding(
       padding: const EdgeInsets.all(8),
       child: Row(
         children: [
           IconButton(tooltip: 'Close', onPressed: _close, icon: const Icon(Icons.expand_more_rounded)),
+          // Board 30, item 7: beside Close, the way to the mini player.
+          if (ref.watch(windowControlProvider).features.value.mini)
+            IconButton(
+              tooltip: 'Mini player (Ctrl+Shift+M)',
+              onPressed: () => unawaited(context.push('/mini')),
+              icon: const Icon(Icons.picture_in_picture_alt_rounded),
+            ),
           const Spacer(),
+          const PlayOnButton(),
+          IconButton(
+            tooltip: 'Lyrics',
+            isSelected: tab == PaneTab.lyrics && (!wide || _showPane),
+            onPressed: () => pane(PaneTab.lyrics),
+            icon: const Icon(Icons.lyrics_outlined),
+            selectedIcon: const Icon(Icons.lyrics_rounded),
+          ),
+          if (!wide && tab == PaneTab.lyrics)
+            IconButton(
+              tooltip: 'Full-screen lyrics',
+              onPressed: () => unawaited(context.push('/lyrics')),
+              icon: const Icon(Icons.open_in_full_rounded),
+            ),
           IconButton(
             tooltip: 'Queue',
-            isSelected: wide && _showQueue,
-            onPressed: () {
-              if (wide) {
-                setState(() => _showQueue = !_showQueue);
-              } else {
-                unawaited(showModalBottomSheet<void>(
-                  context: context,
-                  showDragHandle: true,
-                  isScrollControlled: true,
-                  builder: (context) => const FractionallySizedBox(heightFactor: 0.85, child: QueueView()),
-                ));
-              }
-            },
+            isSelected: wide && _showPane && tab == PaneTab.upNext,
+            onPressed: () => pane(PaneTab.upNext),
             icon: const Icon(Icons.queue_music_rounded),
           ),
-          PopupMenuButton<bool>(
-            tooltip: 'Sound',
-            icon: const Icon(Icons.more_vert_rounded),
-            onSelected: (_) => player.setNormalise(!player.state.value.normalise),
-            itemBuilder: (_) => [
-              CheckedPopupMenuItem(
-                value: true,
-                checked: state.normalise,
-                child: const Text('Volume normalization, from the next song'),
+          ValueListenableBuilder<SleepTimer?>(
+            valueListenable: player.sleepTimer,
+            builder: (context, timer, _) => IconButton(
+              tooltip: timer == null ? 'Sleep timer' : sleepSummary(context, timer),
+              isSelected: timer != null,
+              onPressed: () => unawaited(showSleepTimer(context)),
+              icon: const Icon(Icons.bedtime_outlined),
+              selectedIcon: timer == null
+                  ? const Icon(Icons.bedtime_rounded)
+                  : SleepIcon(timer: timer, icon: Icons.bedtime_rounded),
+            ),
+          ),
+          MoreButton(
+            tooltip: 'More',
+            size: 24,
+            actions: (context) => [
+              MenuAction('Sleep mode', () => unawaited(context.push('/sleep'))),
+              MenuAction('Full-screen lyrics', () => unawaited(context.push('/lyrics'))),
+              if (state.queue?.upNext.isNotEmpty ?? false)
+                MenuAction('Smart shuffle Up Next', player.smartShuffleUpNext, icon: smartShuffleIcon),
+              MenuAction(
+                state.normalise
+                    ? 'Turn volume normalization off, from the next song'
+                    : 'Turn volume normalization on, from the next song',
+                () => player.setNormalise(!player.state.value.normalise),
               ),
+              if (song != null)
+                ...songActions(
+                  context,
+                  ref,
+                  [song],
+                  place: SongPlace(chosenByApp: state.current?.chosenBy == ChosenBy.app),
+                ),
             ],
           ),
         ],
@@ -136,7 +200,10 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
 }
 
 class _Player extends StatelessWidget {
-  const _Player({required this.player, required this.state, required this.song});
+  const _Player({required this.player, required this.state, required this.song, this.lyrics = false});
+
+  /// The lyrics in the cover's place (narrow windows).
+  final bool lyrics;
 
   final PlayerController player;
   final PlaybackState state;
@@ -148,6 +215,51 @@ class _Player extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final queue = state.queue;
     final repeat = queue?.repeat ?? RepeatMode.off;
+    if (lyrics) {
+      return Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                Artwork(of: ArtworkOf.song, id: song.id, size: 44, radius: 10),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ScrollingText(
+                    '${song.title} · ${song.artist}',
+                    running: state.playing,
+                    style: type.listRowTitle.copyWith(color: scheme.onSurface),
+                  ),
+                ),
+                LikeButton(song: song),
+              ],
+            ),
+          ),
+          const Expanded(child: LyricsView()),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Column(
+              children: [
+                WavyProgress(player: player),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TransportArrow(previous: true, onPressed: player.previous, player: player),
+                      const SizedBox(width: 8),
+                      PlayButton.wide(playing: state.playing, loading: state.loading, onPressed: player.togglePlayPause),
+                      const SizedBox(width: 8),
+                      TransportArrow(previous: false, onPressed: player.next, player: player),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
     return LayoutBuilder(builder: (context, c) {
       // The cover takes what the controls below it leave.
       final art = max(96.0, min(min(c.maxWidth - 48, c.maxHeight - 300), 520.0));
@@ -163,11 +275,13 @@ class _Player extends StatelessWidget {
                 children: [
                   Artwork(of: ArtworkOf.song, id: song.id, size: art, radius: 28),
                   const SizedBox(height: 24),
-                  Text(
+                  // The names have lines of their own, as wide as the column: nothing
+                  // moves with what they say.
+                  ScrollingText(
                     song.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
+                    key: const Key('now-title'),
+                    centre: true,
+                    running: state.playing,
                     style: type.collectionTitle.copyWith(color: scheme.onSurface),
                   ),
                   const SizedBox(height: 4),
@@ -182,30 +296,28 @@ class _Player extends StatelessWidget {
                           },
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      child: Text(
-                        [song.artist, if (song.albumTitle case final a?) a].join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: type.sectionHeader.copyWith(color: scheme.onSurfaceVariant),
+                      // What went wrong takes the artist's line, so nothing moves.
+                      child: Semantics(
+                        liveRegion: state.problem != null,
+                        child: ScrollingText(
+                          state.problem ?? [song.artist, if (song.albumTitle case final a?) a].join(' · '),
+                          key: const Key('now-artist'),
+                          centre: true,
+                          scroll: false,
+                          style: type.sectionHeader.copyWith(
+                            color: state.problem != null ? scheme.error : scheme.onSurfaceVariant,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                  if (state.problem case final problem?)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Text(problem, textAlign: TextAlign.center, style: type.body.copyWith(color: scheme.error)),
-                      ),
-                    ),
                   const SizedBox(height: 16),
-                  WavyProgress(state: state, onSeek: player.seek),
+                  WavyProgress(player: player),
                   Row(
                     children: [
-                      Text(formatTime(state.positionMs), style: type.caption.copyWith(color: scheme.onSurfaceVariant)),
+                      PlayerTime(player: player, fixed: false),
                       const Spacer(),
-                      Text(formatTime(state.durationMs), style: type.caption.copyWith(color: scheme.onSurfaceVariant)),
+                      PlayerTime(player: player, length: true, fixed: false),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -214,23 +326,17 @@ class _Player extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        ModeToggle(
-                          tooltip: 'Shuffle',
-                          on: queue?.shuffle ?? false,
-                          icon: Icons.shuffle_rounded,
-                          onPressed: () => player.setShuffle(!(queue?.shuffle ?? false)),
-                        ),
+                        ShuffleToggle(player: player, queue: queue),
                         const SizedBox(width: 12),
-                        TransportArrow(previous: true, onPressed: player.previous),
+                        TransportArrow(previous: true, onPressed: player.previous, player: player),
                         const SizedBox(width: 8),
-                        PlayButton(
+                        PlayButton.wide(
                           playing: state.playing,
                           loading: state.loading,
-                          size: 72,
                           onPressed: player.togglePlayPause,
                         ),
                         const SizedBox(width: 8),
-                        TransportArrow(previous: false, onPressed: player.next),
+                        TransportArrow(previous: false, onPressed: player.next, player: player),
                         const SizedBox(width: 12),
                         ModeToggle(
                           tooltip: switch (repeat) {
@@ -246,7 +352,16 @@ class _Player extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  VolumeControl(player: player, state: state, width: 200),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        LikeButton(song: song),
+                        VolumeControl(player: player, state: state, width: 200),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),

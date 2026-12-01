@@ -45,6 +45,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.combinedClickable
+import uk.gcartee.encore.app.ui.input.onRightClick
+import uk.gcartee.encore.app.ui.input.shiftWheelScrolls
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -283,8 +285,10 @@ private fun AlbumsList(host: CoreHost, sort: AlbumSort, grid: Boolean, generatio
     if (grid) {
         val state = rememberLazyGridState()
         LoadMore(state, pager)
+        val tv = uk.gcartee.encore.app.ui.tv.LocalTv.current
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(TILE_MIN_DP.dp),
+            // Smaller on a TV, so a row's names show above the mini player.
+            columns = if (tv) TvTiles else AtLeastTwo,
             state = state,
             contentPadding = PaddingValues(start = (Grid.base * 2).dp, end = (Grid.base * 2).dp, top = Grid.base.dp, bottom = padding.calculateBottomPadding() + (Grid.base * 2).dp),
             horizontalArrangement = Arrangement.spacedBy((Grid.base * 1.5f).dp),
@@ -293,7 +297,7 @@ private fun AlbumsList(host: CoreHost, sort: AlbumSort, grid: Boolean, generatio
             itemsIndexed(pager.items, key = { _, a -> a.id }) { _, album ->
                 // Board 06, item 4: a long press opens the album's sheet.
                 var menu by remember { mutableStateOf(false) }
-                AlbumTile(album, onClick = { onOpen(Route.Album(album.id)) }, onLongClick = { menu = true }, card = true)
+                AlbumTile(album, onClick = { onOpen(Route.Album(album.id)) }, onLongClick = { menu = true }, card = !tv)
                 if (menu) AlbumSheet(host, album) { menu = false }
             }
         }
@@ -387,6 +391,7 @@ private fun ArtistsList(host: CoreHost, generation: Int, onOpen: (Route) -> Unit
             Column(
                 Modifier
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(ARTIST_PRESS_RADIUS_DP.dp))
+                    .onRightClick { menu = true }
                     .combinedClickable(
                         onLongClickLabel = "More options",
                         onLongClick = { haptics.perform(Haptic.LongPress); menu = true },
@@ -450,6 +455,19 @@ fun EmptyState(title: String, reason: String) {
 private const val EMPTY_RADIUS_DP = 24
 
 private const val TILE_MIN_DP = 150
+
+/** As many album tiles as fit at their least width, and never one alone in a narrow list pane. */
+private val AtLeastTwo = atLeastTwo(TILE_MIN_DP)
+private val TvTiles = atLeastTwo(TV_TILE_MIN_DP)
+private const val TV_TILE_MIN_DP = 108
+
+private fun atLeastTwo(minDp: Int) = object : GridCells {
+    override fun androidx.compose.ui.unit.Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
+        val count = maxOf(2, (availableSize + spacing) / (minDp.dp.roundToPx() + spacing))
+        val room = availableSize - spacing * (count - 1)
+        return List(count) { room / count + if (it < room % count) 1 else 0 }
+    }
+}
 private const val GROUP_TEXT_SP = 14
 private const val ARTIST_MIN_DP = 104
 private const val ARTIST_ART_DP = 112
@@ -517,10 +535,11 @@ internal fun <T> ChoiceGroup(
     val needed = options.sumOf { it.second.length } * GROUP_TEXT_SP * CHAR_EM * fontScale +
         options.size * (2 * GROUP_SIDE_DP + GROUP_SLACK_DP)
     val scrolls = needed > (maxWidth - edge * 2).value
+    val sideways = androidx.compose.foundation.rememberScrollState()
     Row(
         Modifier
             .fillMaxWidth()
-            .let { if (scrolls) it.horizontalScroll(androidx.compose.foundation.rememberScrollState()) else it }
+            .let { if (scrolls) it.shiftWheelScrolls(sideways).horizontalScroll(sideways) else it }
             .padding(horizontal = edge),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
     ) {

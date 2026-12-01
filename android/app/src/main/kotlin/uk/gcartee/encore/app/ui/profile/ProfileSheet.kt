@@ -1,8 +1,10 @@
 package uk.gcartee.encore.app.ui.profile
 
+import uk.gcartee.encore.app.ui.components.EncoreSheet
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import uk.gcartee.encore.app.ui.input.onRightClick
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -22,7 +24,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -73,7 +74,7 @@ fun ProfileSheet(host: CoreHost, playing: Boolean, onDismiss: () -> Unit, onSwit
         if (!p.active) switching = p
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    EncoreSheet(onDismissRequest = onDismiss) {
         Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = (Grid.base * 2).dp)) {
             Text("Who's listening?", style = type.sheetTitle, modifier = Modifier.padding(horizontal = (Grid.base * 3).dp, vertical = Grid.base.dp))
             if (guest != null) {
@@ -98,6 +99,7 @@ fun ProfileSheet(host: CoreHost, playing: Boolean, onDismiss: () -> Unit, onSwit
                             .padding(horizontal = Grid.base.dp)
                             .clip(RoundedCornerShape(ROW_RADIUS_DP.dp))
                             .background(if (p.active) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+                            .onRightClick { menu = true }
                             .combinedClickable(onClick = { pick(p) }, onLongClick = { haptics.perform(Haptic.LongPress); menu = true })
                             .padding(horizontal = (Grid.base * 2).dp)
                             .semantics { stateDescription = if (p.active) "Current profile" else if (p.needsSignIn) "Sign in again" else "" },

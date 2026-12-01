@@ -22,7 +22,7 @@ Builds and tests run in CI. Work lands on the branch `finish` and is merged into
 - [x] Crossfade (Android): passes CI (7fc2405, ADR android-0011); still to be heard on a device.
 - [x] Recap leftovers: core, server (ADR core-0028) and the Android card position and snippets.
 - [x] Profile delete queued while the companion is away: core and the Android screens; not yet tried against a real companion.
-- [ ] Gaps found by the audit (below).
+- [x] Gaps found by the audit (below).
 - [ ] The companion on the owner's PC brought up to date.
 - [x] Dependabot alerts in the TV simulator's tools (b09f01b).
 - [x] The real Encore logo on the Roku tile, splash screen and waiting screen (3fdba58); on the owner's TV since 29 November.
@@ -60,10 +60,13 @@ An audit compared the plans with the code. Each item is checked again before it 
 **Tablets, foldables, watch** (after the above)
 - [x] Drag and drop; fold postures; keyboard, mouse and large-window layout; predictive back; touches just after waking (ADR android-0017, passes CI, 62f1ec9). Partly: no modifier keys while dragging, nothing from a page into Now Playing's queue, sheets don't avoid the hinge.
 - [x] Watch: "Play on" and songs kept on the watch (downloaded songs only; plays on the watch aren't recorded). Compiled and tested without a watch.
+- [x] The rest of those (ADR android-0018): names that scroll in every player, servers that are away, drag refusals and the docked pane, folds, the wake guard for sheets, and the watch's plays, removed profiles, own player and queued transfers (passes CI; not tried on a foldable or a watch).
+- [x] Watch apps, polish (30 November; ADRs android-0008 and 0009, "Refinements"): every Wear OS and Pebble screen is photographed in CI (artifacts `encore-showcase-wear`, `encore-showcase-wear-small` and `encore-pebble-pictures`). The owner approves the pictures before 1.1.0; not tried on a watch.
 
 **Tests and documents** (before the release)
-- [ ] Section 24 checks that need no hardware (control states, right to left, large text, reduced motion, inset lint, swipes, recap snapshots, licences, reproducible builds).
-- [ ] README, CHANGELOG, PRIVACY and SECURITY cover TVs, watches and Roku; `release.yml` builds every download; stale notes.
+- [x] Section 24 checks that need no hardware: control states, right to left, large text, reduced motion, inset lint, swipes, recap snapshots, licences, reproducible builds (passes CI, 4a43733; most cover the main screens only).
+- [x] Recap card layouts the snapshots showed: names broken mid-word, text overlapped or clipped, faint lines in the Glass pack, right-to-left mirroring of the story, snapshot cases for every card kind (passes CI, c18a59e).
+- [x] README, CHANGELOG, PRIVACY and SECURITY cover TVs, watches and Roku; `release.yml` builds every download (a dry run built all 18 files and their checksums, run 46563835207, cd0936a).
 
 **Left out unless the owner wants them:** a Postgres option, optional server-side encryption, MusicBrainz lookups (they send song details to an outside service).
 
@@ -76,6 +79,18 @@ Stages D1 to D6 of `plan-desktop.md`.
 - [x] One web code base: a browser layout and the shared TV look (docs/plan-web.md, ADR web-0001, passes CI, 6ed393c).
 - [ ] Not tried on a real LG or Samsung TV (none here); a retail Samsung TV needs a package signed with the owner's Samsung certificate.
 
+## Owner's notes, 30 November (after trying the Windows app)
+
+- [x] The wavy progress bar looks right everywhere, especially at the start: full height while playing from the first moment to the last on Windows, Linux, web and Roku (d2b13a4, b03eae7).
+- [x] The player never moves with a song's name; long names scroll (hold, glide, hold), "…" with animations off.
+- [x] Windows and Linux: dragged songs open a gap, Sleep mode's words glide, the full-screen play button has the phone's proportions, shuffle cycles to Smart shuffle with its symbol, and Autoplay's switch is always reachable (d2b13a4; not yet tried on the owner's PC).
+- [x] Playlist covers mix the albums in them, the same way on every version (b03eae7).
+- [x] The year recap redesigned around the music, in Material 3 Expressive everywhere but Apple's platforms (approved mock-up, 30 November): Android (ADR android-0020, 966c9b4), Windows and Linux (ADR windows-0009, 8ad04f5), and the web, LG and Samsung players through the companion server (ADR web-0002, 6995d14). Roku and the watches have none. Seen with real listening on one Android phone; elsewhere with made-up data.
+- [x] The Windows app runs nicely on a slow PC: on a two-core Celeron, playing uses about 18% of the processor with motion on, about 3% with it off, 1% paused; the wave and names rest behind another window.
+- [x] Everything planned is implemented; what a platform can't do is listed with why (docs/platforms.md; Windows, Linux, the web player, the LG and Samsung builds, Roku, the watches and the status page checked on 1 December).
+- [x] Then: a Windows on ARM build (ADR windows-0007, built, tested and packaged on GitHub's ARM runner, 5e09a2b and the runtime fix); not tried on a real ARM PC.
+- [x] Android with mouse and keyboard, in resizable desktop windows (asked for later, then now; ADR android-0019, passes CI, c3732b6). Partly: no mouse scrollbars, resizable panes, drop-down menus or pinch zoom; not tried on a Googlebook, DeX or a desktop-mode device, and the tablet emulator shows the title bar buttons white on white on light pages.
+
 ## F4. Release
 
 Version, changelog, docs, `release.yml` for every download, the GitHub release, and the owner's devices.
@@ -84,9 +99,9 @@ Version, changelog, docs, `release.yml` for every download, the GitHub release, 
 
 Store rules are checked on the stores' own pages when each guide is written.
 
-- [ ] The GitHub page: easy to understand and use without GitHub experience, and still useful to people who know their way around (README, downloads by device, install steps, docs index, contributing, security, issue forms).
-- [ ] A guide to publishing on Google Play.
-- [ ] Guides for the Roku Channel Store, Samsung's TV store, LG's TV store and every other place the apps could go: what to sign up for, what to prepare, each step, for a reader who is not technical.
+- [x] The GitHub page: easy to understand and use without GitHub experience, and still useful to people who know their way around (README, downloads by device, install steps, docs index, contributing, security, issue forms).
+- [x] A guide to publishing on Google Play (docs/publishing/google-play.md, 30 November).
+- [x] Guides for the Roku Channel Store, Samsung's and LG's TV stores, the Microsoft Store and winget, Flathub, Pebble and the other places (docs/publishing/).
 - [ ] Last: the Apple handover (iPhone, iPad, Mac, Apple TV, Watch): which boards and plans apply, what changed while building for Android that they must follow, what the owner needs, and a prompt to paste into a new session.
 
 ## Only the owner can do

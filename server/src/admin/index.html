@@ -8,35 +8,53 @@
 </head>
 <body>
 <main>
-  <h1>Encore server</h1>
-  <form id="unlock">
+  <header>
+    <svg viewBox="18 18 72 72" aria-hidden="true" focusable="false">
+      <rect x="18" y="18" width="72" height="72" rx="22" fill="#5b3fc4"/>
+      <path fill="#ffffff" d="M37.5,46.2a4.7,4.7 0,1 0,9.4 0a4.7,4.7 0,1 0,-9.4 0ZM37.5,61.8a4.7,4.7 0,1 0,9.4 0a4.7,4.7 0,1 0,-9.4 0Z M51.5,37.4a2.4,2.4 0,0 1,4.8 0v33.2a2.4,2.4 0,0 1,-4.8 0ZM60.9,40.2a5.2,5.2 0,0 1,10.4 0v27.6a5.2,5.2 0,0 1,-10.4 0Z"/>
+    </svg>
+    <h1>Encore server</h1>
+  </header>
+  <form id="unlock" class="card">
     <label for="key">Admin key</label>
-    <input id="key" type="password" autocomplete="current-password" required>
-    <button type="submit">Open</button>
+    <div class="unlock">
+      <input id="key" type="password" autocomplete="current-password" required>
+      <button type="submit">Open</button>
+    </div>
     <p class="hint">Run <code>encore-server admin-key</code> on the server to see it.</p>
   </form>
   <p id="message" role="status"></p>
   <div id="status" hidden>
-    <p id="about"></p>
-    <button id="refresh" type="button">Refresh</button>
-    <button id="lock" type="button">Lock</button>
-    <h2>Devices</h2>
-    <div class="scroll"><table>
-      <thead><tr><th>Person</th><th>Device</th><th>Platform</th><th>Last seen</th><th>State</th><th></th></tr></thead>
-      <tbody id="devices"></tbody>
-    </table></div>
-    <h2>Jobs</h2>
-    <p id="recap"></p>
-    <div class="scroll"><table>
-      <thead><tr><th>Job</th><th>Person</th><th>Started</th><th>Finished</th></tr></thead>
-      <tbody id="jobs"></tbody>
-    </table></div>
-    <h2>Storage</h2>
-    <p id="storage"></p>
-    <div class="scroll"><table>
-      <thead><tr><th>Person</th><th>Events</th><th>Events size</th><th>Song list</th><th>Recaps</th></tr></thead>
-      <tbody id="profiles"></tbody>
-    </table></div>
+    <div class="top">
+      <p id="about"></p>
+      <div class="buttons">
+        <button id="refresh" type="button">Refresh</button>
+        <button id="lock" type="button">Lock</button>
+      </div>
+    </div>
+    <section class="card">
+      <h2>Devices</h2>
+      <div class="scroll"><table class="devices">
+        <thead><tr><th>Person</th><th>Device</th><th>Platform</th><th>Last seen</th><th>State</th><th></th></tr></thead>
+        <tbody id="devices"></tbody>
+      </table></div>
+    </section>
+    <section class="card">
+      <h2>Jobs</h2>
+      <p id="recap"></p>
+      <div class="scroll"><table>
+        <thead><tr><th>Job</th><th>Person</th><th>Started</th><th>Finished</th></tr></thead>
+        <tbody id="jobs"></tbody>
+      </table></div>
+    </section>
+    <section class="card">
+      <h2>Storage</h2>
+      <p id="storage"></p>
+      <div class="scroll"><table>
+        <thead><tr><th>Person</th><th>Events</th><th>Events size</th><th>Song list</th><th>Recaps</th></tr></thead>
+        <tbody id="profiles"></tbody>
+      </table></div>
+    </section>
   </div>
 </main>
 <script src="/admin/app.js"></script>

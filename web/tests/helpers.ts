@@ -47,6 +47,8 @@ export class FakeSound implements Sound {
   duration = NaN;
   paused = true;
   ended = false;
+  volume = 1;
+  muted = false;
   plays = 0;
   private listeners: { [name: string]: Array<() => void> } = {};
 

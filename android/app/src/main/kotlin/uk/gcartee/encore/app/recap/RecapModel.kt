@@ -33,7 +33,7 @@ data class Recap(
     /** "year" or "month", for "this ...". */
     val span: String get() = if (month == null) "year" else "month"
 
-    /** The beats this app draws, in story order. */
+    /** The beats this app knows, in the document's order. */
     val story: List<Beat> get() = beats.filter { it.data !is BeatData.Unknown }
 
     companion object {
@@ -115,7 +115,7 @@ data class RecapDetail(
     val personality: List<Metric>,
 )
 
-/** The numbers one card draws, by beat type (`data.type`). */
+/** The numbers of one beat, by its type (`data.type`). Every type is read; [RecapPages] says which are shown. */
 sealed interface BeatData {
     data class Intro(val year: Int, val yearLine: String, val albumKeys: List<String>) : BeatData
     data class Minutes(

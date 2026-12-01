@@ -1,8 +1,11 @@
 //! The synced profile choices the server keeps to (ADR core-0034), read from the
 //! event log: `profileChoice` events (the latest by clock and device wins, as on the
-//! devices) and `recapDelete` tombstones.
+//! devices), `recapDelete` tombstones, and the pinned and hidden mixes (ADR core-0036).
+
+use std::collections::BTreeMap;
 
 use encore_core::{DEFAULT_REFRESH_HOUR, MIXES_CHOICE, RECAP_CHOICE};
+use encore_recs::Mix;
 use serde_json::Value;
 
 use crate::db::Event;
@@ -45,4 +48,41 @@ pub(crate) fn recaps_deleted_through(events: &[Event]) -> i32 {
         .filter(|y| (2000..=2100).contains(y))
         .max()
         .unwrap_or(0) as i32
+}
+
+/// The latest word on each mix of one kind (`mixPin`, `mixHide`), by clock and device.
+fn mix_words<'a>(events: &'a [Event], kind: &str) -> BTreeMap<&'a str, &'a Event> {
+    let mut latest: BTreeMap<&str, &Event> = BTreeMap::new();
+    for e in events.iter().filter(|e| e.kind == kind) {
+        let Some(id) = e.payload["mixId"].as_str() else {
+            continue;
+        };
+        let held = latest.entry(id).or_insert(e);
+        if (&e.hlc, &e.device_id) > (&held.hlc, &held.device_id) {
+            *held = e;
+        }
+    }
+    latest
+}
+
+/// The mixes the profile has pinned, as its devices hold them, newest word first
+/// (ADR core-0036).
+pub(crate) fn pinned_mixes(events: &[Event]) -> Vec<Mix> {
+    let mut said: Vec<&Event> = mix_words(events, "mixPin")
+        .into_values()
+        .filter(|e| e.payload["pinned"] == true)
+        .collect();
+    said.sort_by(|a, b| (&b.hlc, &b.device_id).cmp(&(&a.hlc, &a.device_id)));
+    said.into_iter()
+        .filter_map(|e| serde_json::from_value::<Mix>(e.payload["mix"].clone()).ok())
+        .collect()
+}
+
+/// The IDs of the mixes the profile has hidden.
+pub(crate) fn hidden_mixes(events: &[Event]) -> Vec<String> {
+    mix_words(events, "mixHide")
+        .into_iter()
+        .filter(|(_, e)| e.payload["hidden"] == true)
+        .map(|(id, _)| id.to_owned())
+        .collect()
 }

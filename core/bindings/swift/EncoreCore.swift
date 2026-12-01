@@ -1137,6 +1137,15 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
     func playlist(playlistId: Int64) throws  -> PlaylistDetail
     
     /**
+     * The songs whose covers make a playlist's cover, the same on every platform:
+     * none (an empty playlist: show the icon), one (a single album: show it whole) or
+     * four, the cells of a 2x2 mix read left to right, top to bottom. They are the
+     * first songs of up to four different albums in the playlist's order; two or three
+     * albums repeat diagonally. The server's own picture is not used.
+     */
+    func playlistCover(playlistId: Int64) throws  -> [Int64]
+    
+    /**
      * The same for a playlist's cover. Async.
      */
     func playlistPalette(playlistId: Int64) async throws  -> ArtworkPalette?
@@ -1214,6 +1223,16 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
     func quickConnectWait() async throws  -> SignedIn
     
     func recentSearches() throws  -> [String]
+    
+    /**
+     * A play made away from this device's player and delivered afterwards (a song
+     * kept on a watch, ADR android-0018): it joins the history, counts and syncs
+     * like any other. `started_utc_ms` and `utc_offset_minutes` are when and where
+     * it happened. False when nothing was written: Private listening, Guest or
+     * Learning off now, or this play is already there. `NotFound` for a song no
+     * longer in the library. The caller drops plays made while nothing was recorded.
+     */
+    func recordOfflinePlay(songId: Int64, startedUtcMs: Int64, utcOffsetMinutes: Int32, listenedMs: Int64, end: OfflineEnd) throws  -> Bool
     
     /**
      * Look for a song's lyrics again, now ("Search again" on "No lyrics"): the media
@@ -2097,6 +2116,12 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
     func fewerLikeThis(songId: Int64) throws 
     
     /**
+     * The mixes hidden from today's set, the latest hidden first. Earlier days'
+     * mixes don't come back, so they aren't listed.
+     */
+    func hiddenMixes() throws  -> [HiddenMix]
+    
+    /**
      * Hide a mix from today's set (Undo: `unhide_mix`).
      */
     func hideMix(mixId: String) throws 
@@ -2226,6 +2251,12 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
     func trainRankerIfDue() async throws  -> Bool
     
     /**
+     * Show a hidden mix again: it goes back into today's set, here and on the
+     * profile's other devices. An ID that isn't hidden changes nothing.
+     */
+    func unhideMix(mixId: String) throws 
+    
+    /**
      * Why this song (board 38): one or two reasons and up to two "sounds like".
      */
     func whyThisSong(songId: Int64) throws  -> WhyThisSong
@@ -2256,6 +2287,14 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
      * rows' red dots, with the reason in words (board 18, item 3).
      */
     func serverProblems() throws  -> [ServerProblem]
+    
+    /**
+     * The listed songs nothing can stream now, because every server that has them
+     * didn't answer (unreachable, certificate not trusted, sign-in ended) or is signed
+     * out: lists dim them (board 18, item 3). Downloaded ones still play, which the
+     * caller knows from `download_marks`. The device's own files are never listed.
+     */
+    func songsOutOfReach() throws  -> [Int64]
     
     /**
      * Cancel timer (no confirmation): returns the timer it cancelled, for the
@@ -3158,6 +3197,23 @@ open func playlist(playlistId: Int64)throws  -> PlaylistDetail  {
 }
     
     /**
+     * The songs whose covers make a playlist's cover, the same on every platform:
+     * none (an empty playlist: show the icon), one (a single album: show it whole) or
+     * four, the cells of a 2x2 mix read left to right, top to bottom. They are the
+     * first songs of up to four different albums in the playlist's order; two or three
+     * albums repeat diagonally. The server's own picture is not used.
+     */
+open func playlistCover(playlistId: Int64)throws  -> [Int64]  {
+    return try  FfiConverterSequenceInt64.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_playlist_cover(
+            self.uniffiCloneHandle(),
+        FfiConverterInt64.lower(playlistId),uniffiCallStatus
+    )
+})
+}
+    
+    /**
      * The same for a playlist's cover. Async.
      */
 open func playlistPalette(playlistId: Int64)async throws  -> ArtworkPalette?  {
@@ -3388,6 +3444,28 @@ open func recentSearches()throws  -> [String]  {
         uniffiCallStatus in
     uniffi_encore_core_fn_method_encorecore_recent_searches(
             self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * A play made away from this device's player and delivered afterwards (a song
+     * kept on a watch, ADR android-0018): it joins the history, counts and syncs
+     * like any other. `started_utc_ms` and `utc_offset_minutes` are when and where
+     * it happened. False when nothing was written: Private listening, Guest or
+     * Learning off now, or this play is already there. `NotFound` for a song no
+     * longer in the library. The caller drops plays made while nothing was recorded.
+     */
+open func recordOfflinePlay(songId: Int64, startedUtcMs: Int64, utcOffsetMinutes: Int32, listenedMs: Int64, end: OfflineEnd)throws  -> Bool  {
+    return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_record_offline_play(
+            self.uniffiCloneHandle(),
+        FfiConverterInt64.lower(songId),
+        FfiConverterInt64.lower(startedUtcMs),
+        FfiConverterInt32.lower(utcOffsetMinutes),
+        FfiConverterInt64.lower(listenedMs),
+        FfiConverterTypeOfflineEnd_lower(end),uniffiCallStatus
     )
 })
 }
@@ -5561,6 +5639,19 @@ open func fewerLikeThis(songId: Int64)throws   {try rustCallWithError(FfiConvert
 }
     
     /**
+     * The mixes hidden from today's set, the latest hidden first. Earlier days'
+     * mixes don't come back, so they aren't listed.
+     */
+open func hiddenMixes()throws  -> [HiddenMix]  {
+    return try  FfiConverterSequenceTypeHiddenMix.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_hidden_mixes(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
      * Hide a mix from today's set (Undo: `unhide_mix`).
      */
 open func hideMix(mixId: String)throws   {try rustCallWithError(FfiConverterTypeEncoreError_lift) {
@@ -5871,6 +5962,19 @@ open func trainRankerIfDue()async throws  -> Bool  {
 }
     
     /**
+     * Show a hidden mix again: it goes back into today's set, here and on the
+     * profile's other devices. An ID that isn't hidden changes nothing.
+     */
+open func unhideMix(mixId: String)throws   {try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_unhide_mix(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(mixId),uniffiCallStatus
+    )
+}
+}
+    
+    /**
      * Why this song (board 38): one or two reasons and up to two "sounds like".
      */
 open func whyThisSong(songId: Int64)throws  -> WhyThisSong  {
@@ -5954,6 +6058,21 @@ open func serverProblems()throws  -> [ServerProblem]  {
     return try  FfiConverterSequenceTypeServerProblem.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
         uniffiCallStatus in
     uniffi_encore_core_fn_method_encorecore_server_problems(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The listed songs nothing can stream now, because every server that has them
+     * didn't answer (unreachable, certificate not trusted, sign-in ended) or is signed
+     * out: lists dim them (board 18, item 3). Downloaded ones still play, which the
+     * caller knows from `download_marks`. The device's own files are never listed.
+     */
+open func songsOutOfReach()throws  -> [Int64]  {
+    return try  FfiConverterSequenceInt64.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_songs_out_of_reach(
             self.uniffiCloneHandle(),uniffiCallStatus
     )
 })
@@ -8472,6 +8591,77 @@ public func FfiConverterTypeHandoffInfo_lift(_ buf: RustBuffer) throws -> Handof
 #endif
 public func FfiConverterTypeHandoffInfo_lower(_ value: HandoffInfo) -> RustBuffer {
     return FfiConverterTypeHandoffInfo.lower(value)
+}
+
+
+/**
+ * A mix hidden from today's set (`hidden_mixes`), to show again with `unhide_mix`.
+ */
+public struct HiddenMix: Equatable, Hashable {
+    public var mixId: String
+    public var title: String
+    /**
+     * "Mostly A, B and 12 more".
+     */
+    public var subtitle: String
+    public var songCount: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(mixId: String, title: String, 
+        /**
+         * "Mostly A, B and 12 more".
+         */subtitle: String, songCount: UInt32) {
+        self.mixId = mixId
+        self.title = title
+        self.subtitle = subtitle
+        self.songCount = songCount
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension HiddenMix: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeHiddenMix: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> HiddenMix {
+        return
+            try HiddenMix(
+                mixId: FfiConverterString.read(from: &buf), 
+                title: FfiConverterString.read(from: &buf), 
+                subtitle: FfiConverterString.read(from: &buf), 
+                songCount: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: HiddenMix, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.mixId, into: &buf)
+        FfiConverterString.write(value.title, into: &buf)
+        FfiConverterString.write(value.subtitle, into: &buf)
+        FfiConverterUInt32.write(value.songCount, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHiddenMix_lift(_ buf: RustBuffer) throws -> HiddenMix {
+    return try FfiConverterTypeHiddenMix.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHiddenMix_lower(_ value: HiddenMix) -> RustBuffer {
+    return FfiConverterTypeHiddenMix.lower(value)
 }
 
 
@@ -11312,6 +11502,11 @@ public struct QueueState: Equatable, Hashable {
     public var upNext: [QueueEntry]
     public var autoplay: [QueueEntry]
     public var shuffle: Bool
+    /**
+     * The shuffle on is Smart shuffle: suggestions are mixed in, and turning
+     * shuffle off drops them.
+     */
+    public var smartShuffle: Bool
     public var `repeat`: RepeatMode
     public var autoplayEnabled: Bool
     /**
@@ -11324,7 +11519,11 @@ public struct QueueState: Equatable, Hashable {
     public init(
         /**
          * Oldest first.
-         */history: [QueueEntry], current: QueueEntry?, upNext: [QueueEntry], autoplay: [QueueEntry], shuffle: Bool, `repeat`: RepeatMode, autoplayEnabled: Bool, 
+         */history: [QueueEntry], current: QueueEntry?, upNext: [QueueEntry], autoplay: [QueueEntry], shuffle: Bool, 
+        /**
+         * The shuffle on is Smart shuffle: suggestions are mixed in, and turning
+         * shuffle off drops them.
+         */smartShuffle: Bool, `repeat`: RepeatMode, autoplayEnabled: Bool, 
         /**
          * Whether `undo_queue` has something to undo (the Undo toasts, board 11).
          */canUndo: Bool) {
@@ -11333,6 +11532,7 @@ public struct QueueState: Equatable, Hashable {
         self.upNext = upNext
         self.autoplay = autoplay
         self.shuffle = shuffle
+        self.smartShuffle = smartShuffle
         self.`repeat` = `repeat`
         self.autoplayEnabled = autoplayEnabled
         self.canUndo = canUndo
@@ -11359,6 +11559,7 @@ public struct FfiConverterTypeQueueState: FfiConverterRustBuffer {
                 upNext: FfiConverterSequenceTypeQueueEntry.read(from: &buf), 
                 autoplay: FfiConverterSequenceTypeQueueEntry.read(from: &buf), 
                 shuffle: FfiConverterBool.read(from: &buf), 
+                smartShuffle: FfiConverterBool.read(from: &buf), 
                 repeat: FfiConverterTypeRepeatMode.read(from: &buf), 
                 autoplayEnabled: FfiConverterBool.read(from: &buf), 
                 canUndo: FfiConverterBool.read(from: &buf)
@@ -11371,6 +11572,7 @@ public struct FfiConverterTypeQueueState: FfiConverterRustBuffer {
         FfiConverterSequenceTypeQueueEntry.write(value.upNext, into: &buf)
         FfiConverterSequenceTypeQueueEntry.write(value.autoplay, into: &buf)
         FfiConverterBool.write(value.shuffle, into: &buf)
+        FfiConverterBool.write(value.smartShuffle, into: &buf)
         FfiConverterTypeRepeatMode.write(value.`repeat`, into: &buf)
         FfiConverterBool.write(value.autoplayEnabled, into: &buf)
         FfiConverterBool.write(value.canUndo, into: &buf)
@@ -17471,6 +17673,91 @@ public func FfiConverterTypeNotInterestedReason_lower(_ value: NotInterestedReas
 
 
 /**
+ * How a play delivered afterwards ended (`record_offline_play`).
+ */
+
+public enum OfflineEnd: Equatable, Hashable {
+    
+    /**
+     * Played to the end.
+     */
+    case finished
+    /**
+     * Moved on from to another song.
+     */
+    case skipped
+    /**
+     * Stopped: the player closed or another list was chosen.
+     */
+    case stopped
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension OfflineEnd: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeOfflineEnd: FfiConverterRustBuffer {
+    typealias SwiftType = OfflineEnd
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> OfflineEnd {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .finished
+        
+        case 2: return .skipped
+        
+        case 3: return .stopped
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: OfflineEnd, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .finished:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .skipped:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .stopped:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeOfflineEnd_lift(_ buf: RustBuffer) throws -> OfflineEnd {
+    return try FfiConverterTypeOfflineEnd.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeOfflineEnd_lower(_ value: OfflineEnd) -> RustBuffer {
+    return FfiConverterTypeOfflineEnd.lower(value)
+}
+
+
+
+/**
  * Whether online lyrics can be looked up now.
  */
 
@@ -21008,6 +21295,31 @@ fileprivate struct FfiConverterSequenceTypeGenreSummary: FfiConverterRustBuffer 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeHiddenMix: FfiConverterRustBuffer {
+    typealias SwiftType = [HiddenMix]
+
+    public static func write(_ value: [HiddenMix], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeHiddenMix.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [HiddenMix] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [HiddenMix]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeHiddenMix.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeHttpHeader: FfiConverterRustBuffer {
     typealias SwiftType = [HttpHeader]
 
@@ -22162,6 +22474,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_encore_core_checksum_method_encorecore_playlist() != 45960) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_encore_core_checksum_method_encorecore_playlist_cover() != 52803) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_encore_core_checksum_method_encorecore_playlist_palette() != 44263) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -22205,6 +22520,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_recent_searches() != 18607) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_record_offline_play() != 14350) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_refresh_lyrics() != 63294) {
@@ -22642,6 +22960,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_encore_core_checksum_method_encorecore_fewer_like_this() != 5586) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_encore_core_checksum_method_encorecore_hidden_mixes() != 17983) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_encore_core_checksum_method_encorecore_hide_mix() != 6726) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -22705,6 +23026,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_encore_core_checksum_method_encorecore_train_ranker_if_due() != 30378) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_encore_core_checksum_method_encorecore_unhide_mix() != 43830) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_encore_core_checksum_method_encorecore_why_this_song() != 5198) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -22718,6 +23042,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_server_problems() != 30111) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_songs_out_of_reach() != 47061) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_cancel_sleep_timer() != 59983) {

@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.settings
 
+import uk.gcartee.encore.app.ui.components.EncoreSheet
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -42,7 +43,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -184,7 +184,7 @@ internal fun LicencesPage(onBack: () -> Unit, contentPadding: PaddingValues) {
         }
     }
 
-    Page("About and licenses", onBack, contentPadding) {
+    Page("About and licences", onBack, contentPadding) {
         item { AboutCard(context) }
         item {
             SectionLabel("Built on open source")
@@ -265,7 +265,7 @@ internal fun LicencesPage(onBack: () -> Unit, contentPadding: PaddingValues) {
         }
     }
     if (fontText) {
-        ModalBottomSheet(onDismissRequest = { fontText = false }, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+        EncoreSheet(onDismissRequest = { fontText = false }, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
             Column(Modifier.navigationBarsPadding().padding(horizontal = (Grid.base * 3).dp)) {
                 Text("SIL Open Font License 1.1", style = LocalEncoreType.current.sheetTitle)
                 Text("For Inter, the app's typeface", style = rowValue(), color = MaterialTheme.colorScheme.onSurfaceVariant)

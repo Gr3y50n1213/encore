@@ -524,6 +524,11 @@ void uniffi_encore_core_fn_method_encorecore_playback_started(uint64_t ptr, int6
 RustBuffer uniffi_encore_core_fn_method_encorecore_playlist(uint64_t ptr, int64_t playlist_id, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_PLAYLIST_COVER
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_PLAYLIST_COVER
+RustBuffer uniffi_encore_core_fn_method_encorecore_playlist_cover(uint64_t ptr, int64_t playlist_id, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_PLAYLIST_PALETTE
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_PLAYLIST_PALETTE
 uint64_t uniffi_encore_core_fn_method_encorecore_playlist_palette(uint64_t ptr, int64_t playlist_id
@@ -597,6 +602,11 @@ uint64_t uniffi_encore_core_fn_method_encorecore_quick_connect_wait(uint64_t ptr
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_RECENT_SEARCHES
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_RECENT_SEARCHES
 RustBuffer uniffi_encore_core_fn_method_encorecore_recent_searches(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_RECORD_OFFLINE_PLAY
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_RECORD_OFFLINE_PLAY
+int8_t uniffi_encore_core_fn_method_encorecore_record_offline_play(uint64_t ptr, int64_t song_id, int64_t started_utc_ms, int32_t utc_offset_minutes, int64_t listened_ms, RustBuffer end, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_REFRESH_LYRICS
@@ -1324,6 +1334,11 @@ void uniffi_encore_core_fn_method_encorecore_clear_not_interested(uint64_t ptr, 
 void uniffi_encore_core_fn_method_encorecore_fewer_like_this(uint64_t ptr, int64_t song_id, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_HIDDEN_MIXES
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_HIDDEN_MIXES
+RustBuffer uniffi_encore_core_fn_method_encorecore_hidden_mixes(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_HIDE_MIX
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_HIDE_MIX
 void uniffi_encore_core_fn_method_encorecore_hide_mix(uint64_t ptr, RustBuffer mix_id, RustCallStatus *_Nonnull out_status
@@ -1429,6 +1444,11 @@ RustBuffer uniffi_encore_core_fn_method_encorecore_time_capsules(uint64_t ptr, i
 uint64_t uniffi_encore_core_fn_method_encorecore_train_ranker_if_due(uint64_t ptr
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_UNHIDE_MIX
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_UNHIDE_MIX
+void uniffi_encore_core_fn_method_encorecore_unhide_mix(uint64_t ptr, RustBuffer mix_id, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_WHY_THIS_SONG
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_WHY_THIS_SONG
 RustBuffer uniffi_encore_core_fn_method_encorecore_why_this_song(uint64_t ptr, int64_t song_id, RustCallStatus *_Nonnull out_status
@@ -1452,6 +1472,11 @@ uint64_t uniffi_encore_core_fn_method_encorecore_add_server_quick_connect_wait(u
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_SERVER_PROBLEMS
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_SERVER_PROBLEMS
 RustBuffer uniffi_encore_core_fn_method_encorecore_server_problems(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_SONGS_OUT_OF_REACH
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_SONGS_OUT_OF_REACH
+RustBuffer uniffi_encore_core_fn_method_encorecore_songs_out_of_reach(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_FN_METHOD_ENCORECORE_CANCEL_SLEEP_TIMER
@@ -2119,6 +2144,12 @@ uint16_t uniffi_encore_core_checksum_method_encorecore_playlist(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_PLAYLIST_COVER
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_PLAYLIST_COVER
+uint16_t uniffi_encore_core_checksum_method_encorecore_playlist_cover(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_PLAYLIST_PALETTE
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_PLAYLIST_PALETTE
 uint16_t uniffi_encore_core_checksum_method_encorecore_playlist_palette(void
@@ -2206,6 +2237,12 @@ uint16_t uniffi_encore_core_checksum_method_encorecore_quick_connect_wait(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_RECENT_SEARCHES
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_RECENT_SEARCHES
 uint16_t uniffi_encore_core_checksum_method_encorecore_recent_searches(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_RECORD_OFFLINE_PLAY
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_RECORD_OFFLINE_PLAY
+uint16_t uniffi_encore_core_checksum_method_encorecore_record_offline_play(void
     
 );
 #endif
@@ -3079,6 +3116,12 @@ uint16_t uniffi_encore_core_checksum_method_encorecore_fewer_like_this(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_HIDDEN_MIXES
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_HIDDEN_MIXES
+uint16_t uniffi_encore_core_checksum_method_encorecore_hidden_mixes(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_HIDE_MIX
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_HIDE_MIX
 uint16_t uniffi_encore_core_checksum_method_encorecore_hide_mix(void
@@ -3205,6 +3248,12 @@ uint16_t uniffi_encore_core_checksum_method_encorecore_train_ranker_if_due(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_UNHIDE_MIX
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_UNHIDE_MIX
+uint16_t uniffi_encore_core_checksum_method_encorecore_unhide_mix(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_WHY_THIS_SONG
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_WHY_THIS_SONG
 uint16_t uniffi_encore_core_checksum_method_encorecore_why_this_song(void
@@ -3232,6 +3281,12 @@ uint16_t uniffi_encore_core_checksum_method_encorecore_add_server_quick_connect_
 #ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_SERVER_PROBLEMS
 #define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_SERVER_PROBLEMS
 uint16_t uniffi_encore_core_checksum_method_encorecore_server_problems(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_SONGS_OUT_OF_REACH
+#define UNIFFI_FFIDEF_UNIFFI_ENCORE_CORE_CHECKSUM_METHOD_ENCORECORE_SONGS_OUT_OF_REACH
+uint16_t uniffi_encore_core_checksum_method_encorecore_songs_out_of_reach(void
     
 );
 #endif

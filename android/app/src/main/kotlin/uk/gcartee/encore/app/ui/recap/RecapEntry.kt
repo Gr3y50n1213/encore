@@ -2,6 +2,7 @@ package uk.gcartee.encore.app.ui.recap
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -27,40 +27,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.ZoneId
 import uk.gcartee.encore.app.core.CoreHost
-import uk.gcartee.encore.app.recap.PackColours
-import uk.gcartee.encore.app.recap.PackId
 import uk.gcartee.encore.app.recap.Recap
-import uk.gcartee.encore.app.recap.RecapColour
 import uk.gcartee.encore.app.recap.RecapFormat
 import uk.gcartee.encore.app.recap.RecapKind
+import uk.gcartee.encore.app.recap.RecapPages
 import uk.gcartee.encore.app.recap.RecapPeriod
 import uk.gcartee.encore.app.recap.RecapRules
 import uk.gcartee.encore.app.recap.RecapSeen
 import uk.gcartee.encore.app.recap.RecapStore
+import uk.gcartee.encore.app.recap.RecapWords
 import uk.gcartee.encore.app.recap.StoryPlace
 import uk.gcartee.encore.app.ui.components.Icons
 import uk.gcartee.encore.app.ui.theme.LocalEncoreType
 import uk.gcartee.encore.tokens.EncoreTokens.Grid
-
-/** The card's colours: the year's lead colour, deep enough for white words. */
-private fun entryColours(recap: Recap): Pair<Color, Color> {
-    val c = PackColours(PackId.EDITORIAL, recap.palette)
-    val lead = c.year.firstOrNull()?.let { RecapColour.darkForWhite(it) } ?: RecapColour.darkForWhite(c.spot) ?: c.ink
-    val second = c.year.getOrNull(2)?.let { RecapColour.darkForWhite(it) } ?: RecapColour.withLightness(lead, RecapColour.lightness(lead) * 0.6f)
-    return Color(lead) to Color(second)
-}
 
 /**
  * Board 41, "When it is ready": on Home from 1 December ("so far") to 8 January (the final
@@ -83,68 +72,57 @@ fun RecapHomeCard(host: CoreHost, modifier: Modifier = Modifier) {
         recap = loaded
     }
     val r = recap ?: return
-    if (r.kind == RecapKind.NONE || r.story.isEmpty()) return
+    if (r.kind == RecapKind.NONE || RecapPages.of(r).isEmpty()) return
     val profile = remember { runCatching { host.core.currentProfile() }.getOrNull().orEmpty() }
     // Board 41, "Seen": the dot clears on every device once the story was finished on one.
     val fresh = place?.finished != true
     val seen = remember(profile, r) { RecapSeen(context, profile).plays(r.year) }
     val more = if (RecapRules.inFinalRun(today) && seen >= 0 && r.totals.plays > seen) r.totals.plays - seen else 0L
-    val type = LocalEncoreType.current
-    val (lead, second) = remember(r) { entryColours(r) }
+    val view = remember(r) { RecapView(r) }
     val counted = remember(r) { RecapFormat.countedThrough(r, ZoneId.systemDefault()) }
     val line = when {
         more > 0 -> "$more more ${if (more == 1L) "play" else "plays"} since you last looked"
-        r.soFar -> "So far · counted through $counted"
-        else -> "Your year in music, ready to play"
+        r.soFar -> "So far, to $counted"
+        else -> "Your ${r.year} is ready"
     }
-    Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = Color.Transparent,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = (Grid.base * 2).dp)
-            .clip(RoundedCornerShape(28.dp))
-            .clickable(role = Role.Button, onClickLabel = "Open your ${r.year}") { open(r.year) }
-            .semantics { contentDescription = "Your ${r.year} in music. $line." + if (fresh) " New." else "" },
-    ) {
-        Box(Modifier.background(Brush.linearGradient(listOf(lead, second))).padding((Grid.base * 2.5f).dp)) {
-            Column(Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        if (r.soFar) "Your ${r.year} so far" else "Your ${r.year}",
-                        style = type.sectionHeader.copy(fontSize = 13.sp),
-                        color = Color.White.copy(alpha = 0.9f),
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (fresh) {
-                        Box(Modifier.size(10.dp).background(Color.White, CircleShape))
-                        Spacer(Modifier.width(6.dp))
-                        Text("New", style = type.caption, color = Color.White)
+    RecapSkin(view.tones(RecapRole.WELCOME)) {
+        val scheme = MaterialTheme.colorScheme
+        Surface(
+            shape = RoundedCornerShape(32.dp),
+            color = scheme.surface,
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = (Grid.base * 2).dp)
+                .clip(RoundedCornerShape(32.dp))
+                .clickable(role = Role.Button, onClickLabel = "Open your ${r.year}") { open(r.year) }
+                .semantics { contentDescription = "Your ${r.year} in music. $line." + if (fresh) " New." else "" },
+        ) {
+            Column(Modifier.fillMaxWidth().padding((Grid.base * 2.5f).dp), verticalArrangement = Arrangement.spacedBy((Grid.base * 1.5f).dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((Grid.base * 2).dp)) {
+                    Box(Modifier.size(MARK_DP.dp).background(scheme.primary, RecapShapes.cookie), contentAlignment = Alignment.Center) {
+                        Headline(RecapWords.mark(r), 30, Modifier.width((MARK_DP - 28).dp), color = scheme.onPrimary, oneLine = true, align = TextAlign.Center)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        if (fresh) Words("New", 13, 800, color = scheme.tertiary)
+                        Headline(RecapWords.welcomeTitle(r), 24, maxLines = 3, smallest = 20, isHeading = true)
+                        Words(line, 14, 600)
                     }
                 }
-                Spacer(Modifier.height(Grid.base.dp))
-                Text(
-                    r.yearLine?.takeIf { it.isNotBlank() } ?: "${RecapFormat.count(r.totals.minutes)} minutes with your music",
-                    style = type.collectionTitle,
-                    color = Color.White,
-                    maxLines = 3,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Spacer(Modifier.height(Grid.base.dp))
-                Text(line, style = type.body.copy(fontSize = 14.sp), color = Color.White.copy(alpha = 0.9f))
-                Spacer(Modifier.height((Grid.base * 2).dp))
+                // The whole card is the button; this shows what a tap does.
                 Row(
-                    Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White).heightIn(min = 48.dp).padding(horizontal = 20.dp),
+                    Modifier.clip(RoundedCornerShape(percent = 50)).background(scheme.primary).heightIn(min = 48.dp).padding(horizontal = 22.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(Icons.play(), contentDescription = null, tint = lead, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (fresh) "Play your year" else "Play it again", style = type.buttonLabel, color = lead)
+                    Icon(Icons.play(), contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(20.dp))
+                    Words(if (fresh) "Play your year" else "Play it again", 16, 800, color = scheme.onPrimary)
                 }
             }
         }
     }
 }
+
+private const val MARK_DP = 88
 
 /**
  * Board 23: below the mixes, "Your recap" with every year this device keeps (locked past
@@ -161,7 +139,7 @@ fun RecapYearsSection(host: CoreHost, modifier: Modifier = Modifier) {
         if (RecapStore.isGuest(host)) return@LaunchedEffect
         val kept = RecapStore.pastYears(host)
         suspend fun has(code: Int) =
-            RecapStore.load(host, code).getOrNull()?.let { it.kind != RecapKind.NONE && it.story.isNotEmpty() } == true
+            RecapStore.load(host, code).getOrNull()?.let { RecapPages.of(it).isNotEmpty() } == true
         val season = RecapRules.seasonYear(today)?.takeIf { has(it) }
         // This year's is offered in its season only, whatever a server keeps meanwhile.
         years = (listOfNotNull(season) + kept.filter { it < today.year }).distinct().sortedDescending()
@@ -175,18 +153,18 @@ fun RecapYearsSection(host: CoreHost, modifier: Modifier = Modifier) {
         months.forEach { code ->
             val name = RecapPeriod.label(code)
             val running = RecapPeriod.monthOf(code) == today.monthValue
-            RecapRow(name.take(3), "Your $name", if (running) "So far" else "Your month in music") { open(code) }
+            RecapOpenRow(name.take(3), "Your $name", if (running) "So far" else "Your month in music") { open(code) }
         }
         years.forEach { y ->
             val soFar = y == RecapRules.seasonYear(today) && today.year == y
-            RecapRow("${y % 100}".padStart(2, '0'), "Your $y", if (soFar) "So far" else "Your year in music") { open(y) }
+            RecapOpenRow("${y % 100}".padStart(2, '0'), "Your $y", if (soFar) "So far" else "Your year in music") { open(y) }
         }
     }
 }
 
 /** One recap to open: a short mark, its name and what it is. */
 @Composable
-private fun RecapRow(mark: String, title: String, line: String, onOpen: () -> Unit) {
+private fun RecapOpenRow(mark: String, title: String, line: String, onOpen: () -> Unit) {
     val type = LocalEncoreType.current
     val scheme = MaterialTheme.colorScheme
     Row(
@@ -198,7 +176,7 @@ private fun RecapRow(mark: String, title: String, line: String, onOpen: () -> Un
             .padding(vertical = Grid.base.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(48.dp).background(scheme.primaryContainer, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(52.dp).background(scheme.primaryContainer, RecapShapes.cookie), contentAlignment = Alignment.Center) {
             Text(mark, style = type.sectionHeader, color = scheme.onPrimaryContainer)
         }
         Spacer(Modifier.width((Grid.base * 2).dp))

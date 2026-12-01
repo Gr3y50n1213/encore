@@ -65,7 +65,7 @@ sub onList(event as Object)
         if m.top.IsInFocusChain() then m.albumsNode.SetFocus(true)
     else
         if m.top.item.kind = "playlist" or m.top.item.kind = "mix" then
-            covers = CoversOf(m.list)
+            if m.top.item.kind = "mix" then covers = MixCovers(m.list) else covers = CoversOf(m.list)
             if covers.Count() = 4 then
                 for q = 0 to 3
                     m.top.FindNode("q" + q.ToStr()).uri = covers[q]

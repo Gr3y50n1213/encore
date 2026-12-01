@@ -149,6 +149,7 @@ Section 22 holds the button shapes, press timing and the haptics for each contro
 | Home | Shelves, recap entry, account avatar |
 | Mixes tab | Five daily mixes, pinned mixes, shelves |
 | Made for you playlist | Mosaic cover, reason per song, pin, refresh, why these songs |
+| Playlist cover (every list, page, car, widget and TV) | A 2 by 2 mix of the first songs' covers from up to four different albums in playlist order; two albums a b / b a, three a b / c a; one album's cover whole; empty shows the playlist icon. The server's own playlist picture is not used, a hand-set one included, because the apps can't tell it from the server's automatic collage |
 | Library | Sections, filters, downloads, settings entry |
 | Search | Recents, live results, list freeze on touch |
 | Album | Tinted page, play and shuffle, track rows |
@@ -265,7 +266,7 @@ The state-shape rule for Android buttons (and the Windows and Linux theme that f
 | Previous | After 3 s into the song restarts it, before that goes to the previous song; on the first song it always restarts | Scans back at 4x, returns to normal on release | A second tap within 1 s of a restart goes back one song |
 | Next | Skips and logs a skip with its position (section 21); at the end of the queue autoplay adds songs, or playback stops if autoplay is off | Scans forward at 4x | Previous within 3 s returns to the song just skipped, never two back; skips caused by a route change or an error are not logged |
 | Like | Toggles at once, saved on the device, synced later; a strong "more like this" | Nothing | Double tap on artwork only adds a like and never removes one; works offline |
-| Shuffle | Toggles; reorders only what is up next, never the song playing or the history | Opens Shuffle or Smart shuffle | Turning it off restores the original order after the current song |
+| Shuffle | Cycles Off, Shuffle, Smart shuffle (its own spark symbol, the same on every version and on its menu items); reorders only what is up next, never the song playing or the history; Smart shuffle adds a suggestion after every 4 songs | On a page's Shuffle button: opens Shuffle or Smart shuffle | Turning it off restores the original order after the current song and drops the suggestions. With nothing up next the phone goes from Shuffle straight to Off. On the web, TV and Roku one mode button carries it: in order, Shuffle, Smart shuffle, Repeat this song, Autoplay; their suggestions come from the music server. Controls without Smart shuffle: the watches have no shuffle control |
 | Repeat | Cycles Off, All, One | Nothing | Next always moves on, so Repeat One never traps the user |
 | Progress bar | Tap or drag to scrub; sliding down halves then quarters the speed; the right-hand time swaps between remaining and total | Touching the handle for 150 ms arms the scrub | Edge back, collapse swipe and tab taps are ignored while a finger is on the bar; seeks throttled to one per 50 ms; seeking is never a skip |
 | Song row | Plays it; in the queue it jumps to the song and what was skipped stays in History | Opens the context menu with the row lifted; release without moving does nothing | Swipe right is Play next, swipe left is Add to queue or Remove; arms past 25%, commits past 60%; Remove shows Undo for 5 s |

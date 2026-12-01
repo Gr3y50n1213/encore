@@ -4,6 +4,7 @@ import { Card, Item, Song } from "../media/model";
 import { saidBy } from "../media/server";
 import { Source } from "../player/queue";
 import { Choice, Context } from "./app";
+import { playlistArt } from "./covers";
 import { button, cover, h, icon, iconButton, setMenu } from "./dom";
 import { collectionPage } from "./pages/collection";
 
@@ -107,11 +108,11 @@ export function itemMenu(ctx: Context, item: Item, extra: Choice[] = []): void {
   if (item.kind !== "artist" && item.kind !== "playlist") add("Add to playlist", "playlist_add", () => addToPlaylist(ctx, item));
   if (item.kind !== "mix") {
     const liked = item.favourite;
-    add(liked ? "Remove from favourites" : "Add to favourites", liked ? "favorite_fill" : "favorite", () => {
+    add(liked ? "Remove from Liked Songs" : "Like", liked ? "favorite_fill" : "favorite", () => {
       ctx.player.setFavourite(item.id, !liked).then((ok) => {
         if (!ok) return;
         item.favourite = !liked;
-        ctx.app.toast(liked ? "Removed from favourites" : "Added to favourites");
+        ctx.app.toast(liked ? "Removed from Liked Songs" : "Added to Liked Songs");
       });
     });
   }
@@ -138,8 +139,13 @@ export function itemMenu(ctx: Context, item: Item, extra: Choice[] = []): void {
 }
 
 export function tile(ctx: Context, card: Card): HTMLElement {
-  const el = h("button", { class: "tile tile-" + card.kind, onClick: () => ctx.app.go(collectionPage(ctx, card)) }, [
-    cover(card.art),
+  const props = {
+    class: "tile tile-" + card.kind,
+    onClick: () => ctx.app.go(collectionPage(ctx, card)),
+    attrs: { "data-card": card.id },
+  };
+  const el = h("button", props, [
+    card.kind === "playlist" ? playlistArt(ctx, card.id) : cover(card.art),
     h("div", { class: "title" }, [card.title]),
     h("div", { class: "sub" }, [card.subtitle]),
   ]);

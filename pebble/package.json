@@ -1,7 +1,7 @@
 {
   "name": "encore",
   "author": "Encore",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "keywords": ["pebble-app"],
   "private": true,
   "dependencies": {},
@@ -34,6 +34,7 @@
     },
     "resources": {
       "media": [
+        { "type": "bitmap", "name": "MENU_ICON", "file": "images/menu_icon.png", "menuIcon": true },
         { "type": "bitmap", "name": "ICON_PREV", "file": "images/prev.png" },
         { "type": "bitmap", "name": "ICON_PLAY", "file": "images/play.png" },
         { "type": "bitmap", "name": "ICON_PAUSE", "file": "images/pause.png" },

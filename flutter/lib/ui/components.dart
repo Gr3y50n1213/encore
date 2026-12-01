@@ -2,13 +2,21 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:encore_core/encore_core.dart';
+import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/app_controller.dart';
+import '../library/actions.dart';
 import '../player/player_controller.dart';
 import '../theme/encore_theme.dart';
+import 'avatar.dart';
+import 'drag.dart';
 import 'material.dart';
+import 'menus.dart';
+import 'playlist_cover.dart';
+
+export 'song_list.dart' show SongRow;
 
 /// "41 min" or "1 hr 5 min" (Android `formatLength`).
 String formatLength(int ms) {
@@ -75,6 +83,131 @@ class _PlayerSelectState<T> extends State<PlayerSelect<T>> {
   }
 }
 
+/// Builds again when anything of the player's state but its position changes: the
+/// position moves twice a second, and only the progress line and the times show it.
+class PlayerFaceBuilder extends StatelessWidget {
+  const PlayerFaceBuilder({required this.player, required this.builder, super.key});
+
+  final PlayerController player;
+  final Widget Function(BuildContext context, PlaybackState state) builder;
+
+  @override
+  Widget build(BuildContext context) => PlayerSelect<Object>(
+        player: player,
+        select: (s) => (s.queue, s.playing, s.loading, s.problem, s.volume, s.normalise),
+        builder: (context, _) => builder(context, player.state.value),
+      );
+}
+
+/// Whether the time after the progress line counts down.
+class TimeLeft extends Notifier<bool> {
+  @override
+  bool build() => ref.read(preferencesProvider).timeLeft;
+
+  void toggle() {
+    state = !state;
+    ref.read(preferencesProvider).timeLeft = state;
+  }
+}
+
+final timeLeftProvider = NotifierProvider<TimeLeft, bool>(TimeLeft.new);
+
+/// The song's place, or its length, as "3:41", in a space that doesn't change as
+/// the digits do. Builds again once a second. A click on the length shows what is
+/// left instead, "-1:12", and back (section 22, the progress bar).
+class PlayerTime extends ConsumerWidget {
+  const PlayerTime({required this.player, this.length = false, this.align = TextAlign.start, this.fixed = true, super.key});
+
+  final PlayerController player;
+  final bool length;
+  final TextAlign align;
+  final bool fixed;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final style = EncoreType.of(context).caption.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final left = length && ref.watch(timeLeftProvider);
+    return PlayerSelect<(String, bool)>(
+      player: player,
+      select: (s) => (
+        left
+            // Whole seconds on both sides, so the two times always add up.
+            ? '-${formatTime((s.durationMs ~/ 1000 - s.positionMs ~/ 1000) * 1000)}'
+            : formatTime(length ? s.durationMs : s.positionMs),
+        s.durationMs >= 3600000,
+      ),
+      builder: (context, shown) {
+        Widget text = Text(shown.$1, maxLines: 1, softWrap: false, textAlign: align, style: style);
+        if (fixed) {
+          // The countdown's minus sign has its room from the start.
+          final width = (shown.$2 ? 56.0 : 40.0) + (length ? 4 : 0);
+          text = SizedBox(width: MediaQuery.textScalerOf(context).scale(width), child: text);
+        }
+        if (!length) return text;
+        return Tooltip(
+          message: left ? 'Show the length' : 'Show the time left',
+          child: InkWell(
+            key: const Key('time-length'),
+            borderRadius: BorderRadius.circular(4),
+            onTap: ref.read(timeLeftProvider.notifier).toggle,
+            child: text,
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Previous or Next held (board 09, item 6): it scans until let go. The control
+/// inside keeps its click.
+class HoldToScan extends StatelessWidget {
+  const HoldToScan({required this.player, required this.forward, required this.child, super.key});
+
+  final PlayerController player;
+  final bool forward;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onLongPressStart: (_) => player.startScan(forward: forward),
+        onLongPressEnd: (_) => player.stopScan(),
+        onLongPressCancel: player.stopScan,
+        child: child,
+      );
+}
+
+/// Tells how tall its child is, whenever that changes.
+class HeightReport extends SingleChildRenderObjectWidget {
+  const HeightReport({required this.onHeight, super.child, super.key});
+
+  final ValueChanged<double> onHeight;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _HeightReportBox(onHeight);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _HeightReportBox).onHeight = onHeight;
+}
+
+class _HeightReportBox extends RenderProxyBox {
+  _HeightReportBox(this.onHeight);
+
+  ValueChanged<double> onHeight;
+  double? _told;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    if (size.height == _told) return;
+    _told = size.height;
+    onHeight(size.height);
+  }
+}
+
 /// A cover as a file on this computer, read again after a library sync.
 final artworkProvider = FutureProvider.autoDispose.family<File?, ({ArtworkOf of, int id, int px})>(
   (ref, key) {
@@ -106,6 +239,8 @@ class Artwork extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Never the server's picture of a playlist, which often repeats one album.
+    if (of == ArtworkOf.playlist) return PlaylistCover(playlistId: id, size: size, radius: radius);
     final scheme = Theme.of(context).colorScheme;
     final shape = round ? BorderRadius.circular(size / 2) : BorderRadius.circular(radius);
     final placeholder = DecoratedBox(
@@ -132,6 +267,8 @@ class Artwork extends ConsumerWidget {
             width: size,
             height: size,
             fit: BoxFit.cover,
+            // Never decoded larger than the size it was asked for.
+            cacheWidth: px,
             gaplessPlayback: true,
             excludeFromSemantics: true,
             errorBuilder: (_, _, _) => placeholder,
@@ -246,12 +383,20 @@ ButtonStyle encoreButtonStyle({required Color background, required Color foregro
 /// (33 % of the height) while playing, tighter (19 %) while pressed; a spinner while
 /// loading. The 8 % hover and 12 % pressed layers come from the theme.
 class PlayButton extends StatefulWidget {
-  const PlayButton({required this.playing, required this.onPressed, this.loading = false, this.size = 52, super.key});
+  const PlayButton({required this.playing, required this.onPressed, this.loading = false, this.size = 52, this.width, super.key});
+
+  /// Between the large Previous and Next: their height, and wider by the Android
+  /// app's share (112 to 88).
+  const PlayButton.wide({required this.playing, required this.onPressed, this.loading = false, super.key})
+      : size = 52,
+        width = 86;
 
   final bool playing;
   final bool loading;
   final VoidCallback? onPressed;
+  /// The height, and the width too unless [width] says otherwise.
   final double size;
+  final double? width;
 
   @override
   State<PlayButton> createState() => _PlayButtonState();
@@ -278,7 +423,7 @@ class _PlayButtonState extends State<PlayButton> {
       child: AnimatedContainer(
         duration: reduce ? Duration.zero : const Duration(milliseconds: 220),
         curve: Curves.easeOutBack,
-        width: h,
+        width: widget.width ?? h,
         height: h,
         decoration: BoxDecoration(color: scheme.primary, borderRadius: BorderRadius.circular(radius)),
         child: Material(
@@ -346,10 +491,10 @@ class ProfileButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
-    final type = EncoreType.of(context);
     final core = ref.watch(coreProvider);
     ref.watch(appProvider.select((s) => s.profileId));
+    // A picture changed on the Profiles page.
+    ref.watch(profilePictureProvider);
     ProfileSummary? profile;
     try {
       profile = core.profiles().where((p) => p.active).firstOrNull;
@@ -363,21 +508,12 @@ class ProfileButton extends ConsumerWidget {
         label: 'Profile and servers',
         excludeSemantics: true,
         child: Material(
-          color: scheme.primaryContainer,
+          type: MaterialType.transparency,
           shape: const CircleBorder(),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => showServers(context),
-            child: SizedBox(
-              width: size,
-              height: size,
-              child: Center(
-                child: Text(
-                  profile?.initials ?? 'You',
-                  style: type.buttonLabelSelected.copyWith(color: scheme.onPrimaryContainer),
-                ),
-              ),
-            ),
+            child: ProfileAvatar(profile: profile, size: size),
           ),
         ),
       ),
@@ -461,6 +597,20 @@ class _ServersDialogState extends ConsumerState<_ServersDialog> {
                 title: Text('Add server', style: type.listRowTitle),
                 onTap: _connect,
               ),
+              for (final (label, icon, path) in const [
+                ('Settings', Icons.settings_outlined, '/settings'),
+                ('Profiles', Icons.people_alt_outlined, '/settings/profiles'),
+              ])
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(icon, color: scheme.onSurfaceVariant),
+                  title: Text(label, style: type.listRowTitle),
+                  onTap: () {
+                    final router = GoRouter.of(context);
+                    Navigator.of(context).pop();
+                    unawaited(router.push(path));
+                  },
+                ),
             ],
           ),
         ),
@@ -637,113 +787,8 @@ class EncoreRow extends StatelessWidget {
   }
 }
 
-enum SongAction { playNext, addToQueue, goToAlbum }
-
-List<PopupMenuEntry<SongAction>> _songActions(Song song) => [
-      const PopupMenuItem(value: SongAction.playNext, child: Text('Play next')),
-      const PopupMenuItem(value: SongAction.addToQueue, child: Text('Add to queue')),
-      if (song.albumId != null) const PopupMenuItem(value: SongAction.goToAlbum, child: Text('Go to album')),
-    ];
-
-void _doSongAction(BuildContext context, WidgetRef ref, Song song, SongAction action) {
-  switch (action) {
-    case SongAction.playNext:
-      ref.read(playerProvider).playNext([song]);
-    case SongAction.addToQueue:
-      ref.read(playerProvider).addToQueue([song]);
-    case SongAction.goToAlbum:
-      unawaited(context.push('/album/${song.albumId}'));
-  }
-}
-
-/// A song's menu on a right click anywhere on its row. The button at the end of the
-/// row ([SongMenuButton]) opens the same one.
-class SongContextMenu extends ConsumerWidget {
-  const SongContextMenu({required this.song, required this.child, super.key});
-
-  final Song song;
-  final Widget child;
-
-  Future<void> _open(BuildContext context, WidgetRef ref, Offset position) async {
-    final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final at = overlay.globalToLocal(position);
-    final action = await showMenu<SongAction>(
-      context: context,
-      position: RelativeRect.fromLTRB(at.dx, at.dy, overlay.size.width - at.dx, overlay.size.height - at.dy),
-      items: _songActions(song),
-    );
-    if (action != null && context.mounted) _doSongAction(context, ref, song, action);
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onSecondaryTapUp: (details) => unawaited(_open(context, ref, details.globalPosition)),
-      child: child,
-    );
-  }
-}
-
-class SongMenuButton extends ConsumerWidget {
-  const SongMenuButton({required this.song, super.key});
-
-  final Song song;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return PopupMenuButton<SongAction>(
-      tooltip: 'More for ${song.title}',
-      icon: Icon(Icons.more_vert_rounded, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
-      onSelected: (action) => _doSongAction(context, ref, song, action),
-      itemBuilder: (_) => _songActions(song),
-    );
-  }
-}
-
-/// A song in a list: its cover (or track number on an album), title, artist, time.
-class SongRow extends StatelessWidget {
-  const SongRow({required this.song, required this.onTap, this.playing = false, this.number, this.subtitle, super.key});
-
-  final Song song;
-  final VoidCallback onTap;
-  final bool playing;
-  final int? number;
-  final String? subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final type = EncoreType.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    return SongContextMenu(
-      song: song,
-      child: EncoreRow(
-        title: song.title,
-        subtitle: subtitle ?? song.artist,
-        selected: playing,
-        onTap: onTap,
-        leading: number != null
-            ? SizedBox(
-                width: 32,
-                child: playing
-                    ? Icon(Icons.graphic_eq_rounded, color: scheme.primary, size: 20)
-                    : Text('$number', textAlign: TextAlign.center, style: type.body.copyWith(color: scheme.onSurfaceVariant)),
-              )
-            : Artwork(of: ArtworkOf.song, id: song.id, size: 48, radius: 8),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(formatTime(song.durationMs), style: type.caption.copyWith(color: scheme.onSurfaceVariant)),
-            SongMenuButton(song: song),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// An album as a tile: the cover, the title, the artist. A click opens it.
-class AlbumTile extends StatelessWidget {
+class AlbumTile extends ConsumerWidget {
   const AlbumTile({required this.album, required this.onTap, this.size = 160, super.key});
 
   final AlbumSummary album;
@@ -751,13 +796,91 @@ class AlbumTile extends StatelessWidget {
   final double size;
 
   @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // A tile is dragged as its songs; a drop onto it is refused, with the reason.
+    return DropZone(
+      place: DropPlace.album(album.id, album.title),
+      child: DragSource(
+        load: () {
+          final core = ref.read(coreProvider);
+          return DragLoad(
+            songs: () => albumSongs(core, album.id),
+            label: album.title,
+            art: (of: ArtworkOf.album, id: album.id),
+          );
+        },
+        child: ContextMenuRegion(
+          actions: (context) => albumActions(context, ref, album),
+          child: MediaTile(
+            title: album.title,
+            subtitle: album.artist,
+            onTap: onTap,
+            size: size,
+            art: HoverPlay(
+              label: 'Play ${album.title}',
+              onPlay: () {
+                final songs = albumSongs(ref.read(coreProvider), album.id);
+                if (songs.isEmpty) return;
+                ref.read(playerProvider).playSongs(songs, 0, StartedFrom.album, contextId: '${album.id}');
+              },
+              child: Artwork(of: ArtworkOf.album, id: album.id, size: size, radius: 16, hasArtwork: album.hasArtwork),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A cover that shows a play button while the pointer is on it (board 30, item 6).
+class HoverPlay extends StatefulWidget {
+  const HoverPlay({required this.label, required this.onPlay, required this.child, super.key});
+
+  final String label;
+  final VoidCallback onPlay;
+  final Widget child;
+
+  @override
+  State<HoverPlay> createState() => _HoverPlayState();
+}
+
+class _HoverPlayState extends State<HoverPlay> {
+  bool _over = false;
+
+  @override
   Widget build(BuildContext context) {
-    return MediaTile(
-      title: album.title,
-      subtitle: album.artist,
-      onTap: onTap,
-      size: size,
-      art: Artwork(of: ArtworkOf.album, id: album.id, size: size, radius: 16, hasArtwork: album.hasArtwork),
+    final scheme = Theme.of(context).colorScheme;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _over = true),
+      onExit: (_) => setState(() => _over = false),
+      child: Stack(
+        children: [
+          widget.child,
+          if (_over)
+            Positioned(
+              right: 8,
+              bottom: 8,
+              child: Semantics(
+                button: true,
+                label: widget.label,
+                child: Material(
+                  key: const Key('hover-play'),
+                  color: scheme.primary,
+                  shape: const CircleBorder(),
+                  elevation: 3,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: widget.onPlay,
+                    child: SizedBox.square(
+                      dimension: 44,
+                      child: Icon(Icons.play_arrow_rounded, color: scheme.onPrimary),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -770,6 +893,10 @@ class MediaTile extends StatelessWidget {
   final Widget art;
   final VoidCallback onTap;
   final double size;
+
+  /// The height a row of tiles needs: the art, then two lines at the reader's text
+  /// size.
+  static double rowHeight(BuildContext context, double art) => art + 10 + MediaQuery.textScalerOf(context).scale(42);
 
   @override
   Widget build(BuildContext context) {

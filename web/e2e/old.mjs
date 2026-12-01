@@ -7,14 +7,15 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { until } from "./lib.mjs";
-import { files, mediaServer } from "./standin.mjs";
+import { standIn } from "./recap-standin.mjs";
+import { companion, files, mediaServer } from "./standin.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const name = process.argv[2] ?? "old";
 const out = join(here, "..", "dist", "old-shots", name);
 const driver = "http://127.0.0.1:4444/wd/hub";
 const log = [];
-const servers = await Promise.all([files(8100), mediaServer("jellyfin", 8101, log)]);
+const servers = await Promise.all([files(8100), mediaServer("jellyfin", 8101, log), companion(8103, log)]);
 await mkdir(out, { recursive: true });
 
 async function call(method, path, body) {
@@ -37,7 +38,7 @@ const made = await call("POST", "/session", { desiredCapabilities: { browserName
 const session = `/session/${made.sessionId}`;
 const run = async (script) => (await call("POST", `${session}/execute`, { script, args: [] })).value;
 const keys = (...value) => call("POST", `${session}/keys`, { value });
-const KEY = { enter: "", left: "", up: "", right: "", down: "" };
+const KEY = { back: "\uE00C", enter: "", left: "", up: "", right: "", down: "" };
 let n = 0;
 const shot = async (what) => {
   const picture = (await call("GET", `${session}/screenshot`)).value;
@@ -77,9 +78,59 @@ try {
   await keys(KEY.enter);
   await wait("var a = document.querySelector('.times .at'); return !!a && a.textContent !== '0:00';", "music");
   await wait("return !!document.querySelector('.lyrics .line.now');", "the words");
+  await wait("var p = document.querySelector('.wave-played'); return !!p && p.getAttribute('d').length > 6;", "the wavy bar");
   await shot("playing");
   assert.deepEqual(await run("return window.__errors;"), []);
   assert.ok(log.some((r) => r.path === "/Sessions/Playing"), "the server was told");
+
+  // The year recap, with the companion connected: every screen, with the remote.
+  const link = JSON.stringify({ url: "http://127.0.0.1:8103", refresh: standIn.seeded, device: "dev1" });
+  await run(`localStorage.setItem('encore.companion', ${JSON.stringify(link)});`);
+  await call("POST", `${session}/refresh`, {});
+  await run("window.__errors = []; window.onerror = function (m) { window.__errors.push(String(m)); };");
+  await wait("return !!document.querySelector('.recap-card') && !!document.querySelector('.jump');", "the recap's card");
+  await run("document.querySelector('.recap-card').focus();");
+  await new Promise((r) => setTimeout(r, 1500));
+  await shot("recap-card");
+  await keys(KEY.enter);
+  const screen = async (page, ready) => {
+    await wait(`return !!document.querySelector('.recap[data-page="${page}"]') && (${ready});`, `the recap's ${page}`);
+    await new Promise((r) => setTimeout(r, 1200));
+    await shot(`recap-${page}`);
+    // Nothing sticks out sideways, and no words are cut.
+    assert.deepEqual(
+      await run(
+        "var out = [], w = window.innerWidth, h = window.innerHeight;" +
+          "Array.prototype.forEach.call(document.querySelectorAll('.recap .rc-head'), function (e) { if (e.scrollWidth > e.clientWidth + 1) out.push('cut ' + e.textContent); });" +
+          "Array.prototype.forEach.call(document.querySelectorAll('.recap button:not(.rc-row):not(.rc-card)'), function (e) { var r = e.getBoundingClientRect(); if (r.width && (r.left < -1 || r.right > w + 1 || r.top < -1 || r.bottom > h + 1)) out.push('outside ' + e.textContent + e.className); });" +
+          "return out;",
+      ),
+      [],
+      `${page} fits`,
+    );
+  };
+  const onward = async (page) => {
+    // The screen's main button has the focus.
+    await wait("return document.activeElement.hasAttribute('data-primary');", `${page}'s button focused`);
+    await keys(KEY.enter);
+  };
+  await screen("welcome", "document.querySelectorAll('.rc-collage svg[data-picture]').length === 4");
+  await onward("welcome");
+  await screen("artist", "!!document.querySelector('.rc-photo svg[data-picture]') && !!document.querySelector('.rc-snip')");
+  await onward("artist");
+  await screen("songs", "!!document.querySelector('.rc-hero svg[data-picture]')");
+  await onward("songs");
+  await screen("album", "!!document.querySelector('.rc-album-room svg[data-picture]') && !!document.querySelector('.rc-badge')");
+  // Play album has the focus: Next is beside it.
+  await keys(KEY.right);
+  await keys(KEY.enter);
+  await screen("minutes", "document.querySelectorAll('.rc-mosaic svg[data-picture]').length === 4");
+  await onward("minutes");
+  await screen("share", "!!document.querySelector('.rc-card.rc-here canvas')");
+  await onward("share");
+  await screen("playlist", "document.querySelectorAll('.rc-row').length > 10");
+  await keys(KEY.back);
+  assert.deepEqual(await run("return window.__errors;"), []);
   console.log(`ok ${name}`);
 } catch (error) {
   await shot("failure").catch(() => {});

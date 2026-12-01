@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import uk.gcartee.encore.app.ui.input.onRightClick
 import uk.gcartee.encore.app.ui.theme.LocalEncoreType
 import uk.gcartee.encore.tokens.EncoreTokens.Radius
 
@@ -102,7 +103,7 @@ fun ConnectedButtons(buttons: List<GroupButton>, height: Dp, modifier: Modifier 
                     .weight(weight)
                     .height(height)
                     .let { m -> if (b.custom != null && b.description != null) m.semantics { contentDescription = b.description } else m }
-                    .let { m -> if (b.enabled && b.onHold != null) m.holdable(hold) else m },
+                    .let { m -> if (b.enabled && b.onHold != null) m.onRightClick { hold.value?.invoke() }.holdable(hold) else m },
             ) {
                 b.custom?.invoke(b.content)
                 if (b.custom == null) b.icon?.let {

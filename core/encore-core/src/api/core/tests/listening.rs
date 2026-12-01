@@ -111,3 +111,26 @@ fn private_survives_a_restart_and_ends_on_time_with_an_event() {
         .unwrap();
     assert!(!core.listening_state().unwrap().private_listening);
 }
+
+/// ADR android-0018: a play delivered afterwards (from a watch) is written once, and
+/// never while nothing is recorded.
+#[test]
+fn a_play_delivered_later_is_written_once() {
+    let dir = temp_dir("offline-play");
+    let (core, _) = core_on_recording(&dir);
+    signed_in(&core);
+    block(core.sync_library()).unwrap();
+    let song = core.songs(SongSort::Title, 0, 1).unwrap().remove(0);
+    let then = 1_700_000_000_000;
+    let record = |at: i64| core.record_offline_play(song.id, at, 60, 60_000, OfflineEnd::Finished);
+    assert!(record(then).unwrap());
+    assert!(!record(then).unwrap());
+    core.set_private_listening(true).unwrap();
+    assert!(!record(then + 100_000).unwrap());
+    core.set_private_listening(false).unwrap();
+    assert!(record(then + 100_000).unwrap());
+    assert!(matches!(
+        core.record_offline_play(-1, then, 0, 1, OfflineEnd::Skipped),
+        Err(EncoreError::NotFound { .. })
+    ));
+}

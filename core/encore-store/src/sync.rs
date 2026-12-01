@@ -21,6 +21,11 @@ use crate::{PlayEventRecord, Result, Store, StoreError};
 /// The settings key of the pull cursor.
 const CURSOR_KEY: &str = "companion.cursor";
 
+/// The server's log run last seen (ADR core-0037), and the highest sequence number the
+/// server was seen to hold during it.
+const LOG_KEY: &str = "companion.log";
+const SEEN_KEY: &str = "companion.seen";
+
 /// The spans "Sync listening to my server" was off, as JSON [[from, to or null], ...].
 const LISTENING_OFF_KEY: &str = "sync.listeningOff";
 
@@ -42,7 +47,7 @@ fn taste_outside(spans: &[(i64, Option<i64>)]) -> String {
         .map(|(from, to)| {
             let to = to.unwrap_or(i64::MAX);
             format!(
-                " AND NOT (kind IN ('feedback', 'notInterested', 'resetSuggestions')
+                " AND NOT (kind IN ('feedback', 'notInterested', 'resetSuggestions', 'mixPin', 'mixHide')
                    AND created_utc_ms >= {from} AND created_utc_ms < {to})"
             )
         })
@@ -101,6 +106,8 @@ pub struct Applied {
     pub history_cleared: bool,
     /// Another device deleted the sound analysis: it is gone here too.
     pub sounds_cleared: bool,
+    /// Another device pinned, unpinned or hid a mix.
+    pub mixes: bool,
 }
 
 /// The songs an edit event likes or unlikes, if it is one.
@@ -505,6 +512,26 @@ impl Store {
                                 s.apply_choice(name, &e.payload["value"], &e.hlc, &e.device_id)?;
                         }
                     }
+                    // A mix pinned or unpinned, with its songs (ADR core-0036).
+                    "mixPin" => {
+                        let v = &e.payload;
+                        if let (Some(id), Some(pinned)) =
+                            (v["mixId"].as_str(), v["pinned"].as_bool())
+                        {
+                            a.mixes |=
+                                s.apply_mix_pin(id, pinned, &v["mix"], &e.hlc, &e.device_id)?;
+                        }
+                    }
+                    // A mix hidden from its day's set, or shown again.
+                    "mixHide" => {
+                        let v = &e.payload;
+                        if let (Some(id), Some(hidden)) =
+                            (v["mixId"].as_str(), v["hidden"].as_bool())
+                        {
+                            a.mixes |=
+                                s.apply_mix_hide(id, hidden, &v["mix"], &e.hlc, &e.device_id)?;
+                        }
+                    }
                     // Delete past recaps: a tombstone, like Clear listening history.
                     "recapDelete" => {
                         if let Some(y) = e.payload["throughYear"].as_i64() {
@@ -686,6 +713,58 @@ impl Store {
         self.set_setting(CURSOR_KEY, &cursor.to_string())
     }
 
+    /// The server's log run this device last saw, and how far; None before the first
+    /// reply from a server that names its runs.
+    pub fn sync_log(&self) -> Result<Option<(String, i64)>> {
+        let Some(log) = self.setting(LOG_KEY)?.filter(|l| !l.is_empty()) else {
+            return Ok(None);
+        };
+        let seen = self
+            .setting(SEEN_KEY)?
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(0);
+        Ok(Some((log, seen)))
+    }
+
+    fn set_sync_log(&self, log: &str, seen: i64) -> Result<()> {
+        self.set_setting(LOG_KEY, log)?;
+        self.set_setting(SEEN_KEY, &seen.to_string())
+    }
+
+    /// A pull was taken in: the new cursor, and the run it came from (None from an older
+    /// server, which leaves what was known). `restored` forgets how far the old log got.
+    pub fn set_pulled(&self, cursor: i64, log: Option<&str>, restored: bool) -> Result<()> {
+        if self.sync_cursor()? != cursor {
+            self.set_sync_cursor(cursor)?;
+        }
+        let Some(log) = log else { return Ok(()) };
+        let known = self.sync_log()?;
+        let seen = match &known {
+            Some((_, seen)) if !restored => cursor.max(*seen),
+            _ => cursor,
+        };
+        if known != Some((log.to_owned(), seen)) {
+            self.set_sync_log(log, seen)?;
+        }
+        Ok(())
+    }
+
+    /// The server took a push, its log then at `seq` of run `log`. Another run than the
+    /// one known is left for the next pull to judge: it may be a restored log.
+    pub fn note_pushed(&self, log: &str, seq: i64) -> Result<()> {
+        match self.sync_log()? {
+            None => self.set_sync_log(log, seq),
+            Some((known, seen)) if known == log && seq > seen => self.set_sync_log(log, seq),
+            Some(_) => Ok(()),
+        }
+    }
+
+    /// Disconnected: the next server's log is read from its start.
+    pub fn forget_sync_position(&self) -> Result<()> {
+        self.set_sync_cursor(0)?;
+        self.set_sync_log("", 0)
+    }
+
     /// Keep the queue as it is now, to load (paused) when the profile opens again.
     pub fn save_queue(&self, queue_json: &str, now_utc_ms: i64) -> Result<()> {
         self.conn.execute(
@@ -713,6 +792,31 @@ mod tests {
     use crate::mirror::tests::sample_delta;
     use crate::test_support::store_with_source;
     use crate::{EventRecord, LyricJumpRecord};
+
+    /// ADR core-0037: how far the server was seen to get stays with its log run until a
+    /// pull has judged a new one.
+    #[test]
+    fn the_position_in_the_servers_log_waits_for_a_pull_to_move_on() {
+        let (store, _) = store_with_source();
+        let at = |s: &Store| s.sync_log().unwrap();
+        // An older server names no run.
+        store.set_pulled(3, None, false).unwrap();
+        assert_eq!((store.sync_cursor().unwrap(), at(&store)), (3, None));
+        store.set_pulled(4, Some("a"), false).unwrap();
+        store.note_pushed("a", 9).unwrap();
+        assert_eq!(at(&store), Some(("a".into(), 9)));
+        store.note_pushed("b", 20).unwrap();
+        assert_eq!(at(&store), Some(("a".into(), 9)));
+        // A restart: nothing was lost, so how far it got still counts.
+        store.set_pulled(5, Some("b"), false).unwrap();
+        assert_eq!(at(&store), Some(("b".into(), 9)));
+        // A restore: start from what this reply held.
+        store.set_pulled(2, Some("c"), true).unwrap();
+        assert_eq!(store.sync_cursor().unwrap(), 2);
+        assert_eq!(at(&store), Some(("c".into(), 2)));
+        store.forget_sync_position().unwrap();
+        assert_eq!((store.sync_cursor().unwrap(), at(&store)), (0, None));
+    }
 
     fn play(id: &str, device: &str, hlc: &str, ended: bool) -> PlayEventRecord {
         PlayEventRecord {

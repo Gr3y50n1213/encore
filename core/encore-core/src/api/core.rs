@@ -996,6 +996,7 @@ impl Inner {
             up_next: list(v.up_next),
             autoplay: list(v.autoplay),
             shuffle: v.shuffle,
+            smart_shuffle: v.smart_shuffle,
             repeat: v.repeat.into(),
             autoplay_enabled: v.autoplay_enabled,
             can_undo,
@@ -2124,7 +2125,7 @@ impl EncoreCore {
                 let st = lock(&p.store)?;
                 st.set_setting(sync_loop::URL_KEY, "")?;
                 st.set_setting(sync_loop::DEVICE_KEY, "")?;
-                st.set_sync_cursor(0)?;
+                st.forget_sync_position()?;
             }
             sync_loop::credential(&inner, String::new());
             Ok(())
@@ -2602,6 +2603,17 @@ impl EncoreCore {
                 })
                 .collect(),
         })
+    }
+
+    /// The songs whose covers make a playlist's cover, the same on every platform:
+    /// none (an empty playlist: show the icon), one (a single album: show it whole) or
+    /// four, the cells of a 2x2 mix read left to right, top to bottom. They are the
+    /// first songs of up to four different albums in the playlist's order; two or three
+    /// albums repeat diagonally. The server's own picture is not used.
+    pub fn playlist_cover(&self, playlist_id: i64) -> Result<Vec<i64>, EncoreError> {
+        let p = self.inner.profile()?;
+        let firsts = lock(&p.store)?.playlist_album_firsts(playlist_id)?;
+        Ok(cover_cells(firsts))
     }
 
     pub fn genres(&self) -> Result<Vec<GenreSummary>, EncoreError> {
@@ -3270,6 +3282,56 @@ impl EncoreCore {
             None => self.queue()?,
         };
         Ok(state.current)
+    }
+
+    /// A play made away from this device's player and delivered afterwards (a song
+    /// kept on a watch, ADR android-0018): it joins the history, counts and syncs
+    /// like any other. `started_utc_ms` and `utc_offset_minutes` are when and where
+    /// it happened. False when nothing was written: Private listening, Guest or
+    /// Learning off now, or this play is already there. `NotFound` for a song no
+    /// longer in the library. The caller drops plays made while nothing was recorded.
+    pub fn record_offline_play(
+        &self,
+        song_id: i64,
+        started_utc_ms: i64,
+        utc_offset_minutes: i32,
+        listened_ms: i64,
+        end: OfflineEnd,
+    ) -> Result<bool, EncoreError> {
+        let p = self.inner.profile()?;
+        let written = {
+            let mut pb = lock(&p.playback)?;
+            let store = lock(&p.store)?;
+            let track = store.track(song_id)?;
+            let source = store.source(track.source_id)?;
+            let listened = listened_ms.clamp(0, track.duration_ms as i64) as u64;
+            let start = PlayStart {
+                song_key: track.song_key.clone(),
+                source_kind: source.kind,
+                source_item_id: track.source_item_id.clone(),
+                title: track.title.clone(),
+                artist: track.artist.clone(),
+                album: track.album_title.clone(),
+                duration_ms: track.duration_ms,
+                started_from: crate::queue::StartedFrom::Other,
+                context_id: None,
+                chosen_by: crate::queue::ChosenBy::User,
+                started_utc_ms: started_utc_ms.min(now_ms()),
+                utc_offset_minutes,
+                carried_listened_ms: 0,
+            };
+            let reason = match end {
+                OfflineEnd::Finished => crate::playlog::EndReason::Finished,
+                OfflineEnd::Skipped => crate::playlog::EndReason::Skipped,
+                OfflineEnd::Stopped => crate::playlog::EndReason::EndedBySystem,
+            };
+            pb.log.record_past(&store, &start, listened, reason)?
+        };
+        if written {
+            self.inner.widgets_soon();
+            self.sync_soon();
+        }
+        Ok(written)
     }
 
     /// A lyric line was tapped (plan section 5: lyric-line jumps are logged).
@@ -4007,6 +4069,16 @@ mod servers;
 // Phase 9, WP1: the sleep timer.
 mod sleep;
 mod sync_loop;
+
+/// Up to four different covers laid out as the cells of a playlist's 2x2 mix.
+fn cover_cells(firsts: Vec<i64>) -> Vec<i64> {
+    match firsts[..] {
+        [a, b] => vec![a, b, b, a],
+        [a, b, c] => vec![a, b, c, a],
+        _ => firsts,
+    }
+}
+
 #[cfg(test)]
 mod tests;
 // Phase 9, WP2: the widget snapshot and `play_mix`.

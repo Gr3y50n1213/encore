@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
+import { recapReply, shownAs, standIn } from "./recap-standin.mjs";
 import { coverFor, wav } from "../../tools/roku/sim/fixtures.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -31,6 +32,7 @@ const words = [
   "carry every word we doubt", "and the river doesn't answer", "but it takes them all the same",
 ];
 export const SECONDS = 30;
+export const LONG_NAME = "The Longest Evening on the Water, When Every Lantern Came Home Again (Extended Reprise)";
 
 function library() {
   const albums = albumNames.map(([name, a], i) => ({
@@ -45,6 +47,8 @@ function library() {
       artist: album.artist, Genres: [["Indie", "Folk", "Dream pop", "Country", "Ambient"][album.artist]], ProviderIds: {},
     })),
   );
+  // One name too long for any player's line.
+  songs[10].Name = LONG_NAME;
   const playlists = ["Sunday Morning", "Long Drive", "Rain on Glass"].map((Name, i) => ({ Id: `pl${i}`, Name, Type: "Playlist", UserData: {} }));
   const people = artists.map(([Name], i) => ({ Id: `ar${i}`, Name, Type: "MusicArtist", UserData: {} }));
   return { albums, songs, playlists, people, everything: [...albums, ...songs, ...playlists, ...people] };
@@ -87,6 +91,8 @@ export function mediaServer(kind, port, log) {
   const audio = wav(SECONDS);
   const token = `${kind}-stand-in-token`;
   let polls = 0;
+  // The first playlist keeps the order it is given.
+  const ordered = songs.filter((_, i) => i % 7 === 0).map((s, i) => ({ ...s, PlaylistItemId: `entry${i}` }));
   const server = createServer(async (req, res) => {
     cors(res);
     if (req.method === "OPTIONS") return res.writeHead(204).end();
@@ -117,8 +123,10 @@ export function mediaServer(kind, port, log) {
     let match;
     if ((match = /^\/Items\/(\w+)\/Images\/Primary$/.exec(path))) {
       const item = everything.find((x) => x.Id === match[1]);
-      if (!item || item.artist === undefined) return empty(404);
-      const png = coverFor(artists[item.artist][1]);
+      // One artist has a photo (a drawn one); the recap's test can take all pictures away.
+      const photo = match[1] === "ar0" && item ? shownAs.photo() : null;
+      if (shownAs.noArt || (!photo && (!item || item.artist === undefined))) return empty(404);
+      const png = photo || coverFor(artists[item.artist][1]);
       return res.writeHead(200, { "Content-Type": "image/png", "Content-Length": png.length }).end(png);
     }
     if (/^\/Audio\/\w+\/universal$/.test(path)) {
@@ -162,8 +170,25 @@ export function mediaServer(kind, port, log) {
     }
     if (path === "/Artists/AlbumArtists") return list(people);
     if (/^\/Playlists\/\w+\/Items$/.test(path) && req.method === "POST") return empty();
-    // The third playlist draws on two albums (one cover); the others on many (four).
+    if (!emby && (match = /^\/Playlists\/(\w+)$/.exec(path)) && req.method === "POST") {
+      playlists.find((p) => p.Id === match[1]).Name = body.Name;
+      return empty();
+    }
+    if (emby && (match = /^\/Users\/u1\/Items\/(pl\d)$/.exec(path))) return json(strip(playlists.find((p) => p.Id === match[1])));
+    if (emby && (match = /^\/Items\/(pl\d)$/.exec(path)) && req.method === "POST") {
+      playlists.find((p) => p.Id === match[1]).Name = body.Name;
+      return empty();
+    }
+    if (!emby && (match = /^\/Playlists\/pl1\/Items\/(\w+)\/Move\/(\d+)$/.exec(path)) && req.method === "POST") {
+      const at = ordered.findIndex((s) => s.PlaylistItemId === match[1]);
+      if (at < 0) return empty(404);
+      ordered.splice(Number(match[2]), 0, ...ordered.splice(at, 1));
+      return empty();
+    }
+    if (path === "/Playlists/pl1/Items" && req.method === "GET") return list(ordered);
+    // Rain on Glass draws on two albums, Sunday Morning on one, Long Drive on many.
     if (path === "/Playlists/pl2/Items") return list(songs.slice(0, 14));
+    if (path === "/Playlists/pl0/Items" && req.method === "GET") return list(songs.slice(20, 26));
     if (/^\/Playlists\/\w+\/Items$/.test(path)) return list(songs.filter((_, i) => i % 7 === 0));
     if (/^\/Items\/\w+\/InstantMix$/.test(path)) return list(songs.filter((_, i) => i % 5 === 3));
     if (!emby && /^\/Audio\/\w+\/Lyrics$/.test(path)) {
@@ -200,7 +225,8 @@ export function companion(port, log) {
     if (url.pathname === "/health") return json({ status: "ok", server_version: "1.0.0", core_version: "1" });
     if (url.pathname === "/auth/exchange") return json(pair());
     if (url.pathname === "/auth/refresh") {
-      if (body?.refresh_token !== `refresh${turn}`) return res.writeHead(401).end();
+      // A test that starts connected brings the seeded key.
+      if (body?.refresh_token !== `refresh${turn}` && body?.refresh_token !== standIn.seeded) return res.writeHead(401).end();
       return json(pair());
     }
     if (req.headers.authorization !== `Bearer access${turn}`) return res.writeHead(401).end();
@@ -214,6 +240,8 @@ export function companion(port, log) {
         ],
       });
     }
+    const recap = recapReply(url.pathname);
+    if (recap) return json(recap);
     if (url.pathname === "/devices/dev1" && req.method === "DELETE") return res.writeHead(204).end();
     return res.writeHead(404).end();
   });

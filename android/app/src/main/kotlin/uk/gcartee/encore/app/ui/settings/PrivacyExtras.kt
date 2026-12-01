@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.settings
 
+import uk.gcartee.encore.app.ui.components.EncoreDialog
 import uk.gcartee.encore.app.recap.RecapStore
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -187,7 +187,7 @@ internal fun ExplicitSongs(host: CoreHost) {
         now.sources.forEach { source -> source.note?.let { Body("${source.name}: $it") } }
     }
     if (askPin) {
-        AlertDialog(
+        EncoreDialog(
             onDismissRequest = { askPin = false },
             title = { Text("Show explicit songs again?") },
             text = {
@@ -249,7 +249,7 @@ internal fun RecapSetting(host: CoreHost) {
         )
     }
     if (confirm) {
-        AlertDialog(
+        EncoreDialog(
             onDismissRequest = { confirm = false },
             title = { Text("Delete past recaps?") },
             text = { Text("The recaps of every year before this one go, here, on the companion server and on every device, and they aren't made again. Your listening history stays. There is no undo.") },

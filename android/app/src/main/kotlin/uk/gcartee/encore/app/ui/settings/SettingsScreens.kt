@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.settings
 
+import uk.gcartee.encore.app.ui.components.EncoreDialog
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import android.content.Context
@@ -8,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import uk.gcartee.encore.app.ui.input.onRightClick
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +31,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
@@ -219,7 +220,7 @@ private fun SettingRowBody(rows: List<Row0>, i: Int) {
                     when {
                         r.onClick == null -> m
                         r.onHold == null -> m.clickable(onClick = r.onClick)
-                        else -> m.combinedClickable(onClick = r.onClick, onLongClickLabel = "More actions", onLongClick = r.onHold)
+                        else -> m.onRightClick(r.onHold).combinedClickable(onClick = r.onClick, onLongClickLabel = "More actions", onLongClick = r.onHold)
                     }
                 }
                 .padding(horizontal = (Grid.base * 2).dp, vertical = (Grid.base * 1.5f).dp),
@@ -282,7 +283,7 @@ internal fun Page(title: String, onBack: (() -> Unit)?, contentPadding: PaddingV
                     ) { Icon(Icons.back(), contentDescription = "Back") }
                     Spacer(Modifier.weight(1f))
                     action?.let { (label, run) ->
-                        androidx.compose.material3.FilledTonalButton(onClick = run, modifier = Modifier.height(48.dp)) {
+                        androidx.compose.material3.FilledTonalButton(onClick = run, modifier = Modifier.heightIn(min = 48.dp)) {
                             Text(label, style = type.sectionHeader.copy(fontSize = 16.sp))
                         }
                     }
@@ -331,7 +332,7 @@ fun CheckSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
 
 private const val BACK_RADIUS_DP = 12
 
-/** The licences page on its own (Welcome's Open-source licenses link). */
+/** The licences page on its own (Welcome's Open-source licences link). */
 @Composable
 fun LicencesScreen(onBack: () -> Unit) = LicencesPage(onBack, PaddingValues())
 
@@ -405,7 +406,7 @@ private fun SettingsHome(host: CoreHost, onBack: () -> Unit, onProfiles: () -> U
                     if (on) haptics.perform(Haptic.ToggleOn)
                 })
             }),
-            Row0("About and licenses", right = versionName(context)) { actions.open(Route.Settings("licences")) },
+            Row0("About and licences", right = versionName(context)) { actions.open(Route.Settings("licences")) },
         ),
     )
     Page("Settings", onBack, contentPadding) {
@@ -563,6 +564,8 @@ private fun SuggestionsPage(host: CoreHost, onBack: () -> Unit, contentPadding: 
     val notInterested = remember(version) { runCatching { host.core.notInterestedList() }.getOrDefault(emptyList()) }
     var confirmReset by remember { mutableStateOf(false) }
     var confirmClearList by remember { mutableStateOf(false) }
+    var shown by remember { mutableIntStateOf(0) }
+    val hidden = remember(shown) { runCatching { host.core.hiddenMixes() }.getOrDefault(emptyList()) }
     val sound by uk.gcartee.encore.app.ui.sound.rememberSoundStatus(host)
     val context = LocalContext.current
     Page("Mixes and suggestions", onBack, contentPadding) {
@@ -577,6 +580,15 @@ private fun SuggestionsPage(host: CoreHost, onBack: () -> Unit, contentPadding: 
         if (!uk.gcartee.encore.app.ui.tv.isTv(context)) group(null, listOf(Row0("Sound analysis", "What your songs sound like, for better suggestions", { Icons.spark() }, right = uk.gcartee.encore.app.ui.sound.soundSummary(sound)) {
             actions.open(Route.Settings("sound"))
         }))
+        group("Hidden mixes", hidden.map { mix ->
+            Row0(mix.title, mix.subtitle, { Icons.spark() }, trailing = {
+                TextButton(onClick = {
+                    runCatching { host.core.unhideMix(mix.mixId) }
+                        .onSuccess { shown++; haptics.perform(Haptic.Confirm); actions.toaster.show("Back in today's mixes") }
+                        .onFailure { actions.toaster.show(it.userMessage()) }
+                }) { Text("Show again") }
+            })
+        })
         // Board 38, note 7.
         group(null, listOf(Row0("How suggestions are doing", "The last 4 weeks, on this device only", { Icons.info() }) {
             actions.open(Route.Settings("suggestion-stats"))
@@ -591,7 +603,7 @@ private fun SuggestionsPage(host: CoreHost, onBack: () -> Unit, contentPadding: 
         group(null, listOf(Row0("Reset what the app learned", "Likes, playlists and history stay", { Icons.refresh() }, destructive = true) { confirmReset = true }))
     }
     if (confirmClearList) {
-        AlertDialog(
+        EncoreDialog(
             onDismissRequest = { confirmClearList = false },
             title = { Text("Clear the Not interested list?") },
             text = { Text("These songs and artists can be suggested again. This can't be undone.") },
@@ -607,7 +619,7 @@ private fun SuggestionsPage(host: CoreHost, onBack: () -> Unit, contentPadding: 
         )
     }
     if (confirmReset) {
-        AlertDialog(
+        EncoreDialog(
             onDismissRequest = { confirmReset = false },
             title = { Text("Reset what the app learned?") },
             text = { Text("Suggestions start over on every device. Your likes, playlists, history and Not interested list stay. This can't be undone.") },
@@ -705,6 +717,29 @@ private fun ServersPage(host: CoreHost, onBack: () -> Unit, onAddServer: () -> U
     var removing by remember { mutableStateOf<uk.gcartee.encore.core.ServerRow?>(null) }
     var renaming by remember { mutableStateOf<uk.gcartee.encore.core.ServerRow?>(null) }
     // Board 18, item 3: which servers the last sync couldn't use, and why.
+    // Item 3: "TAP retries with a spinner on the dot".
+    val haptics = uk.gcartee.encore.app.ui.components.rememberHaptics()
+    var retrying by remember { mutableStateOf(emptySet<Long>()) }
+    fun retry(server: uk.gcartee.encore.core.ServerRow) {
+        if (server.sourceId in retrying) return
+        retrying = retrying + server.sourceId
+        scope.launch {
+            val started = android.os.SystemClock.elapsedRealtime()
+            val health = runCatching { host.core.checkServer(server.sourceId) }.getOrNull()
+            // The spinner stays long enough for the tap to be seen to have landed (board 20).
+            kotlinx.coroutines.delay((RETRY_SHOWN_MS - (android.os.SystemClock.elapsedRealtime() - started)).coerceAtLeast(0))
+            retrying = retrying - server.sourceId
+            host.downloads.refresh()
+            version++
+            if (health?.ok == true) {
+                actions.toaster.show("${server.name} answers again")
+                host.sync.syncAfterChange()
+            } else {
+                haptics.perform(uk.gcartee.encore.app.ui.components.Haptic.Reject)
+                actions.toaster.show("${server.name} still can't be reached. Touch and hold for its page")
+            }
+        }
+    }
     val problems = remember(version, sync.generation) {
         runCatching { host.core.serverProblems() }.getOrDefault(emptyList()).associateBy { it.sourceId }
     }
@@ -743,6 +778,10 @@ private fun ServersPage(host: CoreHost, onBack: () -> Unit, onAddServer: () -> U
         group("Your sources", servers.map { s ->
             if (s.kind == "local") return@map deviceRow(s)
             val problem = problems[s.sourceId]
+            // A server that didn't answer is asked again by a tap; an ended sign-in opens
+            // its page, where signing in again is.
+            val away = s.signedIn && problem?.kind == uk.gcartee.encore.core.ErrorKind.UNREACHABLE
+            val spinning = s.sourceId in retrying
             Row0(
                 s.name,
                 if (s.signedIn && problem != null) {
@@ -756,11 +795,20 @@ private fun ServersPage(host: CoreHost, onBack: () -> Unit, onAddServer: () -> U
                 } else {
                     "Session ended. Sign in again"
                 },
-                dot = if (s.signedIn && problem == null) HEALTHY else error,
+                dot = when {
+                    spinning -> null
+                    s.signedIn && problem == null -> HEALTHY
+                    else -> error
+                },
+                trailing = if (spinning) {
+                    { androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
+                } else {
+                    null
+                },
                 valueColor = if (s.signedIn && problem == null) null else error,
                 onHold = { held = s },
                 onSwipeRemove = { removing = s },
-            ) { actions.open(Route.Settings(serverPage(s.sourceId))) }
+            ) { if (away) retry(s) else actions.open(Route.Settings(serverPage(s.sourceId))) }
         } + listOfNotNull(
             if (hasDevice) null else Row0("Music on this $device", "Add a folder", { Icons.phone() }) { actions.open(Route.Settings("device-music")) },
             if (servers.isEmpty()) {
@@ -830,7 +878,7 @@ private fun ServersPage(host: CoreHost, onBack: () -> Unit, onAddServer: () -> U
         }
     }
     confirm?.let { (text, act) ->
-        AlertDialog(
+        EncoreDialog(
             onDismissRequest = { confirm = null },
             text = { Text(text) },
             confirmButton = { TextButton(onClick = { confirm = null; act() }) { Text("Disconnect", color = MaterialTheme.colorScheme.error) } },
@@ -867,7 +915,7 @@ private fun SignInTvDialog(host: CoreHost, onClose: () -> Unit) {
     var code by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
+    EncoreDialog(
         onDismissRequest = onClose,
         title = { Text("Sign in a TV") },
         text = {
@@ -988,7 +1036,7 @@ private fun PrivacyPage(host: CoreHost, onBack: () -> Unit, contentPadding: Padd
         ))
     }
     if (confirmClear) {
-        AlertDialog(
+        EncoreDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text("Clear listening history?") },
             text = {
@@ -1030,7 +1078,7 @@ private fun PrivacyPage(host: CoreHost, onBack: () -> Unit, contentPadding: Padd
     }
     if (deleting && profile != null) {
         var typed by remember { mutableStateOf("") }
-        AlertDialog(
+        EncoreDialog(
             onDismissRequest = { deleting = false },
             title = { Text("Delete ${profile.displayName} everywhere?") },
             text = {
@@ -1055,6 +1103,7 @@ private fun PrivacyPage(host: CoreHost, onBack: () -> Unit, contentPadding: Padd
                                 deleting = false
                                 host.pendingDeletes.refresh()
                                 host.profileClosed()
+                                uk.gcartee.encore.app.wear.WearLink.profileChanged(host)
                             }
                             .onFailure { actions.toaster.show(it.userMessage()) }
                     }
@@ -1067,6 +1116,8 @@ private fun PrivacyPage(host: CoreHost, onBack: () -> Unit, contentPadding: Padd
 
 /** Board 18: the green health dot. */
 internal val HEALTHY = Color(0xFF2E7D32)
+
+private const val RETRY_SHOWN_MS = 400L
 
 /** A source's kind as people know it (CORE-API `ServerRow.kind`). */
 internal fun serverKindName(kind: String): String = when (kind) {

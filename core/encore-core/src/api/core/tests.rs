@@ -1781,12 +1781,23 @@ fn swipes_headsets_and_interruptions_through_the_api() {
 }
 
 #[test]
+fn a_playlist_cover_mixes_its_albums_the_same_way_everywhere() {
+    assert_eq!(cover_cells(vec![]), Vec::<i64>::new());
+    assert_eq!(cover_cells(vec![1]), [1]);
+    assert_eq!(cover_cells(vec![1, 2]), [1, 2, 2, 1]);
+    assert_eq!(cover_cells(vec![1, 2, 3]), [1, 2, 3, 1]);
+    assert_eq!(cover_cells(vec![1, 2, 3, 4]), [1, 2, 3, 4]);
+}
+
+#[test]
 fn playlist_drops_likes_and_undo_through_the_api() {
     let dir = temp_dir("edits");
     let (core, _) = core_on_recording(&dir);
     signed_in(&core);
     block(core.sync_library()).unwrap();
     let playlist = core.playlists(0, 1).unwrap()[0].clone();
+    let cover = core.playlist_cover(playlist.id).unwrap();
+    assert!(cover.len() == 1 || cover.len() == 4, "{cover:?}");
     let in_playlist: Vec<i64> = core
         .playlist(playlist.id)
         .unwrap()
@@ -2496,6 +2507,11 @@ fn smart_picks_fill_autoplay_and_explain_themselves() {
         all.iter().filter(|e| e.chosen_by == ChosenBy::User).count(),
         12
     );
+    // A list smart shuffled reads as such, and shuffle off drops the suggestions.
+    assert!(q.shuffle && q.smart_shuffle);
+    let off = core.set_shuffle(false).unwrap();
+    assert!(!off.smart_shuffle);
+    assert!(off.up_next.iter().all(|e| e.chosen_by == ChosenBy::User));
 
     // Feedback is recorded and synced as events; Guest can't give any.
     core.more_like_this(ids[1]).unwrap();
@@ -2571,6 +2587,22 @@ fn home_follows_the_cold_start_table_and_the_mix_actions_work() {
                 .mixes
                 .iter()
                 .all(|m| m.mix_id != other.mix_id)
+        );
+        // Listed with its name, and shown again it is back in today's set.
+        let hidden = core.hidden_mixes().unwrap();
+        assert_eq!(hidden.len(), 1);
+        assert_eq!(
+            (&hidden[0].mix_id, &hidden[0].title),
+            (&other.mix_id, &other.title)
+        );
+        core.unhide_mix(other.mix_id.clone()).unwrap();
+        assert!(core.hidden_mixes().unwrap().is_empty());
+        let home = block(core.home()).unwrap();
+        assert!(
+            home.made_for_you
+                .mixes
+                .iter()
+                .any(|m| m.mix_id == other.mix_id)
         );
     }
     let saved = core.save_mix_as_playlist(first.mix_id.clone()).unwrap();

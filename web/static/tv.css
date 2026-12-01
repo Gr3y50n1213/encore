@@ -17,6 +17,7 @@ h2 { font-size: 1.7vw; margin: 1.6vw 0 0.9vw; }
 .note { margin: 0.6vw 0; }
 
 .cover { border-radius: 1.2vw; }
+.mosaic { border-radius: 1.2vw; }
 .cover.small { width: 3.8vw; border-radius: 0.6vw; margin-right: 1.2vw; }
 .tiles { margin-right: -1.4vw; }
 .tiles:not(.line) { padding: 0.8vw; margin-left: -0.8vw; }
@@ -54,7 +55,7 @@ h2 { font-size: 1.7vw; margin: 1.6vw 0 0.9vw; }
 .head-art { width: 14vw; margin-right: 2vw; }
 .actions { margin-top: 1vw; }
 
-.searchbar { border-radius: 3vw; padding: 0 1.4vw; max-width: 50vw; }
+.searchbar { border-radius: 3vw; padding: 0 0.3vw 0 1.4vw; max-width: 50vw; }
 .field { max-width: 38vw; border-radius: 1.2vw; padding: 0.9vw 1.2vw; margin-bottom: 1vw; border-width: 0.25vw; }
 .welcome { margin: 0 0 1vw; }
 .welcome .logo { width: 6vw; height: 6vw; margin-bottom: 0.6vw; }
@@ -67,15 +68,14 @@ h2 { font-size: 1.7vw; margin: 1.6vw 0 0.9vw; }
 .playing { padding-bottom: 2.4vw; overflow: hidden; }
 .np-left { width: 32vw; max-width: none; margin-right: 3vw; }
 .np-left .big { width: 25vw; max-width: none; border-radius: 2.4vw; }
-.np-left .title { font-size: 2.2vw; margin-top: 0.9vw; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.np-left .sub { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.scrub { padding: 0.5vw 0; margin-top: 0.4vw; border-radius: 1vw; }
-.scrub .track { height: 0.5vw; border-radius: 1vw; }
+.np-left .title { font-size: 2.2vw; margin-top: 0.9vw; }
+.scrub { height: 2.4vw; margin-top: 0.4vw; border-radius: 1vw; }
 .times { font-size: 1.05vw; }
 .controls { margin-top: 0.5vw; }
 .controls > button { margin: 0 0.6vw; }
 .extras { margin-top: 1vw; flex-wrap: nowrap; }
 .extras .chip { margin: 0 0.3vw; font-size: 1.15vw; }
+.extras .chip .icon { margin-right: 0.6vw; }
 .extras .chip > .in { padding: 0.5vw 0.8vw; }
 .panel { overflow: hidden; padding: 0.8vw; }
 .lyrics .line { font-size: 2.3vw; margin-bottom: 1.5vw; }
@@ -92,7 +92,7 @@ h2 { font-size: 1.7vw; margin: 1.6vw 0 0.9vw; }
 .sleep-words p { margin: 1.4vw 0; }
 .sleep-words .far { font-size: 2.4vw; }
 .sleep-words .near { font-size: 2.8vw; }
-.sleep-words .now { font-size: 5vw; }
+.sleep-words .now, .sleep-words .only { font-size: 5vw; }
 .sleep .song-name { bottom: 9vw; font-size: 1.3vw; }
 .sleep-bar { bottom: 3vw; }
 

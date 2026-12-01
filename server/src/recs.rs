@@ -329,7 +329,7 @@ pub(crate) async fn home(
 pub(crate) async fn build_home(
     state: Arc<AppState>,
     profile: i64,
-    body: HomeBody,
+    mut body: HomeBody,
 ) -> Result<HomeReply, ApiError> {
     let Some((_, songs)) = state.db.catalog(profile)? else {
         return Err(ApiError::NotFound(
@@ -343,6 +343,8 @@ pub(crate) async fn build_home(
     if !on {
         return Err(ApiError::NotFound("Made for you is off.".into()));
     }
+    // What any device hid stays out of a new set, whether or not the asker knows.
+    body.hidden.extend(crate::choices::hidden_mixes(&events));
     let old: Option<recs::MixSet> = state
         .db
         .mix_set(profile)?

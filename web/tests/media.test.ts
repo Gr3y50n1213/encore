@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { embyLines, embyLyricStream, jellyfinLines, lineAt } from "../src/media/lyrics";
-import { itemsIn, songFrom, Song } from "../src/media/model";
+import { coversOf, itemsIn, songFrom, Song } from "../src/media/model";
 import { authValue, MediaServer, passwordSignIn, probe, quickPoll, quickStart, ServerInfo, Session } from "../src/media/server";
-import { coversOf } from "../src/ui/pages/collection";
 import { fakeHttp, song } from "./helpers";
 
 const device = { id: "encore-web-x1", name: "Web player (Chrome)", version: "1.0.0" };
@@ -11,6 +10,26 @@ const jellyfin: ServerInfo = { kind: "jellyfin", address: "http://music.local:80
 const emby: ServerInfo = { ...jellyfin, kind: "emby" };
 const session = (info: ServerInfo): Session => ({ ...info, token: "tok en", userId: "u1", userName: "Sam" });
 const cover = (id: string, width: number) => id + "@" + width;
+
+test("a playlist is renamed as each server wants it, and moved on Jellyfin only", async () => {
+  const fake = fakeHttp((call) => (call.method === "GET" ? [200, { Id: "pl1", Name: "Old", Overview: "kept" }] : [204]));
+  const one = new MediaServer(fake.http, session(jellyfin), device);
+  assert.equal(await one.renamePlaylist("pl1", "New"), "done");
+  assert.equal(await one.movePlaylistEntry("pl1", "entry2", 0), "done");
+  assert.ok(fake.calls[0]?.url.endsWith("/Playlists/pl1"));
+  assert.deepEqual(fake.calls[0]?.body, { Name: "New" });
+  assert.ok(fake.calls[1]?.url.endsWith("/Playlists/pl1/Items/entry2/Move/0"));
+  assert.equal(one.canReorder(), true);
+  fake.calls.length = 0;
+  const other = new MediaServer(fake.http, session(emby), device);
+  assert.equal(other.canReorder(), false);
+  assert.equal(await other.renamePlaylist("pl1", "New"), "done");
+  assert.ok(fake.calls[0]?.url.endsWith("/emby/Users/u1/Items/pl1"));
+  assert.ok(fake.calls[1]?.url.endsWith("/emby/Items/pl1"));
+  assert.deepEqual(fake.calls[1]?.body, { Id: "pl1", Name: "New", Overview: "kept" });
+  const refusing = new MediaServer(fakeHttp(() => [403]).http, session(jellyfin), device);
+  assert.equal(await refusing.renamePlaylist("pl1", "New"), "refused");
+});
 
 test("a song from what the server says, and nothing odd gets through", () => {
   const raw = {
@@ -139,9 +158,11 @@ test("a refused sign-in is reported once the server says 401", async () => {
   assert.equal(out, 1);
 });
 
-test("a playlist's cover is four albums, else one", () => {
+test("a playlist's cover mixes its albums; one album is shown whole", () => {
   const four = ["a", "b", "c", "d", "e"].map((x) => song(x, { albumId: x, art: x }));
   assert.deepEqual(coversOf(four), ["a", "b", "c", "d"]);
   assert.deepEqual(coversOf([song("1", { art: "x" }), song("2", { art: "x" })]), ["x"]);
   assert.deepEqual(coversOf([]), []);
+  assert.deepEqual(coversOf([four[0]!, four[0]!, four[1]!]), ["a", "b", "b", "a"]);
+  assert.deepEqual(coversOf(four.slice(0, 3)), ["a", "b", "c", "a"]);
 });

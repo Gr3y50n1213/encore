@@ -1,6 +1,6 @@
 package uk.gcartee.encore.app.ui.profile
 
-import androidx.compose.material3.AlertDialog
+import uk.gcartee.encore.app.ui.components.EncoreDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,7 +40,7 @@ fun ProfileSwitcher(host: CoreHost, target: ProfileSummary, playing: Boolean, on
     when (step) {
         Step.PIN -> UnlockDialog(host, target, onUnlocked = { step = afterPin }, onCancel = { onFinished(false) })
         // Item 2: music is playing, so ask first.
-        Step.CHOOSE -> AlertDialog(
+        Step.CHOOSE -> EncoreDialog(
             onDismissRequest = { onFinished(false) },
             title = { Text("Switch to ${target.displayName}?") },
             text = { Text("Keep the music going for ${target.displayName}, or stop and open their own queue.") },
@@ -101,13 +101,15 @@ suspend fun removeProfile(host: CoreHost, profile: ProfileSummary) {
         ProfileShortcuts.update(host.context, host.core.profiles())
     }
     if (profile.active) host.profileClosed()
+    // Its songs leave the watch too.
+    uk.gcartee.encore.app.wear.WearLink.profileChanged(host)
 }
 
 /** A confirm step before something that takes data or a sign-in away. */
 @Composable
 fun ConfirmDialog(title: String, text: String, action: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val haptics = rememberHaptics()
-    AlertDialog(
+    EncoreDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(text) },

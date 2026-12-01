@@ -2,8 +2,19 @@
 ' see the XML. All numbers are screen pixels.
 
 sub init()
-    for each id in ["clip", "wave", "flat", "startCap", "endCap", "trackCap", "track", "stop", "handle", "ticker", "run"]
+    for each id in ["clip", "flat", "startCap", "endCap", "trackCap", "track", "stop", "handle", "ticker", "run"]
         m[id + "Node"] = m.top.FindNode(id)
+    end for
+    ' One picture for each of the wave's eight heights, all loaded from the start: a
+    ' Roku loads a Poster's new picture a moment late, which would blink.
+    m.waves = []
+    for i = 1 to 8
+        wave = m.clipNode.CreateChild("Poster")
+        wave.width = 1120 : wave.height = 24
+        wave.blendColor = "0xC3B2FFFF"
+        wave.visible = false
+        wave.uri = "pkg:/images/ui/wave_" + i.ToStr() + ".png"
+        m.waves.Push(wave)
     end for
     m.tickerNode.AddField("phase", "float", false)
     m.top.FindNode("turn").fieldToInterp = "ticker.phase"
@@ -16,7 +27,7 @@ sub init()
     m.changing = false
     m.change = CreateObject("roTimespan")
     m.since = CreateObject("roTimespan")
-    m.level = -1
+    m.level = 0
     onPlaying()
 end sub
 
@@ -105,12 +116,17 @@ sub Draw()
     m.handleNode.translation = [head - 4, 0]
 
     ' The played part runs from one round end (centre at 4) to the other, 4 px short of
-    ' the handle.
+    ' the handle. Shorter than the first crest (a quarter of a wave) there is none: a dot
+    ' or a stub reads as a fault.
     last = head - 12
-    played = last >= 4
+    played = last >= 24
+    ' Playing, the wave has its full height from there to the song's end.
     level = Int(m.height * 8 + 0.5)
     waving = played and level > 0
-    m.waveNode.visible = waving
+    if m.level > 0 and (not waving or m.level <> level) then
+        m.waves[m.level - 1].visible = false
+        m.level = 0
+    end if
     m.flatNode.visible = played and level = 0
     m.startCapNode.visible = played
     m.endCapNode.visible = played
@@ -118,12 +134,10 @@ sub Draw()
     shift = 0.0
     if level > 0 then shift = m.shift
     if waving then
-        if level <> m.level then
-            m.level = level
-            m.waveNode.uri = "pkg:/images/ui/wave_" + level.ToStr() + ".png"
-        end if
+        m.level = level
         m.clipNode.clippingRect = [4, 0, last - 4, 48]
-        m.waveNode.translation = [-shift, 12]
+        m.waves[level - 1].translation = [-shift, 12]
+        m.waves[level - 1].visible = true
     end if
     if played then
         m.flatNode.translation = [4, 20]

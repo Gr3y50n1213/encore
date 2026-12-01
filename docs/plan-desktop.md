@@ -30,22 +30,20 @@ As everywhere in this run, every build and test happens in CI: on Windows and Li
   - Home, Library, album and artist pages, Search;
   - the queue, the mini player and Now Playing;
   - media keys with SMTC on Windows and MPRIS on Linux.
-- [ ] **D4. Lyrics and the rest of the Android screens (Phase 3):**
+- [x] **D4. Lyrics and the rest of the Android screens (Phase 3):**
   - synced lyrics, Sleep mode, playlists, likes;
   - resizable layouts in the four size classes;
   - drag and drop.
-- [ ] **D5. Profiles, sync, mixes, handoff, downloads, the recap (Phases 4 to 11):** each on the core calls Android already uses.
-- [ ] **D6. Release:** a Windows installer and a Linux bundle on the GitHub release, built in `release.yml`.
+- [x] **D5. Profiles, sync, mixes, handoff, downloads, the recap (Phases 4 to 11):** each on the core calls Android already uses (docs/adr/windows-0005 says what is left out).
+- [x] **D6. Release:** a Windows installer and a Linux bundle on the GitHub release, built in `release.yml` (docs/adr/windows-0004, docs/windows-linux/INSTALL.md).
 
-D1, D2 and D3 are built and pass CI (docs/adr/windows-0001 and windows-0002). Notes for D4:
+D1 to D6 are built and pass CI (docs/adr/windows-0001 to windows-0005). The polish after the owner's first use (docs/adr/windows-0008) built Windows Hello, the file chooser, a single running copy and the board's missing desktop pieces. On 1 December a check against the Android app added what the desktop still lacked: the Genres and Downloaded shelves, sorting by plays and skips, an artist's top songs and similar artists, the Downloaded search, sound analysis and moods (the model ships beside the app and runs while it is open), lyrics kept ahead of search, the lyrics choices (word by word, translation, romanization, size, shown by default), the Guest banner, holding Previous or Next to scan, the time left on the progress line, and messages that float above the player bar. The year recap was then redrawn as the seven music-first screens (docs/adr/windows-0009), which replace the design packs of D5 and windows-0008. What it still can't do is in `docs/platforms.md`.
 
-- The player is `flutter/lib/player/player_controller.dart`. It does not run the sleep timer yet: D4 adds `sleep_fade_plan` on its position events, `sleep_timer_ended`, and no `setNext` past `stop_after_uid` (`_keepNext`).
-- Likes, playlist editing, drag and drop onto playlists and synced lyrics are not built. Search lists songs found by their lyrics, but a click plays the song without opening lyrics.
-- Playlist pages leave out entries whose song left the library (board 20 lists them).
-- A volume normalization change applies from the next song. It is in Now Playing's menu until Settings exists.
-- The window can't raise itself (MPRIS `CanRaise` is false), and a second copy of the app can be started.
-- Switching profiles, Guest, PINs, Settings, downloads, sync with the companion server and handoff are D5.
-- For D6: a `.desktop` file named `encore` (MPRIS `DesktopEntry`), and on Windows an AppUserModelID on the installer's shortcut so the media overlay shows the app's name and icon.
+Left over:
+
+- A volume normalization change applies from the next song.
+- MPRIS `CanRaise` is still false.
+- What docs/adr/windows-0008 lists under "Not built".
 
 ## Only the owner can do
 

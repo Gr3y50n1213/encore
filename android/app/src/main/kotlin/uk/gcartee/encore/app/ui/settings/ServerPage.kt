@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.settings
 
+import uk.gcartee.encore.app.ui.components.EncoreDialog
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -146,7 +146,7 @@ private fun LibraryFoldersDialog(host: CoreHost, server: ServerRow, onDismiss: (
     val before = remember(loaded) { libraries.filter { it.included }.map { it.id }.toSet() }
     var chosen by remember(loaded) { mutableStateOf(before) }
     var saving by remember { mutableStateOf(false) }
-    AlertDialog(
+    EncoreDialog(
         onDismissRequest = onDismiss,
         title = { Text("Library folders") },
         text = {
@@ -219,6 +219,7 @@ internal fun ServerPage(host: CoreHost, sourceId: Long, onBack: () -> Unit, onAd
         checking = true
         health = runCatching { host.core.checkServer(sourceId) }.getOrNull()
         checking = false
+        host.downloads.refresh()
         if (tries > 0 && health?.ok == false) haptics.perform(Haptic.Reject)
     }
     val fmt = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }

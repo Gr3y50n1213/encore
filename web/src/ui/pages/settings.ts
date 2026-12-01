@@ -82,6 +82,8 @@ export function settingsPage(ctx: Context, account: Account): Page {
             ctx.companion.leave().then(() => {
               ctx.mixes = [];
               ctx.mixesAt = 0;
+              ctx.recap = undefined;
+              ctx.recapAt = 0;
               draw();
             });
           }
@@ -161,6 +163,8 @@ export function connectPage(ctx: Context, account: Account): Page {
             ctx.companion.connect(url, ctx.server.session, account.device, account.platform).then(
               () => {
                 ctx.mixesAt = 0;
+                ctx.recap = undefined;
+                ctx.recapAt = 0;
                 ctx.app.toast("Connected");
                 ctx.app.back();
               },

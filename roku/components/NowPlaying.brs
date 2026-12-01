@@ -204,6 +204,7 @@ sub ShowMode(info as Dynamic)
         m.playMode = ""
     end if
     icon = "shuffle"
+    if m.playMode = "smart" then icon = "smart_shuffle"
     if m.playMode = "one" then icon = "repeat_one"
     if m.playMode = "autoplay" then icon = "autoplay"
     kind = "plain"
@@ -300,8 +301,8 @@ end sub
 
 sub Text(node as Object, x as Float, y as Float, wide as Float, align as String)
     node.translation = [x, y]
-    node.width = wide
     node.horizAlign = align
+    node.boxWidth = wide
 end sub
 
 ' `y` is the top of the bar's old 32 px band; the bar's handle reaches 8 px above it.
@@ -402,6 +403,9 @@ end sub
 sub onPlaying()
     ' The wave runs only where it can be seen (it is redrawn every frame).
     m.barNode.playing = m.top.playing and m.top.visible and not m.top.covered
+    ' So do long names.
+    m.titleNode.active = m.top.visible and not m.top.covered
+    m.byNode.active = m.top.visible and not m.top.covered
     if m.top.playing then m.toggleNode.icon = "pause" else m.toggleNode.icon = "play"
 end sub
 

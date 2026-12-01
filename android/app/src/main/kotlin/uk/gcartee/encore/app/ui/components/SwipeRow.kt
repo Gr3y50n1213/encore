@@ -108,6 +108,9 @@ fun SwipeRow(
                     if (down.position.x < edge || down.position.x > width - edge) return@awaitEachGesture
                     var travel = Offset.Zero
                     var locked = false
+                    // Kept here, not read back from [offset]: the snaps below run a little
+                    // later, so several moves in one frame would each start from the same place.
+                    var dragged = offset.value
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
@@ -121,7 +124,7 @@ fun SwipeRow(
                             locked = true
                         }
                         change.consume()
-                        var next = offset.value + d.x
+                        var next = dragged + d.x
                         if (next > 0f && rightAction == null) next = 0f
                         if (next < 0f && leftAction == null) next = 0f
                         val action = if (next > 0f) rightAction else leftAction
@@ -129,9 +132,10 @@ fun SwipeRow(
                         val nowArmed = abs(next) >= armAt && action != null
                         if (nowArmed && !armed) haptics.perform(Haptic.Armed)
                         armed = nowArmed
+                        dragged = next
                         scope.launch { offset.snapTo(next) }
                     }
-                    val action = if (offset.value > 0f) rightAction else leftAction
+                    val action = if (dragged > 0f) rightAction else leftAction
                     val perform = armed
                     armed = false
                     scope.launch { offset.animateTo(0f) }

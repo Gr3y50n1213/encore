@@ -14,7 +14,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -41,7 +40,7 @@ fun RemoveFromLibrarySheet(title: String, onRemove: () -> Unit, onDismiss: () ->
     val type = LocalEncoreType.current
     val scheme = MaterialTheme.colorScheme
     val haptics = rememberHaptics()
-    ModalBottomSheet(
+    EncoreSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = scheme.surfaceContainerLow,

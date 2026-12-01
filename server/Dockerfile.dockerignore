@@ -1,11 +1,23 @@
 # Docker reads this for server/Dockerfile (BuildKit's per-Dockerfile ignore file).
-# The build needs core/, server/ and design/tokens.json; nothing else, and no
-# build output.
+# The build needs core/, server/, design/tokens.json and the licence script, and for the
+# web player web/, its two tools and the Android drawables, font and licence texts it is
+# drawn from; nothing else, and no build output.
 *
 !core/
 !server/
 !design/tokens.json
+!LICENSE
+!tools/desktop/rust_licences.py
+!tools/web/
+!tools/roku/images.py
+!web/
+!android/app/src/main/res/
+!android/app/src/main/assets/licenses/
 **/target/
+web/node_modules/
+web/dist/
+web/e2e/
+web/shots/
 core/bindings/
 core/smoke/
 **/*.md

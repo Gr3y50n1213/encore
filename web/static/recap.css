@@ -1,0 +1,231 @@
+/* The year recap (ui/recap/, ADR web-0002) and its card on Home. Inside the story, one
+   rem is ten design pixels (story.ts sets it to fit the window); the card on Home is part
+   of the page, in pixels (a TV's in vw). Colours come from the recap's own pictures and
+   are set by the player. The same limits as layout.css: no grid, custom properties or
+   flex gap. */
+
+/* --- Home's card. --- */
+.recap-holder { display: flex; }
+.recap-card { display: block; width: 100%; max-width: 560px; margin-top: 16px; border-radius: 32px; }
+.recap-card > .in { padding: 20px; }
+.recap-mark { position: relative; display: block; flex: none; width: 88px; height: 88px; margin-right: 18px; }
+.recap-mark svg { display: block; width: 100%; height: 100%; }
+.recap-mark-words { position: absolute; top: 0; left: 0; width: 100%; line-height: 88px; text-align: center; font-size: 30px; font-weight: 900; letter-spacing: -0.03em; }
+.recap-words { display: block; flex: 1; min-width: 0; }
+.recap-new, .recap-title, .recap-line { display: block; }
+.recap-new { font-size: 13px; font-weight: 800; }
+.recap-title { font-size: 22px; font-weight: 900; line-height: 1.2; }
+.recap-line { font-size: 14px; font-weight: 600; margin: 2px 0 12px; }
+.recap-go { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px 0 16px; border-radius: 24px; font-size: 15px; font-weight: 800; }
+.recap-card .recap-go .icon { width: 20px; height: 20px; margin-right: 8px; }
+.tv .recap-holder { padding: 0 0.5vw; }
+.tv .recap-card { max-width: 52vw; margin: 1.2vw 0 0; border-radius: 2.4vw; }
+.tv .recap-card > .in { padding: 1.3vw; }
+.tv .recap-mark { width: 8vw; height: 8vw; margin-right: 1.8vw; }
+.tv .recap-mark-words { line-height: 8vw; font-size: 2.7vw; }
+.tv .recap-new { font-size: 1.15vw; }
+.tv .recap-title { font-size: 2.2vw; }
+.tv .recap-line { font-size: 1.25vw; margin: 0.2vw 0 0.9vw; }
+.tv .recap-go { min-height: 3.4vw; padding: 0 1.6vw 0 1.2vw; border-radius: 2vw; font-size: 1.3vw; }
+.tv .recap-card .recap-go .icon { width: 1.7vw; height: 1.7vw; margin-right: 0.6vw; }
+.tv.keys .recap-card:focus { -webkit-transform: scale(1.03); transform: scale(1.03); }
+@media (max-width: 599px) {
+  .app.web .recap-card > .in { padding: 16px; }
+  .app.web .recap-mark { width: 72px; height: 72px; margin-right: 14px; }
+  .app.web .recap-mark-words { line-height: 72px; font-size: 25px; }
+  .app.web .recap-title { font-size: 20px; }
+}
+
+/* --- The story. --- */
+.recap { overflow: hidden; color: #ffffff; text-rendering: geometricPrecision; -webkit-user-select: none; -moz-user-select: none; user-select: none; overscroll-behavior: none; }
+.recap.rc-moving { transition: background-color 0.4s; }
+.recap h2, .recap p { margin: 0; }
+.recap .icon { width: 2.4rem; height: 2.4rem; }
+.recap [dir="auto"] { text-align: left; unicode-bidi: -webkit-isolate; unicode-bidi: isolate; }
+.recap .rc-frame { display: flex; flex-direction: column; height: 100%; max-width: 60rem; margin: 0 auto; }
+.recap.rc-wide .rc-frame { max-width: 112rem; }
+
+/* The progress bar and the top row. */
+.recap .rc-bar { display: flex; flex: none; align-items: center; height: 1.4rem; margin: 1.6rem 1.7rem 0; }
+.recap.rc-wide .rc-bar { margin: 1.6rem 3.7rem 0; }
+.recap .rc-bar > i { display: block; flex: 1 1 0; height: 0.4rem; margin: 0 0.3rem; border-radius: 0.2rem; }
+.recap .rc-bar > .rc-now { position: relative; flex: 2.4 1 0; min-width: 0; height: 1.4rem; margin: 0 0.3rem; }
+.recap .rc-now svg { position: absolute; top: 0; left: 0; overflow: visible; }
+.recap path.rc-played, .recap path.rc-rest { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.recap .rc-nobar { flex: none; height: 2.4rem; }
+.recap .rc-top { display: flex; flex: none; align-items: center; min-height: 5.2rem; padding: 0.8rem 1.2rem 0 2.8rem; }
+.recap.rc-wide .rc-top { padding: 0.8rem 2.8rem 0 4rem; }
+.recap .rc-top-title { flex: 1 1 0; min-width: 0; font-size: 2rem; font-weight: 900; line-height: 1.15; letter-spacing: -0.015em; }
+.recap .rc-top-title.rc-large { font-size: 3.2rem; }
+.recap .rc-icon { flex: none; width: 4.8rem; height: 4.8rem; border-radius: 50%; }
+.recap .rc-icon > .in { justify-content: center; height: 100%; }
+.recap .rc-start-over { flex: none; height: 4.8rem; padding: 0 1.2rem; border-radius: 2.4rem; font-size: 1.4rem; font-weight: 800; }
+.recap.rc-bare .rc-bar, .recap.rc-bare .rc-top { opacity: 0; }
+.recap.rc-bare .rc-top button { box-shadow: none !important; }
+
+/* One column: what scrolls, and the foot. */
+.recap .rc-mid { position: relative; flex: 1 1 0; min-height: 0; }
+.recap .rc-scroll { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; }
+.recap .rc-scroll > * { flex: none; }
+.recap .rc-scroll > .rc-room { flex: 1 0 auto; }
+.recap .rc-room { position: relative; }
+.recap .rc-collage { min-height: 15rem; }
+.recap .rc-portrait { min-height: 17.8rem; }
+.recap .rc-hero-room { min-height: 15rem; }
+.recap .rc-album-room { min-height: 21.4rem; }
+.recap .rc-mosaic { min-height: 18.8rem; }
+.recap .rc-foot { display: flex; flex: none; flex-direction: column; align-items: center; padding: 0.8rem 2.4rem 1.6rem; }
+.recap .rc-foot > * { flex: none; }
+.recap .rc-foot > * + * { margin-top: 0.8rem; }
+.recap .rc-foot.rc-start { align-items: flex-start; padding: 1.6rem 2.8rem 2.4rem; }
+.recap .rc-foot > .rc-snip { align-self: stretch; }
+.recap .rc-foot > .rc-group { width: 100%; max-width: 44rem; }
+.recap .rc-foot.rc-across { flex-direction: row; justify-content: center; }
+.recap .rc-foot.rc-across > * + * { margin: 0 0 0 2.4rem; }
+.recap .rc-foot.rc-across > .rc-group { width: 32rem; }
+
+/* Two panes. */
+.recap .rc-panes { display: flex; flex: 1 1 0; min-height: 0; padding: 0 4rem 2.4rem; }
+.recap .rc-pane { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; }
+.recap .rc-pane + .rc-pane { margin-left: 4.8rem; }
+.recap .rc-pane > .rc-room { position: absolute; top: 0; right: 0; bottom: 0; left: 0; min-height: 0; }
+.recap .rc-words, .recap .rc-hero-pane, .recap .rc-list-pane { display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; }
+.recap .rc-centre { flex: none; width: 100%; margin: auto 0; padding: 0.8rem 0; }
+.recap .rc-centre .rc-hero-room { min-height: 0; }
+.recap .rc-gap { margin-top: 3.2rem; }
+
+/* Words. */
+.recap .rc-head { display: block; overflow: hidden; padding: 0.04em 0; font-weight: 900; line-height: 1.1; }
+.recap .rc-head.rc-roomy { line-height: 1.4; }
+.recap .rc-line { font-size: 1.8rem; font-weight: 600; line-height: 1.35; }
+.recap .rc-name { unicode-bidi: -webkit-isolate; unicode-bidi: isolate; }
+.recap .rc-words-block { padding: 0 2.8rem 0.4rem; }
+.recap .rc-words-block > * + * { margin-top: 1.2rem; }
+.recap.rc-wide .rc-words-block, .recap.rc-wide .rc-welcome, .recap.rc-wide .rc-minutes, .recap.rc-wide .rc-centre > .rc-start, .recap.rc-wide .rc-centre > .rc-stack, .recap.rc-wide .rc-words .rc-centre > .rc-gap { padding-right: 0.8rem; padding-left: 0.8rem; }
+
+/* Buttons. */
+.recap button { -webkit-tap-highlight-color: transparent; }
+.recap button:disabled { cursor: default; opacity: 0.5; }
+.recap .rc-pill { display: inline-block; flex: none; min-width: 14.4rem; border-radius: 2.8rem; font-size: 1.7rem; font-weight: 800; line-height: 1.25; text-align: center; }
+.recap .rc-pill > .in { justify-content: center; min-height: 5.2rem; padding: 0.8rem 3rem; }
+.recap .rc-pill .icon { margin-right: 1rem; }
+.recap .rc-pill:active { border-radius: 1.6rem; }
+.recap .rc-pill.rc-big { border-radius: 3.2rem; }
+.recap .rc-pill.rc-big > .in { min-height: 6.4rem; padding-left: 2.4rem; }
+.recap .rc-pill.rc-low { min-width: 18.4rem; }
+.recap .rc-pill.rc-low > .in { min-height: 4.8rem; }
+.recap .rc-pill.rc-text { min-width: 0; font-size: 1.5rem; }
+.recap .rc-pill.rc-text > .in { min-height: 4.8rem; padding: 0.8rem 2.2rem; }
+.recap .rc-group { display: flex; width: 100%; max-width: 44rem; }
+.recap .rc-part { flex: 1 1 0; min-width: 0; margin-left: 0.4rem; border-radius: 0.8rem; font-size: 1.7rem; font-weight: 800; }
+.recap .rc-part > .in { justify-content: center; min-height: 6.4rem; padding: 0 1.2rem; white-space: nowrap; }
+.recap .rc-part .icon { margin-right: 0.8rem; }
+.recap .rc-part.rc-only .icon { margin: 0; }
+.recap .rc-part.rc-first { margin-left: 0; border-top-left-radius: 3.2rem; border-bottom-left-radius: 3.2rem; }
+.recap .rc-part.rc-last { border-top-right-radius: 3.2rem; border-bottom-right-radius: 3.2rem; }
+.recap .rc-squircle { flex: none; width: 6rem; height: 6rem; border-radius: 2rem; }
+.recap .rc-squircle > .in { justify-content: center; height: 100%; }
+.recap .rc-squircle .icon { width: 2.8rem; height: 2.8rem; }
+.recap .rc-squircle:active { border-radius: 50%; }
+.recap .rc-squircle.rc-hero-play { position: absolute; right: 1.2rem; bottom: -3.8rem; width: 8rem; height: 8rem; border-radius: 2.8rem; }
+.recap .rc-squircle.rc-hero-play .icon { width: 3.6rem; height: 3.6rem; }
+.keys .recap button:focus, .tv .recap button:focus { box-shadow: 0 0 0 0.3rem rgba(0, 0, 0, 0.6), 0 0 0 0.6rem #ffffff; }
+
+/* Pictures. */
+.recap .rc-art, .recap .rc-blob { display: block; }
+.recap .rc-piece { position: absolute; }
+.recap .rc-moves { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.recap .rc-thumb { position: relative; display: block; flex: none; overflow: hidden; width: 4.8rem; height: 4.8rem; border-radius: 1.5rem; }
+.recap .rc-thumb > img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+.recap .rc-thumb > svg { width: 100%; height: 100%; }
+
+/* 1, welcome. */
+.recap .rc-welcome { padding: 1rem 2.8rem 0; }
+.recap .rc-welcome .rc-mark { line-height: 1.02; }
+.recap .rc-note { margin-top: 0.6rem; font-size: 1.5rem; font-weight: 600; }
+
+/* 2, top artist. */
+.recap .rc-chips { display: flex; flex-wrap: wrap; margin-bottom: -0.8rem; }
+.recap .rc-chip { display: inline-block; margin: 0 0.8rem 0.8rem 0; padding: 0.7rem 1.6rem; border-radius: 1.2rem; font-size: 1.5rem; font-weight: 800; line-height: 2.2rem; }
+.recap .rc-chip.rc-chip-round { border-radius: 1.8rem; }
+.recap .rc-snip { display: flex; align-items: center; width: 100%; padding: 1.6rem; border-radius: 3.2rem; }
+.recap .rc-snip-cover { width: 6rem; height: 6rem; margin-right: 1.4rem; border-radius: 1.8rem; }
+.recap .rc-snip-words { flex: 1 1 0; min-width: 0; margin-right: 1.4rem; }
+.recap .rc-snip-line { min-height: 1.8rem; margin-top: 0.4rem; font-size: 1.3rem; font-weight: 600; }
+.recap .rc-snip-wave { display: block; overflow: visible; }
+.recap .rc-stack { display: flex; flex-direction: column; align-items: center; }
+.recap .rc-stack > * + * { margin-top: 1.2rem; }
+.recap .rc-stack > .rc-snip { align-self: stretch; }
+
+/* 3, your songs. */
+.recap .rc-hero { position: absolute; }
+.recap .rc-one { position: absolute; top: 2rem; left: 2rem; width: 5.6rem; height: 5.6rem; border-radius: 50%; box-shadow: 0 0.3rem 0.9rem rgba(0, 0, 0, 0.35); font-size: 2.4rem; font-weight: 900; line-height: 5.6rem; text-align: center; }
+.recap .rc-hero-name { min-height: 7.4rem; padding: 1.4rem 11.6rem 0 2.8rem; }
+.recap.rc-wide .rc-hero-name { padding: 1.4rem 10rem 0 0; }
+.recap .rc-hero-name.rc-long-name { padding-top: 4.6rem; padding-right: 2.8rem; }
+.recap.rc-wide .rc-hero-name.rc-long-name { padding-right: 0; }
+.recap .rc-hero-line { margin-top: 0.2rem; font-size: 1.5rem; font-weight: 600; }
+.recap .rc-rows { padding: 0.8rem 1.6rem 0.4rem; }
+.recap.rc-wide .rc-rows { padding: 0.8rem; }
+.recap .rc-row { display: block; width: 100%; margin-bottom: 0.3rem; border-radius: 0.8rem; }
+.recap .rc-row > .in { min-height: 6.4rem; padding: 0.8rem 1.4rem; }
+.recap .rc-row.rc-first { border-top-left-radius: 2.8rem; border-top-right-radius: 2.8rem; }
+.recap .rc-row.rc-last { border-bottom-right-radius: 2.8rem; border-bottom-left-radius: 2.8rem; }
+.recap .rc-rank { flex: none; width: 2.2rem; margin-right: 1.4rem; font-size: 1.8rem; font-weight: 900; text-align: center; }
+.recap .rc-row .rc-thumb { margin-right: 1.4rem; }
+.recap .rc-row-words { display: block; flex: 1 1 0; min-width: 0; }
+.recap .rc-title, .recap .rc-sub { display: block; word-wrap: break-word; }
+.recap .rc-title { font-size: 1.6rem; font-weight: 800; line-height: 1.3; }
+.recap .rc-sub { font-size: 1.3rem; font-weight: 600; line-height: 1.35; }
+.recap .rc-pause { display: none; margin-left: 1rem; }
+.recap .rc-pause.rc-on { display: block; }
+
+/* 4, top album. */
+.recap .rc-badge { position: absolute; }
+.recap .rc-badge-words { position: absolute; top: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%; }
+.recap .rc-badge-number { font-size: 2.8rem; font-weight: 900; line-height: 1.1; }
+.recap .rc-badge-number.rc-long { font-size: 2rem; }
+.recap .rc-badge-under { font-size: 1.2rem; font-weight: 800; line-height: 1.2; }
+
+/* 5, time listened. */
+.recap .rc-minutes { padding: 1.6rem 2.8rem 2.4rem; }
+.recap .rc-minutes .rc-number { line-height: 1.02; }
+.recap .rc-minutes .rc-line { margin-top: 0.8rem; }
+.recap.rc-wide .rc-minutes { padding-top: 0; padding-bottom: 0; }
+
+/* 6, share. */
+.recap .rc-stage { position: relative; flex: 1 1 0; min-height: 18rem; margin-top: 0.8rem; }
+.recap .rc-card { position: absolute; overflow: hidden; }
+.recap .rc-card > .in { display: none; }
+.recap .rc-canvas { position: absolute; top: 0; left: 0; display: block; }
+.recap .rc-card.rc-side .rc-canvas { visibility: hidden; }
+.recap .rc-card.rc-gone { display: none; }
+.recap.rc-moving .rc-card { transition: left 0.35s, width 0.35s, border-radius 0.35s; }
+.recap .rc-dots { display: flex; flex: none; justify-content: center; height: 0.8rem; margin: 1.4rem 0 0.4rem; }
+.recap .rc-dots > i { display: block; width: 0.8rem; height: 0.8rem; margin: 0 0.4rem; border-radius: 0.4rem; }
+.recap .rc-dots > i.rc-on { width: 2.8rem; }
+
+/* 7, the playlist. */
+.recap .rc-list-head { padding: 0 2.4rem 2rem; text-align: center; }
+.recap.rc-wide .rc-list-head { padding: 0 0.8rem; }
+.recap .rc-crest { position: relative; margin: 0 auto; }
+.recap .rc-crest-mark { position: absolute; top: 0; left: 0; width: 100%; font-weight: 900; letter-spacing: -0.04em; text-align: center; }
+.recap .rc-list-title { margin: 1.4rem 0 2rem; }
+.recap .rc-list-title [dir="auto"] { text-align: center; }
+.recap .rc-list-line { margin-top: 0.2rem; font-size: 1.4rem; font-weight: 600; }
+.recap .rc-list-head .rc-group { margin: 0 auto; }
+.recap .rc-again { margin-top: 1.6rem; }
+.recap .rc-list { overflow-x: hidden; overflow-y: auto; }
+
+/* Pieces arrive; the welcome's shapes turn and bob. Not on a TV, nor with reduced motion. */
+@keyframes rc-enter { from { opacity: 0; transform: translateY(2.4rem) scale(0.86); } to { opacity: 1; transform: none; } }
+@keyframes rc-turn { to { transform: rotate(360deg); } }
+@keyframes rc-bob { to { transform: translateY(-1.4rem); } }
+.recap.rc-moving.rc-arriving .rc-enter { animation: rc-enter 0.6s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+.recap.rc-moving .rc-spin { animation: rc-turn 40s linear infinite; }
+.recap.rc-moving .rc-bob { animation: rc-bob 5s ease-in-out infinite alternate; }
+.recap.rc-moving .rc-bob-2 { animation-duration: 6s; }
+.recap.rc-moving .rc-bob-3 { animation-duration: 4.5s; }
+@media (prefers-reduced-motion: reduce) {
+  .recap, .recap * { animation: none !important; transition: none !important; }
+}

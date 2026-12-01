@@ -15,7 +15,7 @@ use flutter_rust_bridge::frb;
 
 pub use encore_core::api::{
     Adventurousness, ArtworkPalette, CompanionDevice, DropPreview, DropRefusal, DropTarget,
-    DropTargetKind, EditResult, ExportSummary, GuestSession, Home, InterruptionKind,
+    DropTargetKind, EditResult, ExportSummary, GuestSession, HiddenMix, Home, InterruptionKind,
     LyricBackground, LyricGap, LyricLine, LyricMatch, LyricSide, LyricWord, LyricsFormat,
     LyricsOrigin, LyricsSync, MixKind, MixPage, MixShelf, MixSong, MixState, MixSummary, MoodTile,
     NotInterestedItem, NotInterestedReason, PaletteScheme, PaletteSwatch, PickReason, RadioSeed,
@@ -50,6 +50,14 @@ pub use encore_core::api::{PlexLinkStart, PlexServerChoice};
 // API 16.
 pub use encore_core::api::FoundCompanion;
 pub use encore_core::api::{ContactedAddress, RemovedSong, ServerHealth};
+// API 17: Made for you's and the recap's switches (stage D5 of the desktop app).
+pub use encore_core::api::MixSettings;
+
+#[frb(mirror(MixSettings))]
+pub struct _MixSettings {
+    pub enabled: bool,
+    pub refresh_hour: u32,
+}
 
 #[frb(mirror(RemovedSong))]
 pub struct _RemovedSong {
@@ -334,6 +342,14 @@ pub struct _MixPage {
     pub songs: Vec<MixSong>,
 }
 
+#[frb(mirror(HiddenMix))]
+pub struct _HiddenMix {
+    pub mix_id: String,
+    pub title: String,
+    pub subtitle: String,
+    pub song_count: u32,
+}
+
 #[frb(mirror(MoodTile))]
 pub struct _MoodTile {
     pub mix_id: String,
@@ -528,6 +544,7 @@ pub struct _QueueState {
     pub up_next: Vec<QueueEntry>,
     pub autoplay: Vec<QueueEntry>,
     pub shuffle: bool,
+    pub smart_shuffle: bool,
     pub repeat: RepeatMode,
     pub autoplay_enabled: bool,
     pub can_undo: bool,
@@ -1678,6 +1695,14 @@ impl Encore {
         Ok(self.core.hide_mix(mix_id)?)
     }
     #[frb(sync)]
+    pub fn hidden_mixes(&self) -> Result<Vec<HiddenMix>, ApiError> {
+        Ok(self.core.hidden_mixes()?)
+    }
+    #[frb(sync)]
+    pub fn unhide_mix(&self, mix_id: String) -> Result<(), ApiError> {
+        Ok(self.core.unhide_mix(mix_id)?)
+    }
+    #[frb(sync)]
     pub fn not_in_this_mix(&self, mix_id: String, song_id: i64) -> Result<(), ApiError> {
         Ok(self.core.not_in_this_mix(mix_id, song_id)?)
     }
@@ -1937,6 +1962,11 @@ impl Encore {
     #[frb(sync)]
     pub fn playlist(&self, playlist_id: i64) -> Result<PlaylistDetail, ApiError> {
         Ok(self.core.playlist(playlist_id)?)
+    }
+    /// The cells of a playlist's cover: none, one or four song ids.
+    #[frb(sync)]
+    pub fn playlist_cover(&self, playlist_id: i64) -> Result<Vec<i64>, ApiError> {
+        Ok(self.core.playlist_cover(playlist_id)?)
     }
     #[frb(sync)]
     pub fn genres(&self) -> Result<Vec<GenreSummary>, ApiError> {
@@ -2329,6 +2359,33 @@ impl Encore {
         Ok(self.core.set_household_learning(on).await?)
     }
     #[frb(sync)]
+    pub fn mix_settings(&self) -> Result<MixSettings, ApiError> {
+        Ok(self.core.mix_settings()?)
+    }
+    #[frb(sync)]
+    pub fn set_mix_settings(
+        &self,
+        enabled: bool,
+        refresh_hour: u32,
+    ) -> Result<MixSettings, ApiError> {
+        Ok(self.core.set_mix_settings(enabled, refresh_hour)?)
+    }
+    #[frb(sync)]
+    pub fn recap_enabled(&self) -> Result<bool, ApiError> {
+        Ok(self.core.recap_enabled()?)
+    }
+    #[frb(sync)]
+    pub fn set_recap_enabled(&self, enabled: bool) -> Result<(), ApiError> {
+        Ok(self.core.set_recap_enabled(enabled)?)
+    }
+    #[frb(sync)]
+    pub fn delete_past_recaps(&self) -> Result<(), ApiError> {
+        Ok(self.core.delete_past_recaps()?)
+    }
+    pub async fn recap_kept_years(&self) -> Result<Vec<i32>, ApiError> {
+        Ok(self.core.recap_kept_years().await?)
+    }
+    #[frb(sync)]
     pub fn recap_years(&self) -> Result<Vec<i32>, ApiError> {
         Ok(self.core.recap_years()?)
     }
@@ -2522,6 +2579,10 @@ impl Encore {
     pub async fn lyrics(&self, song_id: i64) -> Result<Option<SongLyrics>, ApiError> {
         Ok(self.core.lyrics(song_id).await?)
     }
+    /// Ask again, even where a source said it had none ("Search again").
+    pub async fn refresh_lyrics(&self, song_id: i64) -> Result<Option<SongLyrics>, ApiError> {
+        Ok(self.core.refresh_lyrics(song_id).await?)
+    }
     pub async fn fetch_lyrics_ahead(&self, max_songs: u32) -> Result<u32, ApiError> {
         Ok(self.core.fetch_lyrics_ahead(max_songs).await?)
     }
@@ -2624,6 +2685,12 @@ impl Encore {
     #[frb(sync)]
     pub fn rename_playlist(&self, playlist_id: i64, name: String) -> Result<EditResult, ApiError> {
         Ok(self.core.rename_playlist(playlist_id, name)?)
+    }
+    /// Delete a playlist, here at once and on the server when it can be reached.
+    /// No Undo: ask first.
+    #[frb(sync)]
+    pub fn delete_playlist(&self, playlist_id: i64) -> Result<EditResult, ApiError> {
+        Ok(self.core.delete_playlist(playlist_id)?)
     }
     #[frb(sync)]
     pub fn undo(&self, edit_id: String) -> Result<(), ApiError> {

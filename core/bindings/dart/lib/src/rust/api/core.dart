@@ -116,6 +116,14 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  String?  currentProfile();
 
 
+ void  deletePastRecaps();
+
+
+/// Delete a playlist, here at once and on the server when it can be reached.
+/// No Undo: ask first.
+ EditResult  deletePlaylist({required PlatformInt64 playlistId });
+
+
  Future<void>  deleteProfileEverywhere({required String profileId , required String typedName });
 
 
@@ -199,6 +207,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  PlatformInt64  handoffReady({required String transferId });
 
 
+ List<HiddenMix>  hiddenMixes();
+
+
  void  hideMix({required String mixId });
 
 
@@ -236,6 +247,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  MixPage  mix({required String mixId });
+
+
+ MixSettings  mixSettings();
 
 
  List<MoodTile>  moods();
@@ -322,6 +336,10 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  PlaylistDetail  playlist({required PlatformInt64 playlistId });
 
 
+/// The cells of a playlist's cover: none, one or four song ids.
+ Int64List  playlistCover({required PlatformInt64 playlistId });
+
+
  Future<ArtworkPalette?>  playlistPalette({required PlatformInt64 playlistId });
 
 
@@ -371,6 +389,12 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  Future<String>  recap({required int year , required List<String> packs , required bool southern , required int utcOffsetMinutes });
 
 
+ bool  recapEnabled();
+
+
+ Future<Int32List>  recapKeptYears();
+
+
  Future<String>  recapMonth({required int year , required int month , required List<String> packs , required bool southern , required int utcOffsetMinutes });
 
 
@@ -390,6 +414,10 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  QueueState  refreshAutoplay();
+
+
+/// Ask again, even where a source said it had none ("Search again").
+ Future<SongLyrics?>  refreshLyrics({required PlatformInt64 songId });
 
 
  MixPage  refreshMix({required String mixId });
@@ -536,6 +564,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  void  setListeningMode({required ListeningMode mode });
 
 
+ MixSettings  setMixSettings({required bool enabled , required int refreshHour });
+
+
  OnlineLyrics  setOnlineLyrics({required bool enabled });
 
 
@@ -549,6 +580,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  void  setProfilePin({required String profileId , required String pin });
+
+
+ void  setRecapEnabled({required bool enabled });
 
 
  RecapProgress  setRecapProgress({required int year , required int card , required bool finished });
@@ -699,6 +733,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  QueueState  undoQueue();
+
+
+ void  unhideMix({required String mixId });
 
 
  EditResult  unlike({required Int64List songIds });
@@ -1672,6 +1709,32 @@ final String? reason;
 
             }
 
+class HiddenMix  {
+                final String mixId;
+final String title;
+final String subtitle;
+final int songCount;
+
+                const HiddenMix({required this.mixId ,required this.title ,required this.subtitle ,required this.songCount ,});
+
+
+
+
+
+        @override
+        int get hashCode => mixId.hashCode^title.hashCode^subtitle.hashCode^songCount.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is HiddenMix &&
+                runtimeType == other.runtimeType
+                && mixId == other.mixId&& title == other.title&& subtitle == other.subtitle&& songCount == other.songCount;
+
+            }
+
 class Home  {
                 final MixShelf madeForYou;
 final List<Song> rediscover;
@@ -2059,6 +2122,30 @@ nextUp,
                     ;
                     
                 }
+
+class MixSettings  {
+                final bool enabled;
+final int refreshHour;
+
+                const MixSettings({required this.enabled ,required this.refreshHour ,});
+
+
+
+
+
+        @override
+        int get hashCode => enabled.hashCode^refreshHour.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is MixSettings &&
+                runtimeType == other.runtimeType
+                && enabled == other.enabled&& refreshHour == other.refreshHour;
+
+            }
 
 class MixShelf  {
                 final MixState state;
@@ -2663,18 +2750,19 @@ final QueueEntry? current;
 final List<QueueEntry> upNext;
 final List<QueueEntry> autoplay;
 final bool shuffle;
+final bool smartShuffle;
 final RepeatMode repeat;
 final bool autoplayEnabled;
 final bool canUndo;
 
-                const QueueState({required this.history ,this.current ,required this.upNext ,required this.autoplay ,required this.shuffle ,required this.repeat ,required this.autoplayEnabled ,required this.canUndo ,});
+                const QueueState({required this.history ,this.current ,required this.upNext ,required this.autoplay ,required this.shuffle ,required this.smartShuffle ,required this.repeat ,required this.autoplayEnabled ,required this.canUndo ,});
 
 
 
 
 
         @override
-        int get hashCode => history.hashCode^current.hashCode^upNext.hashCode^autoplay.hashCode^shuffle.hashCode^repeat.hashCode^autoplayEnabled.hashCode^canUndo.hashCode;
+        int get hashCode => history.hashCode^current.hashCode^upNext.hashCode^autoplay.hashCode^shuffle.hashCode^smartShuffle.hashCode^repeat.hashCode^autoplayEnabled.hashCode^canUndo.hashCode;
 
 
 
@@ -2683,7 +2771,7 @@ final bool canUndo;
             identical(this, other) ||
             other is QueueState &&
                 runtimeType == other.runtimeType
-                && history == other.history&& current == other.current&& upNext == other.upNext&& autoplay == other.autoplay&& shuffle == other.shuffle&& repeat == other.repeat&& autoplayEnabled == other.autoplayEnabled&& canUndo == other.canUndo;
+                && history == other.history&& current == other.current&& upNext == other.upNext&& autoplay == other.autoplay&& shuffle == other.shuffle&& smartShuffle == other.smartShuffle&& repeat == other.repeat&& autoplayEnabled == other.autoplayEnabled&& canUndo == other.canUndo;
 
             }
 

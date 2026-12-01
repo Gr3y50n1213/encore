@@ -22,7 +22,7 @@ Two things stop the TV from simply pushing events like a phone. A play is named 
 
 - Needs the updated companion server and the updated phone app: plays wait on the TV, and no mixes show, until a phone has synced once with this version (mixes also need one library sync, for the item numbers).
 - A device with learning off or Private listening on stops the TV's plays for the whole profile, even if another device records. Signing that device out ends it.
-- The TV's pinned and hidden mixes are not known: it shows the server's set, and a mix hidden on one phone still shows on the TV.
+- The TV's pinned and hidden mixes are not known: it shows the server's set, and a mix hidden on one phone still shows on the TV. (Done since: ADR core-0036.)
 - The TV is left out of the phones' handoff devices; it is listed on the Devices page, where it can be signed out.
-- The search finds servers on the home network only; there is no typing of an address yet. A server's firewall must let the TV reach UDP 8097 and the server's port.
+- The search finds servers on the home network only. An address can also be typed (30 November 2026): the TV asks `GET /health` there first and sends the sign-in only on a further press. A server's firewall must let the TV reach UDP 8097 and the server's port.
 - A play whose channel is closed mid-song is sent at the next start as ended by the system, with the time heard at the last ten-second note.

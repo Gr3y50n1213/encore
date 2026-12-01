@@ -1,11 +1,11 @@
 package uk.gcartee.encore.app.ui.profile
 
+import uk.gcartee.encore.app.ui.components.EncoreDialog
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -68,7 +68,7 @@ fun UnlockDialog(host: CoreHost, profile: ProfileSummary, onUnlocked: () -> Unit
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    AlertDialog(
+    EncoreDialog(
         onDismissRequest = onCancel,
         title = { Text("Enter ${profile.displayName}'s PIN") },
         text = {
@@ -116,7 +116,7 @@ fun ManagePinDialog(host: CoreHost, profile: ProfileSummary, task: PinTask, onDo
     val needsCurrent = task != PinTask.SET
     val needsNew = task != PinTask.REMOVE
     val ready = !busy && (!needsCurrent || current.length >= Profiles.pinMinDigits) && (!needsNew || (pin.isNotEmpty() && again.isNotEmpty()))
-    AlertDialog(
+    EncoreDialog(
         onDismissRequest = { onDone(false) },
         title = {
             Text(

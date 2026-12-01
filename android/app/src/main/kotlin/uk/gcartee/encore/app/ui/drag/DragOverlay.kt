@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.drag
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -11,7 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import uk.gcartee.encore.app.ui.components.windowTopPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,7 +71,22 @@ fun DragOverlay(drag: DragController, host: CoreHost, needsShelf: Boolean) {
         }
         val hover = drag.hover
         val at = drag.pointer
-        val words = hover?.let { dropTip(it.resolved.place) } ?: if (needsShelf && !drag.shelfOpen) "${dragLabel(payload)} · hold at the left edge for playlists" else null
+        // Item 15: why a target refuses is said after resting on it a moment.
+        var explain by remember { mutableStateOf(false) }
+        val refused = hover?.resolved?.place as? DropPlace.Refused
+        LaunchedEffect(hover?.key, refused) {
+            explain = false
+            if (refused != null) {
+                delay(REFUSAL_AFTER_MS)
+                explain = true
+            }
+        }
+        val words = when {
+            refused != null -> refused.reason.takeIf { explain }
+            hover != null -> dropTip(hover.resolved.place)
+            needsShelf && !drag.shelfOpen -> "${dragLabel(payload)} · hold at the left edge for playlists"
+            else -> null
+        }
         if (words != null && at != null) {
             Surface(
                 shape = RoundedCornerShape(16.dp),
@@ -81,9 +97,10 @@ fun DragOverlay(drag: DragController, host: CoreHost, needsShelf: Boolean) {
                         // Above the drag image, which sits above the finger.
                         IntOffset((at.x - origin.x).roundToInt().coerceAtLeast(0), (at.y - origin.y - TIP_ABOVE_DP.dp.toPx()).roundToInt().coerceAtLeast(0))
                     }
+                    .widthIn(max = TIP_MAX_DP.dp)
                     .testTag("drop-tip"),
             ) {
-                Text(words, style = type.caption, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                Text(words, style = type.caption, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
             }
         }
     }
@@ -98,7 +115,7 @@ private fun Shelf(host: CoreHost) {
         shadowElevation = 6.dp,
         modifier = Modifier.width(SHELF_DP.dp).fillMaxHeight().testTag("drop-shelf"),
     ) {
-        Column(Modifier.statusBarsPadding().verticalScroll(rememberScrollState()).padding((Grid.base * 1.5f).dp)) {
+        Column(Modifier.windowTopPadding().verticalScroll(rememberScrollState()).padding((Grid.base * 1.5f).dp)) {
             DropTargets(playlists, SHELF_LAYER)
         }
     }
@@ -134,4 +151,6 @@ private const val EDGE_HOLD_MS = 600L
 private const val SHELF_DP = 280
 private const val ROW_DP = 48
 private const val TIP_ABOVE_DP = 88
+private const val TIP_MAX_DP = 280
+private const val REFUSAL_AFTER_MS = 600L
 private val SHELF_PLAYLISTS = 30u

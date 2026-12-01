@@ -31,6 +31,10 @@ pub(crate) struct PushBody {
 pub(crate) struct PushReply {
     /// IDs the server now holds: mark these sent.
     accepted: Vec<String>,
+    /// The log's current run and highest sequence number (ADR core-0037).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    log: Option<String>,
+    seq: i64,
 }
 
 fn valid(e: &Event) -> Result<(), ApiError> {
@@ -71,16 +75,20 @@ pub(crate) async fn push(
         state.wake(d.profile_id);
         state.live.nudge(d.profile_id, &d.device_id);
     }
-    Ok(Json(PushReply { accepted }))
+    let (log, seq) = state.db.log_position()?;
+    Ok(Json(PushReply { accepted, log, seq }))
 }
 
-/// `cursor`, `wait` (seconds) and `limit`, read with the url crate's form decoder
+/// `cursor`, `wait` (seconds), `limit` and the device's position in the log (`log` and
+/// `seen`), read with the url crate's form decoder
 /// (axum's own query extractor would add a library). Unknown keys are ignored.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct PullQuery {
     cursor: i64,
     wait: u64,
     limit: Option<u32>,
+    log: Option<String>,
+    seen: i64,
 }
 
 impl PullQuery {
@@ -92,6 +100,8 @@ impl PullQuery {
                 "cursor" => q.cursor = v.parse().map_err(|_| bad())?,
                 "wait" => q.wait = v.parse().map_err(|_| bad())?,
                 "limit" => q.limit = Some(v.parse().map_err(|_| bad())?),
+                "log" => q.log = Some(v.into_owned()).filter(|v| !v.is_empty()),
+                "seen" => q.seen = v.parse().map_err(|_| bad())?,
                 _ => {}
             }
         }
@@ -106,9 +116,16 @@ pub(crate) struct PullReply {
     cursor: i64,
     /// More are waiting: pull again at once.
     more: bool,
+    /// The log's current run: the device sends it back as `log` next time.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    log: Option<String>,
+    /// The log lacks something the device saw (a restore from a backup, or a new
+    /// database): this pull starts over, and the device sends its own events again.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    restored: bool,
 }
 
-/// `GET /sync/pull?cursor=&wait=&limit=`.
+/// `GET /sync/pull?cursor=&wait=&limit=&log=&seen=`.
 pub(crate) async fn pull(
     State(state): State<Arc<AppState>>,
     Device(d): Device,
@@ -122,17 +139,27 @@ pub(crate) async fn pull(
     let notified = waiter.notified();
     tokio::pin!(notified);
     notified.as_mut().enable();
-    let (mut events, mut cursor, mut more) = state.db.pull(&d, q.cursor, limit)?;
-    if events.is_empty() && !more && !wait.is_zero() {
+    // An older app names no run: the cursor check in `Db::pull` is all it gets.
+    let restored = match &q.log {
+        Some(log) => !state.db.log_holds(log, q.seen.max(q.cursor))?,
+        None => false,
+    };
+    let from = if restored { 0 } else { q.cursor };
+    let (mut events, mut cursor, mut more) = state.db.pull(&d, from, limit)?;
+    // A restore is answered at once, so the device can send what is missing.
+    if events.is_empty() && !more && !restored && !wait.is_zero() {
         let _ = tokio::time::timeout(wait, notified).await;
         (events, cursor, more) = state.db.pull(&d, cursor, limit)?;
     }
     // A revoked device (or a deleted profile) stops at the next request.
     if state.db.authed_device_exists(&d)? {
+        let (log, _) = state.db.log_position()?;
         Ok(Json(PullReply {
             events,
             cursor,
             more,
+            log,
+            restored,
         }))
     } else {
         Err(ApiError::Unauthorized(
@@ -154,10 +181,14 @@ mod tests {
             PullQuery {
                 cursor: 42,
                 wait: 25,
-                limit: Some(10)
+                limit: Some(10),
+                ..PullQuery::default()
             }
         );
+        let q = PullQuery::parse(Some("log=ab12&seen=7")).unwrap();
+        assert_eq!((q.log.as_deref(), q.seen), (Some("ab12"), 7));
         assert!(PullQuery::parse(Some("cursor=abc")).is_err());
+        assert!(PullQuery::parse(Some("seen=x")).is_err());
         assert!(PullQuery::parse(Some("wait=-1")).is_err());
     }
 }

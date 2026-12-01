@@ -1,5 +1,11 @@
 package uk.gcartee.encore.app.wear
 
+import uk.gcartee.encore.wearlink.WearGms
+import uk.gcartee.encore.wearlink.WatchPlayCodec
+import uk.gcartee.encore.wearlink.WatchPlay
+import com.google.android.gms.wearable.DataMapItem
+import com.google.android.gms.wearable.DataEventBuffer
+import com.google.android.gms.wearable.DataEvent
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
@@ -31,6 +37,24 @@ import uk.gcartee.encore.wearlink.WearCommand
  * delivers messages from the same app, signed with the same key, on a paired watch.
  */
 class WearCommandService : WearableListenerService() {
+    /** ADR android-0018: plays made on the watch, delivered even with the app closed. */
+    override fun onDataChanged(events: DataEventBuffer) {
+        val plays = ArrayList<Pair<android.net.Uri, WatchPlay>>()
+        for (event in events) {
+            val item = event.dataItem
+            if (event.type != DataEvent.TYPE_CHANGED || item.uri.path?.startsWith(Paths.PLAYS) != true) continue
+            val map = runCatching { DataMapItem.fromDataItem(item).dataMap }.getOrNull() ?: continue
+            WatchPlayCodec.decode(WearGms.values(map))?.let { plays += item.uri to it }
+        }
+        if (plays.isEmpty()) return
+        // On disk before the watch's items are deleted.
+        runCatching { WatchPlays.keep(applicationContext, plays.map { it.second }) }
+            .onFailure { return }
+        plays.forEach { WatchForget.done(applicationContext, it.first) }
+        val host = CoreHost.get(applicationContext)
+        if (host.ensureProfile()) WatchPlays.apply(applicationContext, host)
+    }
+
     override fun onMessageReceived(event: MessageEvent) {
         if (event.path != Paths.CMD) return
         val command = WearCommand.parse(event.data)
@@ -186,5 +210,5 @@ internal object WearCommands {
     }
 
     private val LIKED_LIMIT = 5000u
-    private const val LIKED_LABEL = "Liked songs"
+    private const val LIKED_LABEL = "Liked Songs"
 }

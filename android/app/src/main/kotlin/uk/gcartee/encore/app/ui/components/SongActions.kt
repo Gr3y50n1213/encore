@@ -68,7 +68,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -138,6 +137,15 @@ class AppActions(
         work.launch { block() }
     }
 
+    /** Ask a server that didn't answer again (a tap on one of its dimmed songs). */
+    fun recheckServer(sourceId: Long) {
+        background {
+            val health = runCatching { host.core.checkServer(sourceId) }.getOrNull()
+            host.downloads.refresh()
+            if (health?.ok == true) host.sync.syncAfterChange()
+        }
+    }
+
     fun likesChanged() {
         likes++
         host.likesTouched()
@@ -160,7 +168,7 @@ class AppActions(
             val playable = ids.indices.filter { view.canPlay(ids[it]) }
             if (playable.isEmpty()) {
                 onRefused()
-                toaster.show(NOT_DOWNLOADED)
+                toaster.show(view.whyNot())
                 return
             }
             start = if (shuffle) playable.random() else playable.first()
@@ -580,7 +588,7 @@ fun SongMenu(song: Song, expanded: Boolean, onDismiss: () -> Unit, place: MenuPl
                     } else {
                         SheetAction("Download", downloadIcon, reason = if (downloads.online) null else "Download when you're back online") { actions.download(target, song.title) }
                     },
-                    SheetAction("Start radio", radio, reason = if (downloads.canPlay(song.id)) null else NOT_DOWNLOADED) { actions.startRadio(song) },
+                    SheetAction("Start radio", radio, reason = if (downloads.canPlay(song.id)) null else downloads.whyNot()) { actions.startRadio(song) },
                     // ADR android-0017: only with a watch in reach.
                     if (uk.gcartee.encore.app.wear.WearLink.watchReachable) SheetAction("Keep on watch", downloadIcon) { actions.keepOnWatch(listOf(song)) } else null,
                     if (song.albumId != null && song.albumId != place.onAlbum) SheetAction("Go to album", album) { actions.goToAlbum(song) } else null,
@@ -765,7 +773,7 @@ fun AddToPlaylistSheet(songs: List<Song>, onDone: () -> Unit) {
     // as big cover tiles (New first), then every playlist with its cover. Saves on tap.
     var find by remember { mutableStateOf("") }
     val recentIds = remember(actions.playlistMemory) { actions.recentPlaylistIds() }
-    ModalBottomSheet(
+    EncoreSheet(
         onDismissRequest = { finish() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = scheme.surfaceContainerLow,
@@ -1012,7 +1020,7 @@ fun WhyThisSongSheet(song: Song, onDone: () -> Unit) {
     val rowTitle = type.listRowTitle.copy(fontSize = 16.sp)
     // The app's sheet look (ActionSheet): each reason a row of one rounded tonal group with
     // its own icon, then the songs it sounds like with their covers.
-    ModalBottomSheet(onDismissRequest = onDone, containerColor = scheme.surfaceContainerLow) {
+    EncoreSheet(onDismissRequest = onDone, containerColor = scheme.surfaceContainerLow) {
         Column(
             Modifier
                 .navigationBarsPadding()

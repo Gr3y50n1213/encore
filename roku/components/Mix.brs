@@ -1,12 +1,13 @@
 ' The playing modes, part of MainScene. One button goes through them: in order, shuffle,
-' repeat this song, and Autoplay, which builds the playlist as it goes: the rest of what
+' Smart shuffle (shuffled, with a suggestion after every four songs), repeat this song,
+' and Autoplay, which builds the playlist as it goes: the rest of what
 ' you were playing, with songs like it and songs you like mixed in, and more of both as
 ' it runs low.
 
 sub CycleMode()
     now = m.mode
     if not m.local then now = Words(m.info, "mode")
-    order = ["off", "shuffle", "one", "autoplay"]
+    order = ["off", "shuffle", "smart", "one", "autoplay"]
     at = 0
     for i = 0 to order.Count() - 1
         if order[i] = now then at = i
@@ -22,7 +23,7 @@ sub CycleMode()
             ShareInfo()
         end if
     end if
-    says = { off: "Playing in order", shuffle: "Shuffle", one: "Repeating this song", autoplay: "Autoplay: similar songs and ones you like" }
+    says = { off: "Playing in order", shuffle: "Shuffle", smart: "Smart shuffle: shuffled, with suggestions", one: "Repeating this song", autoplay: "Autoplay: similar songs and ones you like" }
     Toast(says[wanted])
 end sub
 
@@ -30,12 +31,14 @@ sub SetMode(wanted as String)
     before = m.mode
     m.mode = wanted
     Keep("mode", wanted)
-    if before = "shuffle" and wanted <> "shuffle" then Unshuffle()
-    if before = "autoplay" and wanted <> "autoplay" then DropPicks()
-    if wanted = "shuffle" then ShuffleRest()
+    if before <> wanted then
+        if before = "autoplay" or before = "smart" then DropPicks()
+        if Shuffling(before) and not Shuffling(wanted) then Unshuffle()
+        if Shuffling(wanted) and not Shuffling(before) then ShuffleRest()
+    end if
     LocalInfo()
     Remember()
-    if wanted = "autoplay" then Mix()
+    if wanted = "autoplay" or wanted = "smart" then Mix()
 end sub
 
 ' What is still to come, back in its own order.
@@ -51,7 +54,11 @@ sub Unshuffle()
     end for
 end sub
 
-' Autoplay's picks still to come leave with it.
+function Shuffling(mode as String) as Boolean
+    return mode = "shuffle" or mode = "smart"
+end function
+
+' The picks still to come leave with the mode that added them.
 sub DropPicks()
     for i = m.songs.Count() - 1 to m.at + 1 step -1
         if m.songs[i].pick = true then m.songs.Delete(i)
@@ -61,7 +68,8 @@ end sub
 ' Gathers what to pick from: songs like this one (the server's instant mix), more by its
 ' artist, and songs marked as liked.
 sub Mix()
-    if m.mode <> "autoplay" or not m.local or m.mixing then return
+    if (m.mode <> "autoplay" and m.mode <> "smart") or not m.local or m.mixing then return
+    if m.mode = "smart" and not WantsSuggestion() then return
     song = CurrentSong()
     if song = invalid or not SignedIn() then return
     m.mixing = true
@@ -107,7 +115,7 @@ sub BuildMix()
     found = m.pool_
     m.pool_ = invalid
     song = CurrentSong()
-    if m.mode <> "autoplay" or not m.local or song = invalid then return
+    if (m.mode <> "autoplay" and m.mode <> "smart") or not m.local or song = invalid then return
     have = {}
     for each one in m.songs
         have[one.id] = true
@@ -115,6 +123,10 @@ sub BuildMix()
     similar = Unheard(found.like, have)
     similar.Append(Unheard(found.byArtist, have))
     liked = Closest(Unheard(found.liked, have), song)
+    if m.mode = "smart" then
+        SmartSuggest(similar, liked, have)
+        return
+    end if
     ' Songs already waiting that Autoplay added: this is a top-up behind them.
     waiting = []
     topUp = false
@@ -170,6 +182,61 @@ sub BuildMix()
         m.at = m.at + 1
         PlayCurrent()
     end if
+end sub
+
+' Whether four of your songs wait in a row with no suggestion after them.
+function WantsSuggestion() as Boolean
+    inarow = 0
+    for i = m.at + 1 to m.songs.Count() - 1
+        if m.songs[i].pick = true then inarow = 0 else inarow = inarow + 1
+        if inarow = 4 then
+            if i + 1 >= m.songs.Count() then return true
+            if m.songs[i + 1].pick <> true then return true
+        end if
+    end for
+    return false
+end function
+
+' Smart shuffle: puts one suggestion after every four coming songs that has none, taking
+' songs like this one and liked songs in turn (as the web player does).
+sub SmartSuggest(similar as Object, liked as Object, have as Object)
+    mixed = []
+    for i = 0 to m.at
+        mixed.Push(m.songs[i])
+    end for
+    inarow = 0
+    picked = 0
+    for i = m.at + 1 to m.songs.Count() - 1
+        entry = m.songs[i]
+        mixed.Push(entry)
+        if entry.pick = true then inarow = 0 else inarow = inarow + 1
+        followed = false
+        if i + 1 < m.songs.Count() then followed = m.songs[i + 1].pick = true
+        if inarow >= 4 and picked < 12 and not followed then
+            if picked mod 2 = 1 then
+                chosen = TakePick(liked, similar, entry.artist, have)
+            else
+                chosen = TakePick(similar, liked, entry.artist, have)
+            end if
+            if chosen <> invalid then
+                added = Entries([chosen])
+                if added.Count() > 0 then
+                    added[0].pick = true
+                    added[0].from = "smartShuffle"
+                    added[0].context = ""
+                    ' Keeps its place after this song while the order lasts.
+                    added[0].order = entry.order + 0.5
+                    mixed.Push(added[0])
+                    inarow = 0
+                    picked = picked + 1
+                end if
+            end if
+        end if
+    end for
+    if picked = 0 then return
+    m.songs = mixed
+    LocalInfo()
+    Remember()
 end sub
 
 ' Songs not in the queue yet, each once.

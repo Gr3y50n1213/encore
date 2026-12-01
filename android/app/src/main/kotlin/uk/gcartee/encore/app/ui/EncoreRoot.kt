@@ -1,5 +1,8 @@
 package uk.gcartee.encore.app.ui
 
+import uk.gcartee.encore.app.ui.components.EncoreSheet
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.foundation.layout.heightIn
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import uk.gcartee.encore.app.ui.drag.DragController
@@ -19,7 +22,7 @@ import uk.gcartee.encore.app.ui.fold.LocalPosture
 import uk.gcartee.encore.app.ui.fold.Posture
 import uk.gcartee.encore.app.ui.fold.rememberPosture
 import uk.gcartee.encore.app.ui.input.Shortcut
-import uk.gcartee.encore.app.ui.input.Shortcuts
+import uk.gcartee.encore.app.ui.input.LocalShortcuts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -31,6 +34,9 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -45,7 +51,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
+
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
@@ -103,6 +109,7 @@ import uk.gcartee.encore.app.ui.components.LocalToaster
 import uk.gcartee.encore.app.ui.components.Toaster
 import uk.gcartee.encore.app.ui.components.rememberHaptics
 import uk.gcartee.encore.app.ui.components.topBarsPadding
+import uk.gcartee.encore.app.ui.components.windowTopPadding
 import uk.gcartee.encore.app.ui.home.HomeData
 import uk.gcartee.encore.app.ui.home.HomeScreen
 import uk.gcartee.encore.app.ui.home.MixesScreen
@@ -216,6 +223,7 @@ private fun Onboarding(host: CoreHost) {
     }
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun Shell(host: CoreHost, toaster: Toaster) {
     val context = LocalContext.current
@@ -301,6 +309,8 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
     // Board 43: drag and drop. A mouse always drags; a long press lifts rows from 600 dp.
     val drag = remember { DragController() }
     drag.touchDrags = wide && !tv
+    val guest by host.listening.guestOn.collectAsState()
+    drag.guest = guest
     drag.minLayer = if (nowPlaying) NOW_PLAYING_LAYER else 0
     val drops = remember(actions) { DropRunner(actions) }
     // Boards 29 and 36: the fold.
@@ -444,11 +454,59 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
     val backPreview = PagePredictiveBack(enabled = !nowPlaying && nav.canGoBack, still = still) { nav.back() }
     // Mock-up 46: picking songs ends when the page changes, Now Playing opens, or on Back.
     val selection = remember { uk.gcartee.encore.app.ui.components.SongSelection() }
-    // Board 29, "Input": the keyboard's shortcuts.
-    DisposableEffect(nav, selection, drops) {
+    // Board 29, "Input": the keyboard's shortcuts, this window's own.
+    val shortcuts = LocalShortcuts.current
+    val backOwner = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current
+    val playerNow by androidx.compose.runtime.rememberUpdatedState(player)
+    DisposableEffect(shortcuts, nav, selection, drops, backOwner) {
+        fun seek(by: Long): Boolean {
+            val p = playerNow
+            if (p.entry == null) return false
+            val end = if (p.durationMs > 0) p.durationMs else Long.MAX_VALUE
+            PlaybackHub.seekTo(context, (p.positionMs + by).coerceIn(0L, end))
+            return true
+        }
+        fun go(tab: Tab): Boolean {
+            nowPlaying = false
+            nav.select(tab)
+            return true
+        }
         val handler: (Shortcut) -> Boolean = { shortcut ->
-            // The recap story and Sleep mode cover the app and read keys themselves.
-            if (recapYear != 0 || sleepMode) false else when (shortcut) {
+            // Alt+Left is Back everywhere, over the recap and Sleep mode too.
+            if (shortcut == Shortcut.Back) {
+                backOwner?.onBackPressedDispatcher?.let { if (it.hasEnabledCallbacks()) it.onBackPressed() }
+                true
+            } else if (recapYear != 0 || sleepMode) {
+                // The recap story and Sleep mode cover the app and read keys themselves.
+                false
+            } else when (shortcut) {
+                Shortcut.Back -> true
+                Shortcut.SeekBack -> seek(-SEEK_KEY_MS)
+                Shortcut.SeekForward -> seek(SEEK_KEY_MS)
+                Shortcut.Home -> go(Tab.Home)
+                Shortcut.Mixes -> go(Tab.Mixes)
+                Shortcut.Library -> go(Tab.Library)
+                Shortcut.SearchPage -> go(Tab.Search)
+                Shortcut.Settings -> {
+                    nowPlaying = false
+                    if (nav.top !is Route.Settings) nav.push(Route.Settings())
+                    true
+                }
+                // A mouse can't pull the page down.
+                Shortcut.Refresh -> {
+                    host.sync.syncNow()
+                    true
+                }
+                Shortcut.Copy -> {
+                    val picked = if (selection.active) selection.songs() else emptyList()
+                    if (picked.isNotEmpty()) {
+                        val words = picked.joinToString("\n") { uk.gcartee.encore.app.ui.drag.dragText(it.title, it.artist) }
+                        context.getSystemService(android.content.ClipboardManager::class.java)
+                            ?.setPrimaryClip(android.content.ClipData.newPlainText("Encore", words))
+                        toaster.show(if (picked.size == 1) "Copied 1 song" else "Copied ${picked.size} songs")
+                    }
+                    picked.isNotEmpty()
+                }
                 Shortcut.PlayPause -> (PlaybackHub.isConnected.value != null || uk.gcartee.encore.app.playback.RemoteControl.active)
                     .also { if (it) PlaybackHub.togglePlay(context) }
                 Shortcut.Next -> { PlaybackHub.next(context); true }
@@ -459,7 +517,7 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                         nav.select(Tab.Search)
                         if (nav.top != null) nav.select(Tab.Search)
                     }
-                    Shortcuts.searchRequests++
+                    shortcuts.searchRequests++
                     true
                 }
                 Shortcut.SelectAll -> (selection.available.isNotEmpty() && !nowPlaying)
@@ -467,8 +525,8 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                 Shortcut.Undo -> drops.undoLast()
             }
         }
-        Shortcuts.handler = handler
-        onDispose { if (Shortcuts.handler === handler) Shortcuts.handler = null }
+        shortcuts.handler = handler
+        onDispose { if (shortcuts.handler === handler) shortcuts.handler = null }
     }
     LaunchedEffect(nav.tab, nav.top, nowPlaying, switches) { selection.clear() }
     // Mock-up 47: the last playlist added to, for the swipe that can add to it.
@@ -511,14 +569,22 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
             })
             return@CompositionLocalProvider
         }
+        // Boards 29 and 36, a half-open foldable: below a tabletop hinge the full transport
+        // takes the mini player's place; beside a book hinge the mini player is the foot of
+        // the list's side. Board 29, item 4: Large windows dock the supporting pane.
+        val tabletop = if (tv) null else posture as? Posture.Tabletop
+        val book = if (tv) null else posture as? Posture.Book
+        val docked = widthDp >= DOCKED_PANE_FROM_DP && !tv && posture == Posture.Flat && player.entry != null
+        val aboveHinge = if (tabletop != null) Modifier.heightIn(max = with(density) { tabletop.top.toDp() }) else Modifier
+        var pageArea by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).dragRoot(drag, drops::drop)) {
             Row(Modifier.fillMaxSize().let { if (tv) it.padding(horizontal = TV_OVERSCAN_X_DP.dp, vertical = TV_OVERSCAN_Y_DP.dp) else it }) {
                 if (railLabelled) {
                     // Board 29, item 1: the expanded rail, 240 dp, labels beside the icons, on Large windows.
-                    ExpandedRail(host, nav.tab, onTab = { nav.select(it) }, onOpen = actions.open, onProfile = { profiles = true })
+                    ExpandedRail(host, nav.tab, onTab = { nav.select(it) }, onOpen = actions.open, onProfile = { profiles = true }, modifier = aboveHinge)
                 } else if (wide) {
                     // Board 29: an 80 dp rail with labels under the icons from 600 dp.
-                    NavigationRail(Modifier.statusBarsPadding().testTag("nav-rail")) {
+                    NavigationRail(aboveHinge.windowTopPadding().testTag("nav-rail")) {
                         Tab.entries.forEach { tab ->
                             val selected = nav.tab == tab
                             NavigationRailItem(
@@ -533,8 +599,11 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                 Column(Modifier.weight(1f).fillMaxSize()) {
                     // Board 08: the page runs behind the mini player, which floats over it, so a
                     // tinted album page reaches the bar. Pages pad their lists by its height.
-                    Box(Modifier.weight(1f)) {
-                        val inner = PaddingValues(bottom = with(LocalDensity.current) { miniHeight.toDp() })
+                    Box(Modifier.weight(1f).onGloballyPositioned { pageArea = it.boundsInWindow() }) {
+                        // On a TV the pages end above the bar instead: there is no finger to pull a
+                        // covered title out from under it, and the remote's focus stops at the page's edge.
+                        val barHeight = with(LocalDensity.current) { miniHeight.toDp() }
+                        val inner = PaddingValues(bottom = if (tv) 0.dp else barHeight)
                         val top = nav.top
                         CompositionLocalProvider(
                             uk.gcartee.encore.app.ui.components.LocalPlaying provides player.isPlaying,
@@ -542,6 +611,9 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                         ) {
                         AnimatedContent(
                             targetState = nav.tab to top,
+                            // Library's pages are one piece of content, so a window dragged
+                            // across the two-pane width moves them instead of making them again.
+                            contentKey = { (t, r) -> if (t == Tab.Library && r !is Route.Settings) LIBRARY_PANES else t to r },
                             transitionSpec = {
                                 if (still) fadeIn(tween(Timing.reduceMotionCrossfadeMs)) togetherWith fadeOut(tween(Timing.reduceMotionCrossfadeMs))
                                 else fadeIn(tween(220)) togetherWith fadeOut(tween(160))
@@ -550,89 +622,65 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                             // Owner, 24 November 2026: a field near the bottom (the companion
                             // server's address) was typed into behind the keyboard. Pages end
                             // above the keyboard, so the focused field scrolls into view.
-                            modifier = Modifier.imePadding().then(backPreview.modifier()),
+                            modifier = Modifier.padding(end = if (docked) (DOCKED_PANE_DP + PANE_GAP_DP).dp else 0.dp, bottom = if (tv) barHeight else 0.dp).imePadding().then(backPreview.modifier()),
                         ) { (tab, route) ->
-                            // Board 29, item 10: in book posture the list is on one side of the
-                            // hinge and the detail on the other.
+                            // Board 29, item 10, and board 36: in book posture the list is on one
+                            // side of the hinge and the detail, or the player, on the other.
+                            // Nothing is drawn across it on any of the main pages.
                             val fold = LocalPosture.current
-                            if (fold is Posture.Book && tab == Tab.Library && route !is Route.Settings) {
-                                FoldSplit(
-                                    fold,
-                                    Modifier.fillMaxSize(),
-                                    first = {
-                                        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxSize().topBarsPadding().testTag("book-list")) {
-                                            LibraryScreen(host, actions.open, playingSongId, inner)
-                                        }
-                                    },
-                                    second = {
-                                        Box(Modifier.fillMaxSize().topBarsPadding().testTag("book-detail"), contentAlignment = Alignment.Center) {
-                                            if (route == null) {
-                                                Text("Choose something from your library", style = type.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            } else {
-                                                CompositionLocalProvider(uk.gcartee.encore.app.ui.components.LocalInPane provides true) {
-                                                    Page(route, host, playingSongId, nav::back, inner, onProfiles = { profiles = true }, onAddServer = { if (demo) addingAccount = true else addingServer = true })
-                                                }
-                                            }
-                                        }
-                                    },
-                                )
-                                return@AnimatedContent
-                            }
-                            // Board 29, item 2: on expanded windows Library is a 340 dp list with the
-                            // chosen album, artist or playlist open beside it, two panes 12 dp apart.
-                            if (expanded && tab == Tab.Library && route != null && route !is Route.Settings) {
-                                Row(Modifier.fillMaxSize().topBarsPadding().padding(PANE_GAP_DP.dp)) {
-                                    Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(PANE_RADIUS_DP.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.width(LIST_PANE_DP.dp).fillMaxSize()) {
-                                        LibraryScreen(host, actions.open, playingSongId, inner)
-                                    }
-                                    androidx.compose.foundation.layout.Spacer(Modifier.width(PANE_GAP_DP.dp))
-                                    Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(PANE_RADIUS_DP.dp), modifier = Modifier.weight(1f).fillMaxSize()) {
-                                        CompositionLocalProvider(uk.gcartee.encore.app.ui.components.LocalInPane provides true) {
-                                            Page(route, host, playingSongId, nav::back, inner, onProfiles = { profiles = true }, onAddServer = { if (demo) addingAccount = true else addingServer = true })
-                                        }
-                                    }
-                                }
-                                return@AnimatedContent
-                            }
-                            when (route) {
-                                is Route.Album -> AlbumScreen(host, route.id, playingSongId, onBack = { nav.back() }, contentPadding = inner)
-                                is Route.Artist -> ArtistScreen(host, route.id, playingSongId, onBack = { nav.back() }, contentPadding = inner)
-                                is Route.Playlist -> PlaylistScreen(host, route.id, playingSongId, onBack = { nav.back() }, contentPadding = inner)
-                                is Route.Mix -> MixScreen(host, route.id, playingSongId, onBack = { nav.back() }, contentPadding = inner)
-                                Route.Liked -> uk.gcartee.encore.app.ui.library.LikedScreen(host, playingSongId, onBack = { nav.back() }, contentPadding = inner)
-                                is Route.Genre -> uk.gcartee.encore.app.ui.library.GenreScreen(host, route.name, playingSongId, onBack = { nav.back() }, contentPadding = inner)
-                                is Route.Settings -> SettingsScreen(host, route.page, onBack = { nav.back() }, onProfiles = { profiles = true }, onAddServer = { if (demo) addingAccount = true else addingServer = true }, contentPadding = inner)
-                                null -> when (tab) {
+                            val addServer = { if (demo) addingAccount = true else addingServer = true }
+                            val root: @Composable () -> Unit = {
+                                when (tab) {
                                     Tab.Home -> HomeScreen(host, homeData, onProfile = { profiles = true }, reselect = nav.reselect, contentPadding = inner)
                                     Tab.Mixes -> MixesScreen(host, homeData, onProfile = { profiles = true }, contentPadding = inner)
                                     Tab.Library -> LibraryScreen(host, actions.open, playingSongId, inner)
                                     Tab.Search -> SearchScreen(host, playingSongId, actions.open, inner, onLibrary = { nav.select(Tab.Library) })
                                 }
                             }
+                            if (fold is Posture.Book && !tv) {
+                                val settings = route as? Route.Settings
+                                val detail = route.takeIf { settings == null }
+                                FoldSplit(
+                                    fold,
+                                    Modifier.fillMaxSize(),
+                                    first = {
+                                        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxSize().topBarsPadding().testTag("book-list")) {
+                                            if (settings != null) Page(settings, host, playingSongId, nav::back, inner, onProfiles = { profiles = true }, onAddServer = addServer) else root()
+                                        }
+                                    },
+                                    second = {
+                                        Box(Modifier.fillMaxSize().topBarsPadding().testTag("book-detail"), contentAlignment = Alignment.Center) {
+                                            if (detail != null) {
+                                                CompositionLocalProvider(uk.gcartee.encore.app.ui.components.LocalInPane provides true) {
+                                                    Page(detail, host, playingSongId, nav::back, PaddingValues(), onProfiles = { profiles = true }, onAddServer = addServer)
+                                                }
+                                            } else if (player.entry != null) {
+                                                uk.gcartee.encore.app.ui.player.FoldPlayer(host, player, onExpand = { nowPlaying = true }, modifier = Modifier.fillMaxSize().navigationBarsPadding())
+                                            } else {
+                                                Text("Choose something from your library", style = type.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        }
+                                    },
+                                )
+                                return@AnimatedContent
+                            }
+                            if (tab == Tab.Library && route !is Route.Settings) {
+                                LibraryPanes(
+                                    route,
+                                    twoPane = expanded,
+                                    listWidth = if (docked) DOCKED_LIST_PANE_DP else LIST_PANE_DP,
+                                    still = still,
+                                    list = root,
+                                    page = { r -> Page(r, host, playingSongId, nav::back, inner, onProfiles = { profiles = true }, onAddServer = addServer) },
+                                )
+                                return@AnimatedContent
+                            }
+                            if (route == null) root() else Page(route, host, playingSongId, nav::back, inner, onProfiles = { profiles = true }, onAddServer = addServer)
                         }
                         }
                         // The mini player and, on phones, the navigation bar float over the
                         // page together; pages pad their lists by the pair's height.
-                        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { miniHeight = it.height }) {
-                            MiniPlayer(
-                                host,
-                                player,
-                                onExpand = { nowPlaying = true },
-                                modifier = Modifier
-                                    .onGloballyPositioned { miniBar = it.boundsInRoot() }
-                                    // The bar takes Now Playing in: it swells a little as the
-                                    // artwork arrives and settles with a small bounce after.
-                                    .graphicsLayer {
-                                        val s = 1f + pulse.value
-                                        scaleX = s
-                                        scaleY = s
-                                    }
-                                    .padding(vertical = Grid.base.dp)
-                                    .let { if (wide) it.navigationBarsPadding() else it },
-                                bar = wide,
-                                onArtBounds = { if (expand.value == 0f && pulse.value == 0f && it.usable()) miniArt = it },
-                            )
-                            if (!wide) {
+                        val navBar: @Composable () -> Unit = {
                                 // Material 3 Expressive is round: the bar's top corners are 28 dp
                                 // and it runs under the clear gesture area to the screen's edge.
                                 NavigationBar(
@@ -649,7 +697,70 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                                         )
                                     }
                                 }
+                        }
+                        if (tabletop != null && player.entry != null && pageArea.height > 0f) {
+                            // From the hinge's top edge down: the hinge stays empty, the
+                            // transport and the bar sit below it.
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .height(with(density) { (pageArea.bottom - tabletop.top).coerceAtLeast(0f).toDp() })
+                                    .onSizeChanged { miniHeight = it.height },
+                            ) {
+                                Column {
+                                    androidx.compose.foundation.layout.Spacer(Modifier.height(with(density) { (tabletop.bottom - tabletop.top).toDp() }))
+                                    uk.gcartee.encore.app.ui.player.FoldPlayer(
+                                        host,
+                                        player,
+                                        onExpand = { nowPlaying = true },
+                                        modifier = Modifier.weight(1f).fillMaxWidth().let { if (wide) it.navigationBarsPadding() else it },
+                                    )
+                                    if (!wide) navBar()
+                                }
                             }
+                        } else {
+                            // With a book hinge, the foot of the list's side (board 36).
+                            val listSide = book?.let { it.left - pageArea.left }?.takeIf { it > 0f }
+                            Column(
+                                Modifier
+                                    .align(if (listSide != null) Alignment.BottomStart else Alignment.BottomCenter)
+                                    .let { m -> if (listSide != null) m.width(with(density) { listSide.toDp() }) else m.fillMaxWidth() }
+                                    .onSizeChanged { miniHeight = it.height },
+                            ) {
+                                MiniPlayer(
+                                    host,
+                                    player,
+                                    onExpand = { nowPlaying = true },
+                                    modifier = Modifier
+                                        .onGloballyPositioned { miniBar = it.boundsInRoot() }
+                                        // The bar takes Now Playing in: it swells a little as the
+                                        // artwork arrives and settles with a small bounce after.
+                                        .graphicsLayer {
+                                            val s = 1f + pulse.value
+                                            scaleX = s
+                                            scaleY = s
+                                        }
+                                        .padding(vertical = Grid.base.dp)
+                                        .let { if (wide) it.navigationBarsPadding() else it },
+                                    bar = wide && listSide == null,
+                                    onArtBounds = { if (expand.value == 0f && pulse.value == 0f && it.usable()) miniArt = it },
+                                )
+                                if (!wide) navBar()
+                            }
+                        }
+                        if (docked && !nowPlaying) {
+                            uk.gcartee.encore.app.ui.player.SupportingPane(
+                                host,
+                                player,
+                                Modifier
+                                    .align(Alignment.TopEnd)
+                                    .windowTopPadding()
+                                    .padding(top = PANE_GAP_DP.dp, end = PANE_GAP_DP.dp, bottom = with(density) { miniHeight.toDp() })
+                                    .width(DOCKED_PANE_DP.dp)
+                                    .fillMaxSize(),
+                            )
                         }
                         // Board 20, item 1, the owner's "not too intrusive but notable": a slim
                         // amber pill that floats under the status bar. The page keeps drawing
@@ -749,9 +860,24 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                 // The page behind, dimmed while Now Playing covers it, clears as it goes.
                 Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = SCRIM * expand.value.coerceIn(0f, 1f))))
             }
+            // A keyboard stays inside Now Playing while it covers the pages, as in a dialog,
+            // and starts there (ADR android-0019).
+            val playerFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+            val inputMode = androidx.compose.ui.platform.LocalInputModeManager.current.inputMode
+            val keyboardLeads = inputMode == androidx.compose.ui.input.InputMode.Keyboard
+            LaunchedEffect(visible && !sleepMode, keyboardLeads) {
+                if (visible && !sleepMode && keyboardLeads) {
+                    androidx.compose.runtime.withFrameNanos { }
+                    runCatching { playerFocus.requestFocus() }
+                }
+            }
             if (shown) Box(
                 Modifier
                     .fillMaxSize()
+                    .testTag("now-playing")
+                    .focusRequester(playerFocus)
+                    .focusProperties { onExit = { if (nowPlaying && !sleepMode && recapYear == 0) cancelFocusChange() } }
+                    .focusGroup()
                     .onSizeChanged { screen = it }
                     // Outside the layer below, so the finger is read in screen terms however
                     // small the screen has become.
@@ -856,11 +982,12 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
             // Toasts above everything, so one from Now Playing is seen there too: over the
             // page they sit above the mini player; over Now Playing, under its top bar. They
             // never cover controls (board 20) and take the app's own colours.
+            val underTopBar = uk.gcartee.encore.app.ui.components.windowTopPx() + with(density) { TOAST_UNDER_TOP_BAR_DP.dp.roundToPx() }
             SnackbarHost(
                 toaster.host,
                 Modifier
                     .align(if (visible) Alignment.TopCenter else Alignment.BottomCenter)
-                    .let { if (visible) it.statusBarsPadding().padding(top = TOAST_UNDER_TOP_BAR_DP.dp) else it.padding(bottom = with(density) { miniHeight.toDp() } + Grid.base.dp) }
+                    .let { if (visible) it.padding(top = with(density) { maxOf(underTopBar, toaster.keepClearPx).toDp() }) else it.padding(bottom = with(density) { miniHeight.toDp() } + Grid.base.dp) }
                     .widthIn(max = TOAST_MAX_DP.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
             ) { data ->
@@ -903,6 +1030,60 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
     }
 }
 
+/**
+ * Library at any width (ADR android-0019). Board 29, item 2: on expanded windows a 340 dp
+ * list with the chosen album, artist or playlist open beside it, two panes 12 dp apart;
+ * narrower, one or the other. The list and each page are movable content, so a window
+ * dragged across that width keeps their scroll and whatever they hold open; the list's
+ * scroll also comes back after a page covered it.
+ */
+@Composable
+private fun LibraryPanes(
+    route: Route?,
+    twoPane: Boolean,
+    listWidth: Int,
+    still: Boolean,
+    list: @Composable () -> Unit,
+    page: @Composable (Route) -> Unit,
+) {
+    val saved = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    val currentList by androidx.compose.runtime.rememberUpdatedState(list)
+    val currentPage by androidx.compose.runtime.rememberUpdatedState(page)
+    val movedList = remember(saved) { androidx.compose.runtime.movableContentOf { saved.SaveableStateProvider("list") { currentList() } } }
+    val pages = remember { HashMap<Route, @Composable (Boolean) -> Unit>() }
+    fun pageFor(r: Route): @Composable (Boolean) -> Unit = pages.getOrPut(r) {
+        androidx.compose.runtime.movableContentOf { inPane: Boolean ->
+            CompositionLocalProvider(uk.gcartee.encore.app.ui.components.LocalInPane provides inPane) { currentPage(r) }
+        }
+    }
+    if (twoPane && route != null) {
+        // The row has made room for the demo's or the offline pill; on a TV, with no height
+        // to spare, the pages inside don't make it a second time.
+        val banner = uk.gcartee.encore.app.ui.components.LocalTopBanner.current
+        val paneBanner = if (uk.gcartee.encore.app.ui.tv.LocalTv.current) 0.dp else banner
+        Row(Modifier.fillMaxSize().topBarsPadding().padding(PANE_GAP_DP.dp)) {
+            CompositionLocalProvider(uk.gcartee.encore.app.ui.components.LocalTopBanner provides paneBanner) {
+                Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(PANE_RADIUS_DP.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.width(listWidth.dp).fillMaxSize().testTag("library-list-pane")) {
+                    movedList()
+                }
+                androidx.compose.foundation.layout.Spacer(Modifier.width(PANE_GAP_DP.dp))
+                Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(PANE_RADIUS_DP.dp), modifier = Modifier.weight(1f).fillMaxSize().testTag("library-detail-pane")) {
+                    androidx.compose.animation.Crossfade(route, animationSpec = tween(if (still) Timing.reduceMotionCrossfadeMs else 220), label = "detail") { r -> pageFor(r)(true) }
+                }
+            }
+        }
+    } else {
+        AnimatedContent(
+            targetState = route,
+            transitionSpec = {
+                if (still) fadeIn(tween(Timing.reduceMotionCrossfadeMs)) togetherWith fadeOut(tween(Timing.reduceMotionCrossfadeMs))
+                else fadeIn(tween(220)) togetherWith fadeOut(tween(160))
+            },
+            label = "library",
+        ) { r -> if (r == null) movedList() else pageFor(r)(false) }
+    }
+}
+
 /** A pushed page, for the detail pane. */
 @Composable
 private fun Page(route: Route, host: CoreHost, playingSongId: Long?, onBack: () -> Unit, inner: PaddingValues, onProfiles: () -> Unit, onAddServer: () -> Unit) {
@@ -922,7 +1103,7 @@ private fun Page(route: Route, host: CoreHost, playingSongId: Long?, onBack: () 
  * then pinned mixes and playlists, and the profile at the foot.
  */
 @Composable
-private fun ExpandedRail(host: CoreHost, tab: Tab, onTab: (Tab) -> Unit, onOpen: (Route) -> Unit, onProfile: () -> Unit) {
+private fun ExpandedRail(host: CoreHost, tab: Tab, onTab: (Tab) -> Unit, onOpen: (Route) -> Unit, onProfile: () -> Unit, modifier: Modifier = Modifier) {
     val type = LocalEncoreType.current
     val dragging = dragging()
     // Read again when a drop makes or changes a playlist.
@@ -930,7 +1111,7 @@ private fun ExpandedRail(host: CoreHost, tab: Tab, onTab: (Tab) -> Unit, onOpen:
     val playlists = remember(changes) { runCatching { host.core.playlists(0u, 8u) }.getOrDefault(emptyList()) }
     val profile = remember { runCatching { host.core.profiles().firstOrNull { it.active } }.getOrNull() }
     androidx.compose.material3.PermanentDrawerSheet(
-        Modifier.width(EXPANDED_RAIL_DP.dp).statusBarsPadding().testTag("nav-rail"),
+        modifier.width(EXPANDED_RAIL_DP.dp).windowTopPadding().testTag("nav-rail"),
         drawerContainerColor = MaterialTheme.colorScheme.surface,
     ) {
         androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -996,7 +1177,7 @@ private fun OfflineBanner(visible: Boolean, modifier: Modifier = Modifier, onHei
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val container = uk.gcartee.encore.app.ui.theme.tokenColor(if (dark) Amber.Dark.primaryContainer else Amber.Light.primaryContainer)
     val content = uk.gcartee.encore.app.ui.theme.tokenColor(if (dark) Amber.Dark.onPrimaryContainer else Amber.Light.onPrimaryContainer)
-    Box(modifier.fillMaxWidth().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
+    Box(modifier.fillMaxWidth().windowTopPadding(), contentAlignment = Alignment.TopCenter) {
     androidx.compose.animation.AnimatedVisibility(
         visible,
         enter = androidx.compose.animation.slideInVertically(tween(BANNER_MS)) { -it } + fadeIn(tween(BANNER_MS)),
@@ -1017,7 +1198,7 @@ private fun OfflineBanner(visible: Boolean, modifier: Modifier = Modifier, onHei
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.offline(), contentDescription = null, modifier = Modifier.size(18.dp))
                     androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
-                    Text("Offline · Showing downloaded music", style = LocalEncoreType.current.body.copy(fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), maxLines = 1)
+                    Text("Offline · Showing downloaded music", style = LocalEncoreType.current.body.copy(fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), maxLines = 2)
                 }
             }
         }
@@ -1027,8 +1208,9 @@ private fun OfflineBanner(visible: Boolean, modifier: Modifier = Modifier, onHei
 
 /** Board 21, item 7: "Demo library" with "Connect a server", which adds a profile of its own. */
 @Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 private fun DemoBanner(modifier: Modifier = Modifier, onHeight: (Int) -> Unit, onConnect: () -> Unit) {
-    Box(modifier.fillMaxWidth().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
+    Box(modifier.fillMaxWidth().windowTopPadding(), contentAlignment = Alignment.TopCenter) {
         Box(Modifier.padding(horizontal = (Grid.base * 2).dp, vertical = 6.dp).onSizeChanged { onHeight(it.height) }) {
             Surface(
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(BANNER_RADIUS_DP.dp),
@@ -1037,10 +1219,13 @@ private fun DemoBanner(modifier: Modifier = Modifier, onHeight: (Int) -> Unit, o
                 shadowElevation = BANNER_LIFT_DP.dp,
                 modifier = Modifier.testTag("demo-banner"),
             ) {
-                Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Demo library", style = LocalEncoreType.current.body.copy(fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), maxLines = 1)
-                    androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
-                    androidx.compose.material3.TextButton(onClick = onConnect) { Text("Connect a server", maxLines = 1) }
+                // With large text the button drops to a line of its own rather than being cut.
+                androidx.compose.foundation.layout.FlowRow(
+                    Modifier.padding(start = 16.dp, end = 4.dp),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("Demo library", style = LocalEncoreType.current.body.copy(fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), maxLines = 1, modifier = Modifier.align(Alignment.CenterVertically))
+                    androidx.compose.material3.TextButton(onClick = onConnect, modifier = Modifier.align(Alignment.CenterVertically)) { Text("Connect a server") }
                 }
             }
         }
@@ -1057,7 +1242,7 @@ private fun DemoBanner(modifier: Modifier = Modifier, onHeight: (Int) -> Unit, o
 private fun NotificationPrimer(forSleepTimer: Boolean, onDone: () -> Unit) {
     val type = LocalEncoreType.current
     val launcher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { onDone() }
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDone, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+    EncoreSheet(onDismissRequest = onDone, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = (Grid.base * 3).dp, vertical = Grid.base.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 Modifier.size(PRIMER_MARK_DP.dp).clip(uk.gcartee.encore.app.ui.home.PolygonShape(androidx.compose.material3.MaterialShapes.Cookie9Sided)).background(MaterialTheme.colorScheme.primaryContainer),
@@ -1082,9 +1267,9 @@ private fun NotificationPrimer(forSleepTimer: Boolean, onDone: () -> Unit) {
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) launcher.launch(android.Manifest.permission.POST_NOTIFICATIONS) else onDone()
                 },
                 shapes = androidx.compose.material3.ButtonDefaults.shapes(),
-                modifier = Modifier.fillMaxWidth().height(PRIMER_BUTTON_DP.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = PRIMER_BUTTON_DP.dp),
             ) { Text("Allow", style = type.sectionHeader) }
-            androidx.compose.material3.TextButton(onClick = onDone, modifier = Modifier.fillMaxWidth().height(PRIMER_BUTTON_DP.dp)) { Text("Not now", style = type.sectionHeader) }
+            androidx.compose.material3.TextButton(onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = PRIMER_BUTTON_DP.dp)) { Text("Not now", style = type.sectionHeader) }
             androidx.compose.foundation.layout.Spacer(Modifier.size((Grid.base * 2).dp))
         }
     }
@@ -1093,6 +1278,9 @@ private fun NotificationPrimer(forSleepTimer: Boolean, onDone: () -> Unit) {
 /** How far Now Playing closes under a back gesture before it commits. */
 private const val BACK_PEEK = 0.2f
 private const val BANNER_MS = 280
+/** Shift and an arrow move this far in the song. */
+private const val SEEK_KEY_MS = 10_000L
+private const val LIBRARY_PANES = "library-panes"
 private const val GUEST_CHECK_MS = 60_000L
 private const val BANNER_LIFT_DP = 3
 private const val BANNER_RADIUS_DP = 16
@@ -1104,6 +1292,10 @@ private const val LIST_PANE_DP = 340
 private const val LABELLED_RAIL_FROM_DP = 1200
 private const val PANE_GAP_DP = 12
 private const val PANE_RADIUS_DP = 28
+/** Board 29: from a Large window the supporting pane is docked, 340 dp wide. */
+private const val DOCKED_PANE_FROM_DP = 1200
+private const val DOCKED_PANE_DP = 340
+private const val DOCKED_LIST_PANE_DP = 280
 private val EXPANDED_RAIL_DP = Breakpoints.expandedRailWidth
 
 private const val OPEN_FADE_MS = 200

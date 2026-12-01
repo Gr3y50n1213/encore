@@ -19,10 +19,10 @@ const read = (path) => readFile(path, "utf8");
 const pkg = JSON.parse(await read(join(here, "package.json")));
 
 const ICON_NAMES = [
-  "album", "autoplay", "bedtime", "check", "close", "dns", "expand_less", "expand_more", "favorite", "favorite_fill",
+  "album", "auto_awesome", "autoplay", "bedtime", "check", "close", "dns", "edit", "expand_less", "expand_more", "favorite", "favorite_fill",
   "home_fill", "library_music_fill", "lock", "lyrics", "more_vert", "music_note", "pause_fill", "person", "play_arrow_fill",
-  "playlist_add", "queue_music", "queue_play_next", "radio", "remove", "repeat", "repeat_one", "search", "settings",
-  "shuffle", "skip_next_fill", "skip_previous_fill", "sync",
+  "playlist_add", "queue_music", "queue_play_next", "radio", "remove", "repeat", "repeat_one", "search", "settings", "sort",
+  "shuffle", "skip_next_fill", "skip_previous_fill", "sync", "volume_up", "download", "share",
 ];
 
 async function pathsOf(drawable) {
@@ -40,6 +40,12 @@ const icons = {
       const all = {};
       for (const name of ICON_NAMES) all[name] = await pathsOf("sym_" + name);
       all.mark = await pathsOf("ic_launcher_foreground");
+      // The apps have no muted speaker: volume_up's speaker (its last three outlines) and
+      // a cross.
+      const speaker = all.volume_up.slice(all.volume_up.indexOf("M280-360"), all.volume_up.indexOf("Zm380") + 1);
+      const hollow = all.volume_up.slice(all.volume_up.indexOf("M400-606"));
+      if (speaker === "" || !hollow.startsWith("M400")) throw new Error("volume_up changed: volume_off must follow it");
+      all.volume_off = speaker + hollow + "M600-600l56-56 224 224-56 56zM824-656l56 56-224 224-56-56z";
       return { contents: `export const ICONS = ${JSON.stringify(all)};`, loader: "js" };
     });
   },
@@ -73,14 +79,14 @@ async function bundle(target) {
 const tokens = JSON.parse(await read(join(root, "design", "tokens.json")));
 const iris = tokens.color.accents.iris;
 const accent = iris.seed;
-const browserColors = (scheme) => ({ ...scheme, accent, focus: scheme.primary, ringGap: "2px", ringEnd: "5px" });
+const browserColors = (scheme, backdrop) => ({ ...scheme, accent, backdrop, focus: scheme.primary, ringGap: "2px", ringEnd: "5px" });
 /** The TV look of mock-up 45, which the Roku channel shares. */
 const tvColors = {
   surface: "#121118", surfaceContainer: "#121118", surfaceContainerHigh: "#1c1a24", surfaceContainerHighest: "#262331",
   onSurface: "#ece9f5", onSurfaceVariant: "#a9a5bd", primary: "#b9a7ff", onPrimary: "#2a1a73",
   primaryContainer: "#3b3363", onPrimaryContainer: "#e6deff", secondaryContainer: "#3a3262", onSecondaryContainer: "#e6deff",
   inverseSurface: "#ece9f5", inverseOnSurface: "#1c1a24", error: "#ffb4ab", focus: "#f4f0ff", accent,
-  ringGap: "0.25vw", ringEnd: "0.55vw",
+  ringGap: "0.25vw", ringEnd: "0.55vw", backdrop: "0.38",
 };
 
 function fillIn(text, values) {
@@ -94,7 +100,7 @@ function fillIn(text, values) {
 
 function fonts() {
   const made = join(here, "dist", "fonts-made");
-  const weights = { font400: "Regular", font600: "SemiBold", font800: "ExtraBold" };
+  const weights = { font400: "Regular", font600: "SemiBold", font800: "ExtraBold", font900: "Black" };
   const files = {};
   const copies = [];
   for (const [key, name] of Object.entries(weights)) {
@@ -140,12 +146,12 @@ async function player(target) {
   const colors = await read(join(here, "static", "colors.css"));
   const type = fonts();
   for (const [from, name] of type.copies) await copyFile(from, join(out, "fonts", name));
-  let css = fillIn(layout, type.files);
+  let css = fillIn(layout, type.files) + (await read(join(here, "static", "recap.css")));
   if (tv) {
     css += fillIn(colors, tvColors) + (await read(join(here, "static", "tv.css")));
   } else {
-    css += fillIn(colors, browserColors(iris.light));
-    css += "@media (prefers-color-scheme: dark) {\n" + fillIn(colors, browserColors(iris.dark)) + "}\n";
+    css += fillIn(colors, browserColors(iris.light, "0.24"));
+    css += "@media (prefers-color-scheme: dark) {\n" + fillIn(colors, browserColors(iris.dark, "0.32")) + "}\n";
   }
   await writeFile(join(out, "app.css"), css);
   await writeFile(join(out, "app.js"), await bundle(target));
@@ -163,7 +169,7 @@ async function player(target) {
   });
   await writeFile(join(out, "index.html"), page);
 
-  const values = { ...(tv ? tvColors : browserColors(iris.dark)), version: pkg.version };
+  const values = { ...(tv ? tvColors : browserColors(iris.dark, "0.32")), version: pkg.version };
   if (target === "web") {
     await writeFile(join(out, "manifest.webmanifest"), fillIn(await read(join(here, "static", "manifest.webmanifest")), values));
   } else {

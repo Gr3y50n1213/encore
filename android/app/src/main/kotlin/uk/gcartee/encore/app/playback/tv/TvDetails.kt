@@ -17,11 +17,12 @@ data class TvQueueSong(
 )
 
 /** The playing modes a TV's one button goes through (ADR android-0010). */
-val TV_MODES = listOf("off", "shuffle", "one", "autoplay")
+val TV_MODES = listOf("off", "shuffle", "smart", "one", "autoplay")
 
 /** The one mode the TV's button shows for this phone's switches. */
-fun tvMode(repeatOne: Boolean, shuffle: Boolean, autoplay: Boolean): String = when {
+fun tvMode(repeatOne: Boolean, shuffle: Boolean, autoplay: Boolean, smart: Boolean = false): String = when {
     repeatOne -> "one"
+    shuffle && smart -> "smart"
     shuffle -> "shuffle"
     autoplay -> "autoplay"
     else -> "off"

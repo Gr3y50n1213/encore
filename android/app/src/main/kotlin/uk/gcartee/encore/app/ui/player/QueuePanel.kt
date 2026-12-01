@@ -1,5 +1,6 @@
 package uk.gcartee.encore.app.ui.player
 
+import uk.gcartee.encore.app.ui.components.EncoreDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +26,6 @@ import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -46,7 +46,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
@@ -96,9 +98,18 @@ import uk.gcartee.encore.tokens.EncoreTokens.Grid
  * words, tonal tints of it for containers. [onColour] is the field's base, the glyph on a
  * toggle that is on.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun QueuePanel(host: CoreHost, colour: Color, onPlayer: () -> Unit, modifier: Modifier = Modifier, onColour: Color = Color.Black) {
+fun QueuePanel(
+    host: CoreHost,
+    colour: Color,
+    onPlayer: () -> Unit,
+    modifier: Modifier = Modifier,
+    onColour: Color = Color.Black,
+    layer: Int = NOW_PLAYING_LAYER,
+    // The caller keeps it where a resize moves the queue between layouts (Now Playing).
+    listState: LazyListState = rememberLazyListState(),
+) {
     val highlight = colour.copy(alpha = HIGHLIGHT_ALPHA)
     val queue by host.queue.collectAsState()
     val q = queue ?: return
@@ -131,7 +142,6 @@ fun QueuePanel(host: CoreHost, colour: Color, onPlayer: () -> Unit, modifier: Mo
     val upShown = shown.take(boundary)
     val autoShown = shown.drop(boundary)
     val autoUids = remember(q.autoplay) { q.autoplay.map { it.uid }.toSet() }
-    val listState = rememberLazyListState()
     // The held row changed places: a tick, and the list keeps its place by position. Left
     // alone it would follow whichever row was first on screen, and jump when that row is
     // the one that just moved.
@@ -179,7 +189,7 @@ fun QueuePanel(host: CoreHost, colour: Color, onPlayer: () -> Unit, modifier: Mo
         // And the other way the owner asked for: one finger holds the row, another scrolls.
         // Board 43, item 6: a drop on the queue inserts at the line; above Up Next it plays next.
         modifier.secondFingerScroll(drag, listState, onStep)
-            .dropZone("queue", layer = NOW_PLAYING_LAYER, list = listState) { at, _ ->
+            .dropZone("queue-$layer", layer = layer, list = listState) { at, _ ->
                 val up = q.upNext
                 val gap = listState.insertionAt(at) { key ->
                     (key as? String)?.takeIf { it.startsWith("q") }?.drop(1)?.toLongOrNull()
@@ -199,20 +209,25 @@ fun QueuePanel(host: CoreHost, colour: Color, onPlayer: () -> Unit, modifier: Mo
         item {
             // Item 1: the title, then Shuffle, Repeat and Autoplay as tonal toggles whose
             // shape tells the state (section 22).
-            Row(Modifier.fillMaxWidth().padding(start = (Grid.base * 2).dp, end = Grid.base.dp, top = (Grid.base * 2).dp, bottom = Grid.base.dp), horizontalArrangement = Arrangement.spacedBy(Grid.base.dp), verticalAlignment = Alignment.CenterVertically) {
+            // In Now Playing a toast stays under these toggles while they show.
+            DisposableEffect(Unit) { onDispose { if (layer == NOW_PLAYING_LAYER) actions.toaster.keepClearPx = 0 } }
+            val clear = Modifier.onGloballyPositioned { if (layer == NOW_PLAYING_LAYER) actions.toaster.keepClearPx = (it.positionInRoot().y + it.size.height).toInt() }
+            Row(clear.fillMaxWidth().padding(start = (Grid.base * 2).dp, end = Grid.base.dp, top = (Grid.base * 2).dp, bottom = Grid.base.dp), horizontalArrangement = Arrangement.spacedBy(Grid.base.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Queue", style = type.sheetTitle, color = colour, modifier = Modifier.weight(1f))
                 // Each glyph answers its change: Shuffle flips, Repeat and Autoplay turn once,
                 // all with a small pop, while the button morphs round <-> square (board 35).
-                val shuffleFlip = rememberTurn(q.shuffle)
+                val mode = shuffleMode(q.shuffle, q.smartShuffle)
+                val shuffleFlip = rememberTurn(mode)
                 val repeatTurn = rememberTurn(q.repeat)
                 val autoTurn = rememberTurn(q.autoplayEnabled)
-                val shufflePop = rememberPop(q.shuffle, TOGGLE_POP)
+                val shufflePop = rememberPop(mode, TOGGLE_POP)
                 val repeatPop = rememberPop(q.repeat, TOGGLE_POP)
                 val autoPop = rememberPop(q.autoplayEnabled, TOGGLE_POP)
-                StateToggle(q.shuffle, if (q.shuffle) "Shuffle on" else "Shuffle off", colour, onColour, onToggle = { on ->
-                    haptics.perform(if (on) Haptic.ToggleOn else Haptic.ToggleOff)
-                    edit(null) { host.core.setShuffle(on) }
-                }) { Icon(Icons.shuffle(), contentDescription = "Shuffle", modifier = Modifier.graphicsLayer { rotationY = shuffleFlip; scaleX = shufflePop; scaleY = shufflePop }) }
+                StateToggle(q.shuffle, mode.said, colour, onColour, onToggle = {
+                    val next = nextShuffle(mode, q.upNext.isNotEmpty())
+                    haptics.perform(if (next == ShuffleMode.OFF) Haptic.ToggleOff else Haptic.ToggleOn)
+                    if (next == ShuffleMode.SMART) actions.smartShuffleUpNext() else edit(null) { host.core.setShuffle(next == ShuffleMode.ON) }
+                }) { Icon(if (mode == ShuffleMode.SMART) Icons.smartShuffle() else Icons.shuffle(), contentDescription = "Shuffle", modifier = Modifier.graphicsLayer { rotationY = shuffleFlip; scaleX = shufflePop; scaleY = shufflePop }) }
                 StateToggle(q.repeat != RepeatMode.OFF, "Repeat ${q.repeat.name.lowercase()}", colour, onColour, onToggle = {
                     val next = when (q.repeat) {
                         RepeatMode.OFF -> RepeatMode.ALL
@@ -257,10 +272,14 @@ fun QueuePanel(host: CoreHost, colour: Color, onPlayer: () -> Unit, modifier: Mo
             }
         }
         item {
-            Row(Modifier.fillMaxWidth().padding(start = (Grid.base * 2).dp, end = Grid.base.dp, top = (Grid.base * 2).dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Up next", style = type.caption, color = colour.copy(alpha = 0.72f), modifier = Modifier.weight(1f))
+            // With large text the buttons drop to a line of their own; the heading stays whole.
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(start = (Grid.base * 2).dp, end = Grid.base.dp, top = (Grid.base * 2).dp)) {
+                Text("Up next", style = type.caption, color = colour.copy(alpha = 0.72f), modifier = Modifier.weight(1f).align(Alignment.CenterVertically))
                 // Board 35: Smart shuffle reorders only what is up next.
-                if (q.upNext.isNotEmpty()) TextButton(onClick = { haptics.perform(Haptic.Soft); actions.smartShuffleUpNext() }) { Text("Smart shuffle", style = type.caption, color = colour.copy(alpha = 0.72f)) }
+                if (q.upNext.isNotEmpty()) TextButton(onClick = { haptics.perform(Haptic.Soft); actions.smartShuffleUpNext() }) {
+                    Icon(Icons.smartShuffle(), contentDescription = null, tint = colour.copy(alpha = 0.72f), modifier = Modifier.padding(end = 4.dp).size(16.dp))
+                    Text("Smart shuffle", style = type.caption, color = colour.copy(alpha = 0.72f))
+                }
                 if (q.upNext.isNotEmpty()) TextButton(onClick = { confirmClear = true }) { Text("Clear", style = type.caption, color = colour.copy(alpha = 0.72f)) }
             }
         }
@@ -270,8 +289,8 @@ fun QueuePanel(host: CoreHost, colour: Color, onPlayer: () -> Unit, modifier: Mo
         reorderable(upShown, shown, host, colour, autoUids, ::edit, drag, onStep)
         item(key = "autoplay-heading") {
             // Measured: a pick dragged up past this heading joins Up Next.
-            Row(Modifier.fillMaxWidth().onSizeChanged { drag.headerH = it.height.toFloat() }.padding(start = (Grid.base * 2).dp, end = Grid.base.dp, top = (Grid.base * 2).dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Autoplay", style = type.caption, color = colour.copy(alpha = 0.72f), modifier = Modifier.weight(1f))
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().onSizeChanged { drag.headerH = it.height.toFloat() }.padding(start = (Grid.base * 2).dp, end = Grid.base.dp, top = (Grid.base * 2).dp)) {
+                Text("Autoplay", style = type.caption, color = colour.copy(alpha = 0.72f), modifier = Modifier.weight(1f).align(Alignment.CenterVertically))
                 // Item 1, HOLD on Autoplay: the Familiar to Adventurous slider, here as a link.
                 TextButton(onClick = { adventurous = true }) { Text("Familiar to adventurous", style = type.caption, color = colour.copy(alpha = 0.72f)) }
             }
@@ -299,7 +318,7 @@ fun QueuePanel(host: CoreHost, colour: Color, onPlayer: () -> Unit, modifier: Mo
 
     if (adventurous) {
         var level by remember { mutableStateOf(runCatching { host.core.adventurousness() }.getOrDefault(uk.gcartee.encore.core.Adventurousness.BALANCED)) }
-        AlertDialog(
+        EncoreDialog(
             onDismissRequest = { adventurous = false },
             title = { Text("How adventurous") },
             text = { uk.gcartee.encore.app.ui.settings.AdventurousChoice(level) { l -> runCatching { host.core.setAdventurousness(l) }.onSuccess { level = l } } },
@@ -308,7 +327,7 @@ fun QueuePanel(host: CoreHost, colour: Color, onPlayer: () -> Unit, modifier: Mo
     }
     if (confirmClear) {
         // Item 6: the destructive button sits apart from Cancel.
-        AlertDialog(
+        EncoreDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text("Clear Up Next?") },
             text = { Text("Autoplay is not cleared; it carries on from the current song.") },

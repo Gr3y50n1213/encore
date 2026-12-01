@@ -176,6 +176,29 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// The listed songs of the servers in `down` that no server outside `down` has a
+    /// copy of: nothing can stream them now (board 18, item 3).
+    pub fn songs_only_on(&self, down: &[i64]) -> Result<Vec<i64>> {
+        if down.is_empty() {
+            return Ok(Vec::new());
+        }
+        // The IDs are the store's own numbers, so they are safe inside the statement.
+        let list = down
+            .iter()
+            .map(i64::to_string)
+            .collect::<Vec<_>>()
+            .join(",");
+        let mut st = self.conn.prepare(&format!(
+            "SELECT t.id FROM tracks t
+             WHERE t.twin_of IS NULL AND t.source_id IN ({list})
+               AND NOT EXISTS (SELECT 1 FROM tracks c
+                   WHERE c.twin_of = t.id AND c.source_id NOT IN ({list}))
+             ORDER BY t.id"
+        ))?;
+        let rows = st.query_map([], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// This song as `source_id` has it: itself, a twin, or a copy with the same key.
     pub fn copy_on(&self, track: &TrackRow, source_id: i64) -> Result<Option<TrackRow>> {
         if track.source_id == source_id {

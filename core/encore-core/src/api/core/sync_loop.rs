@@ -310,6 +310,8 @@ pub(super) async fn push_all(
 ) -> Result<u32, CompanionError> {
     // The profile's listening choices go too, so a TV's plays are judged by them.
     local(note_choices(inner, p).map_err(|e| e.to_string()))?;
+    // So do pins made before pins synced (ADR core-0036).
+    local(inner.share_old_pins(p).map_err(|e| e.to_string()))?;
     let mut sent = 0;
     loop {
         let batch: Vec<OutEvent> =
@@ -320,14 +322,14 @@ pub(super) async fn push_all(
         if batch.is_empty() {
             return Ok(sent);
         }
-        let accepted = signed(inner, s, |a| {
+        let pushed = signed(inner, s, |a| {
             let batch = &batch;
             async move { s.client.push(&a, batch).await }
         })
         .await?;
         let done: Vec<OutEvent> = batch
             .into_iter()
-            .filter(|e| accepted.contains(&e.id))
+            .filter(|e| pushed.accepted.contains(&e.id))
             .collect();
         if done.is_empty() {
             return Err(CompanionError::Refused(
@@ -335,11 +337,13 @@ pub(super) async fn push_all(
             ));
         }
         sent += done.len() as u32;
-        local(
-            lock(&p.store)
-                .map_err(|e| e.to_string())
-                .and_then(|st| st.mark_sent(&done).map_err(|e| e.to_string())),
-        )?;
+        local(lock(&p.store).map_err(|e| e.to_string()).and_then(|st| {
+            st.mark_sent(&done).map_err(|e| e.to_string())?;
+            match &pushed.position {
+                Some((log, seq)) => st.note_pushed(log, *seq).map_err(|e| e.to_string()),
+                None => Ok(()),
+            }
+        }))?;
     }
 }
 
@@ -350,37 +354,38 @@ pub(super) async fn pull_once(
     s: &Session,
     wait_s: u64,
 ) -> Result<bool, CompanionError> {
-    let cursor = local(
-        lock(&p.store)
-            .map_err(|e| e.to_string())
-            .and_then(|st| st.sync_cursor().map_err(|e| e.to_string())),
-    )?;
-    let pulled = signed(inner, s, |a| async move {
-        s.client.pull(&a, cursor, wait_s).await
+    let (cursor, position) = {
+        let st = local(lock(&p.store))?;
+        (local(st.sync_cursor())?, local(st.sync_log())?)
+    };
+    let pulled = signed(inner, s, |a| {
+        let position = position.as_ref();
+        async move { s.client.pull(&a, cursor, position, wait_s).await }
     })
     .await?;
     if s.stopped() {
         return Ok(false);
     }
-    // The server's log is behind what this device has seen: it was restored from a
-    // backup or set up anew. Send this device's changes again; it ignores what it has.
-    if pulled.cursor < cursor {
+    // The server's log lacks something this device saw there: it was restored from a
+    // backup or set up anew (it says so; an older server only shows a cursor that went
+    // back). Send this device's changes again; it ignores what it has. The new position
+    // is kept only after this, so a stop in between finds the restore again.
+    let restored = pulled.restored || pulled.cursor < cursor;
+    if restored {
         let st = local(lock(&p.store))?;
         local(st.resend_all(&inner.config.device_id))?;
         drop(st);
         s.wake();
     }
     if pulled.events.is_empty() {
-        if pulled.cursor != cursor {
-            let st = local(lock(&p.store))?;
-            local(st.set_sync_cursor(pulled.cursor))?;
-        }
+        let st = local(lock(&p.store))?;
+        local(st.set_pulled(pulled.cursor, pulled.log.as_deref(), restored))?;
         return Ok(pulled.more);
     }
     let (applied, change, reassert_ops) = {
         let st = local(lock(&p.store))?;
         let applied = local(st.apply_remote(&pulled.events))?;
-        local(st.set_sync_cursor(pulled.cursor))?;
+        local(st.set_pulled(pulled.cursor, pulled.log.as_deref(), restored))?;
         let ids = |keys: &[&String]| -> Vec<i64> {
             keys.iter()
                 .flat_map(|k| st.track_ids_for_key(k).unwrap_or_default())
@@ -459,6 +464,11 @@ pub(super) async fn pull_once(
     let mut e = CoreEvent::of(EventKind::RemoteChange);
     e.remote_change = Some(change);
     inner.emit(e);
+    if applied.mixes {
+        inner.widgets_soon();
+        // A downloaded mix follows its pin's new songs.
+        let _ = inner.reconcile_downloads(p, None);
+    }
     if applied.sounds_cleared {
         inner.emit_sound(p);
     }

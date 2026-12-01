@@ -261,7 +261,7 @@ class AutoLibrary(
                 folder(PLAYLISTS, "Playlists", art = ArtworkProvider.icon(context, "playlists")),
                 folder(ALBUMS, "Albums", art = ArtworkProvider.icon(context, "albums")),
                 folder(ARTISTS, "Artists", art = ArtworkProvider.icon(context, "artists")),
-                folder(LIKED, "Liked songs", art = ArtworkProvider.icon(context, "liked"), playable = true),
+                folder(LIKED, "Liked Songs", art = ArtworkProvider.icon(context, "liked"), playable = true),
             )
             parentId == PLAYLISTS -> core.playlists(0u, LIMIT).filter { v.online || v.playlist(it.id) != null }.map { p ->
                 folder("playlist:${p.id}", p.name, "${p.songCount} songs", art = playlistCover(p.id), playable = true)
@@ -321,7 +321,7 @@ class AutoLibrary(
             id.startsWith("album:") -> Quint(core.album(id.id()).songs.map { it.id }, 0, StartedFrom.ALBUM, id.id().toString(), core.album(id.id()).album.title)
             id.startsWith("playlist:") -> Quint(listIds(id), 0, StartedFrom.PLAYLIST, id.id().toString(), core.playlist(id.id()).playlist.name)
             id.startsWith("mix:") -> Quint(listIds(id), 0, StartedFrom.MIX, id.removePrefix("mix:"), null)
-            id == LIKED -> Quint(listIds(LIKED), 0, StartedFrom.PLAYLIST, null, "Liked songs")
+            id == LIKED -> Quint(listIds(LIKED), 0, StartedFrom.PLAYLIST, null, "Liked Songs")
             else -> return false
         }
         val playable = songs.filter { view.canPlay(it) }
@@ -410,12 +410,12 @@ class AutoLibrary(
     private fun songById(id: Long): Song = core.song(id)
 
     /**
-     * A playlist's cover as the app draws it (coverSongs): its address names the songs it
+     * A playlist's cover as the app draws it (`playlist_cover`): its address names the songs it
      * is made from, so the car, which keeps pictures by address, gets a new one when the
      * playlist changes (it kept showing the server's old picture otherwise).
      */
     private fun playlistCover(id: Long): android.net.Uri {
-        val songs = runCatching { uk.gcartee.encore.app.ui.library.coverSongs(core.playlist(id).entries.mapNotNull { it.song }) }.getOrNull()
+        val songs = runCatching { core.playlistCover(id) }.getOrNull()
         return songs?.let { ArtworkProvider.mosaic(context, it) } ?: ArtworkProvider.icon(context, "playlist")
     }
 

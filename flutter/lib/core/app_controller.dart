@@ -12,6 +12,8 @@ import '../player/audio_backend.dart';
 import '../player/player_controller.dart';
 import 'artwork_store.dart';
 import 'bridge.dart';
+import 'downloads.dart';
+import 'handoff.dart';
 import 'preferences.dart';
 import 'token_store.dart';
 
@@ -78,14 +80,14 @@ class AppState {
   /// Something about the sign-in or the system worth saying, once.
   final String? notice;
 
-  AppState copyWith({String? profileId, String? notice, bool clearNotice = false}) => AppState(
+  AppState copyWith({String? profileId, bool clearProfile = false, String? notice, bool clearNotice = false}) => AppState(
         phase: phase,
         appName: appName,
         greeting: greeting,
         coreVersion: coreVersion,
         problem: problem,
         core: core,
-        profileId: profileId ?? this.profileId,
+        profileId: clearProfile ? null : (profileId ?? this.profileId),
         notice: clearNotice ? null : (notice ?? this.notice),
       );
 }
@@ -120,6 +122,7 @@ class AppController extends Notifier<AppState> {
         core: core,
       );
       _events = core.events().listen(_onEvent);
+      _giveSoundModel(core);
       // CORE-API "Starting up": open last_active_profile at launch, with its tokens.
       String? opened;
       final last = _tryRead(core.lastActiveProfile);
@@ -134,6 +137,7 @@ class AppController extends Notifier<AppState> {
         notice: opened == null ? null : ref.read(tokenStoreProvider).problem,
       );
       if (opened != null) _profileOpened();
+      unawaited(finishPendingDeletes());
     } on Object catch (e) {
       state = AppState(
         phase: StartPhase.failed,
@@ -141,6 +145,19 @@ class AppController extends Notifier<AppState> {
       );
     } finally {
       _starting = false;
+    }
+  }
+
+  /// The model the sound analysis reads songs with ships beside the app (core-0019).
+  /// A build without it plays all the same, and analyses nothing.
+  static void _giveSoundModel(Encore core) {
+    final model = soundModelFile();
+    if (!model.existsSync()) return;
+    try {
+      core.setSoundModel(path: model.path);
+    } on Object {
+      // A damaged file: the analysis says it has no model, and the app starts all
+      // the same.
     }
   }
 
@@ -172,8 +189,7 @@ class AppController extends Notifier<AppState> {
       core.openProfile(profileId: profileId, tokens: tokens);
       return profileId;
     } on Object {
-      // Locked (a PIN, which comes with stage D5) or gone: Welcome stays, and signing
-      // in brings it back.
+      // Locked (the profile picker asks for the PIN) or gone.
       return null;
     }
   }
@@ -186,6 +202,7 @@ class AppController extends Notifier<AppState> {
     // A second server joins the open profile: the music plays on.
     final joined = state.profileId == signed.profileId;
     await tokens.save(signed.credentialKey, signed.token);
+    if (!joined) _leaving();
     state = state.copyWith(
       profileId: signed.profileId,
       notice: tokens.problem,
@@ -200,7 +217,223 @@ class AppController extends Notifier<AppState> {
     // window is up by then).
     ref.read(mediaProvider);
     ref.read(syncProvider.notifier).changed();
+    ref.read(likesProvider.notifier).bump();
+    ref.read(playlistsProvider.notifier).bump();
+    ref.read(listeningProvider.notifier).bump();
+    ref.read(handoffProvider.notifier).refresh();
+    unawaited(ref.read(downloadsProvider.notifier).profileOpened());
     unawaited(ref.read(syncProvider.notifier).run());
+  }
+
+  // ------------------------------------------------------------ profiles
+
+  /// Runs a call; null when it worked, else the core's sentence.
+  static Future<String?> attempt(FutureOr<void> Function() call) async {
+    try {
+      await call();
+      return null;
+    } on ApiError catch (e) {
+      return e.message;
+    }
+  }
+
+  ProfileSummary? profile(String id) => state.core == null
+      ? null
+      : _tryRead(state.core!.profiles)?.where((p) => p.profileId == id).firstOrNull;
+
+  /// Opens another profile, asking nothing: a locked one needs its PIN. With
+  /// `keepPlaying` the queue and the music move over. Null when it worked.
+  /// `verified`: the person has just passed Windows Hello, or has this profile open
+  /// already; otherwise a locked profile opens only with its PIN.
+  Future<String?> switchTo(String profileId, {String? pin, bool verified = false, bool keepPlaying = false}) async {
+    final core = state.core;
+    final target = profile(profileId);
+    if (core == null || target == null) return "That profile isn't on this computer";
+    if (profileId == state.profileId) return null;
+    if (target.locked && pin == null && !verified) return 'This profile is locked';
+    final player = ref.read(playerProvider);
+    final from = state.profileId;
+    var left = false;
+    var stopped = false;
+    final problem = await attempt(() async {
+      // No PIN tells the core that the system's own check passed.
+      if (target.locked) core.unlockProfile(profileId: profileId, pin: verified ? null : pin);
+      final tokens = await ref.read(tokenStoreProvider).tokensFor(target);
+      if (from == null) {
+        core.openProfile(profileId: profileId, tokens: tokens);
+        return;
+      }
+      _leaving();
+      left = true;
+      if (!keepPlaying) {
+        player.shutdown();
+        stopped = true;
+      }
+      await core.switchProfile(profileId: profileId, tokens: tokens, keepPlaying: keepPlaying);
+    });
+    if (problem != null) {
+      // The profile that stays open carries on.
+      if (left) _profileOpened(keepPlayer: !stopped);
+      return problem;
+    }
+    state = state.copyWith(profileId: profileId, notice: ref.read(tokenStoreProvider).problem);
+    final kept = keepPlaying && from != null;
+    if (kept) player.keptThroughSwitch();
+    _profileOpened(keepPlayer: kept);
+    return null;
+  }
+
+  /// What belongs to the open profile alone stops before it changes.
+  void _leaving() {
+    ref.read(handoffProvider.notifier).stopControl();
+    ref.read(handoffProvider.notifier).profileClosed();
+    ref.read(downloadsProvider.notifier).profileClosed();
+    ref.read(soundProvider.notifier).stop();
+  }
+
+  /// No profile is open any more.
+  void _closed() => state = state.copyWith(clearProfile: true);
+
+  Future<void> _forgetKeys(Iterable<String> keys) async {
+    for (final key in keys) {
+      await ref.read(tokenStoreProvider).delete(key);
+    }
+  }
+
+  /// Stops what plays when `profileId` is the open one; says whether it is.
+  bool _stopIfOpen(String profileId) {
+    if (profileId != state.profileId) return false;
+    _leaving();
+    ref.read(playerProvider).shutdown();
+    return true;
+  }
+
+  /// This computer's copy only; the server's data stays.
+  Future<String?> removeProfile(ProfileSummary p) async {
+    final core = state.core;
+    if (core == null) return null;
+    final open = _stopIfOpen(p.profileId);
+    final problem = await attempt(() => core.removeProfileFromDevice(profileId: p.profileId));
+    if (problem == null) {
+      await _forgetKeys([for (final c in p.credentials) c.key]);
+      if (open) _closed();
+    } else if (open) {
+      _profileOpened();
+    }
+    ref.read(syncProvider.notifier).changed();
+    return problem;
+  }
+
+  /// Signs the profile out of every server; it stays and reads "Sign in again".
+  Future<String?> signOutProfile(ProfileSummary p) async {
+    final core = state.core;
+    if (core == null) return null;
+    final tokens = await ref.read(tokenStoreProvider).tokensFor(p);
+    final open = _stopIfOpen(p.profileId);
+    var reached = true;
+    final problem = await attempt(() async {
+      reached = await core.signOutProfile(profileId: p.profileId, tokens: tokens);
+    });
+    if (problem == null) {
+      await _forgetKeys([for (final c in p.credentials) c.key]);
+      if (open) _closed();
+    } else if (open) {
+      _profileOpened();
+    }
+    ref.read(syncProvider.notifier).changed();
+    return problem ?? (reached ? null : "Signed out here. A server couldn't be reached to be told.");
+  }
+
+  /// Board 19: deletes the open profile on the companion server and here. What can't
+  /// be reached is finished later.
+  Future<String?> deleteEverywhere(ProfileSummary p, String typedName) async {
+    final core = state.core;
+    if (core == null) return null;
+    _stopIfOpen(p.profileId);
+    ProfileDeletion? done;
+    final problem = await attempt(() async {
+      done = await core.deleteProfileEverywhereOrQueue(profileId: p.profileId, typedName: typedName);
+    });
+    final deletion = done;
+    if (deletion == null) {
+      _profileOpened();
+      return problem;
+    }
+    final keep = deletion.finished ? null : deletion.waiting?.credentialKey;
+    await _forgetKeys([for (final c in p.credentials) if (c.key != keep) c.key]);
+    _closed();
+    ref.read(syncProvider.notifier).changed();
+    return null;
+  }
+
+  /// At launch and on "Try again": deletions a companion server hasn't heard of yet.
+  Future<void> finishPendingDeletes() async {
+    final core = state.core;
+    if (core == null) return;
+    for (final p in _tryRead(core.pendingProfileDeletes) ?? const <PendingDelete>[]) {
+      final tokens = ref.read(tokenStoreProvider);
+      final token = await tokens.read(p.credentialKey);
+      if (token == null) continue;
+      await attempt(() async {
+        final result = await core.finishProfileDelete(profileId: p.profileId, companionToken: token);
+        final renewed = result.token;
+        if (result.finished) {
+          await tokens.delete(p.credentialKey);
+        } else if (renewed != null) {
+          await tokens.save(p.credentialKey, renewed);
+        }
+      });
+    }
+  }
+
+  Future<String?> cancelPendingDelete(PendingDelete p) async {
+    final core = state.core;
+    if (core == null) return null;
+    final problem = await attempt(() => core.cancelProfileDelete(profileId: p.profileId));
+    if (problem == null) await ref.read(tokenStoreProvider).delete(p.credentialKey);
+    return problem;
+  }
+
+  /// Puts a backup in the profile's place; an open one is closed and opened again.
+  Future<String?> restore(ProfileSummary p, String path) async {
+    final core = state.core;
+    if (core == null) return null;
+    final open = _stopIfOpen(p.profileId);
+    final problem = await attempt(() => core.restoreProfile(profileId: p.profileId, fromPath: path));
+    if (!open) return problem;
+    if (problem != null) {
+      _profileOpened();
+      return problem;
+    }
+    // The restore closed it.
+    _closed();
+    // It was open a moment ago.
+    return switchTo(p.profileId, verified: true);
+  }
+
+  /// Guest: the queue starts empty and the profile's own comes back at the end.
+  Future<String?> setGuest(bool on) async {
+    final core = state.core;
+    if (core == null) return null;
+    final player = ref.read(playerProvider)..shutdown();
+    final problem = await attempt(() => on ? core.startGuest() : core.endGuest());
+    player.profileOpened();
+    ref.read(listeningProvider.notifier).bump();
+    ref.read(syncProvider.notifier).changed();
+    return problem;
+  }
+
+  /// The companion server's token is kept by `CredentialChanged`.
+  Future<String?> disconnectCompanion() async {
+    final core = state.core;
+    final id = state.profileId;
+    if (core == null || id == null) return null;
+    final key = profile(id)?.credentials.where((c) => c.sourceId == 0).firstOrNull?.key;
+    final problem = await attempt(core.disconnectCompanion);
+    if (problem == null && key != null) await ref.read(tokenStoreProvider).delete(key);
+    ref.read(handoffProvider.notifier).profileClosed();
+    ref.read(handoffProvider.notifier).refresh();
+    return problem;
   }
 
   /// Signs out of one server: its token is revoked there and removed here. Returns
@@ -245,8 +478,41 @@ class AppController extends Notifier<AppState> {
             .firstOrNull
             ?.key;
         if (key != null) unawaited(ref.read(tokenStoreProvider).save(key, credential.token));
-      case EventKind.queueChanged || EventKind.nowPlaying || EventKind.preload:
+      case EventKind.queueChanged || EventKind.nowPlaying || EventKind.preload || EventKind.sleepTimerChanged:
         if (state.profileId != null) ref.read(playerProvider).onCoreEvent(e);
+        // CORE-API: a song's lyrics are fetched when it is next, so they are ready
+        // before the view opens.
+        final next = e.preload?.song.id;
+        if (next != null && core != null) {
+          unawaited(core.lyrics(songId: next).then<void>((_) {}).catchError((Object _) {}));
+        }
+      case EventKind.devicesChanged ||
+            EventKind.continueAvailable ||
+            EventKind.handoffIncoming ||
+            EventKind.handoffConfirmed ||
+            EventKind.handoffFailed ||
+            EventKind.remoteCommand ||
+            EventKind.remoteState:
+        if (state.profileId != null) ref.read(handoffProvider.notifier).onEvent(e);
+      case EventKind.downloadsChanged:
+        final downloads = ref.read(downloadsProvider.notifier)..refresh();
+        unawaited(downloads.run());
+      case EventKind.downloadProgress:
+        ref.read(downloadsProvider.notifier).progress(e.download);
+      case EventKind.syncStatusChanged:
+        ref.read(companionProvider.notifier).bump();
+        ref.read(handoffProvider.notifier).refresh();
+      case EventKind.listeningChanged:
+        ref.read(listeningProvider.notifier).bump();
+      case EventKind.soundAnalysisChanged:
+        ref.read(soundProvider.notifier).changed(e.sound);
+      case EventKind.remoteChange:
+        // Another device's likes and playlist edits.
+        ref.read(likesProvider.notifier).bump();
+        ref.read(playlistsProvider.notifier).bump();
+        if (e.remoteChange?.librarySyncSuggested ?? false) {
+          unawaited(ref.read(syncProvider.notifier).run());
+        }
       default:
         break;
     }
@@ -256,6 +522,8 @@ class AppController extends Notifier<AppState> {
   Future<void> close() async {
     final core = state.core;
     if (core == null || state.profileId == null) return;
+    ref.read(downloadsProvider.notifier).profileClosed();
+    ref.read(soundProvider.notifier).stop();
     ref.read(playerProvider).shutdown();
     try {
       core.closeProfile();
@@ -365,6 +633,9 @@ class SyncUi {
 }
 
 class SyncController extends Notifier<SyncUi> {
+  static const _lyricsBatch = 25;
+  bool _tidying = false;
+
   @override
   SyncUi build() => const SyncUi();
 
@@ -375,8 +646,28 @@ class SyncController extends Notifier<SyncUi> {
     try {
       await core.syncLibrary();
       state = SyncUi(generation: state.generation + 1);
+      unawaited(_afterSync(core));
     } on ApiError catch (e) {
       state = SyncUi(problem: e.message, generation: state.generation + 1);
+    }
+  }
+
+  /// What waits for a synced library, quietly (CORE-API): the suggestions learn from
+  /// the plays, lyrics are kept so search finds songs by their words before they are
+  /// opened, and the sound analysis carries on when it is on.
+  Future<void> _afterSync(Encore core) async {
+    unawaited(ref.read(soundProvider.notifier).run());
+    if (_tidying) return;
+    _tidying = true;
+    try {
+      await core.trainRankerIfDue();
+      for (var batch = 0; batch < 2000 && ref.mounted; batch++) {
+        if (await core.fetchLyricsAhead(maxSongs: _lyricsBatch) == 0) break;
+      }
+    } on Object {
+      // The profile closed or the server went away: the next sync tries again.
+    } finally {
+      _tidying = false;
     }
   }
 
@@ -396,3 +687,103 @@ class SyncController extends Notifier<SyncUi> {
 }
 
 final syncProvider = NotifierProvider<SyncController, SyncUi>(SyncController.new);
+
+/// Where the app's build puts the sound model (flutter/encore_core.cmake).
+File soundModelFile([String? executable]) =>
+    File('${File(executable ?? Platform.resolvedExecutable).parent.path}/data/yamnet-v1.bin');
+
+/// Sound analysis (Phase 10; ADR core-0019): what the songs sound like, for moods and
+/// even volume. The core does the work, one song at a time, while the app is open. The
+/// state is what the core last said, or null before it was asked.
+class SoundController extends Notifier<SoundStatus?> {
+  @override
+  SoundStatus? build() => null;
+
+  void changed(SoundStatus? status) {
+    if (status != null) {
+      state = status;
+    } else {
+      refresh();
+    }
+  }
+
+  void refresh() {
+    final core = ref.read(coreSlotProvider);
+    if (core == null) return;
+    try {
+      state = core.soundStatus();
+    } on ApiError {
+      state = null;
+    }
+  }
+
+  /// Carries on with what waits, when the person turned it on.
+  Future<void> run() async {
+    final core = ref.read(coreSlotProvider);
+    if (core == null) return;
+    try {
+      if (!core.soundSettings().enabled) return;
+      // A computer has no battery rule here: it runs while the app is open.
+      await core.runSoundAnalysis(
+        network: Network.wifi,
+        power: const PowerState(charging: true, batterySaver: false, hot: false),
+      );
+    } on Object {
+      // No profile now, or the server went away: the next sync tries again.
+    }
+    if (ref.mounted) refresh();
+  }
+
+  void stop() {
+    try {
+      ref.read(coreSlotProvider)?.stopSoundAnalysis();
+    } on Object {
+      // Stopping is best effort.
+    }
+    state = null;
+  }
+
+  /// Null when it worked, else the core's sentence.
+  Future<String?> setEnabled(bool on) async {
+    final core = ref.read(coreSlotProvider);
+    if (core == null) return null;
+    final problem = await AppController.attempt(
+      () => core.setSoundSettings(settings: SoundSettings(enabled: on, wifiOnly: true, chargingOnly: false)),
+    );
+    if (problem == null) {
+      if (on) {
+        unawaited(run());
+      } else {
+        core.stopSoundAnalysis();
+      }
+    }
+    refresh();
+    return problem;
+  }
+}
+
+final soundProvider = NotifierProvider<SoundController, SoundStatus?>(SoundController.new);
+
+/// Goes up when something it names changed here or on another device, so what shows it
+/// reads again without the rest of the library doing so.
+class Revision extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state++;
+}
+
+/// Profile pictures.
+final profilePictureProvider = NotifierProvider<Revision, int>(Revision.new);
+
+/// The hearts and Liked Songs.
+final likesProvider = NotifierProvider<Revision, int>(Revision.new);
+
+/// Guest, private listening and learning.
+final listeningProvider = NotifierProvider<Revision, int>(Revision.new);
+
+/// The companion server's sync row.
+final companionProvider = NotifierProvider<Revision, int>(Revision.new);
+
+/// Playlists: their names and their songs.
+final playlistsProvider = NotifierProvider<Revision, int>(Revision.new);

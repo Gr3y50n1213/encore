@@ -68,7 +68,7 @@ internal fun PlexStart(starting: Boolean, onStart: () -> Unit) {
         onClick = onStart,
         enabled = !starting,
         shapes = ButtonDefaults.shapes(),
-        modifier = Modifier.fillMaxWidth().height(BUTTON_DP.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = BUTTON_DP.dp),
     ) {
         if (starting) {
             LoadingIndicator(Modifier.size(LOADING_DP.dp), color = MaterialTheme.colorScheme.onPrimary)
@@ -112,13 +112,13 @@ internal fun PlexCode(step: PlexStep.Code, now: Long, onOpen: () -> Unit, onCopy
         }
     }
     Spacer(Modifier.height((Grid.base * 3).dp))
-    Button(onClick = onOpen, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().height(BUTTON_DP.dp)) {
+    Button(onClick = onOpen, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().heightIn(min = BUTTON_DP.dp)) {
         Icon(Icons.openInNew(), contentDescription = null, modifier = Modifier.size(20.dp))
         Spacer(Modifier.size(Grid.base.dp))
         Text("Open Plex sign-in here", style = type.sectionHeader.copy(fontSize = 16.sp))
     }
     Spacer(Modifier.height(Grid.base.dp))
-    FilledTonalButton(onClick = onCopy, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().height(BUTTON_DP.dp)) {
+    FilledTonalButton(onClick = onCopy, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().heightIn(min = BUTTON_DP.dp)) {
         Icon(if (step.copied) Icons.check() else Icons.copy(), contentDescription = null, modifier = Modifier.size(20.dp))
         Spacer(Modifier.size(Grid.base.dp))
         Text(if (step.copied) "Code copied" else "Copy code", style = type.sectionHeader.copy(fontSize = 16.sp))
@@ -133,7 +133,7 @@ internal fun PlexExpired(onAgain: () -> Unit, onCancel: () -> Unit) {
     val type = LocalEncoreType.current
     Text("The code ran out before it was used.", style = type.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.height((Grid.base * 3).dp))
-    Button(onClick = onAgain, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().height(BUTTON_DP.dp)) {
+    Button(onClick = onAgain, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().heightIn(min = BUTTON_DP.dp)) {
         Text("Get a new code", style = type.sectionHeader.copy(fontSize = 16.sp))
     }
     TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
@@ -186,7 +186,7 @@ internal fun PlexChoose(step: PlexStep.Choose, onSelect: (String) -> Unit, onCon
         onClick = onContinue,
         enabled = step.selected != null && !step.signingIn,
         shapes = ButtonDefaults.shapes(),
-        modifier = Modifier.fillMaxWidth().height(BUTTON_DP.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = BUTTON_DP.dp),
     ) {
         if (step.signingIn) {
             LoadingIndicator(Modifier.size(LOADING_DP.dp), color = MaterialTheme.colorScheme.onPrimary)

@@ -8,8 +8,8 @@ import { Song } from "../media/model";
 import { MediaServer } from "../media/server";
 import { Entry, Mode, MODE_WORDS, MODES, Pool, Queue, Source } from "./queue";
 
-/** What changed: the song, whether it plays, the time, the queue or the words. */
-export type Change = "song" | "state" | "time" | "queue" | "words";
+/** What changed: the song, whether it plays, the time, the queue, the words or the volume. */
+export type Change = "song" | "state" | "time" | "queue" | "words" | "volume";
 
 /** The part of an audio element the player uses (a test gives a stand-in). */
 export interface Sound {
@@ -20,6 +20,8 @@ export interface Sound {
   readonly seekable?: { length: number; start(i: number): number; end(i: number): number };
   readonly paused: boolean;
   readonly ended: boolean;
+  volume: number;
+  muted: boolean;
   play(): unknown;
   pause(): void;
   load(): void;
@@ -46,6 +48,7 @@ export type SleepTimer = { kind: "off" } | { kind: "at"; at: number } | { kind: 
 const QUEUE = "queue";
 const REPORT_MS = 10000;
 const KEPT_SONGS = 300;
+const VOLUME = "volume";
 
 export class Player {
   readonly queue = new Queue();
@@ -73,9 +76,14 @@ export class Player {
   /** The last song ended while Autoplay was still gathering. */
   private waiting = false;
   private stopped = false;
+  /** Music that was playing when something borrowed the sound, and is owed it back. */
+  private owes = false;
 
   constructor(private readonly parts: PlayerParts) {
     const sound = parts.sound;
+    const kept = obj(readJson(parts.store, VOLUME));
+    if (typeof kept.level === "number") sound.volume = Math.max(0, Math.min(1, num(kept.level)));
+    if (kept.muted === true) sound.muted = true;
     sound.addEventListener("playing", () => this.onPlaying());
     sound.addEventListener("pause", () => this.onPause());
     sound.addEventListener("waiting", () => {
@@ -181,6 +189,7 @@ export class Player {
   private start(atMs: number = 0): void {
     const song = this.current();
     if (!song) return;
+    this.owes = false;
     this.waiting = false;
     this.wanted = true;
     this.load(atMs);
@@ -189,6 +198,7 @@ export class Player {
     this.changed();
     if (!this.lines) this.fetchWords(song.id);
     if (this.queue.mode === "autoplay" && this.queue.left() < 6) this.gather();
+    if (this.queue.mode === "smart" && this.queue.wantsSuggestion()) this.gather();
   }
 
   private load(atMs: number): void {
@@ -198,8 +208,13 @@ export class Player {
     this.startAt = atMs;
     this.loaded = true;
     this.loading = true;
-    this.parts.sound.src = this.parts.server.streamUrl(song.id, this.parts.containers, this.parts.smaller(), 0);
+    this.parts.sound.src = this.address(song.id, 0);
     this.begin();
+  }
+
+  /** Where this device plays a song from; a converted stream starting at `startMs`. */
+  address(id: string, startMs: number): string {
+    return this.parts.server.streamUrl(id, this.parts.containers, this.parts.smaller(), startMs);
   }
 
   private begin(): void {
@@ -225,6 +240,8 @@ export class Player {
 
   pause(): void {
     if (!this.current()) return;
+    // Asked for (a button, the sleep timer): it doesn't come back by itself.
+    this.owes = false;
     this.wanted = false;
     this.loading = false;
     this.waiting = false;
@@ -234,6 +251,7 @@ export class Player {
 
   resume(): void {
     if (!this.current()) return;
+    this.owes = false;
     this.wanted = true;
     if (!this.loaded) {
       const at = this.base + this.startAt;
@@ -245,6 +263,44 @@ export class Player {
       this.begin();
     }
     this.emit("state");
+  }
+
+  /**
+   * Something else takes the sound for a moment (a recap's snippet): music that is
+   * playing stops where it is, and `unhold` goes on from there. With `release` (a TV, which
+   * may play only one thing at a time) the sound lets go of the song too. The song's turn
+   * isn't over: nothing is recorded as skipped.
+   */
+  hold(release: boolean): void {
+    if (!this.current()) return;
+    const was = this.wanted;
+    const lets = release && this.loaded;
+    if (!was && !lets) return;
+    const at = this.position();
+    this.wanted = false;
+    this.loading = false;
+    this.waiting = false;
+    if (was) {
+      this.owes = true;
+      this.parts.log.silent();
+      this.report("progress");
+      this.parts.sound.pause();
+    }
+    if (lets) {
+      this.loaded = false;
+      this.base = 0;
+      this.startAt = at;
+      this.parts.sound.removeAttribute("src");
+      this.parts.sound.load();
+    }
+    this.emit("state");
+  }
+
+  /** The sound is given back: music that `hold` stopped goes on, unless something paused
+   *  it or started other music meanwhile. */
+  unhold(): void {
+    if (!this.owes) return;
+    this.resume();
   }
 
   next(): void {
@@ -286,7 +342,7 @@ export class Player {
         this.base = to;
         this.startAt = 0;
         this.loading = this.wanted;
-        this.parts.sound.src = this.parts.server.streamUrl(song.id, this.parts.containers, this.parts.smaller(), to);
+        this.parts.sound.src = this.address(song.id, to);
         if (this.wanted) this.begin();
       }
     }
@@ -307,11 +363,39 @@ export class Player {
     this.parts.say(MODE_WORDS[mode]);
     this.changed();
     this.emit("state");
-    if (mode === "autoplay") this.gather();
+    if (mode === "autoplay" || (mode === "smart" && this.queue.wantsSuggestion())) this.gather();
   }
 
   cycleMode(): void {
     this.setMode(this.queue.nextMode());
+  }
+
+  // --- Volume (a browser; a TV's remote sets its own). ---
+
+  volume(): number {
+    return this.parts.sound.volume;
+  }
+
+  muted(): boolean {
+    return this.parts.sound.muted;
+  }
+
+  /** 0 to 1; moving it also takes the sound off mute. */
+  setVolume(level: number): void {
+    if (!isFinite(level)) return;
+    this.parts.sound.muted = false;
+    this.parts.sound.volume = Math.max(0, Math.min(1, level));
+    this.keepVolume();
+  }
+
+  toggleMute(): void {
+    this.parts.sound.muted = !this.parts.sound.muted;
+    this.keepVolume();
+  }
+
+  private keepVolume(): void {
+    writeJson(this.parts.store, VOLUME, { level: this.parts.sound.volume, muted: this.parts.sound.muted });
+    this.emit("volume");
   }
 
   setFavourite(id: string, on: boolean): Promise<boolean> {
@@ -476,13 +560,14 @@ export class Player {
     if (next && !this.words[next.id]) this.fetchWords(next.id);
   }
 
-  // --- Autoplay. ---
+  // --- Autoplay and Smart shuffle. ---
 
   /** What to pick from: songs like this one (the server's instant mix, the same artist)
    *  and songs marked as liked. */
   private gather(): void {
     const song = this.current();
-    if (this.queue.mode !== "autoplay" || this.mixing || !song) return;
+    const mode = this.queue.mode;
+    if ((mode !== "autoplay" && mode !== "smart") || this.mixing || !song) return;
     this.mixing = true;
     const none = (): Song[] => [];
     const server = this.parts.server;
@@ -494,8 +579,12 @@ export class Player {
       // A new queue or another mode meanwhile: of no use.
       if (!this.mixing || this.stopped) return;
       this.mixing = false;
-      if (this.queue.mode !== "autoplay") return;
       const pool: Pool = { like: found[0] as Song[], byArtist: found[1] as Song[], liked: found[2] as Song[] };
+      if (this.queue.mode === "smart") {
+        if (this.queue.suggest(pool) > 0) this.changed();
+        return;
+      }
+      if (this.queue.mode !== "autoplay") return;
       const picked = this.queue.mix(pool);
       if (picked === 0) {
         if (this.queue.left() === 0) this.parts.say("Autoplay found no more songs");

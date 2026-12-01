@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -161,12 +162,16 @@ internal fun Header(
         // rounded corner on tablets and below the status bar on phones.
         Row(Modifier.fillMaxWidth().padding(top = (Grid.base * 2).dp, bottom = Grid.base.dp), verticalAlignment = Alignment.CenterVertically) {
             // Item 1: tonal rounded-square buttons over the tinted page, rounding when pressed.
-            PageButton(tint, onBack) { Icon(Icons.back(), contentDescription = "Back") }
+            uk.gcartee.encore.app.ui.input.HoverTip("Back (Esc)") {
+                PageButton(tint, onBack) { Icon(Icons.back(), contentDescription = "Back") }
+            }
             Spacer(Modifier.weight(1f))
             trailing?.invoke()
         }
-        Box(Modifier.align(Alignment.CenterHorizontally).widthIn(max = COVER_DP.dp).fillMaxWidth(0.72f)) { cover() }
-        Spacer(Modifier.height((Grid.base * 3).dp))
+        // A TV is only 540 dp tall: a small cover keeps the title above the mini player.
+        val tv = uk.gcartee.encore.app.ui.tv.LocalTv.current
+        Box(Modifier.align(Alignment.CenterHorizontally).widthIn(max = (if (tv) TV_COVER_DP else COVER_DP).dp).fillMaxWidth(0.72f)) { cover() }
+        Spacer(Modifier.height((Grid.base * if (tv) 1.5f else 3f).dp))
         Text(title, style = type.collectionTitle, color = tint.content, modifier = Modifier.semantics { heading() })
         subtitle?.let {
             // Item 3: the artist link, the full text width plus 8 dp of padding.
@@ -176,7 +181,7 @@ internal fun Header(
                 color = tint.content.copy(alpha = 0.86f),
                 // At least Android's 48 dp touch target (release pass, 27 November 2026: it was 40).
                 modifier = Modifier
-                    .let { m -> if (onSubtitle != null) m.clickable(onClick = onSubtitle).heightIn(min = 48.dp) else m }
+                    .let { m -> if (onSubtitle != null) m.pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand).clickable(onClick = onSubtitle).heightIn(min = 48.dp) else m }
                     .padding(vertical = Grid.base.dp),
             )
         }
@@ -201,12 +206,16 @@ internal fun Header(
                     third,
                 ),
                 height = BUTTON_DP.dp,
+                // Not from edge to edge of a desktop window.
+                modifier = Modifier.widthIn(max = BUTTONS_MAX_DP.dp),
             )
             }
             Spacer(Modifier.height((Grid.base * 2).dp))
         }
     }
 }
+
+private const val BUTTONS_MAX_DP = 560
 
 private fun songs(n: Int) = if (n == 1) "1 song" else "$n songs"
 
@@ -453,10 +462,10 @@ fun PlaylistScreen(host: CoreHost, playlistId: Long, playingSongId: Long?, onBac
     var version by remember { mutableIntStateOf(0) }
     val remote by host.remoteChanges.collectAsState()
     val detail: PlaylistDetail? = remember(playlistId, version, remote) { runCatching { host.core.playlist(playlistId) }.getOrNull() }
-    // Board 04: the page takes a tint from a palette. A playlist without its own image
-    // takes the palette of its first song's album, the top-left of its mosaic.
+    // Board 04: the page takes a tint from a palette: its first song's album, the top-left
+    // of its cover.
     val firstAlbum = detail?.entries?.firstNotNullOfOrNull { it.song?.albumId }
-    val tint = rememberTint({ host.core.playlistPalette(playlistId) ?: firstAlbum?.let { host.core.albumPalette(it) } }, playlistId to firstAlbum)
+    val tint = rememberTint({ firstAlbum?.let { host.core.albumPalette(it) } }, playlistId to firstAlbum)
     if (detail == null) {
         EmptyState("This playlist isn't in your library", "It may have been removed from the server.")
         return
@@ -469,6 +478,7 @@ fun PlaylistScreen(host: CoreHost, playlistId: Long, playingSongId: Long?, onBac
     SystemBarIconsFor(tint.top)
     val playable = remember(detail) { detail.entries.mapNotNull { it.song } }
     val ids = remember(playable) { playable.map { it.id } }
+    val cover = remember(detail) { runCatching { host.core.playlistCover(playlistId) }.getOrDefault(emptyList()) }
     val name = detail.playlist.name
     // Mock-up 46: picked songs can leave this playlist together, with one Undo.
     val removePicked: (List<uk.gcartee.encore.core.Song>) -> Unit = remember(detail) {
@@ -546,7 +556,7 @@ fun PlaylistScreen(host: CoreHost, playlistId: Long, playingSongId: Long?, onBac
                                 val sparkIcon = Icons.spark()
                                 uk.gcartee.encore.app.ui.components.ActionSheet(
                                     onDismiss = { open = false },
-                                    header = { SheetHeader(name, songs(detail.playlist.songCount.toInt())) { Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp))) { MosaicFill(coverSongs(playable), Modifier.fillMaxSize()) } } },
+                                    header = { SheetHeader(name, songs(detail.playlist.songCount.toInt())) { Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp))) { PlaylistCover(playlistId, Modifier.fillMaxSize()) } } },
                                     quick = listOf(
                                         uk.gcartee.encore.app.ui.components.SheetAction("Play next", next) { actions.playNext(playable) },
                                         uk.gcartee.encore.app.ui.components.SheetAction("Add to queue", queue) { actions.addToQueue(playable) },
@@ -568,11 +578,11 @@ fun PlaylistScreen(host: CoreHost, playlistId: Long, playingSongId: Long?, onBac
                         }
                     },
                 ) {
-                    // The server's playlist image, over a mosaic of its first songs for playlists without one.
-                    Box {
-                        // Owner, 24 November 2026: the server's own picture is its first four
-                        // songs, often one album four times; ours takes four different albums.
-                        Mosaic(coverSongs(playable))
+                    // A mix of its albums (owner, 30 November 2026), never the server's picture.
+                    if (cover.isEmpty()) {
+                        PlaylistCover(playlistId, Modifier.size(TV_COVER_DP.dp).clip(RoundedCornerShape(COVER_RADIUS_DP.dp)))
+                    } else {
+                        Mosaic(cover)
                     }
                 }
                 DownloadLine(download, tint)
@@ -836,6 +846,7 @@ fun SectionTitle(text: String, colour: Color = MaterialTheme.colorScheme.onSurfa
 }
 
 private const val COVER_DP = 280
+private const val TV_COVER_DP = 104
 private const val COVER_RADIUS_DP = 28
 private const val BUTTON_DP = 56
 private const val ROW_TILE_DP = TILE_ART_DP * 3 / 4

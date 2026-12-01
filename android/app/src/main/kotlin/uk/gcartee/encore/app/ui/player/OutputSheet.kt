@@ -1,5 +1,7 @@
 package uk.gcartee.encore.app.ui.player
 
+import uk.gcartee.encore.app.ui.components.EncoreDialog
+import uk.gcartee.encore.app.ui.components.EncoreSheet
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
@@ -16,12 +18,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import uk.gcartee.encore.app.ui.components.windowTopPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,7 +32,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -144,7 +145,7 @@ fun OutputSheet(host: CoreHost, playingHere: Boolean, onDismiss: () -> Unit) {
             moving = null
         }
     }
-    ModalBottomSheet(
+    EncoreSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = scheme.surfaceContainerLow,
@@ -273,7 +274,7 @@ fun OutputSheet(host: CoreHost, playingHere: Boolean, onDismiss: () -> Unit) {
     }
     rename?.let { dev ->
         var name by remember { mutableStateOf(dev.name) }
-        AlertDialog(
+        EncoreDialog(
             onDismissRequest = { rename = null },
             title = { Text("Rename device") },
             text = { OutlinedTextField(name, { name = it.take(100) }, singleLine = true) },
@@ -506,8 +507,10 @@ fun ContinueBanner(host: CoreHost, device: OutputDevice?, onDone: () -> Unit) {
             color = MaterialTheme.colorScheme.tertiaryContainer,
             shape = RoundedCornerShape(28.dp),
             modifier = Modifier
-                .statusBarsPadding()
+                .windowTopPadding()
                 .padding((Grid.base * 2).dp)
+                // A wide window doesn't want a banner from edge to edge.
+                .widthIn(max = BANNER_MAX_DP.dp)
                 .fillMaxWidth()
                 .pointerInput(dev.deviceId) {
                     detectVerticalDragGestures { _, amount ->
@@ -542,6 +545,7 @@ fun ContinueBanner(host: CoreHost, device: OutputDevice?, onDone: () -> Unit) {
 }
 
 private const val BANNER_MS = 8_000L
+private const val BANNER_MAX_DP = 560
 private const val TABLET_DP = 600
 private const val OFFLINE_ALPHA = 0.45f
 private const val MOVING_DP = 28

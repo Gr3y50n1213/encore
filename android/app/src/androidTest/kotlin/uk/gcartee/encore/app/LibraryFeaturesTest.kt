@@ -1,5 +1,7 @@
 package uk.gcartee.encore.app
 
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasAnyAncestor
 import android.app.UiAutomation
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -99,7 +101,8 @@ class LibraryFeaturesTest {
             rule.waitUntilAtLeastOneExists(hasText("Smart shuffle"), TIMEOUT)
             shot("31-shuffle-choice")
             Espresso.pressBack()
-            rule.waitUntilDoesNotExist(hasText("Smart shuffle"), TIMEOUT)
+            // A Large window's docked queue has a Smart shuffle of its own (board 29).
+            rule.waitUntilDoesNotExist(hasText("Smart shuffle") and !hasAnyAncestor(hasTestTag("supporting-pane")), TIMEOUT)
             Espresso.pressBack()
 
             // Genres.

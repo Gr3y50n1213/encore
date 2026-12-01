@@ -139,6 +139,8 @@ export function quickPoll(http: Http, info: ServerInfo, device: Device, secret: 
   });
 }
 
+export type Edit = "done" | "refused" | "failed";
+
 export interface Page {
   items: Item[];
   total: number;
@@ -265,6 +267,20 @@ export class MediaServer {
     });
   }
 
+  /** The server's ID of the artist `name`, as a song credits them; "" when it doesn't. */
+  creditedArtist(songId: string, name: string): Promise<string> {
+    const wanted = name.trim().toLowerCase();
+    return this.get("/Items?" + query({ userId: this.session.userId, Ids: songId })).then((data) => {
+      const item = obj(list(obj(data).Items)[0]);
+      const credits = list(item.ArtistItems).concat(list(item.AlbumArtists)).map(obj);
+      for (let i = 0; i < credits.length; i++) {
+        const credit = credits[i] as { [key: string]: unknown };
+        if (str(credit.Name).trim().toLowerCase() === wanted && validId(str(credit.Id))) return str(credit.Id);
+      }
+      return "";
+    });
+  }
+
   instantMix(id: string): Promise<Song[]> {
     return this.page("/Items/" + encodeURIComponent(id) + "/InstantMix", { Limit: 40, Fields: SONG_FIELDS }).then((p) => songsOnly(p.items));
   }
@@ -307,6 +323,33 @@ export class MediaServer {
   addToPlaylist(playlistId: string, ids: string[]): Promise<"added" | "refused" | "failed"> {
     const path = "/Playlists/" + encodeURIComponent(playlistId) + "/Items?" + query({ userId: this.session.userId, ids: ids.join(",") });
     return this.call("POST", path).then((r) => (r.ok ? "added" : r.status === 403 ? "refused" : "failed"));
+  }
+
+  /** Gives a playlist another name. */
+  renamePlaylist(id: string, name: string): Promise<Edit> {
+    const item = encodeURIComponent(id);
+    const how = (r: Reply): Edit => (r.ok ? "done" : r.status === 401 || r.status === 403 ? "refused" : "failed");
+    if (this.session.kind === "jellyfin") return this.call("POST", "/Playlists/" + item, { Name: name }).then(how);
+    // Emby has no call for it: the item is saved back with its new name (ADR core-0022).
+    return this.call("GET", "/Users/" + encodeURIComponent(this.session.userId) + "/Items/" + item).then((found) => {
+      const changed = obj(found.data);
+      if (!found.ok || str(changed.Id) === "") return how(found);
+      changed.Name = name;
+      return this.call("POST", "/Items/" + item, changed).then(how);
+    });
+  }
+
+  /** Whether a playlist's order can be changed from here. Emby's entry numbers can't be
+   *  trusted to name an entry (ADR core-0022): the phone app writes the whole list again
+   *  instead, which a closed browser tab could leave half done. */
+  canReorder(): boolean {
+    return this.session.kind === "jellyfin";
+  }
+
+  /** Moves an entry of a playlist to place `to` (from 0). */
+  movePlaylistEntry(id: string, entryId: string, to: number): Promise<Edit> {
+    const path = "/Playlists/" + encodeURIComponent(id) + "/Items/" + encodeURIComponent(entryId) + "/Move/" + Math.max(0, Math.floor(to));
+    return this.call("POST", path).then((r): Edit => (r.ok ? "done" : r.status === 403 ? "refused" : "failed"));
   }
 
   report(what: "start" | "progress" | "stop", id: string, positionMs: number, paused: boolean): void {

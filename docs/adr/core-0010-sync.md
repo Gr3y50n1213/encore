@@ -32,7 +32,7 @@ Jellyfin already holds playlists and favourites, and Phase 3's outbox writes the
 - **Staying in step** (added 28 November 2026, after a phone went three and a half days without syncing and nothing said so):
   - Every loop that is waiting to retry tries at once when the app reports its network (`set_connectivity`: on each change and when the app comes forward), and likes and playlist edits go to the media server when the device is back online or on a different kind of network.
   - The status says Offline while either direction fails, and "last synced" moves on only while both work.
-  - A pull whose cursor goes backwards means the server was restored or set up anew (the server starts a cursor past its log from zero). The device sends all its own changes again, as it also does on every connect; the server ignores what it holds.
+  - A pull whose cursor goes backwards means the server was restored or set up anew (the server starts a cursor past its log from zero). The device sends all its own changes again, as it also does on every connect; the server ignores what it holds. Other devices pushing first could hide this; since ADR core-0037 the server's log has an identity and the server says when it was restored.
   - A kept address with no session reads as signed out, so the app can offer to connect again.
   - Android also syncs about once an hour while the app is closed, and Home says when nothing has got through for a day.
 - **Switching profiles** pushes what's waiting for up to `profiles.switchFlushSeconds` (3 s); anything left goes the next time that profile opens.

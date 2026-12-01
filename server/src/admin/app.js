@@ -17,6 +17,21 @@ const size = (bytes) => {
   return `${u ? n.toFixed(1) : n} ${units[u]}`;
 };
 
+// Platforms as people know them, in the apps' own words; anything else is shown as sent.
+const PLATFORMS = {
+  android: "Android",
+  "android-tv": "Android TV",
+  ios: "iPhone",
+  ipados: "iPad",
+  macos: "Mac",
+  windows: "Windows",
+  linux: "Linux",
+  roku: "Roku",
+  web: "Web",
+  webos: "LG TV",
+  tizen: "Samsung TV",
+};
+
 function row(cells) {
   const tr = document.createElement("tr");
   for (const cell of cells) {
@@ -25,6 +40,14 @@ function row(cells) {
     else td.textContent = String(cell);
     tr.appendChild(td);
   }
+  return tr;
+}
+
+// One line across a whole table: there is nothing to list.
+function across(text, columns) {
+  const tr = row([text]);
+  tr.firstChild.colSpan = columns;
+  tr.firstChild.className = "none";
   return tr;
 }
 
@@ -83,8 +106,13 @@ async function load() {
             `Let "${d.name}" sign in again?`)
         : action("Sign out", `/admin/devices/${id}/sign-out`,
             `Sign "${d.name}" out? It stays out until you choose Forget.`);
-      return row([d.user_name, d.name, d.platform, when(d.last_seen_utc_ms),
+      const platform = Object.prototype.hasOwnProperty.call(PLATFORMS, d.platform)
+        ? PLATFORMS[d.platform]
+        : d.platform;
+      const line = row([d.user_name, d.name, platform, when(d.last_seen_utc_ms),
         d.signed_out ? "Signed out" : "Signed in", button]);
+      if (d.signed_out) line.className = "out";
+      return line;
     }),
   );
   $("recap").textContent = `Recaps last checked: ${when(data.recap_checked_utc_ms)}.`;
@@ -92,7 +120,7 @@ async function load() {
     ...(data.jobs.length
       ? data.jobs.map((j) => row([j.kind, j.user_name, when(j.started_utc_ms),
           j.finished_utc_ms ? when(j.finished_utc_ms) : "Running"]))
-      : [row(["Nothing has run since the server started.", "", "", ""])]),
+      : [across("Nothing has run since the server started.", 4)]),
   );
   const s = data.storage;
   $("storage").textContent =

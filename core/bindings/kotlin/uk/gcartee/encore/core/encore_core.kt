@@ -810,6 +810,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_playlist(
     ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_playlist_cover(
+    ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_playlist_palette(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_playlists(
@@ -839,6 +841,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_encore_core_checksum_method_encorecore_quick_connect_wait(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_recent_searches(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_record_offline_play(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_refresh_lyrics(
     ): Int
@@ -1130,6 +1134,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_fewer_like_this(
     ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_hidden_mixes(
+    ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_hide_mix(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_home(
@@ -1172,6 +1178,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_train_ranker_if_due(
     ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_unhide_mix(
+    ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_why_this_song(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_add_server(
@@ -1181,6 +1189,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_encore_core_checksum_method_encorecore_add_server_quick_connect_wait(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_server_problems(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_songs_out_of_reach(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_cancel_sleep_timer(
     ): Int
@@ -1333,6 +1343,8 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_encore_core_fn_method_encorecore_playlist(`ptr`: Long,`playlistId`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_playlist_cover(`ptr`: Long,`playlistId`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_playlist_palette(`ptr`: Long,`playlistId`: Long,
     ): Long
     external fun uniffi_encore_core_fn_method_encorecore_playlists(`ptr`: Long,`offset`: Int,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
@@ -1363,6 +1375,8 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_encore_core_fn_method_encorecore_recent_searches(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_record_offline_play(`ptr`: Long,`songId`: Long,`startedUtcMs`: Long,`utcOffsetMinutes`: Int,`listenedMs`: Long,`end`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     external fun uniffi_encore_core_fn_method_encorecore_refresh_lyrics(`ptr`: Long,`songId`: Long,
     ): Long
     external fun uniffi_encore_core_fn_method_encorecore_remove_from_playlist(`ptr`: Long,`playlistId`: Long,`positions`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1653,6 +1667,8 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_encore_core_fn_method_encorecore_fewer_like_this(`ptr`: Long,`songId`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    external fun uniffi_encore_core_fn_method_encorecore_hidden_mixes(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_hide_mix(`ptr`: Long,`mixId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_encore_core_fn_method_encorecore_home(`ptr`: Long,
@@ -1695,6 +1711,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_train_ranker_if_due(`ptr`: Long,
     ): Long
+    external fun uniffi_encore_core_fn_method_encorecore_unhide_mix(`ptr`: Long,`mixId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     external fun uniffi_encore_core_fn_method_encorecore_why_this_song(`ptr`: Long,`songId`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_add_server(`ptr`: Long,`baseUrl`: RustBuffer.ByValue,`username`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,
@@ -1704,6 +1722,8 @@ internal object UniffiLib {
     external fun uniffi_encore_core_fn_method_encorecore_add_server_quick_connect_wait(`ptr`: Long,
     ): Long
     external fun uniffi_encore_core_fn_method_encorecore_server_problems(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_encore_core_fn_method_encorecore_songs_out_of_reach(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_cancel_sleep_timer(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -2017,6 +2037,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_encore_core_checksum_method_encorecore_playlist() and 0xFFFF) != 45960) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_playlist_cover() and 0xFFFF) != 52803) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_playlist_palette() and 0xFFFF) != 44263) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2060,6 +2083,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_recent_searches() and 0xFFFF) != 18607) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_record_offline_play() and 0xFFFF) != 14350) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_refresh_lyrics() and 0xFFFF) != 63294) {
@@ -2497,6 +2523,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_encore_core_checksum_method_encorecore_fewer_like_this() and 0xFFFF) != 5586) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_hidden_mixes() and 0xFFFF) != 17983) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_hide_mix() and 0xFFFF) != 6726) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2560,6 +2589,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_encore_core_checksum_method_encorecore_train_ranker_if_due() and 0xFFFF) != 30378) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_unhide_mix() and 0xFFFF) != 43830) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_why_this_song() and 0xFFFF) != 5198) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2573,6 +2605,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_server_problems() and 0xFFFF) != 30111) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_songs_out_of_reach() and 0xFFFF) != 47061) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_cancel_sleep_timer() and 0xFFFF) != 59983) {
@@ -3771,6 +3806,15 @@ public interface EncoreCoreInterface {
     fun `playlist`(`playlistId`: kotlin.Long): PlaylistDetail
     
     /**
+     * The songs whose covers make a playlist's cover, the same on every platform:
+     * none (an empty playlist: show the icon), one (a single album: show it whole) or
+     * four, the cells of a 2x2 mix read left to right, top to bottom. They are the
+     * first songs of up to four different albums in the playlist's order; two or three
+     * albums repeat diagonally. The server's own picture is not used.
+     */
+    fun `playlistCover`(`playlistId`: kotlin.Long): List<kotlin.Long>
+    
+    /**
      * The same for a playlist's cover. Async.
      */
     suspend fun `playlistPalette`(`playlistId`: kotlin.Long): ArtworkPalette?
@@ -3848,6 +3892,16 @@ public interface EncoreCoreInterface {
     suspend fun `quickConnectWait`(): SignedIn
     
     fun `recentSearches`(): List<kotlin.String>
+    
+    /**
+     * A play made away from this device's player and delivered afterwards (a song
+     * kept on a watch, ADR android-0018): it joins the history, counts and syncs
+     * like any other. `started_utc_ms` and `utc_offset_minutes` are when and where
+     * it happened. False when nothing was written: Private listening, Guest or
+     * Learning off now, or this play is already there. `NotFound` for a song no
+     * longer in the library. The caller drops plays made while nothing was recorded.
+     */
+    fun `recordOfflinePlay`(`songId`: kotlin.Long, `startedUtcMs`: kotlin.Long, `utcOffsetMinutes`: kotlin.Int, `listenedMs`: kotlin.Long, `end`: OfflineEnd): kotlin.Boolean
     
     /**
      * Look for a song's lyrics again, now ("Search again" on "No lyrics"): the media
@@ -4731,6 +4785,12 @@ public interface EncoreCoreInterface {
     fun `fewerLikeThis`(`songId`: kotlin.Long)
     
     /**
+     * The mixes hidden from today's set, the latest hidden first. Earlier days'
+     * mixes don't come back, so they aren't listed.
+     */
+    fun `hiddenMixes`(): List<HiddenMix>
+    
+    /**
      * Hide a mix from today's set (Undo: `unhide_mix`).
      */
     fun `hideMix`(`mixId`: kotlin.String)
@@ -4860,6 +4920,12 @@ public interface EncoreCoreInterface {
     suspend fun `trainRankerIfDue`(): kotlin.Boolean
     
     /**
+     * Show a hidden mix again: it goes back into today's set, here and on the
+     * profile's other devices. An ID that isn't hidden changes nothing.
+     */
+    fun `unhideMix`(`mixId`: kotlin.String)
+    
+    /**
      * Why this song (board 38): one or two reasons and up to two "sounds like".
      */
     fun `whyThisSong`(`songId`: kotlin.Long): WhyThisSong
@@ -4890,6 +4956,14 @@ public interface EncoreCoreInterface {
      * rows' red dots, with the reason in words (board 18, item 3).
      */
     fun `serverProblems`(): List<ServerProblem>
+    
+    /**
+     * The listed songs nothing can stream now, because every server that has them
+     * didn't answer (unreachable, certificate not trusted, sign-in ended) or is signed
+     * out: lists dim them (board 18, item 3). Downloaded ones still play, which the
+     * caller knows from `download_marks`. The device's own files are never listed.
+     */
+    fun `songsOutOfReach`(): List<kotlin.Long>
     
     /**
      * Cancel timer (no confirmation): returns the timer it cancelled, for the
@@ -6105,6 +6179,28 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
 
     
     /**
+     * The songs whose covers make a playlist's cover, the same on every platform:
+     * none (an empty playlist: show the icon), one (a single album: show it whole) or
+     * four, the cells of a 2x2 mix read left to right, top to bottom. They are the
+     * first songs of up to four different albums in the playlist's order; two or three
+     * albums repeat diagonally. The server's own picture is not used.
+     */
+    @Throws(EncoreException::class)override fun `playlistCover`(`playlistId`: kotlin.Long): List<kotlin.Long> {
+            return FfiConverterSequenceLong.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_playlist_cover(
+        it,
+        
+        FfiConverterLong.lower(`playlistId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * The same for a playlist's cover. Async.
      */
     @Throws(EncoreException::class)
@@ -6410,6 +6506,33 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
     UniffiLib.uniffi_encore_core_fn_method_encorecore_recent_searches(
         it,
         _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * A play made away from this device's player and delivered afterwards (a song
+     * kept on a watch, ADR android-0018): it joins the history, counts and syncs
+     * like any other. `started_utc_ms` and `utc_offset_minutes` are when and where
+     * it happened. False when nothing was written: Private listening, Guest or
+     * Learning off now, or this play is already there. `NotFound` for a song no
+     * longer in the library. The caller drops plays made while nothing was recorded.
+     */
+    @Throws(EncoreException::class)override fun `recordOfflinePlay`(`songId`: kotlin.Long, `startedUtcMs`: kotlin.Long, `utcOffsetMinutes`: kotlin.Int, `listenedMs`: kotlin.Long, `end`: OfflineEnd): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_record_offline_play(
+        it,
+        
+        FfiConverterLong.lower(`songId`),
+        FfiConverterLong.lower(`startedUtcMs`),
+        FfiConverterInt.lower(`utcOffsetMinutes`),
+        FfiConverterLong.lower(`listenedMs`),
+        FfiConverterTypeOfflineEnd.lower(`end`),_status)
 }
     }
     )
@@ -9354,6 +9477,24 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
 
     
     /**
+     * The mixes hidden from today's set, the latest hidden first. Earlier days'
+     * mixes don't come back, so they aren't listed.
+     */
+    @Throws(EncoreException::class)override fun `hiddenMixes`(): List<HiddenMix> {
+            return FfiConverterSequenceTypeHiddenMix.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_hidden_mixes(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Hide a mix from today's set (Undo: `unhide_mix`).
      */
     @Throws(EncoreException::class)override fun `hideMix`(`mixId`: kotlin.String)
@@ -9769,6 +9910,24 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
 
     
     /**
+     * Show a hidden mix again: it goes back into today's set, here and on the
+     * profile's other devices. An ID that isn't hidden changes nothing.
+     */
+    @Throws(EncoreException::class)override fun `unhideMix`(`mixId`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_unhide_mix(
+        it,
+        
+        FfiConverterString.lower(`mixId`),_status)
+}
+    }
+    
+    
+
+    
+    /**
      * Why this song (board 38): one or two reasons and up to two "sounds like".
      */
     @Throws(EncoreException::class)override fun `whyThisSong`(`songId`: kotlin.Long): WhyThisSong {
@@ -9877,6 +10036,26 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
     callWithHandle {
     uniffiRustCallWithError(EncoreException) { _status ->
     UniffiLib.uniffi_encore_core_fn_method_encorecore_server_problems(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The listed songs nothing can stream now, because every server that has them
+     * didn't answer (unreachable, certificate not trusted, sign-in ended) or is signed
+     * out: lists dim them (board 18, item 3). Downloaded ones still play, which the
+     * caller knows from `download_marks`. The device's own files are never listed.
+     */
+    @Throws(EncoreException::class)override fun `songsOutOfReach`(): List<kotlin.Long> {
+            return FfiConverterSequenceLong.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_songs_out_of_reach(
         it,
         _status)
 }
@@ -11918,6 +12097,60 @@ public object FfiConverterTypeHandoffInfo: FfiConverterRustBuffer<HandoffInfo> {
             FfiConverterDouble.write(value.`volume`, buf)
             FfiConverterUInt.write(value.`unknownSongs`, buf)
             FfiConverterOptionalString.write(value.`reason`, buf)
+    }
+}
+
+
+
+/**
+ * A mix hidden from today's set (`hidden_mixes`), to show again with `unhide_mix`.
+ */
+data class HiddenMix (
+    var `mixId`: kotlin.String
+    , 
+    var `title`: kotlin.String
+    , 
+    /**
+     * "Mostly A, B and 12 more".
+     */
+    var `subtitle`: kotlin.String
+    , 
+    var `songCount`: kotlin.UInt
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeHiddenMix: FfiConverterRustBuffer<HiddenMix> {
+    override fun read(buf: ByteBuffer): HiddenMix {
+        return HiddenMix(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: HiddenMix) = (
+            FfiConverterString.allocationSize(value.`mixId`) +
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterString.allocationSize(value.`subtitle`) +
+            FfiConverterUInt.allocationSize(value.`songCount`)
+    )
+
+    override fun write(value: HiddenMix, buf: ByteBuffer) {
+            FfiConverterString.write(value.`mixId`, buf)
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterString.write(value.`subtitle`, buf)
+            FfiConverterUInt.write(value.`songCount`, buf)
     }
 }
 
@@ -14062,6 +14295,12 @@ data class QueueState (
     , 
     var `shuffle`: kotlin.Boolean
     , 
+    /**
+     * The shuffle on is Smart shuffle: suggestions are mixed in, and turning
+     * shuffle off drops them.
+     */
+    var `smartShuffle`: kotlin.Boolean
+    , 
     var `repeat`: RepeatMode
     , 
     var `autoplayEnabled`: kotlin.Boolean
@@ -14091,6 +14330,7 @@ public object FfiConverterTypeQueueState: FfiConverterRustBuffer<QueueState> {
             FfiConverterSequenceTypeQueueEntry.read(buf),
             FfiConverterSequenceTypeQueueEntry.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
             FfiConverterTypeRepeatMode.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
@@ -14103,6 +14343,7 @@ public object FfiConverterTypeQueueState: FfiConverterRustBuffer<QueueState> {
             FfiConverterSequenceTypeQueueEntry.allocationSize(value.`upNext`) +
             FfiConverterSequenceTypeQueueEntry.allocationSize(value.`autoplay`) +
             FfiConverterBoolean.allocationSize(value.`shuffle`) +
+            FfiConverterBoolean.allocationSize(value.`smartShuffle`) +
             FfiConverterTypeRepeatMode.allocationSize(value.`repeat`) +
             FfiConverterBoolean.allocationSize(value.`autoplayEnabled`) +
             FfiConverterBoolean.allocationSize(value.`canUndo`)
@@ -14114,6 +14355,7 @@ public object FfiConverterTypeQueueState: FfiConverterRustBuffer<QueueState> {
             FfiConverterSequenceTypeQueueEntry.write(value.`upNext`, buf)
             FfiConverterSequenceTypeQueueEntry.write(value.`autoplay`, buf)
             FfiConverterBoolean.write(value.`shuffle`, buf)
+            FfiConverterBoolean.write(value.`smartShuffle`, buf)
             FfiConverterTypeRepeatMode.write(value.`repeat`, buf)
             FfiConverterBoolean.write(value.`autoplayEnabled`, buf)
             FfiConverterBoolean.write(value.`canUndo`, buf)
@@ -18315,6 +18557,53 @@ public object FfiConverterTypeNotInterestedReason: FfiConverterRustBuffer<NotInt
 
 
 /**
+ * How a play delivered afterwards ended (`record_offline_play`).
+ */
+
+enum class OfflineEnd {
+    
+    /**
+     * Played to the end.
+     */
+    FINISHED,
+    /**
+     * Moved on from to another song.
+     */
+    SKIPPED,
+    /**
+     * Stopped: the player closed or another list was chosen.
+     */
+    STOPPED;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeOfflineEnd: FfiConverterRustBuffer<OfflineEnd> {
+    override fun read(buf: ByteBuffer) = try {
+        OfflineEnd.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: OfflineEnd) = 4UL
+
+    override fun write(value: OfflineEnd, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
  * Whether online lyrics can be looked up now.
  */
 
@@ -21082,6 +21371,34 @@ public object FfiConverterSequenceTypeGenreSummary: FfiConverterRustBuffer<List<
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeGenreSummary.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeHiddenMix: FfiConverterRustBuffer<List<HiddenMix>> {
+    override fun read(buf: ByteBuffer): List<HiddenMix> {
+        val len = buf.getInt()
+        return List<HiddenMix>(len) {
+            FfiConverterTypeHiddenMix.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<HiddenMix>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeHiddenMix.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<HiddenMix>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeHiddenMix.write(it, buf)
         }
     }
 }
