@@ -206,28 +206,6 @@ Future<void> _gallery(WidgetTester tester) async {
 
   await _dragAndGlide(tester, app, play);
 
-  // The recap's four packs.
-  tester.view.physicalSize = const Size(1280, 1100);
-  final grid = [for (var i = 0; i < 168; i++) (i * 7 + i ~/ 24) % 11].join(',');
-  final cards = _Sheet();
-  for (final pack in const ['editorial', 'tide', 'bloom', 'glass']) {
-    app.core.recapJson = '{"kind":"short","pack":{"id":"$pack","version":1},'
-        '"palette":{"lead":"#eb77b3","colours":["#eb77b3","#2fa7a0","#f2c14e","#0e3b5c"]},"beats":['
-        '{"id":"topSong","text":"You played it 82 times.","shapeSeed":2,"data":{"top":['
-        '{"title":"Song 1","artist":"The Examples","plays":82},{"title":"Song 2","artist":"The Examples","plays":40}]},'
-        '"math":{"counts":[],"rule":"Ranked by plays."}},'
-        '{"id":"listeningClock","text":"Mostly late at night.","data":{"grid":[$grid],"peakWeekday":4,"peakHour":22},'
-        '"math":{"counts":[],"rule":""}}]}';
-    router.go('/home');
-    await _frames(tester, 400);
-    router.go('/recap/story?year=2025');
-    await _frames(tester, 1200);
-    await cards.add('$pack, a song', find.byKey(const Key('recap-topSong')), tester);
-    await tester.tap(find.byTooltip('Next card'));
-    await _frames(tester, 1200);
-    await cards.add('$pack, the clock', find.byKey(const Key('recap-listeningClock')), tester);
-  }
-  await cards.write('60-recap-packs');
   router.go('/home');
   await _frames(tester, 400);
   await tester.pumpWidget(const SizedBox.shrink());
@@ -336,4 +314,5 @@ const _galleryWords = SongLyrics(
 
 void _galleryTest() {
   testWidgets('pictures of the progress line and long names', _gallery, timeout: const Timeout(Duration(minutes: 5)));
+  testWidgets('pictures of every recap screen', _recapGallery, timeout: const Timeout(Duration(minutes: 8)));
 }

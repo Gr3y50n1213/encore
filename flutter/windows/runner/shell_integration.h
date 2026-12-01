@@ -77,6 +77,13 @@ std::wstring ChooseFile(HWND owner, const std::wstring& title,
                         const std::wstring& kind,
                         const std::wstring& extensions);
 
+// The system's Save As dialog, offering `name`; it asks before a file is
+// replaced. `extension` is the one ending ("png"). An empty string when nothing
+// was chosen.
+std::wstring SaveFile(HWND owner, const std::wstring& title,
+                      const std::wstring& name, const std::wstring& kind,
+                      const std::wstring& extension);
+
 std::wstring Utf16FromUtf8Text(const std::string& text);
 
 #endif  // RUNNER_SHELL_INTEGRATION_H_

@@ -168,6 +168,34 @@ static FlValue* choose_file(MyApplication* self, FlValue* args) {
   return path == nullptr ? fl_value_new_null() : fl_value_new_string(path);
 }
 
+// The desktop's own Save dialog, offering "name" in the Pictures folder; it asks
+// before a file is replaced.
+static FlValue* save_file(MyApplication* self, FlValue* args) {
+  GtkFileChooserNative* dialog = gtk_file_chooser_native_new(
+      map_words(args, "title"), self->window, GTK_FILE_CHOOSER_ACTION_SAVE,
+      "_Save", "_Cancel");
+  GtkFileChooser* chooser = GTK_FILE_CHOOSER(dialog);
+  GtkFileFilter* filter = gtk_file_filter_new();
+  gtk_file_filter_set_name(filter, map_words(args, "kind"));
+  g_autofree gchar* pattern =
+      g_strconcat("*.", map_words(args, "extensions"), nullptr);
+  gtk_file_filter_add_pattern(filter, pattern);
+  gtk_file_chooser_add_filter(chooser, filter);
+  const gchar* pictures = g_get_user_special_dir(G_USER_DIRECTORY_PICTURES);
+  if (pictures != nullptr) {
+    gtk_file_chooser_set_current_folder(chooser, pictures);
+  }
+  gtk_file_chooser_set_current_name(chooser, map_words(args, "name"));
+  gtk_file_chooser_set_do_overwrite_confirmation(chooser, TRUE);
+  g_autofree gchar* path = nullptr;
+  if (gtk_native_dialog_run(GTK_NATIVE_DIALOG(dialog)) ==
+      GTK_RESPONSE_ACCEPT) {
+    path = gtk_file_chooser_get_filename(chooser);
+  }
+  g_object_unref(dialog);
+  return path == nullptr ? fl_value_new_null() : fl_value_new_string(path);
+}
+
 static gboolean window_configured_cb(GtkWidget* window, GdkEvent* event,
                                      gpointer data) {
   MyApplication* self = MY_APPLICATION(data);
@@ -229,6 +257,9 @@ static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   } else if (strcmp(method, "chooseFile") == 0) {
     g_autoptr(FlValue) path = choose_file(self, args);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(path));
+  } else if (strcmp(method, "saveFile") == 0) {
+    g_autoptr(FlValue) path = save_file(self, args);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(path));
   } else if (strcmp(method, "setFullScreen") == 0) {
     if (on) {

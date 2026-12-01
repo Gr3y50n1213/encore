@@ -35,6 +35,8 @@ Columns sort (up, down, own order) and the borders between title, artist and alb
 The mini player is the same window made small (360 by 136) and kept on top: Flutter has no supported second window here. It keeps its place. The file chooser is the system's own. The smallest window is 360 by 480.
 
 ### The recap
+Superseded by ADR windows-0009.
+
 The four packs draw their grounds, colour rules, type, covers as shapes and chart forms as the Android app does. All cards share one arrangement; Android's per-card compositions are not copied. Editorial's serif is the computer's own (Georgia, DejaVu Serif).
 
 ### New libraries

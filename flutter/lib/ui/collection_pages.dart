@@ -314,7 +314,7 @@ class ArtistPage extends ConsumerWidget {
         if (detail.albums.isNotEmpty) ...[
           const SliverToBoxAdapter(child: SectionTitle('Albums')),
           SliverToBoxAdapter(child: SizedBox(
-            height: 160 + 52,
+            height: MediaTile.rowHeight(context, 160),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: EdgeInsets.symmetric(horizontal: EncoreSpace.grid * 2),

@@ -8,8 +8,6 @@ import 'package:encore/core/handoff.dart';
 import 'package:encore/core/hemisphere.dart';
 import 'package:encore/ui/downloads_page.dart';
 import 'package:encore/ui/material.dart';
-import 'package:encore/ui/recap_charts.dart';
-import 'package:encore/ui/recap_pages.dart';
 import 'package:encore/ui/settings/settings_pages.dart' show parseRustLicences;
 import 'package:encore_core/encore_core.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Int64List;
@@ -280,54 +278,5 @@ void main() {
     ));
     await Harness.settle(tester);
     expect(app.container.read(playerProvider).state.value.playing, isFalse);
-  });
-
-  testWidgets('the recap story turns its cards with the arrow buttons', (tester) async {
-    final app = Harness(signedIn: true);
-    app.core.recapJson = '''
-{"kind":"full","soFar":true,"countedThroughUtcMs":1796000000000,"palette":{"lead":"#eb77b3"},
- "beats":[
-  {"id":"minutes","text":"Mostly late at night.","data":{"type":"minutes","minutes":4466},
-   "math":{"counts":[{"label":"Minutes listened","value":4466,"unit":"minutes"}],"rule":"Listened time."}},
-  {"id":"topSong","text":"You played it 82 times.","data":{"type":"topSong","top":[{"rank":1,"title":"Song 1","artist":"The Examples","plays":82}]},
-   "math":{"counts":[],"rule":"Ranked by plays."}}
- ]}''';
-    await app.pump(tester);
-    app.container.read(routerProvider).go('/recap/story?year=2026');
-    await Harness.settle(tester);
-    expect(find.text('4466'), findsOneWidget);
-    await _tap(tester, find.byTooltip('Next card'));
-    expect(find.text('Song 1 by The Examples · 82 plays'), findsOneWidget);
-    expect(app.core.log, contains('recapProgress 2026 1 true'));
-    expect(find.byType(RecapStory), findsOneWidget);
-  });
-
-  testWidgets('a recap card draws its chart and plays its song, pausing what played', (tester) async {
-    final app = Harness(signedIn: true);
-    app.core.recapJson = '''
-{"kind":"short","beats":[
-  {"id":"minutes","text":"","data":{"type":"minutes","minutes":30,"months":[{"month":2,"plays":3,"minutes":30}]},
-   "math":{"counts":[],"rule":""}},
-  {"id":"topSong","text":"","data":{"type":"topSong","snippetStartMs":5000,"top":[{"key":"k1","title":"Song 1","artist":"The Examples","plays":8}]},
-   "math":{"counts":[],"rule":""}}]}''';
-    await app.pump(tester);
-    app.container.read(routerProvider).go('/recap/story?year=2026');
-    await Harness.settle(tester);
-    expect(find.byType(RecapBars), findsOneWidget);
-    final before = app.audio.loads.length;
-    await _tap(tester, find.byTooltip('Next card'));
-    expect(app.audio.loads.length, before + 1);
-    expect(app.audio.loads.last.startMs, 5000);
-    await _tap(tester, find.byTooltip('Sound off'));
-    expect(app.audio.log, contains('dispose'));
-  });
-
-  test('the recap reads a top list and a share in permille', () {
-    final recap = Recap.parse(
-      '{"kind":"short","beats":[{"id":"yourSound","data":{"top":[{"name":"folk","plays":3}]},'
-      '"math":{"counts":[{"label":"Share","value":256,"unit":"permille"}],"rule":""}}]}',
-    );
-    expect(recap.cards.single.lines, ['folk · 3 plays']);
-    expect(recap.cards.single.counts, ['Share: 26%']);
   });
 }

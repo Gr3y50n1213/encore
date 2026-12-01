@@ -359,3 +359,33 @@ std::wstring ChooseFile(HWND owner, const std::wstring& title,
   dialog->Release();
   return chosen;
 }
+
+std::wstring SaveFile(HWND owner, const std::wstring& title,
+                      const std::wstring& name, const std::wstring& kind,
+                      const std::wstring& extension) {
+  std::wstring chosen;
+  IFileSaveDialog* dialog = nullptr;
+  if (FAILED(::CoCreateInstance(CLSID_FileSaveDialog, nullptr,
+                                CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) {
+    return chosen;
+  }
+  const std::wstring pattern = L"*." + extension;
+  const COMDLG_FILTERSPEC filter = {kind.c_str(), pattern.c_str()};
+  dialog->SetFileTypes(1, &filter);
+  dialog->SetDefaultExtension(extension.c_str());
+  dialog->SetFileName(name.c_str());
+  dialog->SetTitle(title.c_str());
+  if (SUCCEEDED(dialog->Show(owner))) {
+    IShellItem* item = nullptr;
+    if (SUCCEEDED(dialog->GetResult(&item))) {
+      PWSTR path = nullptr;
+      if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
+        chosen = path;
+        ::CoTaskMemFree(path);
+      }
+      item->Release();
+    }
+  }
+  dialog->Release();
+  return chosen;
+}
