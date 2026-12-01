@@ -58,19 +58,11 @@ void main() {
     }
     WaveGeometry at(double f) => WaveGeometry.of(width: 600, height: 20, fraction: f);
     expect(at(0).played, isNull);
-    expect(at(0).amplitude, 0);
-    expect(at(0.01).amplitude, lessThan(0.5));
-    expect(at(0.05).amplitude, inExclusiveRange(0.5, Wave.height));
-    expect(at(0.5).amplitude, Wave.height);
-    expect(at(0.99).amplitude, lessThan(0.5));
     expect(at(1).rest, isNull);
     expect(at(1).stop, isNull);
-    // The height grows steadily from flat.
-    var before = 0.0;
-    for (var i = 0; i <= 100; i++) {
-      final a = at(i / 1000).amplitude;
-      expect(a, greaterThanOrEqualTo(before));
-      before = a;
+    // As high at the start and the end as in the middle; flat only when not waving.
+    for (final f in const [0.0, 0.01, 0.05, 0.5, 0.99, 1.0]) {
+      expect(at(f).amplitude, Wave.height);
     }
     expect(WaveGeometry.of(width: 600, height: 20, fraction: 0.5, waving: 0).amplitude, 0);
   });

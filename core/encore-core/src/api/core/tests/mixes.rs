@@ -75,7 +75,7 @@ fn up_next_is_smart_shuffled_and_songs_can_be_removed_and_restored() {
     let order = |q: &QueueState| q.up_next.iter().map(|e| e.song.id).collect::<Vec<_>>();
     let mixed = core.smart_shuffle_up_next().unwrap();
     assert_eq!(mixed.current, before.current);
-    assert!(mixed.shuffle);
+    assert!(mixed.shuffle && mixed.smart_shuffle);
     let mine: Vec<i64> = mixed
         .up_next
         .iter()
@@ -93,6 +93,10 @@ fn up_next_is_smart_shuffled_and_songs_can_be_removed_and_restored() {
     assert_eq!(again.up_next.len(), mixed.up_next.len());
     let off = core.set_shuffle(false).unwrap();
     assert_eq!(order(&off), order(&before));
+    assert!(!off.shuffle && !off.smart_shuffle);
+    // Plain shuffle is not Smart shuffle.
+    let plain = core.set_shuffle(true).unwrap();
+    assert!(plain.shuffle && !plain.smart_shuffle);
 
     let artist = core.artists(0, 1).unwrap()[0].clone();
     let top = core.artist_top_songs(artist.id, 3).unwrap();

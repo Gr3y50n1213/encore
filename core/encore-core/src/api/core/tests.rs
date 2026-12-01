@@ -2496,6 +2496,11 @@ fn smart_picks_fill_autoplay_and_explain_themselves() {
         all.iter().filter(|e| e.chosen_by == ChosenBy::User).count(),
         12
     );
+    // A list smart shuffled reads as such, and shuffle off drops the suggestions.
+    assert!(q.shuffle && q.smart_shuffle);
+    let off = core.set_shuffle(false).unwrap();
+    assert!(!off.smart_shuffle);
+    assert!(off.up_next.iter().all(|e| e.chosen_by == ChosenBy::User));
 
     // Feedback is recorded and synced as events; Guest can't give any.
     core.more_like_this(ids[1]).unwrap();

@@ -996,6 +996,7 @@ impl Inner {
             up_next: list(v.up_next),
             autoplay: list(v.autoplay),
             shuffle: v.shuffle,
+            smart_shuffle: v.smart_shuffle,
             repeat: v.repeat.into(),
             autoplay_enabled: v.autoplay_enabled,
             can_undo,

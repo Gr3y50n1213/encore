@@ -79,6 +79,7 @@ class FakeCore implements Encore {
     upNext: [],
     autoplay: [],
     shuffle: false,
+    smartShuffle: false,
     repeat: RepeatMode.off,
     autoplayEnabled: false,
     canUndo: false,
@@ -92,6 +93,7 @@ class FakeCore implements Encore {
     QueueEntry? current,
     List<QueueEntry>? upNext,
     bool? shuffle,
+    bool? smart,
     RepeatMode? repeat,
     bool? autoplayEnabled,
   }) =>
@@ -101,6 +103,7 @@ class FakeCore implements Encore {
         upNext: upNext ?? state.upNext,
         autoplay: const [],
         shuffle: shuffle ?? state.shuffle,
+        smartShuffle: smart ?? state.smartShuffle,
         repeat: repeat ?? state.repeat,
         autoplayEnabled: autoplayEnabled ?? state.autoplayEnabled,
         canUndo: true,
@@ -584,7 +587,12 @@ class FakeCore implements Encore {
   SkipTarget nextTarget() =>
       SkipTarget(song: state.upNext.firstOrNull, endOfQueue: state.upNext.isEmpty);
   @override
-  QueueState setShuffle({required bool on_}) => _queue(shuffle: on_);
+  QueueState setShuffle({required bool on_}) => _queue(shuffle: on_, smart: false);
+  @override
+  QueueState smartShuffleUpNext() {
+    log.add('smartShuffleUpNext');
+    return _queue(shuffle: true, smart: true);
+  }
   @override
   QueueState setRepeat({required RepeatMode mode}) => _queue(repeat: mode);
   @override

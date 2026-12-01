@@ -204,6 +204,8 @@ Future<void> _gallery(WidgetTester tester) async {
   await _frames(tester, 600);
   player.pause();
 
+  await _dragAndGlide(tester, app, play);
+
   // The recap's four packs.
   tester.view.physicalSize = const Size(1280, 1100);
   final grid = [for (var i = 0; i < 168; i++) (i * 7 + i ~/ 24) % 11].join(',');
@@ -230,6 +232,89 @@ Future<void> _gallery(WidgetTester tester) async {
   await _frames(tester, 400);
   await tester.pumpWidget(const SizedBox.shrink());
 }
+
+/// A row held over another in Up next and in a playlist, with the rows part way out
+/// of its way and then clear of it; Sleep mode between two lines.
+Future<void> _dragAndGlide(WidgetTester tester, fakes.Harness app, Future<void> Function(int) play) async {
+  final router = app.container.read(routerProvider);
+  final player = app.container.read(playerProvider);
+  tester.view.physicalSize = const Size(1500, 900);
+  router.go('/playlist/1');
+  await _frames(tester, 600);
+  await play(0);
+  await _frames(tester, 600);
+
+  Future<void> drag(Finder from, Finder to, String name) async {
+    final start = tester.getCenter(from);
+    final end = tester.getCenter(to);
+    final gesture = await tester.startGesture(start, kind: PointerDeviceKind.mouse);
+    await tester.pump(const Duration(milliseconds: 50));
+    await gesture.moveBy(const Offset(0, -8));
+    await tester.pump(const Duration(milliseconds: 50));
+    await gesture.moveTo(end);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    await _shot(tester, '$name-moving', atOnce: true);
+    await _frames(tester, 400);
+    await _shot(tester, '$name-open', atOnce: true);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await gesture.up();
+    await _frames(tester, 400);
+  }
+
+  Finder queued(int place) {
+    final entry = player.state.value.queue!.upNext[place];
+    return find.descendant(of: find.byKey(ValueKey('next-${entry.uid}')), matching: find.text(entry.song.title));
+  }
+
+  await drag(queued(1), queued(0), '61-drag-queue');
+  Finder listed(int i) => find.descendant(
+        of: find.byKey(ValueKey('song-$i')),
+        matching: find.text(app.core.songsList[i].title),
+      );
+  await drag(listed(2), listed(0), '62-drag-playlist');
+  // Smart shuffle on, in the bar, with Autoplay's switch in the queue's heading.
+  app.core.smartShuffleUpNext();
+  await play(0);
+  await _shot(tester, '66-smart-shuffle');
+  app.core.setShuffle(on_: false);
+
+  app.core.words = _glideWords;
+  await play(0);
+  void at(int ms) => app.audio.tell(AudioEventKind.position, app.audio.playing!, position: ms, listened: ms);
+  at(5000);
+  router.push('/sleep').ignore();
+  await _frames(tester, 900);
+  at(5000);
+  await _frames(tester, 900);
+  await _shot(tester, '63-sleep-before', atOnce: true);
+  at(9000);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 350));
+  await _shot(tester, '64-sleep-gliding', atOnce: true);
+  await _frames(tester, 900);
+  await _shot(tester, '65-sleep-after', atOnce: true);
+  router.pop();
+  await _frames(tester, 600);
+  player.pause();
+}
+
+const _glideWords = SongLyrics(
+  songId: 1,
+  syncLevel: LyricsSync.line,
+  origin: LyricsOrigin.mediaServer,
+  format: LyricsFormat.lrc,
+  lines: [
+    LyricLine(text: 'A first made-up line', startMs: 1000, endMs: 5000, words: [], side: LyricSide.main, background: [], confidence: 1),
+    LyricLine(text: 'The second one is being sung', startMs: 5000, endMs: 9000, words: [], side: LyricSide.main, background: [], confidence: 1),
+    LyricLine(text: 'A third line, rather longer than the others, to be wrapped over two rows of the screen', startMs: 9000, endMs: 14000, words: [], side: LyricSide.main, background: [], confidence: 1),
+    LyricLine(text: 'And a fourth comes after', startMs: 60000, endMs: 64000, words: [], side: LyricSide.main, background: [], confidence: 1),
+  ],
+  singers: [],
+  gaps: [],
+  instrumental: false,
+  fetchedUtcMs: 0,
+);
 
 const _galleryWords = SongLyrics(
   songId: 1,
