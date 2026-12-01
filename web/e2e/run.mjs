@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, firefox } from "playwright";
-import { focused, holdOk, KEYS, press, remote, shots, until, watched } from "./lib.mjs";
+import { focused, holdOk, KEYS, messageClear, press, remote, shots, until, watched } from "./lib.mjs";
 import { recapScenarios } from "./recap.mjs";
 import { companion, files, LONG_NAME, mediaServer } from "./standin.mjs";
 
@@ -261,6 +261,8 @@ async function narrow(browser, shot, name, viewport) {
   await page.locator(".song").first().click();
   await playing(page);
   await shot(page, `${name}-playing`);
+  const lines = await page.evaluate(() => new Set(Array.from(document.querySelectorAll(".extras .chip"), (e) => Math.round(e.getBoundingClientRect().top))).size);
+  assert.equal(lines, 1, "the four buttons under the player on one line");
   await page.locator(".show-queue").click();
   await page.locator('.tab[data-section="search"]').click();
   await page.getByLabel("Search your music").fill("harbor");
@@ -457,6 +459,45 @@ async function television(browser, shot, target, viewport) {
   await w.done();
 }
 
+/** The short messages and the queue, in one look: each mode's message, over the queue and
+ *  then over Home. */
+async function messages(browser, shot, name, options, target = "web") {
+  const w = await watched(browser, { name, allowed, ...options });
+  const { page } = w;
+  await signedIn(page.context());
+  await page.route("**/$WEBAPIS/**", (route) => route.fulfill({ body: "", contentType: "text/javascript" }));
+  await page.goto(`${APP}/${target}/`);
+  await page.getByRole("heading", { name: "Recently added" }).waitFor({ timeout: 20000 });
+  await page.locator('.tab[data-section="library"]').click();
+  await page.getByRole("button", { name: /Low Tide/ }).click();
+  await page.locator(".actions .first").click();
+  await page.locator('.tab[data-section="playing"]').click();
+  await playing(page);
+  await page.locator(".show-queue").click();
+  await page.locator(".panel .row").first().waitFor();
+  // The queue's names keep room to be read.
+  const room = await page.evaluate(() => Math.min(...Array.from(document.querySelectorAll(".panel .row .title"), (e) => e.clientWidth)));
+  assert.ok(room >= 80, `a name in the queue has ${room} px`);
+  const said = [
+    ["shuffle", "Shuffle"],
+    ["smart", "Smart shuffle: shuffled, with suggestions"],
+    ["one", "Repeating this song"],
+    ["autoplay", "Autoplay: similar songs and ones you like"],
+    ["off", "Playing in order"],
+  ];
+  for (const [mode, words] of said) {
+    await page.locator(".controls .mode").click();
+    await page.locator(`.mode[data-mode="${mode}"]`).waitFor();
+    await page.locator(".toast", { hasText: words }).waitFor();
+    await messageClear(page, `${name}, ${mode}`);
+    if (mode === "smart" || mode === "autoplay") await shot(page, mode);
+  }
+  await page.locator('.tab[data-section="home"]').click();
+  await page.getByRole("heading", { name: "Recently added" }).waitFor();
+  await shot(page, "home");
+  await w.done();
+}
+
 /** How Now Playing looks: the wavy bar early and late, long names, volume, the cover's
  *  colours, and a playlist's name and order. */
 async function look(browser, shot, name, options) {
@@ -620,6 +661,16 @@ const scenarios = [
   ["still-look", (s) => look(chrome, s, "still-look", { viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" })],
   ["tv-look", (s) => look(chrome, s, "tv-look", { viewport: { width: 1920, height: 1080 } })],
   ["tv-playlist", (s) => tvPlaylist(chrome, s)],
+  ...[
+    ["computer", { viewport: { width: 1280, height: 800 } }],
+    ["tablet", { viewport: { width: 768, height: 1024 } }],
+    ["phone", { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+    ["small-phone", { viewport: { width: 320, height: 568 }, hasTouch: true }],
+    ["landscape-phone", { viewport: { width: 844, height: 390 } }],
+    ["webos", { viewport: { width: 1920, height: 1080 } }, "webos"],
+    ["tizen", { viewport: { width: 1280, height: 720 } }, "tizen"],
+  ].map(([look, options, target]) => [`messages-${look}`, (s) => messages(chrome, s, `messages-${look}`, options, target)]),
+  ["messages-firefox", (s) => messages(fox, s, "messages-firefox", { viewport: { width: 1000, height: 700 } })],
   ...recapScenarios({ chrome, fox, allowed, asked, signedIn, app: APP, companion: COMPANION }),
 ];
 for (const [name, run] of scenarios) {

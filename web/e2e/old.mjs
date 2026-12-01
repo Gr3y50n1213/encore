@@ -2,6 +2,9 @@
 // it must start, sign in, browse with the arrows and play.
 //
 //   node e2e/old.mjs <name>      with WebDriver on port 4444
+//
+// It ends with 75 when the browser never answered while being started; old.sh, which CI
+// runs, then tries again in a fresh container.
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -18,8 +21,9 @@ const log = [];
 const servers = await Promise.all([files(8100), mediaServer("jellyfin", 8101, log), companion(8103, log)]);
 await mkdir(out, { recursive: true });
 
-async function call(method, path, body) {
-  const reply = await fetch(driver + path, { method, headers: { "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
+async function call(method, path, body, ms) {
+  const signal = ms ? AbortSignal.timeout(ms) : undefined;
+  const reply = await fetch(driver + path, { method, signal, headers: { "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
   const text = await reply.text();
   const data = text.startsWith("{") ? JSON.parse(text) : {};
   if (!reply.ok || data.status > 0) throw new Error(`WebDriver ${path}: ${reply.status} ${text.slice(0, 300)}`);
@@ -27,20 +31,32 @@ async function call(method, path, body) {
 }
 
 // A container may still be installing what the browser needs.
-await until(async () => (await fetch(`${driver}/status`).catch(() => null))?.ok, "the old browser", 300000);
+await until(async () => (await fetch(`${driver}/status`, { signal: AbortSignal.timeout(10000) }).catch(() => null))?.ok, "the old browser", 300000);
 const options = { args: ["--window-size=1280,720", "--disable-gpu"] };
 if (process.env.CHROME_BINARY) {
   options.binary = process.env.CHROME_BINARY;
   // Inside a throwaway container, as its only user.
   options.args.push("--no-sandbox");
 }
-const made = await call("POST", "/session", { desiredCapabilities: { browserName: "chrome", chromeOptions: options, loggingPrefs: { browser: "ALL" } } });
+const wanted = { desiredCapabilities: { browserName: "chrome", chromeOptions: options, loggingPrefs: { browser: "ALL" } } };
+let made;
+try {
+  // It takes seconds when it works.
+  made = await call("POST", "/session", wanted, 90000);
+} catch (error) {
+  // No reply at all: the driver is stuck. A reply that says no is a failure as it stands.
+  if (error.name !== "TimeoutError" && !(error instanceof TypeError)) throw error;
+  console.log(`no answer to starting the browser: ${error.cause?.code ?? error.name}`);
+  process.exit(75);
+}
 const session = `/session/${made.sessionId}`;
 const run = async (script) => (await call("POST", `${session}/execute`, { script, args: [] })).value;
 const keys = (...value) => call("POST", `${session}/keys`, { value });
 const KEY = { back: "\uE00C", enter: "", left: "", up: "", right: "", down: "" };
 let n = 0;
 const shot = async (what) => {
+  // Asked at once, an old engine can still be showing the screen before.
+  await new Promise((r) => setTimeout(r, 500));
   const picture = (await call("GET", `${session}/screenshot`)).value;
   await writeFile(join(out, `${++n}-${what}.png`), Buffer.from(picture, "base64"));
 };
