@@ -222,7 +222,8 @@ button > .in { display: flex; align-items: center; }
 @media (min-width: 840px) and (max-width: 999px) {
   .app.web .panel .round.small, .app.web .panel .song .cover, .app.web .panel .song .icon-favorite_fill { display: none; }
 }
-@media (max-width: 359px) {
+/* A narrow phone too: at 360 px the names had room for a few letters. */
+@media (max-width: 389px) {
   .app.web .panel .song .length, .app.web .panel .song .icon-favorite_fill { display: none; }
 }
 
@@ -336,6 +337,14 @@ button > .in { display: flex; align-items: center; }
   .app.web .extras .chip .icon { display: none; }
   .app.web .panel .song .length, .app.web .panel .song .icon-favorite_fill { display: none; }
 }
+/* Less width: a smaller cover leaves the name its room, and removing a song is in its
+   menu. */
+@media (max-height: 500px) and (min-width: 520px) and (max-width: 699px) and (orientation: landscape) {
+  .app.web .np-left .big { width: 30vh; }
+  .app.web .np-left .title { width: calc(100% - 30vh - 10px); margin: calc(15vh - 20px) 0 0 calc(30vh + 10px); font-size: 17px; }
+  .app.web .np-left .sub { width: calc(100% - 30vh - 10px); margin: 0 0 calc(15vh - 20px) calc(30vh + 10px); font-size: 13px; }
+  .app.web .panel .round.small.remove { display: none; }
+}
 @media (max-height: 500px) and (min-width: 520px) and (max-width: 639px) and (orientation: landscape) {
   .app.web .np-left { width: 50%; }
   .app.web .controls > button { margin: 0 1px; }
@@ -344,6 +353,12 @@ button > .in { display: flex; align-items: center; }
 @media (max-height: 500px) and (min-width: 520px) and (max-width: 599px) and (orientation: landscape) {
   .app.web .controls .round { width: 36px; height: 36px; }
   .app.web .controls .round.play { width: 48px; height: 48px; }
+}
+/* Beside the narrow menu a queue has more room than in a computer window of the same
+   width: its covers and Remove stay. */
+@media (max-height: 500px) and (min-width: 840px) and (max-width: 999px) and (orientation: landscape) {
+  .app.web .panel .song .cover { display: block; }
+  .app.web .panel .round.small.remove { display: inline-block; }
 }
 /* The lowest screens leave the volume to the phone's own buttons. */
 @media (max-height: 359px) and (min-width: 520px) and (orientation: landscape) {

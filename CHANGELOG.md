@@ -10,7 +10,7 @@
 - **Windows and Linux, small fixes:** a button that can't be pressed yet, such as Sign in before a name is typed, can be seen; in the recap, "Picture saved" no longer covers the dots under the pictures.
 - **Web, LG and Samsung:** short messages ("Picture saved to your downloads", a mode's name, "Connected") show in a strip at the top that pages never reach, so they no longer cover buttons, queue rows or mix names. A narrow screen gives a long one two lines.
 - **Web player in a narrow window:** the queue beside the player keeps room for the song names, which were cut to a few letters or run over by their own buttons. In a window 840 to 1199 px wide, moving a song up or down is in its menu, as on a phone; below 1000 px removing it is too. In Firefox the four buttons under the player stay on one line.
-- **Web player on a phone:** on its side, Now Playing fits the screen: a smaller cover beside the song's name, more of the queue next to it, a narrow menu, and a Sleep mode whose words and buttons keep apart. On a narrow phone (320 to 389 px) the four buttons under the player stay on one line.
+- **Web player on a phone:** on its side, Now Playing fits the screen: a smaller cover beside the song's name, more of the queue next to it, a narrow menu, and a Sleep mode whose words and buttons keep apart. On a narrow phone (320 to 389 px) the four buttons under the player stay on one line, and the queue keeps room for the song names.
 - **Web, LG and Samsung:** the search box's focus ring goes round the whole box, magnifier included.
 
 ## 1.1.0 (2026)
