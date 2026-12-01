@@ -3,8 +3,8 @@
 import 'package:encore/app.dart';
 import 'package:encore/core/app_controller.dart';
 import 'package:encore/ui/components.dart';
-import 'package:encore/ui/mini_player.dart';
 import 'package:encore/ui/material.dart';
+import 'package:encore/ui/mini_player.dart';
 import 'package:encore/ui/settings/settings_pages.dart';
 import 'package:encore_core/encore_core.dart' hide TimeOfDay;
 import 'package:flutter/gestures.dart';
