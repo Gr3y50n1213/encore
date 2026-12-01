@@ -92,10 +92,10 @@ export function openRecap(ctx: Context, data: RecapData, closed: () => void): vo
   let soundOn = ctx.store.get("recapSound") !== "off";
   /** Real music was started from here: screens stop playing songs over it. */
   let musicStarted = false;
-  /** The app's music was playing when a snippet took the sound. */
-  let owed = false;
-  /** The song last asked of the snippets. */
+  /** The song last asked of the snippets, from where, and on which screen. */
   let asked = "";
+  let askedKey = "";
+  let askedAt = -1;
   let gone = false;
   let shareAt = 0;
   let screen: Screen | null = null;
@@ -120,9 +120,8 @@ export function openRecap(ctx: Context, data: RecapData, closed: () => void): vo
     now: () => Date.now(),
     changed: () => update(),
     idle: () => {
-      if (!owed || gone) return;
-      owed = false;
-      player.resume();
+      if (gone) return;
+      player.unhold();
       keepAwake();
     },
   });
@@ -147,18 +146,28 @@ export function openRecap(ctx: Context, data: RecapData, closed: () => void): vo
     return musicStarted ? null : own;
   }
 
-  /** Brings the sound in line with the screen. A song that has ended isn't asked again. */
+  /** Brings the sound in line with the screen. The same snippet goes on from one screen
+   *  to the next; one that has ended plays again only on another screen, or when asked. */
   function hear(): void {
     const ask = wanted();
-    const key = ask ? ask.item : "";
-    if (key === asked) return;
-    asked = key;
+    const key = ask ? ask.item + "|" + ask.startMs : "";
+    const same = key === askedKey && (key === "" || snippets.busy() || askedAt === index);
+    askedAt = index;
+    if (same) return;
+    askedKey = key;
+    asked = ask ? ask.item : "";
     if (ask) {
       // A TV may play only one sound at a time: the app lets its own go.
-      if (player.hold(tv)) owed = true;
+      player.hold(tv);
       keepAwake();
     }
     snippets.play(ask, ask ? data.library.songs[ask.item] : undefined);
+  }
+
+  /** No snippet is asked for any more, as far as the next screen knows. */
+  function forget(): void {
+    asked = "";
+    askedKey = "";
   }
 
   function hush(): void {
@@ -352,10 +361,9 @@ export function openRecap(ctx: Context, data: RecapData, closed: () => void): vo
 
   /** Real music through the app's player: the snippets make way for good. */
   function startMusic(label: string, run: () => void): void {
-    owed = false;
     musicStarted = true;
     picked = "";
-    asked = "";
+    forget();
     snippets.close();
     run();
     keepAwake();
@@ -378,7 +386,7 @@ export function openRecap(ctx: Context, data: RecapData, closed: () => void): vo
         picked = item;
         hush();
         // Asking again plays a finished snippet once more.
-        if (!same) asked = "";
+        if (!same) forget();
         hear();
       }
       update();
@@ -594,10 +602,9 @@ export function openRecap(ctx: Context, data: RecapData, closed: () => void): vo
     if (change !== "state" && change !== "song") return;
     // Music started some other way (a media key): the snippets make way.
     if (player.wanted && snippets.busy()) {
-      owed = false;
       musicStarted = true;
       picked = "";
-      asked = "";
+      forget();
       snippets.close();
       update();
     }
@@ -648,8 +655,7 @@ export function openRecap(ctx: Context, data: RecapData, closed: () => void): vo
       stopData();
       stopPlayer();
       snippets.close();
-      if (owed) player.resume();
-      owed = false;
+      player.unhold();
       document.documentElement.style.fontSize = "";
       keepAwake();
       closed();

@@ -76,6 +76,8 @@ export class Player {
   /** The last song ended while Autoplay was still gathering. */
   private waiting = false;
   private stopped = false;
+  /** Music that was playing when something borrowed the sound, and is owed it back. */
+  private owes = false;
 
   constructor(private readonly parts: PlayerParts) {
     const sound = parts.sound;
@@ -187,6 +189,7 @@ export class Player {
   private start(atMs: number = 0): void {
     const song = this.current();
     if (!song) return;
+    this.owes = false;
     this.waiting = false;
     this.wanted = true;
     this.load(atMs);
@@ -237,6 +240,8 @@ export class Player {
 
   pause(): void {
     if (!this.current()) return;
+    // Asked for (a button, the sleep timer): it doesn't come back by itself.
+    this.owes = false;
     this.wanted = false;
     this.loading = false;
     this.waiting = false;
@@ -246,6 +251,7 @@ export class Player {
 
   resume(): void {
     if (!this.current()) return;
+    this.owes = false;
     this.wanted = true;
     if (!this.loaded) {
       const at = this.base + this.startAt;
@@ -261,20 +267,21 @@ export class Player {
 
   /**
    * Something else takes the sound for a moment (a recap's snippet): music that is
-   * playing stops where it is, and `resume` goes on from there. With `release` (a TV, which
-   * may play only one thing at a time) the sound lets go of the song too. True when music
-   * was playing. The song's turn isn't over: nothing is recorded as skipped.
+   * playing stops where it is, and `unhold` goes on from there. With `release` (a TV, which
+   * may play only one thing at a time) the sound lets go of the song too. The song's turn
+   * isn't over: nothing is recorded as skipped.
    */
-  hold(release: boolean): boolean {
-    if (!this.current()) return false;
+  hold(release: boolean): void {
+    if (!this.current()) return;
     const was = this.wanted;
     const lets = release && this.loaded;
-    if (!was && !lets) return false;
+    if (!was && !lets) return;
     const at = this.position();
     this.wanted = false;
     this.loading = false;
     this.waiting = false;
     if (was) {
+      this.owes = true;
       this.parts.log.silent();
       this.report("progress");
       this.parts.sound.pause();
@@ -287,7 +294,13 @@ export class Player {
       this.parts.sound.load();
     }
     this.emit("state");
-    return was;
+  }
+
+  /** The sound is given back: music that `hold` stopped goes on, unless something paused
+   *  it or started other music meanwhile. */
+  unhold(): void {
+    if (!this.owes) return;
+    this.resume();
   }
 
   next(): void {
