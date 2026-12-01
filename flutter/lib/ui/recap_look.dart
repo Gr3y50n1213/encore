@@ -502,7 +502,7 @@ class RecapCover extends StatelessWidget {
           ),
         // A sun with a soft ring.
         RecapPack.tide => Container(
-            padding: const EdgeInsets.all(8),
+            padding: EdgeInsets.all(block ? 8 : min(8, size * 0.08)),
             decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.28)),
             child: ClipOval(child: art),
           ),

@@ -160,6 +160,8 @@ class _Display extends StatelessWidget {
     final painter = TextPainter(textDirection: direction);
     var scale = 1.0;
     var tried = style;
+    // As small as the size goes so that a long word stays whole: still readable.
+    final floor = max(0.35, min(1.0, 15 / size));
     final words = [for (final w in text.split(RegExp(r'[\s\-]+'))) if (w.isNotEmpty && !_anywhere.hasMatch(w)) w];
     while (true) {
       var split = false;
@@ -168,7 +170,8 @@ class _Display extends StatelessWidget {
           ..text = TextSpan(text: word, style: tried)
           ..maxLines = 1
           ..layout();
-        if (painter.width > width) {
+        // A word too long even at its smallest breaks, at a size that reads.
+        if (painter.width > width && painter.width / scale * floor <= width) {
           split = true;
           break;
         }
@@ -178,7 +181,7 @@ class _Display extends StatelessWidget {
         ..maxLines = maxLines
         ..layout(maxWidth: width);
       final over = painter.didExceedMaxLines && size * scale * 0.94 >= 15;
-      if (!(split && scale > 0.35) && !(over && scale > 0.75)) break;
+      if (!(split && scale > floor) && !(over && scale > 0.75)) break;
       scale *= 0.94;
       tried = style.copyWith(fontSize: size * scale, letterSpacing: (style.letterSpacing ?? 0) * scale);
     }
@@ -270,8 +273,8 @@ Widget _plainCover(_Env e, int motif, double size) => RecapCover(
       look: e.look,
       ground: e.ground,
       motif: motif,
-      // Tide's ring is 8 all round.
-      size: e.pack == RecapPack.tide ? size - 16 : size,
+      // Tide's ring adds to it all round.
+      size: e.pack == RecapPack.tide ? size - 2 * min(8, size * 0.08) : size,
       block: false,
     );
 
