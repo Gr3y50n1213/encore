@@ -229,7 +229,6 @@ class _PrivacyPageState extends ConsumerState<PrivacyPage> {
             value: listening.privateListening,
             onChanged: listening.guest ? null : (on) => unawaited(_change(() => _core.setPrivateListening(on_: on))),
           ),
-          if (listening.guest) const SettingsNote('Guest, nothing is saved'),
         ],
         if (syncListening != null)
           SettingsSwitch(

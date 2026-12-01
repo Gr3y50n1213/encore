@@ -197,6 +197,13 @@ button > .in { display: flex; align-items: center; }
 .sleep.quiet .sleep-bar { opacity: 0; }
 .sleep.quiet { cursor: none; }
 
+/* A small computer window: the four chips under the player stay on one line. */
+@media (min-width: 840px) and (max-width: 1199px) {
+  .app.web .np-left { width: 46%; min-width: 330px; margin-right: 24px; }
+  .app.web .extras .chip { margin: 0 1px 8px; font-size: 13px; }
+  .app.web .extras .chip > .in { padding: 8px 6px; }
+}
+
 /* A tablet: the menu is narrow. */
 @media (max-width: 839px) {
   .rail { width: 88px; padding: 16px 6px; align-items: center; }
