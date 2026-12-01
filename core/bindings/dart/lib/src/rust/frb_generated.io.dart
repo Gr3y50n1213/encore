@@ -288,6 +288,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_SystemSecretsPtr =
 
 @protected HandoffInfo dco_decode_handoff_info(dynamic raw);
 
+@protected HiddenMix dco_decode_hidden_mix(dynamic raw);
+
 @protected Home dco_decode_home(dynamic raw);
 
 @protected HouseholdLearning dco_decode_household_learning(dynamic raw);
@@ -321,6 +323,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_SystemSecretsPtr =
 @protected List<FoundCompanion> dco_decode_list_found_companion(dynamic raw);
 
 @protected List<GenreSummary> dco_decode_list_genre_summary(dynamic raw);
+
+@protected List<HiddenMix> dco_decode_list_hidden_mix(dynamic raw);
 
 @protected List<HttpHeader> dco_decode_list_http_header(dynamic raw);
 
@@ -966,6 +970,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_SystemSecretsPtr =
 
 @protected HandoffInfo sse_decode_handoff_info(SseDeserializer deserializer);
 
+@protected HiddenMix sse_decode_hidden_mix(SseDeserializer deserializer);
+
 @protected Home sse_decode_home(SseDeserializer deserializer);
 
 @protected HouseholdLearning sse_decode_household_learning(SseDeserializer deserializer);
@@ -999,6 +1005,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_SystemSecretsPtr =
 @protected List<FoundCompanion> sse_decode_list_found_companion(SseDeserializer deserializer);
 
 @protected List<GenreSummary> sse_decode_list_genre_summary(SseDeserializer deserializer);
+
+@protected List<HiddenMix> sse_decode_list_hidden_mix(SseDeserializer deserializer);
 
 @protected List<HttpHeader> sse_decode_list_http_header(SseDeserializer deserializer);
 
@@ -1644,6 +1652,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_SystemSecretsPtr =
 
 @protected void sse_encode_handoff_info(HandoffInfo self, SseSerializer serializer);
 
+@protected void sse_encode_hidden_mix(HiddenMix self, SseSerializer serializer);
+
 @protected void sse_encode_home(Home self, SseSerializer serializer);
 
 @protected void sse_encode_household_learning(HouseholdLearning self, SseSerializer serializer);
@@ -1677,6 +1687,8 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_SystemSecretsPtr =
 @protected void sse_encode_list_found_companion(List<FoundCompanion> self, SseSerializer serializer);
 
 @protected void sse_encode_list_genre_summary(List<GenreSummary> self, SseSerializer serializer);
+
+@protected void sse_encode_list_hidden_mix(List<HiddenMix> self, SseSerializer serializer);
 
 @protected void sse_encode_list_http_header(List<HttpHeader> self, SseSerializer serializer);
 

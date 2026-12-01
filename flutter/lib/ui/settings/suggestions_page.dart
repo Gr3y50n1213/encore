@@ -49,6 +49,7 @@ class _SuggestionsPageState extends ConsumerState<SuggestionsPage> {
     final mixes = tryRead(_core.mixSettings);
     final level = tryRead(_core.adventurousness);
     final stats = tryRead(_core.suggestionStats);
+    final hidden = tryRead(_core.hiddenMixes) ?? const <HiddenMix>[];
     return SettingsPage(
       title: 'Mixes and suggestions',
       children: [
@@ -81,6 +82,21 @@ class _SuggestionsPageState extends ConsumerState<SuggestionsPage> {
               _changed();
             },
           ),
+        ],
+        if (hidden.isNotEmpty) ...[
+          const SettingsGroup('Hidden mixes'),
+          for (final m in hidden)
+            SettingsRow(
+              m.title,
+              line: m.subtitle,
+              trailing: TextButton(
+                onPressed: () async {
+                  await run(ref, () => _core.unhideMix(mixId: m.mixId), done: 'Back in today’s mixes');
+                  _changed();
+                },
+                child: const Text('Show again'),
+              ),
+            ),
         ],
         SettingsRow('Not interested', icon: Icons.thumb_down_outlined, onTap: () => unawaited(context.push('/settings/not-interested'))),
         SettingsRow('Removed from library', icon: Icons.remove_circle_outline_rounded, onTap: () => unawaited(context.push('/settings/removed'))),

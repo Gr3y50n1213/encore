@@ -180,6 +180,16 @@ void main() {
     expect(app.core.log, contains('mixSettings false 6'));
   });
 
+  testWidgets('a hidden mix is listed and shown again', (tester) async {
+    final app = Harness(signedIn: true);
+    app.core.hidden = const [HiddenMix(mixId: 'mix-1-morning', title: 'Quiet Morning', subtitle: 'The Examples', songCount: 3)];
+    await app.pump(tester);
+    await _go(tester, app, '/settings/suggestions');
+    await _tap(tester, find.text('Show again'));
+    expect(app.core.log, contains('unhide mix-1-morning'));
+    expect(find.text('Quiet Morning'), findsNothing);
+  });
+
   testWidgets('a mix page plays, downloads and drops a song from the mix', (tester) async {
     final app = Harness(signedIn: true);
     await app.pump(tester, size: const Size(700, 900));

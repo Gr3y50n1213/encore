@@ -1132,6 +1132,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_fewer_like_this(
     ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_hidden_mixes(
+    ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_hide_mix(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_home(
@@ -1173,6 +1175,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_encore_core_checksum_method_encorecore_time_capsules(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_train_ranker_if_due(
+    ): Int
+    external fun uniffi_encore_core_checksum_method_encorecore_unhide_mix(
     ): Int
     external fun uniffi_encore_core_checksum_method_encorecore_why_this_song(
     ): Int
@@ -1659,6 +1663,8 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_encore_core_fn_method_encorecore_fewer_like_this(`ptr`: Long,`songId`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    external fun uniffi_encore_core_fn_method_encorecore_hidden_mixes(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_hide_mix(`ptr`: Long,`mixId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_encore_core_fn_method_encorecore_home(`ptr`: Long,
@@ -1701,6 +1707,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_train_ranker_if_due(`ptr`: Long,
     ): Long
+    external fun uniffi_encore_core_fn_method_encorecore_unhide_mix(`ptr`: Long,`mixId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     external fun uniffi_encore_core_fn_method_encorecore_why_this_song(`ptr`: Long,`songId`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_encore_core_fn_method_encorecore_add_server(`ptr`: Long,`baseUrl`: RustBuffer.ByValue,`username`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,
@@ -2508,6 +2516,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_encore_core_checksum_method_encorecore_fewer_like_this() and 0xFFFF) != 5586) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_hidden_mixes() and 0xFFFF) != 17983) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_hide_mix() and 0xFFFF) != 6726) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2569,6 +2580,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_train_ranker_if_due() and 0xFFFF) != 30378) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_encore_core_checksum_method_encorecore_unhide_mix() and 0xFFFF) != 43830) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_encore_core_checksum_method_encorecore_why_this_song() and 0xFFFF) != 5198) {
@@ -4755,6 +4769,12 @@ public interface EncoreCoreInterface {
     fun `fewerLikeThis`(`songId`: kotlin.Long)
     
     /**
+     * The mixes hidden from today's set, the latest hidden first. Earlier days'
+     * mixes don't come back, so they aren't listed.
+     */
+    fun `hiddenMixes`(): List<HiddenMix>
+    
+    /**
      * Hide a mix from today's set (Undo: `unhide_mix`).
      */
     fun `hideMix`(`mixId`: kotlin.String)
@@ -4882,6 +4902,12 @@ public interface EncoreCoreInterface {
      * whether a new one was saved. Async.
      */
     suspend fun `trainRankerIfDue`(): kotlin.Boolean
+    
+    /**
+     * Show a hidden mix again: it goes back into today's set, here and on the
+     * profile's other devices. An ID that isn't hidden changes nothing.
+     */
+    fun `unhideMix`(`mixId`: kotlin.String)
     
     /**
      * Why this song (board 38): one or two reasons and up to two "sounds like".
@@ -9413,6 +9439,24 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
 
     
     /**
+     * The mixes hidden from today's set, the latest hidden first. Earlier days'
+     * mixes don't come back, so they aren't listed.
+     */
+    @Throws(EncoreException::class)override fun `hiddenMixes`(): List<HiddenMix> {
+            return FfiConverterSequenceTypeHiddenMix.lift(
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_hidden_mixes(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Hide a mix from today's set (Undo: `unhide_mix`).
      */
     @Throws(EncoreException::class)override fun `hideMix`(`mixId`: kotlin.String)
@@ -9825,6 +9869,24 @@ open class EncoreCore: Disposable, AutoCloseable, EncoreCoreInterface
         EncoreException.ErrorHandler,
     )
     }
+
+    
+    /**
+     * Show a hidden mix again: it goes back into today's set, here and on the
+     * profile's other devices. An ID that isn't hidden changes nothing.
+     */
+    @Throws(EncoreException::class)override fun `unhideMix`(`mixId`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(EncoreException) { _status ->
+    UniffiLib.uniffi_encore_core_fn_method_encorecore_unhide_mix(
+        it,
+        
+        FfiConverterString.lower(`mixId`),_status)
+}
+    }
+    
+    
 
     
     /**
@@ -11997,6 +12059,60 @@ public object FfiConverterTypeHandoffInfo: FfiConverterRustBuffer<HandoffInfo> {
             FfiConverterDouble.write(value.`volume`, buf)
             FfiConverterUInt.write(value.`unknownSongs`, buf)
             FfiConverterOptionalString.write(value.`reason`, buf)
+    }
+}
+
+
+
+/**
+ * A mix hidden from today's set (`hidden_mixes`), to show again with `unhide_mix`.
+ */
+data class HiddenMix (
+    var `mixId`: kotlin.String
+    , 
+    var `title`: kotlin.String
+    , 
+    /**
+     * "Mostly A, B and 12 more".
+     */
+    var `subtitle`: kotlin.String
+    , 
+    var `songCount`: kotlin.UInt
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeHiddenMix: FfiConverterRustBuffer<HiddenMix> {
+    override fun read(buf: ByteBuffer): HiddenMix {
+        return HiddenMix(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: HiddenMix) = (
+            FfiConverterString.allocationSize(value.`mixId`) +
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterString.allocationSize(value.`subtitle`) +
+            FfiConverterUInt.allocationSize(value.`songCount`)
+    )
+
+    override fun write(value: HiddenMix, buf: ByteBuffer) {
+            FfiConverterString.write(value.`mixId`, buf)
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterString.write(value.`subtitle`, buf)
+            FfiConverterUInt.write(value.`songCount`, buf)
     }
 }
 
@@ -21208,6 +21324,34 @@ public object FfiConverterSequenceTypeGenreSummary: FfiConverterRustBuffer<List<
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeGenreSummary.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeHiddenMix: FfiConverterRustBuffer<List<HiddenMix>> {
+    override fun read(buf: ByteBuffer): List<HiddenMix> {
+        val len = buf.getInt()
+        return List<HiddenMix>(len) {
+            FfiConverterTypeHiddenMix.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<HiddenMix>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeHiddenMix.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<HiddenMix>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeHiddenMix.write(it, buf)
         }
     }
 }

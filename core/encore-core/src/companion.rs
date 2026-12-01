@@ -68,6 +68,26 @@ pub(crate) struct Pulled {
     pub events: Vec<InEvent>,
     pub cursor: i64,
     pub more: bool,
+    /// The server's log run (ADR core-0037); None from an older server.
+    pub log: Option<String>,
+    /// The log lacks something this device saw there.
+    pub restored: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Pushed {
+    /// The IDs the server now holds.
+    pub accepted: Vec<String>,
+    /// The log's run and highest sequence number; None from an older server.
+    pub position: Option<(String, i64)>,
+}
+
+/// A log run's ID as the server names it, or None for anything else (it goes back in
+/// the next pull's address).
+fn log_id(v: &Value) -> Option<String> {
+    v.as_str()
+        .filter(|s| !s.is_empty() && s.len() <= 64 && s.bytes().all(|b| b.is_ascii_alphanumeric()))
+        .map(str::to_owned)
 }
 
 fn is_local(host: Host<&str>) -> bool {
@@ -309,12 +329,12 @@ impl Client {
         tokens_from(&v)
     }
 
-    /// `POST /sync/push`: the IDs the server now holds.
+    /// `POST /sync/push`: the IDs the server now holds, and where its log is.
     pub(crate) async fn push(
         &self,
         access: &str,
         events: &[OutEvent],
-    ) -> Result<Vec<String>, CompanionError> {
+    ) -> Result<Pushed, CompanionError> {
         let list: Vec<Value> = events
             .iter()
             .map(|e| {
@@ -331,28 +351,36 @@ impl Client {
                 Duration::from_secs(30),
             )
             .await?;
-        Ok(v["accepted"]
+        let accepted = v["accepted"]
             .as_array()
             .map(|a| {
                 a.iter()
                     .filter_map(|i| i.as_str().map(str::to_owned))
                     .collect()
             })
-            .unwrap_or_default())
+            .unwrap_or_default();
+        Ok(Pushed {
+            accepted,
+            position: log_id(&v["log"]).zip(v["seq"].as_i64()),
+        })
     }
 
     /// `GET /sync/pull`: other devices' events after `cursor`, waiting up to
-    /// `wait_s` for one.
+    /// `wait_s` for one. `position` is the log run this device last saw, and how far.
     pub(crate) async fn pull(
         &self,
         access: &str,
         cursor: i64,
+        position: Option<&(String, i64)>,
         wait_s: u64,
     ) -> Result<Pulled, CompanionError> {
+        let position = position
+            .map(|(log, seen)| format!("&log={log}&seen={seen}"))
+            .unwrap_or_default();
         let v = self
             .send(
                 Method::Get,
-                &format!("/sync/pull?cursor={cursor}&wait={wait_s}"),
+                &format!("/sync/pull?cursor={cursor}&wait={wait_s}{position}"),
                 Some(access),
                 None,
                 Duration::from_secs(wait_s + 15),
@@ -378,6 +406,8 @@ impl Client {
             events,
             cursor: v["cursor"].as_i64().unwrap_or(cursor),
             more: v["more"].as_bool().unwrap_or(false),
+            log: log_id(&v["log"]),
+            restored: v["restored"].as_bool().unwrap_or(false),
         })
     }
 

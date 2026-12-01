@@ -42,7 +42,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1051213930;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1692768707;
 
 // Section: executor
 
@@ -3816,6 +3816,52 @@ fn wire__crate__api__core__Encore_handoff_ready_impl(
                 let api_that_guard = api_that_guard.unwrap();
                 let output_ok =
                     crate::api::core::Encore::handoff_ready(&*api_that_guard, api_transfer_id)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__core__Encore_hidden_mixes_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_hidden_mixes",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::core::ApiError>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok = crate::api::core::Encore::hidden_mixes(&*api_that_guard)?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -12556,6 +12602,53 @@ fn wire__crate__api__core__Encore_undo_queue_impl(
         },
     )
 }
+fn wire__crate__api__core__Encore_unhide_mix_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Encore_unhide_mix",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Encore>,
+            >>::sse_decode(&mut deserializer);
+            let api_mix_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::core::ApiError>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok = crate::api::core::Encore::unhide_mix(&*api_that_guard, api_mix_id)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__core__Encore_unlike_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -13702,6 +13795,13 @@ const _: fn() = || {
         let _: f64 = HandoffInfo.volume;
         let _: u32 = HandoffInfo.unknown_songs;
         let _: Option<String> = HandoffInfo.reason;
+    }
+    {
+        let HiddenMix = None::<crate::api::core::HiddenMix>.unwrap();
+        let _: String = HiddenMix.mix_id;
+        let _: String = HiddenMix.title;
+        let _: String = HiddenMix.subtitle;
+        let _: u32 = HiddenMix.song_count;
     }
     {
         let Home = None::<crate::api::core::Home>.unwrap();
@@ -15434,6 +15534,22 @@ impl SseDecode for crate::api::core::HandoffInfo {
     }
 }
 
+impl SseDecode for crate::api::core::HiddenMix {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_mixId = <String>::sse_decode(deserializer);
+        let mut var_title = <String>::sse_decode(deserializer);
+        let mut var_subtitle = <String>::sse_decode(deserializer);
+        let mut var_songCount = <u32>::sse_decode(deserializer);
+        return crate::api::core::HiddenMix {
+            mix_id: var_mixId,
+            title: var_title,
+            subtitle: var_subtitle,
+            song_count: var_songCount,
+        };
+    }
+}
+
 impl SseDecode for crate::api::core::Home {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -15641,6 +15757,18 @@ impl SseDecode for Vec<crate::api::core::GenreSummary> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::core::GenreSummary>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::core::HiddenMix> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::core::HiddenMix>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -18497,135 +18625,135 @@ fn pde_ffi_dispatcher_primary_impl(
         ),
         68 => wire__crate__api__core__Encore_forget_device_impl(port, ptr, rust_vec_len, data_len),
         72 => wire__crate__api__core__Encore_hand_off_to_impl(port, ptr, rust_vec_len, data_len),
-        76 => wire__crate__api__core__Encore_home_impl(port, ptr, rust_vec_len, data_len),
-        77 => wire__crate__api__core__Encore_household_learning_impl(
+        77 => wire__crate__api__core__Encore_home_impl(port, ptr, rust_vec_len, data_len),
+        78 => wire__crate__api__core__Encore_household_learning_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        84 => wire__crate__api__core__Encore_lyrics_impl(port, ptr, rust_vec_len, data_len),
-        85 => wire__crate__api__core__Encore_lyrics_raw_impl(port, ptr, rust_vec_len, data_len),
-        86 => {
+        85 => wire__crate__api__core__Encore_lyrics_impl(port, ptr, rust_vec_len, data_len),
+        86 => wire__crate__api__core__Encore_lyrics_raw_impl(port, ptr, rust_vec_len, data_len),
+        87 => {
             wire__crate__api__core__Encore_media_libraries_impl(port, ptr, rust_vec_len, data_len)
         }
-        117 => {
+        118 => {
             wire__crate__api__core__Encore_playlist_palette_impl(port, ptr, rust_vec_len, data_len)
         }
-        120 => {
+        121 => {
             wire__crate__api__core__Encore_plex_link_start_impl(port, ptr, rust_vec_len, data_len)
         }
-        121 => {
+        122 => {
             wire__crate__api__core__Encore_plex_link_wait_impl(port, ptr, rust_vec_len, data_len)
         }
-        122 => wire__crate__api__core__Encore_plex_sign_in_impl(port, ptr, rust_vec_len, data_len),
-        126 => wire__crate__api__core__Encore_pull_from_impl(port, ptr, rust_vec_len, data_len),
-        128 => wire__crate__api__core__Encore_quick_connect_authorize_impl(
+        123 => wire__crate__api__core__Encore_plex_sign_in_impl(port, ptr, rust_vec_len, data_len),
+        127 => wire__crate__api__core__Encore_pull_from_impl(port, ptr, rust_vec_len, data_len),
+        129 => wire__crate__api__core__Encore_quick_connect_authorize_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        130 => wire__crate__api__core__Encore_quick_connect_start_impl(
+        131 => wire__crate__api__core__Encore_quick_connect_start_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        131 => wire__crate__api__core__Encore_quick_connect_wait_impl(
+        132 => wire__crate__api__core__Encore_quick_connect_wait_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        132 => wire__crate__api__core__Encore_recap_impl(port, ptr, rust_vec_len, data_len),
-        134 => {
+        133 => wire__crate__api__core__Encore_recap_impl(port, ptr, rust_vec_len, data_len),
+        135 => {
             wire__crate__api__core__Encore_recap_kept_years_impl(port, ptr, rust_vec_len, data_len)
         }
-        135 => wire__crate__api__core__Encore_recap_month_impl(port, ptr, rust_vec_len, data_len),
-        142 => {
+        136 => wire__crate__api__core__Encore_recap_month_impl(port, ptr, rust_vec_len, data_len),
+        143 => {
             wire__crate__api__core__Encore_refresh_lyrics_impl(port, ptr, rust_vec_len, data_len)
         }
-        145 => {
+        146 => {
             wire__crate__api__core__Encore_regenerate_mixes_impl(port, ptr, rust_vec_len, data_len)
         }
-        146 => {
+        147 => {
             wire__crate__api__core__Encore_remote_command_impl(port, ptr, rust_vec_len, data_len)
         }
-        147 => wire__crate__api__core__Encore_remote_queue_impl(port, ptr, rust_vec_len, data_len),
-        154 => wire__crate__api__core__Encore_remove_profile_from_device_impl(
+        148 => wire__crate__api__core__Encore_remote_queue_impl(port, ptr, rust_vec_len, data_len),
+        155 => wire__crate__api__core__Encore_remove_profile_from_device_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        160 => wire__crate__api__core__Encore_rename_device_impl(port, ptr, rust_vec_len, data_len),
-        168 => {
+        161 => wire__crate__api__core__Encore_rename_device_impl(port, ptr, rust_vec_len, data_len),
+        169 => {
             wire__crate__api__core__Encore_restore_profile_impl(port, ptr, rust_vec_len, data_len)
         }
-        173 => wire__crate__api__core__Encore_revoke_device_impl(port, ptr, rust_vec_len, data_len),
-        174 => wire__crate__api__core__Encore_run_downloads_impl(port, ptr, rust_vec_len, data_len),
-        175 => wire__crate__api__core__Encore_run_sound_analysis_impl(
+        174 => wire__crate__api__core__Encore_revoke_device_impl(port, ptr, rust_vec_len, data_len),
+        175 => wire__crate__api__core__Encore_run_downloads_impl(port, ptr, rust_vec_len, data_len),
+        176 => wire__crate__api__core__Encore_run_sound_analysis_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        179 => wire__crate__api__core__Encore_send_edits_impl(port, ptr, rust_vec_len, data_len),
-        187 => wire__crate__api__core__Encore_set_household_learning_impl(
+        180 => wire__crate__api__core__Encore_send_edits_impl(port, ptr, rust_vec_len, data_len),
+        188 => wire__crate__api__core__Encore_set_household_learning_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        208 => wire__crate__api__core__Encore_sign_in_impl(port, ptr, rust_vec_len, data_len),
-        209 => wire__crate__api__core__Encore_sign_out_impl(port, ptr, rust_vec_len, data_len),
-        210 => {
+        209 => wire__crate__api__core__Encore_sign_in_impl(port, ptr, rust_vec_len, data_len),
+        210 => wire__crate__api__core__Encore_sign_out_impl(port, ptr, rust_vec_len, data_len),
+        211 => {
             wire__crate__api__core__Encore_sign_out_profile_impl(port, ptr, rust_vec_len, data_len)
         }
-        235 => {
+        236 => {
             wire__crate__api__core__Encore_switch_profile_impl(port, ptr, rust_vec_len, data_len)
         }
-        236 => wire__crate__api__core__Encore_sync_library_impl(port, ptr, rust_vec_len, data_len),
-        238 => wire__crate__api__core__Encore_sync_now_impl(port, ptr, rust_vec_len, data_len),
-        242 => wire__crate__api__core__Encore_train_ranker_if_due_impl(
+        237 => wire__crate__api__core__Encore_sync_library_impl(port, ptr, rust_vec_len, data_len),
+        239 => wire__crate__api__core__Encore_sync_now_impl(port, ptr, rust_vec_len, data_len),
+        243 => wire__crate__api__core__Encore_train_ranker_if_due_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        252 => {
+        254 => {
             wire__crate__api__desktop__MediaSession_commands_impl(port, ptr, rust_vec_len, data_len)
         }
-        253 => {
+        255 => {
             wire__crate__api__desktop__MediaSession_seeked_impl(port, ptr, rust_vec_len, data_len)
         }
-        254 => wire__crate__api__desktop__MediaSession_set_status_impl(
+        256 => wire__crate__api__desktop__MediaSession_set_status_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        255 => wire__crate__api__desktop__MediaSession_set_track_impl(
+        257 => wire__crate__api__desktop__MediaSession_set_track_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        256 => {
+        258 => {
             wire__crate__api__desktop__MediaSession_start_impl(port, ptr, rust_vec_len, data_len)
         }
-        259 => {
+        261 => {
             wire__crate__api__desktop__SystemSecrets_erase_impl(port, ptr, rust_vec_len, data_len)
         }
-        260 => {
+        262 => {
             wire__crate__api__desktop__SystemSecrets_fetch_impl(port, ptr, rust_vec_len, data_len)
         }
-        261 => {
+        263 => {
             wire__crate__api__desktop__SystemSecrets_store_impl(port, ptr, rust_vec_len, data_len)
         }
-        265 => wire__crate__api__desktop__free_space_impl(port, ptr, rust_vec_len, data_len),
-        267 => wire__crate__api__desktop__network_reachable_impl(port, ptr, rust_vec_len, data_len),
+        267 => wire__crate__api__desktop__free_space_impl(port, ptr, rust_vec_len, data_len),
+        269 => wire__crate__api__desktop__network_reachable_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -18699,202 +18827,204 @@ fn pde_ffi_dispatcher_sync_impl(
         71 => wire__crate__api__core__Encore_guest_session_impl(ptr, rust_vec_len, data_len),
         73 => wire__crate__api__core__Encore_handoff_failed_impl(ptr, rust_vec_len, data_len),
         74 => wire__crate__api__core__Encore_handoff_ready_impl(ptr, rust_vec_len, data_len),
-        75 => wire__crate__api__core__Encore_hide_mix_impl(ptr, rust_vec_len, data_len),
-        78 => wire__crate__api__core__Encore_jump_to_impl(ptr, rust_vec_len, data_len),
-        79 => wire__crate__api__core__Encore_last_active_profile_impl(ptr, rust_vec_len, data_len),
-        80 => wire__crate__api__core__Encore_like_impl(ptr, rust_vec_len, data_len),
-        81 => wire__crate__api__core__Encore_liked_songs_impl(ptr, rust_vec_len, data_len),
-        82 => wire__crate__api__core__Encore_listening_state_impl(ptr, rust_vec_len, data_len),
-        83 => wire__crate__api__core__Encore_lyric_line_tapped_impl(ptr, rust_vec_len, data_len),
-        87 => wire__crate__api__core__Encore_mix_impl(ptr, rust_vec_len, data_len),
-        88 => wire__crate__api__core__Encore_mix_settings_impl(ptr, rust_vec_len, data_len),
-        89 => wire__crate__api__core__Encore_moods_impl(ptr, rust_vec_len, data_len),
-        90 => wire__crate__api__core__Encore_more_like_this_impl(ptr, rust_vec_len, data_len),
-        91 => wire__crate__api__core__Encore_move_in_playlist_impl(ptr, rust_vec_len, data_len),
-        92 => wire__crate__api__core__Encore_move_in_queue_impl(ptr, rust_vec_len, data_len),
-        93 => wire__crate__api__core__Encore_next_impl(ptr, rust_vec_len, data_len),
-        94 => wire__crate__api__core__Encore_next_target_impl(ptr, rust_vec_len, data_len),
-        95 => wire__crate__api__core__Encore_not_in_this_mix_impl(ptr, rust_vec_len, data_len),
-        96 => {
+        75 => wire__crate__api__core__Encore_hidden_mixes_impl(ptr, rust_vec_len, data_len),
+        76 => wire__crate__api__core__Encore_hide_mix_impl(ptr, rust_vec_len, data_len),
+        79 => wire__crate__api__core__Encore_jump_to_impl(ptr, rust_vec_len, data_len),
+        80 => wire__crate__api__core__Encore_last_active_profile_impl(ptr, rust_vec_len, data_len),
+        81 => wire__crate__api__core__Encore_like_impl(ptr, rust_vec_len, data_len),
+        82 => wire__crate__api__core__Encore_liked_songs_impl(ptr, rust_vec_len, data_len),
+        83 => wire__crate__api__core__Encore_listening_state_impl(ptr, rust_vec_len, data_len),
+        84 => wire__crate__api__core__Encore_lyric_line_tapped_impl(ptr, rust_vec_len, data_len),
+        88 => wire__crate__api__core__Encore_mix_impl(ptr, rust_vec_len, data_len),
+        89 => wire__crate__api__core__Encore_mix_settings_impl(ptr, rust_vec_len, data_len),
+        90 => wire__crate__api__core__Encore_moods_impl(ptr, rust_vec_len, data_len),
+        91 => wire__crate__api__core__Encore_more_like_this_impl(ptr, rust_vec_len, data_len),
+        92 => wire__crate__api__core__Encore_move_in_playlist_impl(ptr, rust_vec_len, data_len),
+        93 => wire__crate__api__core__Encore_move_in_queue_impl(ptr, rust_vec_len, data_len),
+        94 => wire__crate__api__core__Encore_next_impl(ptr, rust_vec_len, data_len),
+        95 => wire__crate__api__core__Encore_next_target_impl(ptr, rust_vec_len, data_len),
+        96 => wire__crate__api__core__Encore_not_in_this_mix_impl(ptr, rust_vec_len, data_len),
+        97 => {
             wire__crate__api__core__Encore_not_interested_artist_impl(ptr, rust_vec_len, data_len)
         }
-        97 => wire__crate__api__core__Encore_not_interested_list_impl(ptr, rust_vec_len, data_len),
-        98 => wire__crate__api__core__Encore_not_interested_song_impl(ptr, rust_vec_len, data_len),
-        99 => wire__crate__api__core__Encore_online_lyrics_impl(ptr, rust_vec_len, data_len),
-        100 => wire__crate__api__core__Encore_open_profile_impl(ptr, rust_vec_len, data_len),
-        101 => wire__crate__api__core__Encore_output_devices_impl(ptr, rust_vec_len, data_len),
-        102 => wire__crate__api__core__Encore_pause_download_impl(ptr, rust_vec_len, data_len),
-        103 => wire__crate__api__core__Encore_pending_edits_impl(ptr, rust_vec_len, data_len),
-        104 => {
+        98 => wire__crate__api__core__Encore_not_interested_list_impl(ptr, rust_vec_len, data_len),
+        99 => wire__crate__api__core__Encore_not_interested_song_impl(ptr, rust_vec_len, data_len),
+        100 => wire__crate__api__core__Encore_online_lyrics_impl(ptr, rust_vec_len, data_len),
+        101 => wire__crate__api__core__Encore_open_profile_impl(ptr, rust_vec_len, data_len),
+        102 => wire__crate__api__core__Encore_output_devices_impl(ptr, rust_vec_len, data_len),
+        103 => wire__crate__api__core__Encore_pause_download_impl(ptr, rust_vec_len, data_len),
+        104 => wire__crate__api__core__Encore_pending_edits_impl(ptr, rust_vec_len, data_len),
+        105 => {
             wire__crate__api__core__Encore_pending_profile_deletes_impl(ptr, rust_vec_len, data_len)
         }
-        105 => wire__crate__api__core__Encore_pin_mix_impl(ptr, rust_vec_len, data_len),
-        106 => wire__crate__api__core__Encore_play_impl(ptr, rust_vec_len, data_len),
-        107 => wire__crate__api__core__Encore_play_mix_impl(ptr, rust_vec_len, data_len),
-        108 => wire__crate__api__core__Encore_play_next_impl(ptr, rust_vec_len, data_len),
-        109 => wire__crate__api__core__Encore_playback_ended_impl(ptr, rust_vec_len, data_len),
-        110 => {
+        106 => wire__crate__api__core__Encore_pin_mix_impl(ptr, rust_vec_len, data_len),
+        107 => wire__crate__api__core__Encore_play_impl(ptr, rust_vec_len, data_len),
+        108 => wire__crate__api__core__Encore_play_mix_impl(ptr, rust_vec_len, data_len),
+        109 => wire__crate__api__core__Encore_play_next_impl(ptr, rust_vec_len, data_len),
+        110 => wire__crate__api__core__Encore_playback_ended_impl(ptr, rust_vec_len, data_len),
+        111 => {
             wire__crate__api__core__Encore_playback_interrupted_impl(ptr, rust_vec_len, data_len)
         }
-        111 => wire__crate__api__core__Encore_playback_paused_impl(ptr, rust_vec_len, data_len),
-        112 => wire__crate__api__core__Encore_playback_progress_impl(ptr, rust_vec_len, data_len),
-        113 => wire__crate__api__core__Encore_playback_resumed_impl(ptr, rust_vec_len, data_len),
-        114 => wire__crate__api__core__Encore_playback_seeked_impl(ptr, rust_vec_len, data_len),
-        115 => wire__crate__api__core__Encore_playback_started_impl(ptr, rust_vec_len, data_len),
-        116 => wire__crate__api__core__Encore_playlist_impl(ptr, rust_vec_len, data_len),
-        118 => wire__crate__api__core__Encore_playlists_impl(ptr, rust_vec_len, data_len),
-        119 => wire__crate__api__core__Encore_plex_link_cancel_impl(ptr, rust_vec_len, data_len),
-        123 => wire__crate__api__core__Encore_previous_impl(ptr, rust_vec_len, data_len),
-        124 => wire__crate__api__core__Encore_previous_target_impl(ptr, rust_vec_len, data_len),
-        125 => wire__crate__api__core__Encore_profiles_impl(ptr, rust_vec_len, data_len),
-        127 => wire__crate__api__core__Encore_queue_impl(ptr, rust_vec_len, data_len),
-        129 => {
+        112 => wire__crate__api__core__Encore_playback_paused_impl(ptr, rust_vec_len, data_len),
+        113 => wire__crate__api__core__Encore_playback_progress_impl(ptr, rust_vec_len, data_len),
+        114 => wire__crate__api__core__Encore_playback_resumed_impl(ptr, rust_vec_len, data_len),
+        115 => wire__crate__api__core__Encore_playback_seeked_impl(ptr, rust_vec_len, data_len),
+        116 => wire__crate__api__core__Encore_playback_started_impl(ptr, rust_vec_len, data_len),
+        117 => wire__crate__api__core__Encore_playlist_impl(ptr, rust_vec_len, data_len),
+        119 => wire__crate__api__core__Encore_playlists_impl(ptr, rust_vec_len, data_len),
+        120 => wire__crate__api__core__Encore_plex_link_cancel_impl(ptr, rust_vec_len, data_len),
+        124 => wire__crate__api__core__Encore_previous_impl(ptr, rust_vec_len, data_len),
+        125 => wire__crate__api__core__Encore_previous_target_impl(ptr, rust_vec_len, data_len),
+        126 => wire__crate__api__core__Encore_profiles_impl(ptr, rust_vec_len, data_len),
+        128 => wire__crate__api__core__Encore_queue_impl(ptr, rust_vec_len, data_len),
+        130 => {
             wire__crate__api__core__Encore_quick_connect_cancel_impl(ptr, rust_vec_len, data_len)
         }
-        133 => wire__crate__api__core__Encore_recap_enabled_impl(ptr, rust_vec_len, data_len),
-        136 => wire__crate__api__core__Encore_recap_progress_impl(ptr, rust_vec_len, data_len),
-        137 => wire__crate__api__core__Encore_recap_songs_impl(ptr, rust_vec_len, data_len),
-        138 => wire__crate__api__core__Encore_recap_years_impl(ptr, rust_vec_len, data_len),
-        139 => wire__crate__api__core__Encore_recent_searches_impl(ptr, rust_vec_len, data_len),
-        140 => wire__crate__api__core__Encore_record_connection_impl(ptr, rust_vec_len, data_len),
-        141 => wire__crate__api__core__Encore_refresh_autoplay_impl(ptr, rust_vec_len, data_len),
-        143 => wire__crate__api__core__Encore_refresh_mix_impl(ptr, rust_vec_len, data_len),
-        144 => {
+        134 => wire__crate__api__core__Encore_recap_enabled_impl(ptr, rust_vec_len, data_len),
+        137 => wire__crate__api__core__Encore_recap_progress_impl(ptr, rust_vec_len, data_len),
+        138 => wire__crate__api__core__Encore_recap_songs_impl(ptr, rust_vec_len, data_len),
+        139 => wire__crate__api__core__Encore_recap_years_impl(ptr, rust_vec_len, data_len),
+        140 => wire__crate__api__core__Encore_recent_searches_impl(ptr, rust_vec_len, data_len),
+        141 => wire__crate__api__core__Encore_record_connection_impl(ptr, rust_vec_len, data_len),
+        142 => wire__crate__api__core__Encore_refresh_autoplay_impl(ptr, rust_vec_len, data_len),
+        144 => wire__crate__api__core__Encore_refresh_mix_impl(ptr, rust_vec_len, data_len),
+        145 => {
             wire__crate__api__core__Encore_refresh_smart_downloads_impl(ptr, rust_vec_len, data_len)
         }
-        148 => {
+        149 => {
             wire__crate__api__core__Encore_remove_all_downloads_impl(ptr, rust_vec_len, data_len)
         }
-        149 => wire__crate__api__core__Encore_remove_download_impl(ptr, rust_vec_len, data_len),
-        150 => wire__crate__api__core__Encore_remove_from_library_impl(ptr, rust_vec_len, data_len),
-        151 => {
+        150 => wire__crate__api__core__Encore_remove_download_impl(ptr, rust_vec_len, data_len),
+        151 => wire__crate__api__core__Encore_remove_from_library_impl(ptr, rust_vec_len, data_len),
+        152 => {
             wire__crate__api__core__Encore_remove_from_playlist_impl(ptr, rust_vec_len, data_len)
         }
-        152 => wire__crate__api__core__Encore_remove_from_queue_impl(ptr, rust_vec_len, data_len),
-        153 => {
+        153 => wire__crate__api__core__Encore_remove_from_queue_impl(ptr, rust_vec_len, data_len),
+        154 => {
             wire__crate__api__core__Encore_remove_not_interested_impl(ptr, rust_vec_len, data_len)
         }
-        155 => wire__crate__api__core__Encore_remove_profile_pin_impl(ptr, rust_vec_len, data_len),
-        156 => {
+        156 => wire__crate__api__core__Encore_remove_profile_pin_impl(ptr, rust_vec_len, data_len),
+        157 => {
             wire__crate__api__core__Encore_remove_recent_search_impl(ptr, rust_vec_len, data_len)
         }
-        157 => wire__crate__api__core__Encore_remove_server_impl(ptr, rust_vec_len, data_len),
-        158 => wire__crate__api__core__Encore_remove_unplayed_downloads_impl(
+        158 => wire__crate__api__core__Encore_remove_server_impl(ptr, rust_vec_len, data_len),
+        159 => wire__crate__api__core__Encore_remove_unplayed_downloads_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        159 => {
+        160 => {
             wire__crate__api__core__Encore_removed_from_library_impl(ptr, rust_vec_len, data_len)
         }
-        161 => wire__crate__api__core__Encore_rename_mix_impl(ptr, rust_vec_len, data_len),
-        162 => wire__crate__api__core__Encore_rename_playlist_impl(ptr, rust_vec_len, data_len),
-        163 => wire__crate__api__core__Encore_rename_profile_impl(ptr, rust_vec_len, data_len),
-        164 => wire__crate__api__core__Encore_rename_server_impl(ptr, rust_vec_len, data_len),
-        165 => wire__crate__api__core__Encore_reorder_profiles_impl(ptr, rust_vec_len, data_len),
-        166 => wire__crate__api__core__Encore_replay_from_history_impl(ptr, rust_vec_len, data_len),
-        167 => wire__crate__api__core__Encore_reset_suggestions_impl(ptr, rust_vec_len, data_len),
-        169 => wire__crate__api__core__Encore_restore_sleep_timer_impl(ptr, rust_vec_len, data_len),
-        170 => wire__crate__api__core__Encore_restore_to_library_impl(ptr, rust_vec_len, data_len),
-        171 => {
+        162 => wire__crate__api__core__Encore_rename_mix_impl(ptr, rust_vec_len, data_len),
+        163 => wire__crate__api__core__Encore_rename_playlist_impl(ptr, rust_vec_len, data_len),
+        164 => wire__crate__api__core__Encore_rename_profile_impl(ptr, rust_vec_len, data_len),
+        165 => wire__crate__api__core__Encore_rename_server_impl(ptr, rust_vec_len, data_len),
+        166 => wire__crate__api__core__Encore_reorder_profiles_impl(ptr, rust_vec_len, data_len),
+        167 => wire__crate__api__core__Encore_replay_from_history_impl(ptr, rust_vec_len, data_len),
+        168 => wire__crate__api__core__Encore_reset_suggestions_impl(ptr, rust_vec_len, data_len),
+        170 => wire__crate__api__core__Encore_restore_sleep_timer_impl(ptr, rust_vec_len, data_len),
+        171 => wire__crate__api__core__Encore_restore_to_library_impl(ptr, rust_vec_len, data_len),
+        172 => {
             wire__crate__api__core__Encore_retry_failed_downloads_impl(ptr, rust_vec_len, data_len)
         }
-        172 => {
+        173 => {
             wire__crate__api__core__Encore_retry_unreadable_sounds_impl(ptr, rust_vec_len, data_len)
         }
-        176 => {
+        177 => {
             wire__crate__api__core__Encore_save_mix_as_playlist_impl(ptr, rust_vec_len, data_len)
         }
-        177 => wire__crate__api__core__Encore_search_impl(ptr, rust_vec_len, data_len),
-        178 => wire__crate__api__core__Encore_search_downloaded_impl(ptr, rust_vec_len, data_len),
-        180 => wire__crate__api__core__Encore_server_problems_impl(ptr, rust_vec_len, data_len),
-        181 => wire__crate__api__core__Encore_servers_impl(ptr, rust_vec_len, data_len),
-        182 => wire__crate__api__core__Encore_set_adventurousness_impl(ptr, rust_vec_len, data_len),
-        183 => wire__crate__api__core__Encore_set_autoplay_impl(ptr, rust_vec_len, data_len),
-        184 => wire__crate__api__core__Encore_set_connectivity_impl(ptr, rust_vec_len, data_len),
-        185 => {
+        178 => wire__crate__api__core__Encore_search_impl(ptr, rust_vec_len, data_len),
+        179 => wire__crate__api__core__Encore_search_downloaded_impl(ptr, rust_vec_len, data_len),
+        181 => wire__crate__api__core__Encore_server_problems_impl(ptr, rust_vec_len, data_len),
+        182 => wire__crate__api__core__Encore_servers_impl(ptr, rust_vec_len, data_len),
+        183 => wire__crate__api__core__Encore_set_adventurousness_impl(ptr, rust_vec_len, data_len),
+        184 => wire__crate__api__core__Encore_set_autoplay_impl(ptr, rust_vec_len, data_len),
+        185 => wire__crate__api__core__Encore_set_connectivity_impl(ptr, rust_vec_len, data_len),
+        186 => {
             wire__crate__api__core__Encore_set_download_settings_impl(ptr, rust_vec_len, data_len)
         }
-        186 => wire__crate__api__core__Encore_set_hide_explicit_impl(ptr, rust_vec_len, data_len),
-        188 => {
+        187 => wire__crate__api__core__Encore_set_hide_explicit_impl(ptr, rust_vec_len, data_len),
+        189 => {
             wire__crate__api__core__Encore_set_included_libraries_impl(ptr, rust_vec_len, data_len)
         }
-        189 => wire__crate__api__core__Encore_set_learning_impl(ptr, rust_vec_len, data_len),
-        190 => wire__crate__api__core__Encore_set_listening_mode_impl(ptr, rust_vec_len, data_len),
-        191 => wire__crate__api__core__Encore_set_mix_settings_impl(ptr, rust_vec_len, data_len),
-        192 => wire__crate__api__core__Encore_set_online_lyrics_impl(ptr, rust_vec_len, data_len),
-        193 => wire__crate__api__core__Encore_set_playback_capabilities_impl(
+        190 => wire__crate__api__core__Encore_set_learning_impl(ptr, rust_vec_len, data_len),
+        191 => wire__crate__api__core__Encore_set_listening_mode_impl(ptr, rust_vec_len, data_len),
+        192 => wire__crate__api__core__Encore_set_mix_settings_impl(ptr, rust_vec_len, data_len),
+        193 => wire__crate__api__core__Encore_set_online_lyrics_impl(ptr, rust_vec_len, data_len),
+        194 => wire__crate__api__core__Encore_set_playback_capabilities_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        194 => {
+        195 => {
             wire__crate__api__core__Encore_set_private_listening_impl(ptr, rust_vec_len, data_len)
         }
-        195 => wire__crate__api__core__Encore_set_profile_avatar_impl(ptr, rust_vec_len, data_len),
-        196 => wire__crate__api__core__Encore_set_profile_pin_impl(ptr, rust_vec_len, data_len),
-        197 => wire__crate__api__core__Encore_set_recap_enabled_impl(ptr, rust_vec_len, data_len),
-        198 => wire__crate__api__core__Encore_set_recap_progress_impl(ptr, rust_vec_len, data_len),
-        199 => wire__crate__api__core__Encore_set_repeat_impl(ptr, rust_vec_len, data_len),
-        200 => wire__crate__api__core__Encore_set_shuffle_impl(ptr, rust_vec_len, data_len),
-        201 => wire__crate__api__core__Encore_set_sleep_timer_impl(ptr, rust_vec_len, data_len),
-        202 => {
+        196 => wire__crate__api__core__Encore_set_profile_avatar_impl(ptr, rust_vec_len, data_len),
+        197 => wire__crate__api__core__Encore_set_profile_pin_impl(ptr, rust_vec_len, data_len),
+        198 => wire__crate__api__core__Encore_set_recap_enabled_impl(ptr, rust_vec_len, data_len),
+        199 => wire__crate__api__core__Encore_set_recap_progress_impl(ptr, rust_vec_len, data_len),
+        200 => wire__crate__api__core__Encore_set_repeat_impl(ptr, rust_vec_len, data_len),
+        201 => wire__crate__api__core__Encore_set_shuffle_impl(ptr, rust_vec_len, data_len),
+        202 => wire__crate__api__core__Encore_set_sleep_timer_impl(ptr, rust_vec_len, data_len),
+        203 => {
             wire__crate__api__core__Encore_set_sleep_timer_seconds_impl(ptr, rust_vec_len, data_len)
         }
-        203 => wire__crate__api__core__Encore_set_sound_model_impl(ptr, rust_vec_len, data_len),
-        204 => wire__crate__api__core__Encore_set_sound_settings_impl(ptr, rust_vec_len, data_len),
-        205 => wire__crate__api__core__Encore_set_stream_quality_impl(ptr, rust_vec_len, data_len),
-        206 => wire__crate__api__core__Encore_set_sync_listening_impl(ptr, rust_vec_len, data_len),
-        207 => wire__crate__api__core__Encore_set_volume_level_impl(ptr, rust_vec_len, data_len),
-        211 => wire__crate__api__core__Encore_similar_artists_impl(ptr, rust_vec_len, data_len),
-        212 => wire__crate__api__core__Encore_skip_next_impl(ptr, rust_vec_len, data_len),
-        213 => wire__crate__api__core__Encore_skip_previous_impl(ptr, rust_vec_len, data_len),
-        214 => wire__crate__api__core__Encore_sleep_fade_plan_impl(ptr, rust_vec_len, data_len),
-        215 => wire__crate__api__core__Encore_sleep_timer_impl(ptr, rust_vec_len, data_len),
-        216 => wire__crate__api__core__Encore_sleep_timer_ended_impl(ptr, rust_vec_len, data_len),
-        217 => wire__crate__api__core__Encore_smart_shuffle_impl(ptr, rust_vec_len, data_len),
-        218 => {
+        204 => wire__crate__api__core__Encore_set_sound_model_impl(ptr, rust_vec_len, data_len),
+        205 => wire__crate__api__core__Encore_set_sound_settings_impl(ptr, rust_vec_len, data_len),
+        206 => wire__crate__api__core__Encore_set_stream_quality_impl(ptr, rust_vec_len, data_len),
+        207 => wire__crate__api__core__Encore_set_sync_listening_impl(ptr, rust_vec_len, data_len),
+        208 => wire__crate__api__core__Encore_set_volume_level_impl(ptr, rust_vec_len, data_len),
+        212 => wire__crate__api__core__Encore_similar_artists_impl(ptr, rust_vec_len, data_len),
+        213 => wire__crate__api__core__Encore_skip_next_impl(ptr, rust_vec_len, data_len),
+        214 => wire__crate__api__core__Encore_skip_previous_impl(ptr, rust_vec_len, data_len),
+        215 => wire__crate__api__core__Encore_sleep_fade_plan_impl(ptr, rust_vec_len, data_len),
+        216 => wire__crate__api__core__Encore_sleep_timer_impl(ptr, rust_vec_len, data_len),
+        217 => wire__crate__api__core__Encore_sleep_timer_ended_impl(ptr, rust_vec_len, data_len),
+        218 => wire__crate__api__core__Encore_smart_shuffle_impl(ptr, rust_vec_len, data_len),
+        219 => {
             wire__crate__api__core__Encore_smart_shuffle_up_next_impl(ptr, rust_vec_len, data_len)
         }
-        219 => wire__crate__api__core__Encore_song_impl(ptr, rust_vec_len, data_len),
-        220 => wire__crate__api__core__Encore_song_origins_impl(ptr, rust_vec_len, data_len),
-        221 => wire__crate__api__core__Encore_songs_impl(ptr, rust_vec_len, data_len),
-        222 => wire__crate__api__core__Encore_songs_from_server_impl(ptr, rust_vec_len, data_len),
-        223 => wire__crate__api__core__Encore_sound_settings_impl(ptr, rust_vec_len, data_len),
-        224 => wire__crate__api__core__Encore_sound_status_impl(ptr, rust_vec_len, data_len),
-        225 => wire__crate__api__core__Encore_start_guest_impl(ptr, rust_vec_len, data_len),
-        226 => wire__crate__api__core__Encore_start_radio_impl(ptr, rust_vec_len, data_len),
-        227 => wire__crate__api__core__Encore_stop_downloads_impl(ptr, rust_vec_len, data_len),
-        228 => wire__crate__api__core__Encore_stop_events_impl(ptr, rust_vec_len, data_len),
-        229 => wire__crate__api__core__Encore_stop_remote_control_impl(ptr, rust_vec_len, data_len),
-        230 => wire__crate__api__core__Encore_stop_sound_analysis_impl(ptr, rust_vec_len, data_len),
-        231 => wire__crate__api__core__Encore_stream_fallbacks_impl(ptr, rust_vec_len, data_len),
-        232 => wire__crate__api__core__Encore_stream_for_impl(ptr, rust_vec_len, data_len),
-        233 => wire__crate__api__core__Encore_stream_quality_impl(ptr, rust_vec_len, data_len),
-        234 => wire__crate__api__core__Encore_suggestion_stats_impl(ptr, rust_vec_len, data_len),
-        237 => wire__crate__api__core__Encore_sync_listening_impl(ptr, rust_vec_len, data_len),
-        239 => wire__crate__api__core__Encore_sync_status_impl(ptr, rust_vec_len, data_len),
-        240 => wire__crate__api__core__Encore_take_over_queue_impl(ptr, rust_vec_len, data_len),
-        241 => wire__crate__api__core__Encore_time_capsules_impl(ptr, rust_vec_len, data_len),
-        243 => wire__crate__api__core__Encore_trust_certificate_impl(ptr, rust_vec_len, data_len),
-        244 => wire__crate__api__core__Encore_trusted_certificate_impl(ptr, rust_vec_len, data_len),
-        245 => wire__crate__api__core__Encore_undo_impl(ptr, rust_vec_len, data_len),
-        246 => wire__crate__api__core__Encore_undo_queue_impl(ptr, rust_vec_len, data_len),
-        247 => wire__crate__api__core__Encore_unlike_impl(ptr, rust_vec_len, data_len),
-        248 => wire__crate__api__core__Encore_unlock_profile_impl(ptr, rust_vec_len, data_len),
-        249 => wire__crate__api__core__Encore_why_this_song_impl(ptr, rust_vec_len, data_len),
-        250 => wire__crate__api__core__Encore_widget_snapshot_impl(ptr, rust_vec_len, data_len),
-        251 => wire__crate__api__desktop__MediaSession_address_impl(ptr, rust_vec_len, data_len),
-        257 => {
+        220 => wire__crate__api__core__Encore_song_impl(ptr, rust_vec_len, data_len),
+        221 => wire__crate__api__core__Encore_song_origins_impl(ptr, rust_vec_len, data_len),
+        222 => wire__crate__api__core__Encore_songs_impl(ptr, rust_vec_len, data_len),
+        223 => wire__crate__api__core__Encore_songs_from_server_impl(ptr, rust_vec_len, data_len),
+        224 => wire__crate__api__core__Encore_sound_settings_impl(ptr, rust_vec_len, data_len),
+        225 => wire__crate__api__core__Encore_sound_status_impl(ptr, rust_vec_len, data_len),
+        226 => wire__crate__api__core__Encore_start_guest_impl(ptr, rust_vec_len, data_len),
+        227 => wire__crate__api__core__Encore_start_radio_impl(ptr, rust_vec_len, data_len),
+        228 => wire__crate__api__core__Encore_stop_downloads_impl(ptr, rust_vec_len, data_len),
+        229 => wire__crate__api__core__Encore_stop_events_impl(ptr, rust_vec_len, data_len),
+        230 => wire__crate__api__core__Encore_stop_remote_control_impl(ptr, rust_vec_len, data_len),
+        231 => wire__crate__api__core__Encore_stop_sound_analysis_impl(ptr, rust_vec_len, data_len),
+        232 => wire__crate__api__core__Encore_stream_fallbacks_impl(ptr, rust_vec_len, data_len),
+        233 => wire__crate__api__core__Encore_stream_for_impl(ptr, rust_vec_len, data_len),
+        234 => wire__crate__api__core__Encore_stream_quality_impl(ptr, rust_vec_len, data_len),
+        235 => wire__crate__api__core__Encore_suggestion_stats_impl(ptr, rust_vec_len, data_len),
+        238 => wire__crate__api__core__Encore_sync_listening_impl(ptr, rust_vec_len, data_len),
+        240 => wire__crate__api__core__Encore_sync_status_impl(ptr, rust_vec_len, data_len),
+        241 => wire__crate__api__core__Encore_take_over_queue_impl(ptr, rust_vec_len, data_len),
+        242 => wire__crate__api__core__Encore_time_capsules_impl(ptr, rust_vec_len, data_len),
+        244 => wire__crate__api__core__Encore_trust_certificate_impl(ptr, rust_vec_len, data_len),
+        245 => wire__crate__api__core__Encore_trusted_certificate_impl(ptr, rust_vec_len, data_len),
+        246 => wire__crate__api__core__Encore_undo_impl(ptr, rust_vec_len, data_len),
+        247 => wire__crate__api__core__Encore_undo_queue_impl(ptr, rust_vec_len, data_len),
+        248 => wire__crate__api__core__Encore_unhide_mix_impl(ptr, rust_vec_len, data_len),
+        249 => wire__crate__api__core__Encore_unlike_impl(ptr, rust_vec_len, data_len),
+        250 => wire__crate__api__core__Encore_unlock_profile_impl(ptr, rust_vec_len, data_len),
+        251 => wire__crate__api__core__Encore_why_this_song_impl(ptr, rust_vec_len, data_len),
+        252 => wire__crate__api__core__Encore_widget_snapshot_impl(ptr, rust_vec_len, data_len),
+        253 => wire__crate__api__desktop__MediaSession_address_impl(ptr, rust_vec_len, data_len),
+        259 => {
             wire__crate__api__desktop__MediaSession_stop_commands_impl(ptr, rust_vec_len, data_len)
         }
-        258 => wire__crate__api__desktop__SystemSecrets_create_impl(ptr, rust_vec_len, data_len),
-        262 => wire__crate__api__hello__app_name_impl(ptr, rust_vec_len, data_len),
-        263 => {
+        260 => wire__crate__api__desktop__SystemSecrets_create_impl(ptr, rust_vec_len, data_len),
+        264 => wire__crate__api__hello__app_name_impl(ptr, rust_vec_len, data_len),
+        265 => {
             wire__crate__api__audio__audio_direct_play_containers_impl(ptr, rust_vec_len, data_len)
         }
-        264 => wire__crate__api__hello__core_version_impl(ptr, rust_vec_len, data_len),
-        266 => wire__crate__api__hello__hello_impl(ptr, rust_vec_len, data_len),
+        266 => wire__crate__api__hello__core_version_impl(ptr, rust_vec_len, data_len),
+        268 => wire__crate__api__hello__hello_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -20279,6 +20409,29 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::core::HandoffInfo>
     for crate::api::core::HandoffInfo
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::core::HandoffInfo> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::core::HiddenMix> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.mix_id.into_into_dart().into_dart(),
+            self.0.title.into_into_dart().into_dart(),
+            self.0.subtitle.into_into_dart().into_dart(),
+            self.0.song_count.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::core::HiddenMix>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::core::HiddenMix>>
+    for crate::api::core::HiddenMix
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::core::HiddenMix> {
         self.into()
     }
 }
@@ -23801,6 +23954,16 @@ impl SseEncode for crate::api::core::HandoffInfo {
     }
 }
 
+impl SseEncode for crate::api::core::HiddenMix {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.mix_id, serializer);
+        <String>::sse_encode(self.title, serializer);
+        <String>::sse_encode(self.subtitle, serializer);
+        <u32>::sse_encode(self.song_count, serializer);
+    }
+}
+
 impl SseEncode for crate::api::core::Home {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -23969,6 +24132,16 @@ impl SseEncode for Vec<crate::api::core::GenreSummary> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::core::GenreSummary>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::core::HiddenMix> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::core::HiddenMix>::sse_encode(item, serializer);
         }
     }
 }

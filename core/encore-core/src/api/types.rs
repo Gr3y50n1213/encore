@@ -1247,6 +1247,17 @@ pub enum MixKind {
     Capsule,
 }
 
+/// A mix hidden from today's set (`hidden_mixes`), to show again with `unhide_mix`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct HiddenMix {
+    pub mix_id: String,
+    pub title: String,
+    /// "Mostly A, B and 12 more".
+    pub subtitle: String,
+    pub song_count: u32,
+}
+
 /// A mix tile (Home's Made for you, the Mixes tab).
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]

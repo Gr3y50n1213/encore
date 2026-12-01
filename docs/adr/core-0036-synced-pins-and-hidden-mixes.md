@@ -17,5 +17,11 @@ Plan section 5 lists pinned items among the mutable state a profile syncs, last 
 
 No call or type changed. `hide_mix`'s comment names an `unhide_mix` that was never made; no platform offers Undo for a hide, so none was added, and `mixHide` with `hidden` false is understood for when one does.
 
+## Show again (added 30 November 2026)
+- `hidden_mixes()` lists what was hidden from the kept set's day, and `unhide_mix(mix_id)` shows one again. Earlier days' mixes never come back, so they aren't listed.
+- A `mixHide` with `hidden` true now carries the mix (`mix`), so every device can name it and put it back. Each device keeps up to 24 such copies. A hide made before this, on a device whose set didn't hold the mix, can't be listed.
+- Shown again, a mix goes back to its place in the set, also into a server's set built while it was hidden. Regenerate leaves it out like any other old mix.
+- Android and the Windows and Linux app list them in the suggestions settings.
+
 ## Unverified
 - Not tried between real devices, or on a Roku.
