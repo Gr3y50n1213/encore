@@ -1,7 +1,6 @@
 # Temporary, on the fix-ci branch only: removed before the branch is handed over.
-# Runs the Android 17 emulator checks on APKs already built by run 46635438201, once with
-# the runner's own command-line tools and once with newer ones, to prove the cause of the
-# boot failure without building the app again.
+# Runs the Android 17 emulator checks twice more, with the fixed settings, on APKs already
+# built by run 46635438201, to see that the row passes more than once before it gates.
 name: probe
 
 on:
@@ -14,13 +13,13 @@ permissions:
 
 jobs:
   api37:
-    name: "API 37.0, command-line tools ${{ matrix.tools }}"
+    name: "API 37.0, repeat ${{ matrix.repeat }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
-        tools: ["runner's own", "22.0"]
+        repeat: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -42,12 +41,10 @@ jobs:
           tools="$ANDROID_HOME/cmdline-tools"
           ls "$tools"
           "$tools/latest/bin/sdkmanager" --version
-          if [ "${{ matrix.tools }}" = "22.0" ]; then
-            yes | "$tools/latest/bin/sdkmanager" --install "cmdline-tools;22.0" > /dev/null
-            rm -rf "$tools/latest"
-            mv "$tools/22.0" "$tools/latest"
-            "$tools/latest/bin/sdkmanager" --version
-          fi
+          yes | "$tools/latest/bin/sdkmanager" --install "cmdline-tools;22.0" > /dev/null
+          rm -rf "$tools/latest"
+          mv "$tools/22.0" "$tools/latest"
+          "$tools/latest/bin/sdkmanager" --version
 
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -60,14 +57,15 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           pre-emulator-launch-script: |
-            grep -H . "${ANDROID_AVD_HOME:-$HOME/.android/avd}/test.ini"
+            grep -H . "$HOME/.android/avd/test.ini"
+            if grep -qx 'target=android-0' "$HOME/.android/avd/test.ini"; then echo "::error::The virtual device says target=android-0: these command-line tools can't read this platform. Give this row a newer cmdline_tools."; exit 1; fi
           script: bash android/ci/device-check.sh apks
 
       - name: Upload screenshots and logs
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: probe-api37-${{ strategy.job-index }}
+          name: probe-api37-repeat-${{ matrix.repeat }}
           path: device-check
           retention-days: 3
           if-no-files-found: warn
