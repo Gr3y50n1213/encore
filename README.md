@@ -83,6 +83,6 @@ Already on 1.0.0? Read [Upgrading from 1.0.0](docs/install/upgrading.md) **first
 
 - The core, the apps, the tools and the docs: **MPL-2.0** ([LICENSE](LICENSE)).
 - The companion server (`server/`): **AGPL-3.0** ([server/LICENSE](server/LICENSE)).
-- Third-party licences: [core](core/THIRD_PARTY_LICENSES.md), [Android](android/THIRD_PARTY_LICENSES.md), [Windows and Linux](flutter/THIRD_PARTY_LICENSES.md).
+- Third-party licences: [core](core/THIRD_PARTY_LICENSES.md), [Android](android/THIRD_PARTY_LICENSES.md), [Windows and Linux](flutter/THIRD_PARTY_LICENSES.md). The server's downloads and Docker image carry their own `THIRD_PARTY_LICENSES.txt`.
 
 Encore is not affiliated with Jellyfin, Emby, Navidrome, Plex or any device maker named here.

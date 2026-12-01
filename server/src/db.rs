@@ -5,7 +5,7 @@
 //! used to sign in. Looking a token up by its hash also means no comparison of the
 //! token itself can leak timing.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use rusqlite::{Connection, OptionalExtension, params};
@@ -300,6 +300,59 @@ fn migrate(conn: &mut Connection) -> Result<()> {
     Ok(())
 }
 
+/// What every copy made before an upgrade is called: the database's name, this, the
+/// schema it holds and `.sqlite`.
+const COPY_MARK: &str = ".before-upgrade-v";
+
+/// Where the copy of the database at `path` as schema `version` goes: beside it.
+fn upgrade_copy_path(path: &Path, version: u32) -> PathBuf {
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    path.with_file_name(format!("{stem}{COPY_MARK}{version}.sqlite"))
+}
+
+/// Copies a database an older server made, before it is upgraded (an older server refuses
+/// an upgraded one, so this is the way back). A new or current database is left alone. The
+/// copy is made under another name first, so one cut short never passes for a whole one.
+fn copy_before_upgrade(conn: &Connection, path: &Path) -> Result<Option<PathBuf>> {
+    let current: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    if current == 0 || current as usize >= MIGRATIONS.len() {
+        return Ok(None);
+    }
+    let dest = upgrade_copy_path(path, current);
+    let part = dest.with_extension("part");
+    let failed = |e: String| {
+        rusqlite::Error::InvalidParameterName(format!(
+            "can't copy the database to {} before upgrading it, so it is left as it was: {e}",
+            dest.display()
+        ))
+    };
+    match std::fs::remove_file(&part) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(failed(e.to_string())),
+        _ => {}
+    }
+    copy_into(conn, &part).map_err(|e| failed(e.to_string()))?;
+    std::fs::rename(&part, &dest).map_err(|e| failed(e.to_string()))?;
+    Ok(Some(dest))
+}
+
+/// Removes the copies earlier upgrades left, once `keep` has done its job: one is kept.
+fn remove_older_copies(path: &Path, keep: &Path) {
+    for version in 1..MIGRATIONS.len() as u32 {
+        let copy = upgrade_copy_path(path, version);
+        if copy != keep {
+            // Not there, or not removable: nothing depends on it.
+            let _ = std::fs::remove_file(copy);
+        }
+    }
+}
+
+/// SQLite's online backup of `conn` into the file at `dest`.
+fn copy_into(conn: &Connection, dest: &Path) -> Result<()> {
+    let mut out = Connection::open(dest)?;
+    let backup = rusqlite::backup::Backup::new(conn, &mut out)?;
+    backup.run_to_completion(256, std::time::Duration::from_millis(0), None)
+}
+
 impl Db {
     pub(crate) fn open(path: &Path) -> Result<Db> {
         let mut conn = Connection::open(path)?;
@@ -307,7 +360,17 @@ impl Db {
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
+        let copy = copy_before_upgrade(&conn, path)?;
+        if let Some(copy) = &copy {
+            eprintln!(
+                "encore-server: upgrading the database; a copy of it as it was is in {}",
+                copy.display()
+            );
+        }
         migrate(&mut conn)?;
+        if let Some(copy) = &copy {
+            remove_older_copies(path, copy);
+        }
         Ok(Db {
             conn: Mutex::new(conn),
         })
@@ -1292,11 +1355,7 @@ impl Db {
 
     /// A consistent copy while the server runs (SQLite's online backup).
     pub(crate) fn backup_to(&self, dest: &Path) -> Result<()> {
-        let c = self.conn();
-        let mut out = Connection::open(dest)?;
-        let backup = rusqlite::backup::Backup::new(&c, &mut out)?;
-        backup.run_to_completion(256, std::time::Duration::from_millis(0), None)?;
-        Ok(())
+        copy_into(&self.conn(), dest)
     }
 }
 
@@ -1373,6 +1432,7 @@ mod tests {
         let file =
             std::env::temp_dir().join(format!("encore-server-v1-{}.sqlite", std::process::id()));
         let _ = std::fs::remove_file(&file);
+        let _ = std::fs::remove_file(upgrade_copy_path(&file, 1));
         let access = "eat_from-version-1";
         {
             let c = Connection::open(&file).unwrap();
@@ -1624,6 +1684,88 @@ mod tests {
         let restored = Db::open(&file).unwrap();
         assert_eq!(restored.status().unwrap(), db.status().unwrap());
         drop(restored);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_older_database_is_copied_before_it_is_upgraded() {
+        let dir =
+            std::env::temp_dir().join(format!("encore-server-upgrade-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("encore-server.sqlite");
+        let copy = dir.join("encore-server.before-upgrade-v1.sqlite");
+        let version = |p: &Path| -> u32 {
+            Connection::open(p)
+                .unwrap()
+                .query_row("PRAGMA user_version", [], |r| r.get(0))
+                .unwrap()
+        };
+        let copies = || {
+            std::fs::read_dir(&dir)
+                .unwrap()
+                .filter(|e| {
+                    let name = e.as_ref().unwrap().file_name();
+                    name.to_string_lossy().contains(COPY_MARK)
+                })
+                .count()
+        };
+
+        // A new database has nothing to keep.
+        drop(Db::open(&file).unwrap());
+        assert_eq!(copies(), 0);
+        std::fs::remove_file(&file).unwrap();
+
+        // The first release's database, with a profile in it, and what an earlier
+        // upgrade and a copy cut short left behind.
+        {
+            let c = Connection::open(&file).unwrap();
+            c.execute_batch(V1).unwrap();
+            c.pragma_update(None, "user_version", 1).unwrap();
+            c.execute_batch("INSERT INTO profiles VALUES (1, 'srv', 'user-1', 'Sam', 10);")
+                .unwrap();
+        }
+        std::fs::write(dir.join("encore-server.before-upgrade-v2.sqlite"), b"older").unwrap();
+        std::fs::write(
+            dir.join("encore-server.before-upgrade-v1.part"),
+            b"cut short",
+        )
+        .unwrap();
+        drop(Db::open(&file).unwrap());
+        assert_eq!(version(&file) as usize, MIGRATIONS.len());
+        assert_eq!(version(&copy), 1);
+        let name: String = Connection::open(&copy)
+            .unwrap()
+            .query_row("SELECT user_name FROM profiles", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(name, "Sam");
+        assert_eq!(copies(), 1);
+
+        // Opening the upgraded database again leaves the copy as it is.
+        drop(Db::open(&file).unwrap());
+        assert_eq!(version(&copy), 1);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_database_that_cannot_be_copied_is_not_upgraded() {
+        let dir = std::env::temp_dir().join(format!("encore-server-nocopy-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("encore-server.sqlite");
+        {
+            let c = Connection::open(&file).unwrap();
+            c.execute_batch(V1).unwrap();
+            c.pragma_update(None, "user_version", 1).unwrap();
+        }
+        // A folder where the copy would go.
+        std::fs::create_dir_all(dir.join("encore-server.before-upgrade-v1.sqlite/x")).unwrap();
+        assert!(Db::open(&file).is_err());
+        let v: u32 = Connection::open(&file)
+            .unwrap()
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(v, 1);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

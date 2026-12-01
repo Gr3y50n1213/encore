@@ -39,7 +39,8 @@ pub struct LocalTags {
     /// or an `ITUNESADVISORY` tag (a Vorbis comment in FLAC and Ogg, an ID3v2 `TXXX` frame
     /// in MP3) of 1 or 4. 0 (none) and 2 (clean) leave it unmarked.
     pub explicit: bool,
-    /// ReplayGain track and album gain in dB, from the file's `REPLAYGAIN_*_GAIN` tags.
+    /// ReplayGain track and album gain in dB, from the file's `REPLAYGAIN_*_GAIN` tags, or
+    /// an Opus file's `R128_*_GAIN` tags brought to ReplayGain's level.
     pub track_gain_db: Option<f64>,
     pub album_gain_db: Option<f64>,
 }
@@ -116,6 +117,8 @@ where
                 break;
             }
         }
+        // Opus's own gains (R128), which win over ReplayGain tags in the same file.
+        let (mut r128_track, mut r128_album) = (None, None);
         for rev in revisions {
             let per_track = rev
                 .per_track
@@ -124,6 +127,8 @@ where
                 .flat_map(|t| t.metadata.tags.iter());
             for tag in rev.media.tags.iter().chain(per_track) {
                 apply(&mut tags, tag);
+                r128_track = r128_gain(tag, "R128_TRACK_GAIN").or(r128_track);
+                r128_album = r128_gain(tag, "R128_ALBUM_GAIN").or(r128_album);
             }
             visuals.extend(rev.media.visuals.iter().cloned());
             for t in rev
@@ -134,6 +139,8 @@ where
                 visuals.extend(t.metadata.visuals.iter().cloned());
             }
         }
+        tags.track_gain_db = r128_track.or(tags.track_gain_db);
+        tags.album_gain_db = r128_album.or(tags.album_gain_db);
     }
     // What other tags (an ID3v2 block, say) said wins over the INFO list.
     apply_wav_info(&mut tags, &info);
@@ -245,6 +252,20 @@ fn gain_db(value: &str) -> Option<f64> {
         .parse::<f64>()
         .ok()
         .filter(|g| (-60.0..=60.0).contains(g))
+}
+
+/// An R128 gain tag (RFC 7845, section 5.2.1) as a ReplayGain value in dB: the tag is a
+/// whole number of 1/256 dB toward -23 LUFS, and ReplayGain aims 5 dB louder, at -18.
+/// `None` for another tag, anything else than such a number, or a result out of range.
+fn r128_gain(tag: &Tag, key: &str) -> Option<f64> {
+    if !tag.raw.key.eq_ignore_ascii_case(key) {
+        return None;
+    }
+    let RawValue::String(value) = &tag.raw.value else {
+        return None;
+    };
+    let q: i16 = value.trim().parse().ok()?;
+    Some(f64::from(q) / 256.0 + 5.0).filter(|g| (-60.0..=60.0).contains(g))
 }
 
 /// The most of one LIST chunk that is read.
@@ -545,6 +566,83 @@ mod tests {
         let t = read_tags(fixture("tagged.flac"), Some("flac")).unwrap();
         assert_eq!(t.track_gain_db, Some(-7.25));
         assert_eq!(t.album_gain_db, Some(-6.0));
+    }
+
+    /// One Ogg page holding one packet of under 255 bytes.
+    fn ogg_page(kind: u8, granule: u64, sequence: u32, packet: &[u8]) -> Vec<u8> {
+        assert!(packet.len() < 255);
+        let mut page = b"OggS\0".to_vec();
+        page.push(kind);
+        page.extend(granule.to_le_bytes());
+        page.extend(7u32.to_le_bytes());
+        page.extend(sequence.to_le_bytes());
+        page.extend([0; 4]);
+        page.extend([1, packet.len() as u8]);
+        page.extend_from_slice(packet);
+        let mut crc = 0u32;
+        for byte in &page {
+            crc ^= u32::from(*byte) << 24;
+            for _ in 0..8 {
+                crc = (crc << 1) ^ if crc >> 31 == 1 { 0x04c1_1db7 } else { 0 };
+            }
+        }
+        page[22..26].copy_from_slice(&crc.to_le_bytes());
+        page
+    }
+
+    /// A second of silent mono Opus with these comments.
+    fn opus_file(comments: &[&str]) -> std::io::Cursor<Vec<u8>> {
+        let mut head = b"OpusHead".to_vec();
+        head.extend([1, 1, 0, 0]);
+        head.extend(48_000u32.to_le_bytes());
+        head.extend([0, 0, 0]);
+        let mut tags = b"OpusTags".to_vec();
+        tags.extend(4u32.to_le_bytes());
+        tags.extend(b"test");
+        tags.extend((comments.len() as u32).to_le_bytes());
+        for c in comments {
+            tags.extend((c.len() as u32).to_le_bytes());
+            tags.extend(c.as_bytes());
+        }
+        let mut file = ogg_page(2, 0, 0, &head);
+        file.extend(ogg_page(0, 0, 1, &tags));
+        // 50 packets of 20 ms of silence.
+        for n in 1..=50u32 {
+            let kind = if n == 50 { 4 } else { 0 };
+            file.extend(ogg_page(
+                kind,
+                u64::from(n) * 960,
+                n + 1,
+                &[0xf8, 0xff, 0xfe],
+            ));
+        }
+        std::io::Cursor::new(file)
+    }
+
+    #[test]
+    fn an_opus_files_r128_gains() {
+        // -1,792 / 256 = -7 dB toward -23 LUFS: -2 dB toward ReplayGain's -18.
+        let t = read_tags(
+            opus_file(&[
+                "TITLE=Quiet Tone",
+                "R128_TRACK_GAIN=-1792",
+                "R128_ALBUM_GAIN=256",
+                "REPLAYGAIN_TRACK_GAIN=-20.0 dB",
+            ]),
+            Some("opus"),
+        )
+        .unwrap();
+        assert_eq!(t.title.as_deref(), Some("Quiet Tone"));
+        assert_eq!(t.track_gain_db, Some(-2.0));
+        assert_eq!(t.album_gain_db, Some(6.0));
+
+        // Nothing but a whole number in range counts.
+        let t = read_tags(
+            opus_file(&["R128_TRACK_GAIN=-7.5 dB", "R128_ALBUM_GAIN=99999"]),
+            Some("opus"),
+        )
+        .unwrap();
+        assert_eq!((t.track_gain_db, t.album_gain_db), (None, None));
     }
 
     #[test]

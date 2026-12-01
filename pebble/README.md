@@ -28,10 +28,10 @@ The music plays on the phone; the watch is its remote. The watchapp and Encore t
 
 ## Build it
 
-CI builds it (`.github/workflows/pebble.yml`, through `tools/ci/build_pebble.sh`) with Core Devices' Pebble SDK. To build it yourself, install the SDK (developer.repebble.com/sdk), then run `pebble build` in this folder. The .pbw lands in `build/`.
+CI builds it (`.github/workflows/pebble.yml`, through `tools/ci/build_pebble.sh`) with Core Devices' Pebble SDK, and takes pictures of it playing and paused in the SDK's emulator (`tools/ci/pebble_shots.sh`, with invented music; the `encore-pebble-pictures` artifact). To build it yourself, install the SDK (developer.repebble.com/sdk), then run `pebble build` in this folder. The .pbw lands in `build/`.
 
 `tools/make_icons.py` draws the action bar's icons in `resources/images/`.
 
 ## Not tried yet
 
-Nobody has run this on a watch or the emulator yet: the owner has no Pebble. What waits for a real watch is listed in the ADR.
+Nobody has run this on a watch yet: the owner has no Pebble. The emulator shows the layout, but it has no phone, so the link to Encore and the buttons wait for a real watch (listed in the ADR).

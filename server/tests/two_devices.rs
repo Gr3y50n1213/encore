@@ -541,6 +541,10 @@ fn changes_wait_while_the_server_is_away_and_arrive_when_it_is_back() {
     phone
         .set_connectivity(true, Network::Wifi, Vec::new())
         .unwrap();
+    // The phone looks first: the server tells a restore only by a log shorter than what a
+    // device has seen, so a device that joined and sent its own events before then would
+    // hide it.
+    block(phone.sync_now()).unwrap();
     // A device that joins now still gets it: the phone noticed and sent it again.
     let (_td, tablet, tablet_events, _) = device("tablet", addr);
     block(tablet.connect_companion(url)).unwrap();

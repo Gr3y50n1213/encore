@@ -23,7 +23,7 @@ Plan section 7.1 builds the five mixes nightly on the companion server, delivere
 - **Clear listening history on the server.** The pushed tombstone deletes the profile's older plays and lyric jumps and its mix set. An older play pushed later is accepted (so the device stops resending it) and dropped.
 - **Pins and hides.**
   - Hidden mixes are sent with each request.
-  - Pins are kept on the device: a pinned mix is a copy of its songs, so it needs nothing from the server.
+  - Pins are kept on the device: a pinned mix is a copy of its songs, so it needs nothing from the server. (Pins and hides sync since ADR core-0036.)
 
 ## Consequences
 - An end-to-end test: two cores and a real server; after 60 plays, the phone and the Mac show the same set from the server; with the server gone, the phone builds its own.

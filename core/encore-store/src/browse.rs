@@ -26,6 +26,11 @@ pub struct TrackRow {
     pub album_gain_db: Option<f64>,
     /// Its source marks it explicit (ADR core-0026).
     pub explicit: bool,
+    /// For a song with no ReplayGain: its sound analysis's stored profile, when it has one.
+    pub measured_profile: Option<Vec<u8>>,
+    /// And the profiles of every song of its album, in hex and comma-separated, when all
+    /// of them have one.
+    pub measured_album: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -119,7 +124,17 @@ pub struct Page {
 const TRACK_COLS: &str =
     "t.id, t.source_id, t.source_item_id, t.title, t.artist_display, t.album_artist_display,
      t.album_id, t.album_title, t.disc_number, t.track_number, t.duration_ms, t.year, t.container,
-     t.bitrate, t.has_lyrics, t.song_key, t.track_gain_db, t.album_gain_db, t.explicit";
+     t.bitrate, t.has_lyrics, t.song_key, t.track_gain_db, t.album_gain_db, t.explicit,
+     CASE WHEN t.track_gain_db IS NULL AND t.album_gain_db IS NULL THEN
+         (SELECT p.profile FROM sound_profiles p
+          WHERE p.song_key = t.song_key AND p.state = 'ok') END,
+     CASE WHEN t.track_gain_db IS NULL AND t.album_gain_db IS NULL AND t.album_id IS NOT NULL
+               AND EXISTS (SELECT 1 FROM sound_profiles p
+                           WHERE p.song_key = t.song_key AND p.state = 'ok') THEN
+         (SELECT CASE WHEN count(*) = count(p.profile) THEN group_concat(hex(p.profile)) END
+          FROM tracks a LEFT JOIN sound_profiles p
+              ON p.song_key = a.song_key AND p.state = 'ok'
+          WHERE a.album_id = t.album_id) END";
 
 fn track_row(r: &Row<'_>) -> rusqlite::Result<TrackRow> {
     Ok(TrackRow {
@@ -142,6 +157,8 @@ fn track_row(r: &Row<'_>) -> rusqlite::Result<TrackRow> {
         track_gain_db: r.get(16)?,
         album_gain_db: r.get(17)?,
         explicit: r.get(18)?,
+        measured_profile: r.get(19)?,
+        measured_album: r.get(20)?,
     })
 }
 
@@ -805,6 +822,69 @@ mod tests {
         assert_eq!(first_two, ["Count the Hours", "Paper Lanterns"]);
         let recent = s.tracks(TrackSort::RecentlyAdded, ALL).unwrap();
         assert_eq!(recent[0].title, "Count the Hours");
+    }
+
+    /// Plan section 8: a song its source gives no ReplayGain comes with its sound
+    /// analysis, and with its album's once every song of the album has one.
+    #[test]
+    fn a_song_without_replay_gain_comes_with_its_measured_loudness() {
+        let (s, src) = store_with_source();
+        let mut delta = sample_delta();
+        for t in &mut delta.tracks {
+            t.track_gain_db = None;
+            t.album_gain_db = None;
+        }
+        // One song keeps its source's gain.
+        delta.tracks[0].track_gain_db = Some(-6.5);
+        s.apply_delta(src, &delta).unwrap();
+        let all = s.tracks(TrackSort::Title, ALL).unwrap();
+        assert!(
+            all.iter()
+                .all(|t| t.measured_profile.is_none() && t.measured_album.is_none())
+        );
+        let album = all[0].album_id.unwrap();
+        let songs = s.album_tracks(album).unwrap();
+        assert!(songs.len() > 1);
+        let measure = |key: &str, state: &str, byte: u8| {
+            s.put_sound(&crate::SoundRow {
+                song_key: key.into(),
+                version: 1,
+                state: state.into(),
+                reason: None,
+                profile: (state == "ok").then(|| vec![byte, 0xab]),
+                model: None,
+                embedding: None,
+                analysed_utc_ms: 1,
+            })
+            .unwrap();
+        };
+        let tagged = delta.tracks[0].source_item_id.as_str();
+        let (last, first): (Vec<_>, Vec<_>) = songs
+            .iter()
+            .partition(|t| t.source_item_id != tagged && t.id == songs.last().unwrap().id);
+        // Every song but the last: each has its own measure, the album none yet.
+        for t in &first {
+            measure(&t.song_key, "ok", 1);
+        }
+        measure(&last[0].song_key, "unavailable", 0);
+        for t in s.album_tracks(album).unwrap() {
+            let untagged = t.source_item_id != tagged;
+            let measured = untagged && t.id != last[0].id;
+            assert_eq!(t.measured_profile.is_some(), measured, "{}", t.title);
+            assert_eq!(t.measured_album, None, "{}", t.title);
+        }
+        // All of them: the album's too, from every song, the tagged one included.
+        measure(&last[0].song_key, "ok", 1);
+        for t in s.album_tracks(album).unwrap() {
+            if t.source_item_id == tagged {
+                assert_eq!((t.measured_profile, t.measured_album), (None, None));
+            } else {
+                assert_eq!(t.measured_profile, Some(vec![1, 0xab]));
+                let profiles = t.measured_album.expect("every song is measured");
+                assert_eq!(profiles.split(',').count(), songs.len());
+                assert!(profiles.split(',').all(|p| p == "01AB"), "{profiles}");
+            }
+        }
     }
 
     /// Request android-0001: Most played and Fewest skips come from the play log, ties

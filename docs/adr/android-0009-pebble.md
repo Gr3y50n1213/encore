@@ -51,7 +51,7 @@ Read from github.com/coredevices/mobileapp (libpebble3, 27 November 2026; `Pebbl
 
 ## What isn't verified
 
-No Pebble and no Pebble emulator ran. CI builds the .pbw for every platform and checks that each is in the bundle. The JVM tests cover the JSON, the privacy rule, the commands and the keys shared with the C code. These are untried:
+No Pebble ran. CI later gained pictures of the watchapp in the SDK's emulator (`tools/ci/pebble_shots.sh`: basalt, chalk, diorite and emery, playing and paused), which show the layout and the icons there; with no phone in it, nothing that talks to Encore ran. CI builds the .pbw for every platform and checks that each is in the bundle. The JVM tests cover the JSON, the privacy rule, the commands and the keys shared with the C code. These are untried:
 
 - the layout on each screen, and the slant on the black-and-white and the round ones;
 - the icons;
