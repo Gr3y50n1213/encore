@@ -56,6 +56,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -202,6 +204,18 @@ fun SleepModeScreen(host: CoreHost, onExit: () -> Unit, onSleepTimer: () -> Unit
                 }
             }
             .pointerInput(Unit) { detectTapGestures { shown = !shown; poke++ } }
+            // A mouse that moves brings the controls up, as in a video player.
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.type == PointerEventType.Move && event.changes.any { it.type == PointerType.Mouse }) {
+                            shown = true
+                            poke++
+                        }
+                    }
+                }
+            }
             .pointerInput(Unit) {
                 // A swipe down leaves (phones).
                 var dragged = 0f

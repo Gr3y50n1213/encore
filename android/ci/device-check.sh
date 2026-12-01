@@ -101,8 +101,9 @@ library_pages=uk.gcartee.encore.app.LibraryFeaturesTest
 demo=uk.gcartee.encore.app.DemoAndRecapTest # the demo library; it makes a profile of its own
 large=uk.gcartee.encore.app.LargeScreenTest # boards 29 and 43: keyboard, mouse, drops
 bigtext=uk.gcartee.encore.app.LargeTextRtlTest # plan section 24: 200% text and right to left together
+desk=uk.gcartee.encore.app.DesktopWindowTest # ADR android-0019: window sizes, keyboard, mouse
 # First on a fresh install (no profile yet), everything but the replay tests.
-adb shell am instrument -w -r -e notClass "$signin,$offline,$playback,$sleep_sheet,$widget,$lock_page,$collections,$gallery,$audio_page,$library_pages,$demo,$large,$bigtext" "$runner" | tee "$out/instrument.txt"
+adb shell am instrument -w -r -e notClass "$signin,$offline,$playback,$sleep_sheet,$widget,$lock_page,$collections,$gallery,$audio_page,$library_pages,$demo,$large,$bigtext,$desk" "$runner" | tee "$out/instrument.txt"
 # The recap cards' fingerprints and contact sheets (RecapSnapshotTest), kept either way.
 mkdir -p "$out/recap"
 adb exec-out run-as uk.gcartee.encore.debug cat files/recap-snapshots.txt > "$out/recap/recap-snapshots.txt" 2>/dev/null || true
@@ -172,6 +173,12 @@ sleep 3
 adb shell am instrument -w -r -e class "$bigtext" -e largeTextRtl true "$runner" | tee "$out/instrument-large-rtl.txt" || true
 adb shell settings put system font_scale 1.0 || true
 sleep 3
+echo "== 1g6. Desktop windows: sizes, keyboard, mouse (the demo library)"
+adb shell am instrument -w -r -e class "$desk" "$runner" | tee "$out/instrument-desktop.txt" || true
+# The test puts the display back; again here in case it was cut off.
+adb shell wm size reset || true
+adb shell wm density reset || true
+sleep 3
 echo "== 1h. Phase 9 (WP8): the Start a mix tile, added and clicked from the shell"
 # Best effort, never fails the job: not every emulator image has the statusbar service's
 # add-tile and click-tile commands. A tap should start playback headlessly (the service
@@ -216,6 +223,7 @@ grep -q '^OK (' "$out/instrument-library-pages.txt" || { echo "the library pages
 grep -q '^OK (' "$out/instrument-large.txt" || { echo "the large screen test failed" >&2; exit 1; }
 grep -q '^OK (' "$out/instrument-demo.txt" || { echo "the demo library and recap test failed" >&2; exit 1; }
 grep -q '^OK (1 test)' "$out/instrument-large-rtl.txt" || { echo "the 200% text and right to left check failed" >&2; exit 1; }
+grep -q '^OK (' "$out/instrument-desktop.txt" || { echo "the desktop window test failed" >&2; exit 1; }
 [ "$first_ok" = 1 ] || { echo "instrumented tests failed (instrument.txt)" >&2; exit 1; }
 [ "$gallery_ok" = 1 ] || { echo "the widget gallery found problems (instrument-gallery.txt)" >&2; exit 1; }
 # The release build below must start fresh again, on Welcome.
@@ -262,3 +270,52 @@ if grep -q 'FATAL EXCEPTION' "$out/logcat.txt"; then
   exit 1
 fi
 echo "device-check: passed on API $sdk ($abi)"
+
+# Pictures of real desktop windows (their title bar over the app), for the review, on the
+# tablet only. Best effort, after everything is judged: it needs Android's freeform
+# windows, which take a restart to switch on.
+# A tablet by its screen: the shorter side is at least 1500 pixels (the emulator doesn't
+# call itself one in ro.build.characteristics).
+read -r wide high <<< "$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | head -n 1 | tr x ' ')"
+short=$((wide < high ? wide : high))
+if [ "${short:-0}" -ge 1500 ]; then
+  echo "== 4. Desktop windows on the tablet (best effort)"
+  (
+    set +e
+    adb shell settings put global enable_freeform_support 1
+    adb shell settings put global force_desktop_mode_on_external_displays 1
+    adb reboot
+    adb wait-for-device
+    wait_for_packages
+    sleep 20
+    adb shell input keyevent KEYCODE_WAKEUP
+    adb shell wm dismiss-keyguard
+    install "$debug"
+    app=uk.gcartee.encore.debug
+    # The demo library, made by one of the desktop tests, which also leaves it open.
+    adb shell am instrument -w -r -e class "$desk#askingForAnotherWindowKeepsOneAndItsMusic" "$app.test/androidx.test.runner.AndroidJUnitRunner"
+    adb shell am force-stop "$app"
+    adb shell am start -W --windowingMode 5 -n "$app/uk.gcartee.encore.app.MainActivity"
+    sleep 6
+    shot "desk-window-light-api$sdk"
+    task="$(adb shell am stack list | tr -d '\r' | grep -E "taskId=[0-9]+: $app/" | sed -E 's/.*taskId=([0-9]+).*/\1/' | head -n 1)"
+    echo "task: $task"
+    if [ -n "$task" ]; then
+      adb shell am task resize "$task" 100 100 900 1100
+      sleep 4
+      shot "desk-window-narrow-api$sdk"
+      adb shell am task resize "$task" 60 60 2400 1400
+      sleep 4
+      shot "desk-window-wide-api$sdk"
+    fi
+    adb shell cmd uimode night yes
+    sleep 3
+    shot "desk-window-dark-api$sdk"
+    adb shell cmd uimode night no
+    sleep 3
+    shot "desk-window-light-again-api$sdk"
+    # What the system was told about the title bar.
+    adb shell dumpsys activity activities | grep -iE "appearance|taskDescription" | head -n 20
+    adb shell dumpsys window windows | grep -E -B 2 -A 12 "Window\{.*$app" | grep -E "mWindowingMode|windowingMode|captionBar|mBounds|Frames" | head -n 40
+  ) 2>&1 | tee "$out/desktop-window.txt" || true
+fi

@@ -1,4 +1,4 @@
-# ADR android-0019: The year recap as seven music-first screens
+# ADR android-0020: The year recap as seven music-first screens
 
 Date: 30 November 2026
 Status: accepted (owner approved the mock-up; supersedes boards 39 and 40 for the app's screens, and decisions 2, 3 and 5 of ADR android-0015 where they speak of cards and packs)

@@ -37,7 +37,9 @@ As everywhere in this run, every build and test happens in CI: on Windows and Li
 - [x] **D5. Profiles, sync, mixes, handoff, downloads, the recap (Phases 4 to 11):** each on the core calls Android already uses (docs/adr/windows-0005 says what is left out).
 - [x] **D6. Release:** a Windows installer and a Linux bundle on the GitHub release, built in `release.yml` (docs/adr/windows-0004, docs/windows-linux/INSTALL.md).
 
-D1 to D6 are built and pass CI (docs/adr/windows-0001 to windows-0005). The polish after the owner's first use (docs/adr/windows-0008) built the recap's design packs, Windows Hello, the file chooser, a single running copy and the board's missing desktop pieces. Left over:
+D1 to D6 are built and pass CI (docs/adr/windows-0001 to windows-0005). The polish after the owner's first use (docs/adr/windows-0008) built the recap's design packs, Windows Hello, the file chooser, a single running copy and the board's missing desktop pieces. On 1 December a check against the Android app added what the desktop still lacked: the Genres and Downloaded shelves, sorting by plays and skips, an artist's top songs and similar artists, the Downloaded search, sound analysis and moods (the model ships beside the app and runs while it is open), lyrics kept ahead of search, the lyrics choices (word by word, translation, romanization, size, shown by default), the Guest banner, holding Previous or Next to scan, the time left on the progress line, and messages that float above the player bar. What it still can't do is in `docs/platforms.md`.
+
+Left over:
 
 - A volume normalization change applies from the next song.
 - MPRIS `CanRaise` is still false.

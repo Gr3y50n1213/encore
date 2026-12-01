@@ -1,7 +1,7 @@
 package uk.gcartee.encore.app.recap
 
 /**
- * The recap's screens (the approved year recap, ADR android-0019) and their few words, as
+ * The recap's screens (the approved year recap, ADR android-0020) and their few words, as
  * plain Kotlin so they are tested on the JVM and the desktop and web can copy them. A screen
  * is made only when the document has its data, so a short or monthly recap shows the ones it
  * supports. The order is fixed, whatever order the document's beats come in; beats with no

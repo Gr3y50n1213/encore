@@ -130,6 +130,10 @@ class PlayerController {
   Timer? _fadeTicks;
   Timer? _sleepExpiry;
 
+  /// Previous or Next held (board 09, item 6): the ticks, and where it began.
+  Timer? _scanTicks;
+  int _scanFrom = 0;
+
   /// When the last position came, to know the position between two of them.
   int _positionAt = 0;
   final ValueNotifier<PlaybackState> _state;
@@ -201,6 +205,7 @@ class PlayerController {
   }
 
   void _forget() {
+    _endScan();
     _endFade();
     _audio.stop();
     _loaded = null;
@@ -416,6 +421,47 @@ class PlayerController {
   }
 
   void seekBy(int deltaMs) => seek(_now.positionMs + deltaMs);
+
+  /// How often a held button moves the song, and how many times faster than
+  /// playing it goes.
+  static const scanStep = Duration(milliseconds: 250);
+  static const scanSpeed = 4;
+
+  /// Previous or Next held: the song runs on or back at four times its speed until
+  /// [stopScan]. The core hears of one seek, when it ends.
+  void startScan({required bool forward}) {
+    _endScan();
+    if (_loaded == null) return;
+    _scanFrom = _now.positionMs;
+    _scanTicks = Timer.periodic(scanStep, (_) => _scan(forward));
+  }
+
+  void _scan(bool forward) {
+    final current = _now.current;
+    if (current == null || _loaded == null) return _endScan();
+    // While playing, the song itself moves one step of the four.
+    final own = _now.playing ? 1 : 0;
+    final delta = scanStep.inMilliseconds * (forward ? scanSpeed - own : -scanSpeed - own);
+    // Short of the very end, so letting go doesn't land on the next song.
+    final to = (_now.positionMs + delta).clamp(0, max(0, current.song.durationMs - 1000)).toInt();
+    _guard(() => _audio.seek(to));
+    _positionAt = _clock();
+    _now = _now.copyWith(positionMs: to);
+  }
+
+  void stopScan() {
+    if (_scanTicks == null) return;
+    _endScan();
+    final loaded = _loaded;
+    final to = _now.positionMs;
+    if (loaded != null && loaded.started) _guard(() => _core.playbackSeeked(fromMs: _scanFrom, toMs: to));
+    onSeeked?.call(to);
+  }
+
+  void _endScan() {
+    _scanTicks?.cancel();
+    _scanTicks = null;
+  }
 
   void setVolume(double level) {
     final v = level.clamp(0.0, 1.0);
@@ -634,6 +680,7 @@ class PlayerController {
   }
 
   void _load(QueueEntry entry, {required bool play, int startMs = 0}) {
+    _endScan();
     _next = null;
     _preloadDue = false;
     _nextFailedUid = null;
@@ -790,6 +837,7 @@ class PlayerController {
     // The uid held as the song ended: the stop point moves once the queue does.
     final sleepStops = _fade.fading || _sleep.value?.stopAfterUid == loaded.entry.uid;
     final prepared = _next;
+    _endScan();
     _loaded = null;
     _next = null;
     _preloadDue = false;
@@ -916,6 +964,7 @@ class PlayerController {
 
   void dispose() {
     _disposed = true;
+    _endScan();
     _fadeTicks?.cancel();
     _sleepExpiry?.cancel();
     _sleep.dispose();

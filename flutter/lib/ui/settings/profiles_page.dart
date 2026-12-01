@@ -294,7 +294,6 @@ class _ProfilesPageState extends ConsumerState<ProfilesPage> {
               _reload();
             },
           ),
-          if (guest) const SettingsNote('Guest, nothing is saved'),
         ],
       ],
     );

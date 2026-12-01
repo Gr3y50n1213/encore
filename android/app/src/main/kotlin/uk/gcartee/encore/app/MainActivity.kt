@@ -9,6 +9,9 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.view.Display
 import android.view.MotionEvent
+import uk.gcartee.encore.app.ui.input.FocusRings
+import uk.gcartee.encore.app.ui.input.LocalShortcuts
+import uk.gcartee.encore.app.ui.input.Shortcut
 import uk.gcartee.encore.app.ui.input.Shortcuts
 import uk.gcartee.encore.app.ui.input.WakeTouchGuard
 import androidx.activity.ComponentActivity
@@ -45,9 +48,9 @@ class MainActivity : ComponentActivity() {
         // Encore TV (the projector build, or any television): its layout, focus and limits.
         val tv = uk.gcartee.encore.app.ui.tv.isTv(this)
         setContent {
-            androidx.compose.runtime.CompositionLocalProvider(uk.gcartee.encore.app.ui.tv.LocalTv provides tv) {
+            androidx.compose.runtime.CompositionLocalProvider(uk.gcartee.encore.app.ui.tv.LocalTv provides tv, LocalShortcuts provides shortcuts) {
                 EncoreTheme {
-                    uk.gcartee.encore.app.ui.tv.TvFocus {
+                    FocusRings {
                         EncoreRoot(host)
                         if (tv) uk.gcartee.encore.app.ui.tv.CrashReport()
                     }
@@ -71,14 +74,24 @@ class MainActivity : ComponentActivity() {
     /**
      * The app's shortcuts (board 29), before the screen's focus can take the keys: Space
      * plays or pauses even with a button focused (Enter presses it). While text is being
-     * typed every key is the field's.
+     * typed every key is the field's. Escape goes back a step and never closes the app (ADR
+     * android-0019); sheets, dialogs and menus have windows of their own and take it there.
      */
     // Lint takes the platform's Activity.dispatchKeyEvent for AndroidX's restricted one.
     @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         val typing = currentFocus?.onCheckIsTextEditor() == true
         if (!typing) {
-            if (event.action == android.view.KeyEvent.ACTION_DOWN && Shortcuts.handle(event.keyCode, event)) {
+            val down = event.action == android.view.KeyEvent.ACTION_DOWN
+            if (event.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE && event.hasNoModifiers()) {
+                if (down && event.repeatCount == 0) {
+                    onUserInteraction()
+                    // Only where there is somewhere to go back to inside the app.
+                    if (onBackPressedDispatcher.hasEnabledCallbacks()) onBackPressedDispatcher.onBackPressed()
+                }
+                return true
+            }
+            if (down && shortcuts.handle(event.keyCode, event)) {
                 takenKeys.add(event.keyCode)
                 onUserInteraction()
                 return true
@@ -90,11 +103,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private val takenKeys = HashSet<Int>()
+    private val shortcuts = Shortcuts()
 
     /** Meta+/ lists them. */
     override fun onProvideKeyboardShortcuts(data: MutableList<android.view.KeyboardShortcutGroup>, menu: android.view.Menu?, deviceId: Int) {
         super.onProvideKeyboardShortcuts(data, menu, deviceId)
         val ctrl = android.view.KeyEvent.META_CTRL_ON
+        val shift = android.view.KeyEvent.META_SHIFT_ON
         fun item(label: String, key: Int, meta: Int = ctrl) = android.view.KeyboardShortcutInfo(label, key, meta)
         data.add(
             android.view.KeyboardShortcutGroup(
@@ -103,8 +118,19 @@ class MainActivity : ComponentActivity() {
                     item("Play or pause", android.view.KeyEvent.KEYCODE_SPACE, 0),
                     item("Next song", android.view.KeyEvent.KEYCODE_DPAD_RIGHT),
                     item("Previous song", android.view.KeyEvent.KEYCODE_DPAD_LEFT),
+                    item("Forward 10 seconds", android.view.KeyEvent.KEYCODE_DPAD_RIGHT, shift),
+                    item("Back 10 seconds", android.view.KeyEvent.KEYCODE_DPAD_LEFT, shift),
                     item("Search", android.view.KeyEvent.KEYCODE_F),
+                    item("Go to Home", android.view.KeyEvent.KEYCODE_1),
+                    item("Go to Mixes", android.view.KeyEvent.KEYCODE_2),
+                    item("Go to Library", android.view.KeyEvent.KEYCODE_3),
+                    item("Go to Search", android.view.KeyEvent.KEYCODE_4),
+                    item("Settings", android.view.KeyEvent.KEYCODE_COMMA),
+                    item("Refresh the library", android.view.KeyEvent.KEYCODE_R),
+                    item("Back", android.view.KeyEvent.KEYCODE_ESCAPE, 0),
+                    item("Open an item's menu", android.view.KeyEvent.KEYCODE_F10, shift),
                     item("Select all", android.view.KeyEvent.KEYCODE_A),
+                    item("Copy the picked songs", android.view.KeyEvent.KEYCODE_C),
                     item("Undo the last drop", android.view.KeyEvent.KEYCODE_Z),
                 ),
             ),
@@ -145,6 +171,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         // Guest may have ended while the app was away.
         host.checkGuest()
+        windowsStarted++
         if (host.profileOpen.value) PlaybackHub.connect(this)
         host.sync.onForeground()
         // Sync that was waiting to try again tries as the app comes forward.
@@ -207,6 +234,9 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        /** How many of the app's windows are started. Only the main thread touches it. */
+        private var windowsStarted = 0
+
         const val EXTRA_OPEN = "uk.gcartee.encore.app.OPEN"
         const val OPEN_DOWNLOADS = "downloads"
 
@@ -240,9 +270,13 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        // Music that is playing keeps the service in the foreground on its own.
-        PlaybackHub.disconnect()
-        host.sync.onBackground()
+        // Music that is playing keeps the service in the foreground on its own. A second
+        // window (a desktop can open one) that still shows keeps the connection.
+        if (--windowsStarted <= 0) {
+            windowsStarted = 0
+            PlaybackHub.disconnect()
+            host.sync.onBackground()
+        }
         super.onStop()
     }
 }

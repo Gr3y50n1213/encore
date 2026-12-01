@@ -11,7 +11,9 @@ import '../../core/app_controller.dart';
 import '../../desktop/window_control.dart';
 import '../app_mark.dart';
 import '../components.dart';
+import '../lyrics_view.dart';
 import '../material.dart';
+import '../player_pane.dart';
 import '../sleep_timer.dart';
 import 'common.dart';
 
@@ -62,10 +64,14 @@ const _settings = {
   '/settings/servers': [
     'Add server', 'Sync library', 'Sign in a TV', 'Choose libraries', 'Encore companion server', 'Devices',
   ],
-  '/settings/playback': ['Volume normalization', 'Streaming quality', 'Sleep timer', 'Find lyrics online'],
+  '/settings/playback': [
+    'Volume normalization', 'Streaming quality', 'Sleep timer', 'Find lyrics online', 'Show lyrics by default',
+    'Word-by-word highlighting', 'Translation', 'Romanization', 'Text size',
+  ],
   '/downloads': ['Download quality', 'Storage limit', 'Download Liked Songs', 'Smart downloads', 'Remove all downloads'],
   '/settings/suggestions': [
-    'Made for you', 'New mixes from', 'Adventurousness', 'Not interested', 'Removed from library', 'Reset suggestions',
+    'Made for you', 'New mixes from', 'Adventurousness', 'Sound analysis', 'Not interested', 'Removed from library',
+    'Reset suggestions',
   ],
   '/recap': ['Delete past recaps'],
   '/settings/privacy': [
@@ -175,8 +181,8 @@ class _PlaybackPageState extends ConsumerState<PlaybackPage> {
             onTap: () => unawaited(showSleepTimer(context)),
           ),
         ),
+        const SettingsGroup('Lyrics'),
         if (lyrics != null) ...[
-          const SettingsGroup('Lyrics'),
           SettingsSwitch(
             'Find lyrics online',
             line: lyrics.privacy,
@@ -186,8 +192,52 @@ class _PlaybackPageState extends ConsumerState<PlaybackPage> {
           if (lyrics.state == OnlineLyricsState.needsCompanion)
             const SettingsNote('Needs a companion server: connect one under Servers.'),
         ],
+        ..._lyricsRows(),
       ],
     );
+  }
+
+  /// Board 17, Lyrics: what the lyrics view shows, in the Android app's words.
+  List<Widget> _lyricsRows() {
+    final look = ref.watch(lyricsLookProvider);
+    final looks = ref.read(lyricsLookProvider.notifier);
+    final kept = ref.read(preferencesProvider);
+    return [
+      SettingsSwitch(
+        'Show lyrics by default',
+        line: 'Now Playing and the side pane open on the lyrics',
+        value: kept.lyricsByDefault,
+        onChanged: (on) {
+          kept.lyricsByDefault = on;
+          ref.read(paneTabProvider.notifier).show(on ? PaneTab.lyrics : PaneTab.upNext);
+          setState(() {});
+        },
+      ),
+      SettingsSwitch(
+        'Word-by-word highlighting',
+        line: 'Where the lyrics time each word',
+        value: look.words,
+        onChanged: (on) => looks.set(look.copyWith(words: on)),
+      ),
+      SettingsSwitch(
+        'Translation',
+        line: 'Under each line, where the lyrics have one',
+        value: look.translation,
+        onChanged: (on) => looks.set(look.copyWith(translation: on)),
+      ),
+      SettingsSwitch(
+        'Romanization',
+        line: 'Under each line, where the lyrics have it',
+        value: look.romanization,
+        onChanged: (on) => looks.set(look.copyWith(romanization: on)),
+      ),
+      SettingsChoice<String>(
+        'Text size',
+        value: look.size,
+        choices: const {'small': 'Small', 'standard': 'Standard', 'large': 'Large'},
+        onChanged: (size) => looks.set(look.copyWith(size: size)),
+      ),
+    ];
   }
 }
 

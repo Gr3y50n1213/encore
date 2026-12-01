@@ -55,6 +55,33 @@ class Preferences {
 
   void setRecentPlaylists(String profile, List<int> ids) => _put('recentPlaylists $profile', ids);
 
+  /// The lyrics view's choices, kept on this computer as on Android.
+  bool get lyricsByDefault => _values['lyricsByDefault'] == true;
+
+  set lyricsByDefault(bool on) => _put('lyricsByDefault', on);
+
+  bool get lyricsWords => _values['lyricsWords'] != false;
+
+  set lyricsWords(bool on) => _put('lyricsWords', on);
+
+  bool get lyricsTranslation => _values['lyricsTranslation'] != false;
+
+  set lyricsTranslation(bool on) => _put('lyricsTranslation', on);
+
+  bool get lyricsRomanization => _values['lyricsRomanization'] != false;
+
+  set lyricsRomanization(bool on) => _put('lyricsRomanization', on);
+
+  /// "small", "standard" or "large".
+  String get lyricsSize => switch (_values['lyricsSize']) { 'small' => 'small', 'large' => 'large', _ => 'standard' };
+
+  set lyricsSize(String v) => _put('lyricsSize', v);
+
+  /// The time after the progress line counts down what is left, not the length.
+  bool get timeLeft => _values['timeLeft'] == true;
+
+  set timeLeft(bool on) => _put('timeLeft', on);
+
   /// Motion in the app: "system" (as the computer says), "on" or "off".
   String get motion => switch (_values['motion']) { 'on' => 'on', 'off' => 'off', _ => 'system' };
 

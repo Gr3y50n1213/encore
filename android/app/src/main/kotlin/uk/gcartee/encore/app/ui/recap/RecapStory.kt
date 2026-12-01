@@ -110,7 +110,7 @@ import uk.gcartee.encore.tokens.EncoreTokens.Motion.Timing
 val LocalOpenRecap = staticCompositionLocalOf<(Int) -> Unit> { {} }
 
 /**
- * The recap, full screen (ADR android-0019): welcome, top artist, your songs, top album,
+ * The recap, full screen (ADR android-0020): welcome, top artist, your songs, top album,
  * time listened, share and the playlist, as far as the document has them. Loads off the
  * main thread; a recap with nothing to show says so plainly.
  */

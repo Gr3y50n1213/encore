@@ -15,8 +15,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
+
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -25,8 +24,9 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import uk.gcartee.encore.app.ui.drag.DragPayload
 import uk.gcartee.encore.app.ui.drag.LocalDrag
 import uk.gcartee.encore.app.ui.drag.dragSource
+import uk.gcartee.encore.app.ui.input.focusOutline
 import uk.gcartee.encore.app.ui.input.onRightClick
-import androidx.compose.ui.input.key.type
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -137,15 +137,6 @@ fun SongRow(
         Modifier
             .fillMaxWidth()
             .heightIn(min = (TouchTarget.android + Grid.base).dp)
-            // Encore TV: a remote's Menu key opens the song's menu, as holding OK does.
-            .onKeyEvent { e ->
-                if (onLongClick != null && e.key == androidx.compose.ui.input.key.Key.Menu && e.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) {
-                    onLongClick()
-                    true
-                } else {
-                    false
-                }
-            }
             .padding(horizontal = Grid.base.dp)
             .selectableRow(selection, song)
             .clip(rowShape)
@@ -323,6 +314,7 @@ fun AlbumTile(album: AlbumSummary, onClick: () -> Unit, onLongClick: (() -> Unit
                 if (hovered) MaterialTheme.colorScheme.onSurface.copy(alpha = HOVER_TINT) else Color.Transparent,
                 androidx.compose.foundation.shape.RoundedCornerShape(TILE_RADIUS_DP.dp),
             )
+            .focusOutline(press, androidx.compose.foundation.shape.RoundedCornerShape(TILE_RADIUS_DP.dp))
             .onRightClick(onLongClick)
             // Board 43, item 8: an album takes no drop; it dims and says why.
             .dropZone(remember { Any() }) { _, p ->

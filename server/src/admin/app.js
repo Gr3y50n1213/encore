@@ -43,6 +43,14 @@ function row(cells) {
   return tr;
 }
 
+// One line across a whole table: there is nothing to list.
+function across(text, columns) {
+  const tr = row([text]);
+  tr.firstChild.colSpan = columns;
+  tr.firstChild.className = "none";
+  return tr;
+}
+
 async function ask(method, path) {
   const reply = await fetch(path, {
     method,
@@ -101,8 +109,10 @@ async function load() {
       const platform = Object.prototype.hasOwnProperty.call(PLATFORMS, d.platform)
         ? PLATFORMS[d.platform]
         : d.platform;
-      return row([d.user_name, d.name, platform, when(d.last_seen_utc_ms),
+      const line = row([d.user_name, d.name, platform, when(d.last_seen_utc_ms),
         d.signed_out ? "Signed out" : "Signed in", button]);
+      if (d.signed_out) line.className = "out";
+      return line;
     }),
   );
   $("recap").textContent = `Recaps last checked: ${when(data.recap_checked_utc_ms)}.`;
@@ -110,7 +120,7 @@ async function load() {
     ...(data.jobs.length
       ? data.jobs.map((j) => row([j.kind, j.user_name, when(j.started_utc_ms),
           j.finished_utc_ms ? when(j.finished_utc_ms) : "Running"]))
-      : [row(["Nothing has run since the server started.", "", "", ""])]),
+      : [across("Nothing has run since the server started.", 4)]),
   );
   const s = data.storage;
   $("storage").textContent =

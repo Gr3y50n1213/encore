@@ -21,6 +21,10 @@ class Toaster {
 
   static const stays = Duration(seconds: 6);
 
+  /// How tall the player bar (and what sits with it) under the pages is, so a
+  /// toast floats above it and covers none of its buttons.
+  double under = 0;
+
   void show(String message, {List<ToastAction> actions = const [], Duration duration = stays}) {
     final state = messenger.currentState;
     if (state == null) return;
@@ -31,8 +35,8 @@ class Toaster {
     state.showSnackBar(SnackBar(
       key: const Key('toast'),
       behavior: SnackBarBehavior.floating,
-      // Above the player bar (and, in a narrow window, the bottom bar under it).
-      margin: EdgeInsets.fromLTRB(side, 0, side, width < 600 ? 168 : 96),
+      // Above the player bar; a narrow window's bottom bar is below that already.
+      margin: EdgeInsets.fromLTRB(side, 0, side, under + 12),
       duration: duration,
       content: Builder(builder: (context) {
         final scheme = Theme.of(context).colorScheme;
