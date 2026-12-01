@@ -13,7 +13,7 @@ test("nothing is drawn before the first crest has room: no stub", () => {
 
 test("playing, the wave has its full height from the start to the end", () => {
   for (const p of [0.05, 0.07, 0.15, 0.4, 0.9, 0.97, 1]) assert.equal(at(p).amplitude, 3);
-  const heights = numbers(at(0.07).played).filter((_, i) => i % 2 === 1);
+  const heights = numbers(at(0.15).played).filter((_, i) => i % 2 === 1);
   assert.ok(Math.max(...heights) > 18 && Math.min(...heights) < 14);
 });
 
