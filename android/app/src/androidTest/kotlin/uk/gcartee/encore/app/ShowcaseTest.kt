@@ -6,6 +6,7 @@ import android.view.KeyEvent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -131,7 +132,8 @@ class ShowcaseTest {
                 await(hasText("Library"))
                 press("Library")
                 await(hasText("Playlists"))
-                press("Playlists")
+                // A wide screen also has "Playlists" as a heading, which takes no press.
+                click(hasText("Playlists") and hasClickAction())
                 shot("09-playlists")
             }
         }
