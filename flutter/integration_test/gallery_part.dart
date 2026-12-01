@@ -257,9 +257,10 @@ Future<void> _dragAndGlide(WidgetTester tester, fakes.Harness app, Future<void> 
     await _shot(tester, '$name-moving', atOnce: true);
     await _frames(tester, 400);
     await _shot(tester, '$name-open', atOnce: true);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await gesture.up();
+    // Not Escape: this binding keeps the app's own cancel from its pointers.
+    await gesture.cancel();
     await _frames(tester, 400);
+    expect(find.byKey(const Key('drag-image')), findsNothing);
   }
 
   Finder queued(int place) {
@@ -274,10 +275,11 @@ Future<void> _dragAndGlide(WidgetTester tester, fakes.Harness app, Future<void> 
       );
   await drag(listed(2), listed(0), '62-drag-playlist');
   // Smart shuffle on, in the bar, with Autoplay's switch in the queue's heading.
-  app.core.smartShuffleUpNext();
   await play(0);
+  player.smartShuffleUpNext();
+  await _frames(tester, 400);
   await _shot(tester, '66-smart-shuffle');
-  app.core.setShuffle(on_: false);
+  player.setShuffle(false);
 
   app.core.words = _glideWords;
   await play(0);
