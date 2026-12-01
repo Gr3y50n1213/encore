@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import uk.gcartee.encore.app.ui.components.windowTopPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -87,7 +87,7 @@ fun RecapDetailPage(recap: Recap, onClose: () -> Unit) {
     val tabs = listOf("Songs", "Artists", "Albums", "Months")
     SystemBarIconsFor(scheme.surface)
     Surface(Modifier.fillMaxSize().blockTouches(), color = scheme.surface) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Column(Modifier.fillMaxSize().windowTopPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = (Grid.base * 2).dp, end = Grid.base.dp, top = Grid.base.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Your ${recap.label}", style = type.pageTitle, color = scheme.onSurface, modifier = Modifier.weight(1f).semantics { heading() })
                 IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) { Icon(Icons.close(), contentDescription = "Close details") }

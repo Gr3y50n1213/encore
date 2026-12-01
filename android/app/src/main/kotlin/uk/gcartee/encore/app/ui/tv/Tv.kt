@@ -8,13 +8,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LocalRippleThemeConfiguration
+
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RippleThemeConfiguration
+
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,27 +44,6 @@ fun isTv(context: Context): Boolean {
 /** True on a TV: wide layouts, the remote's focus ring, still backgrounds, no sound analysis. */
 val LocalTv = staticCompositionLocalOf { false }
 
-/**
- * The remote's focus: Material 3's own focus ring (two strokes, so it shows on light and dark
- * covers alike) on everything that ripples, instead of the faint tint a phone needs for a
- * keyboard. Nothing changes on a phone.
- */
-@Composable
-fun TvFocus(content: @Composable () -> Unit) {
-    if (!LocalTv.current) {
-        content()
-        return
-    }
-    CompositionLocalProvider(
-        LocalRippleThemeConfiguration provides RippleThemeConfiguration(
-            RippleThemeConfiguration.Focus.InsetRing(0.dp, RING_OUTER_DP.dp, RING_OUTER_DP.dp, RING_INNER_DP.dp),
-        ),
-        content = content,
-    )
-}
-
-private const val RING_OUTER_DP = 3
-private const val RING_INNER_DP = 2
 
 // --- The crash report. A projector can't be reached for its logs, so on a TV a crash is
 // written to a file and shown, a few lines, the next time the app opens. ---

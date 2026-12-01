@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import uk.gcartee.encore.app.ui.components.windowTopPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -115,7 +115,7 @@ private fun Shelf(host: CoreHost) {
         shadowElevation = 6.dp,
         modifier = Modifier.width(SHELF_DP.dp).fillMaxHeight().testTag("drop-shelf"),
     ) {
-        Column(Modifier.statusBarsPadding().verticalScroll(rememberScrollState()).padding((Grid.base * 1.5f).dp)) {
+        Column(Modifier.windowTopPadding().verticalScroll(rememberScrollState()).padding((Grid.base * 1.5f).dp)) {
             DropTargets(playlists, SHELF_LAYER)
         }
     }

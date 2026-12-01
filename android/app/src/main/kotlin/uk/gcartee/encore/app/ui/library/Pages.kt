@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -161,7 +162,9 @@ internal fun Header(
         // rounded corner on tablets and below the status bar on phones.
         Row(Modifier.fillMaxWidth().padding(top = (Grid.base * 2).dp, bottom = Grid.base.dp), verticalAlignment = Alignment.CenterVertically) {
             // Item 1: tonal rounded-square buttons over the tinted page, rounding when pressed.
-            PageButton(tint, onBack) { Icon(Icons.back(), contentDescription = "Back") }
+            uk.gcartee.encore.app.ui.input.HoverTip("Back (Esc)") {
+                PageButton(tint, onBack) { Icon(Icons.back(), contentDescription = "Back") }
+            }
             Spacer(Modifier.weight(1f))
             trailing?.invoke()
         }
@@ -178,7 +181,7 @@ internal fun Header(
                 color = tint.content.copy(alpha = 0.86f),
                 // At least Android's 48 dp touch target (release pass, 27 November 2026: it was 40).
                 modifier = Modifier
-                    .let { m -> if (onSubtitle != null) m.clickable(onClick = onSubtitle).heightIn(min = 48.dp) else m }
+                    .let { m -> if (onSubtitle != null) m.pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand).clickable(onClick = onSubtitle).heightIn(min = 48.dp) else m }
                     .padding(vertical = Grid.base.dp),
             )
         }
@@ -203,12 +206,16 @@ internal fun Header(
                     third,
                 ),
                 height = BUTTON_DP.dp,
+                // Not from edge to edge of a desktop window.
+                modifier = Modifier.widthIn(max = BUTTONS_MAX_DP.dp),
             )
             }
             Spacer(Modifier.height((Grid.base * 2).dp))
         }
     }
 }
+
+private const val BUTTONS_MAX_DP = 560
 
 private fun songs(n: Int) = if (n == 1) "1 song" else "$n songs"
 

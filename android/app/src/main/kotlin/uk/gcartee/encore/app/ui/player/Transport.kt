@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import uk.gcartee.encore.app.ui.components.Haptic
 import uk.gcartee.encore.app.ui.components.Icons
 import uk.gcartee.encore.app.ui.components.rememberHaptics
+import uk.gcartee.encore.app.ui.input.HoverTip
 import uk.gcartee.encore.tokens.EncoreTokens.AndroidToggleShape
 import uk.gcartee.encore.tokens.EncoreTokens.Motion.Timing
 
@@ -113,31 +114,33 @@ fun PlayPauseButton(
     // its glyph (board 09: a white button on a dark field).
     val container = container ?: MaterialTheme.colorScheme.primary
     val content = onContainer ?: MaterialTheme.colorScheme.onPrimary
-    FilledIconToggleButton(
-        checked = playing,
-        onCheckedChange = { tap() },
-        enabled = enabled,
-        shapes = shapes,
-        // The same size and colour playing and paused; only the shape tells the state.
-        colors = IconButtonDefaults.filledIconToggleButtonColors(
-            containerColor = container,
-            contentColor = content,
-            checkedContainerColor = container,
-            checkedContentColor = content,
-        ),
-        modifier = Modifier
-            .size(width = size.playW.dp, height = size.playH.dp)
-            .semantics {
-                // Says what the glyph shows: Pause while a song loads too (a tap cancels it).
-                contentDescription = if (playing || loading) "Pause" else "Play"
-                stateDescription = when {
-                    loading -> "Loading"
-                    playing -> "Playing"
-                    else -> "Paused"
-                }
-            },
-    ) {
-        Icon(if (playing || loading) Icons.pause() else Icons.play(), contentDescription = null, modifier = Modifier.size((size.playH / 2.4f).dp))
+    HoverTip(if (playing || loading) "Pause (Space)" else "Play (Space)") {
+        FilledIconToggleButton(
+            checked = playing,
+            onCheckedChange = { tap() },
+            enabled = enabled,
+            shapes = shapes,
+            // The same size and colour playing and paused; only the shape tells the state.
+            colors = IconButtonDefaults.filledIconToggleButtonColors(
+                containerColor = container,
+                contentColor = content,
+                checkedContainerColor = container,
+                checkedContentColor = content,
+            ),
+            modifier = Modifier
+                .size(width = size.playW.dp, height = size.playH.dp)
+                .semantics {
+                    // Says what the glyph shows: Pause while a song loads too (a tap cancels it).
+                    contentDescription = if (playing || loading) "Pause" else "Play"
+                    stateDescription = when {
+                        loading -> "Loading"
+                        playing -> "Playing"
+                        else -> "Paused"
+                    }
+                },
+        ) {
+            Icon(if (playing || loading) Icons.pause() else Icons.play(), contentDescription = null, modifier = Modifier.size((size.playH / 2.4f).dp))
+    }
     }
 }
 
@@ -197,26 +200,28 @@ fun SkipButton(
         val flat = CornerSize(inner)
         return if (next) RoundedCornerShape(flat, round, round, flat) else RoundedCornerShape(round, flat, flat, round)
     }
-    FilledTonalIconButton(
-        onClick = tap,
-        enabled = enabled,
-        interactionSource = interaction,
-        colors = colors ?: if (tint != null) {
-            IconButtonDefaults.filledTonalIconButtonColors(containerColor = tint.copy(alpha = 0.16f), contentColor = tint)
-        } else {
-            IconButtonDefaults.filledTonalIconButtonColors()
-        },
-        shapes = IconButtonDefaults.shapes(
-            shape = shape(AndroidToggleShape.TransportRow.PrevNext.innerRadius.dp),
-            pressedShape = shape(AndroidToggleShape.TransportRow.PrevNext.pressedInnerRadius.dp),
-        ),
-        modifier = Modifier.size(width = size.skipW.dp, height = size.playH.dp),
-    ) {
-        Icon(
-            if (next) Icons.next() else Icons.previous(),
-            contentDescription = if (next) "Next" else "Previous",
-            modifier = Modifier.size((size.playH / 2.6f).dp),
-        )
+    HoverTip(if (next) "Next (Ctrl+Right)" else "Previous (Ctrl+Left)") {
+        FilledTonalIconButton(
+            onClick = tap,
+            enabled = enabled,
+            interactionSource = interaction,
+            colors = colors ?: if (tint != null) {
+                IconButtonDefaults.filledTonalIconButtonColors(containerColor = tint.copy(alpha = 0.16f), contentColor = tint)
+            } else {
+                IconButtonDefaults.filledTonalIconButtonColors()
+            },
+            shapes = IconButtonDefaults.shapes(
+                shape = shape(AndroidToggleShape.TransportRow.PrevNext.innerRadius.dp),
+                pressedShape = shape(AndroidToggleShape.TransportRow.PrevNext.pressedInnerRadius.dp),
+            ),
+            modifier = Modifier.size(width = size.skipW.dp, height = size.playH.dp),
+        ) {
+            Icon(
+                if (next) Icons.next() else Icons.previous(),
+                contentDescription = if (next) "Next" else "Previous",
+                modifier = Modifier.size((size.playH / 2.6f).dp),
+            )
+    }
     }
 }
 
