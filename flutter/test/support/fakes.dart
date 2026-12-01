@@ -1012,6 +1012,8 @@ class FakeCore implements Encore {
   int lyricsToKeep = 0;
 
   @override
+  void setSoundModel({required String path}) => log.add('soundModel');
+  @override
   SoundSettings soundSettings() => SoundSettings(enabled: soundOn, wifiOnly: true, chargingOnly: false);
   @override
   void setSoundSettings({required SoundSettings settings}) {

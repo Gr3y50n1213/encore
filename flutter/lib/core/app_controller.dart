@@ -155,8 +155,9 @@ class AppController extends Notifier<AppState> {
     if (!model.existsSync()) return;
     try {
       core.setSoundModel(path: model.path);
-    } on ApiError {
-      // A damaged file: the analysis says it has no model.
+    } on Object {
+      // A damaged file: the analysis says it has no model, and the app starts all
+      // the same.
     }
   }
 
