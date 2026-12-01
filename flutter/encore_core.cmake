@@ -46,6 +46,16 @@ install(FILES "${ENCORE_RUST_LICENSES}"
   DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
   COMPONENT Runtime)
 
+# The sound analysis's model and its notice (docs/adr/core-0019), beside the app's data.
+install(FILES
+    "${ENCORE_CORE_DIR}/encore-analysis/model/yamnet-v1.bin"
+  DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
+  COMPONENT Runtime)
+install(FILES "${ENCORE_CORE_DIR}/encore-analysis/model/NOTICE"
+  DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
+  RENAME "yamnet-v1.NOTICE.txt"
+  COMPONENT Runtime)
+
 # Windows: the Visual C++ runtime beside the app, so it starts on a computer without it.
 if(WIN32)
   set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)

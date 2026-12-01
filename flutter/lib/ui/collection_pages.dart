@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:encore_core/encore_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +13,7 @@ import 'components.dart';
 import 'drag.dart';
 import 'material.dart';
 import 'menus.dart';
+import 'settings/common.dart' show tryRead;
 import 'song_list.dart';
 
 /// An album's colours (`album_palette`), made once per cover.
@@ -246,7 +249,8 @@ class AlbumPage extends ConsumerWidget {
   }
 }
 
-/// The artist page: albums newest first, then their songs.
+/// The artist page (as on Android): what you play most of theirs, their albums newest
+/// first, their songs, and artists like them.
 class ArtistPage extends ConsumerWidget {
   const ArtistPage({required this.artistId, super.key});
 
@@ -264,6 +268,10 @@ class ArtistPage extends ConsumerWidget {
     } on ApiError {
       return const MissingPage("This artist isn't in your library", 'They may have been removed from the server.');
     }
+    // Most played here, then in other apps, then newest (`artist_top_songs`).
+    final top = tryRead(() => core.artistTopSongs(artistId: artistId, limit: _topSongs)) ?? const <Song>[];
+    final similar =
+        tryRead(() => core.similarArtists(artistId: artistId, limit: _similar)) ?? const <ArtistSummary>[];
     final player = ref.watch(playerProvider);
     final n = detail.albums.length;
     void play(List<Song> shown, int i, {bool shuffle = false}) =>
@@ -281,6 +289,28 @@ class ArtistPage extends ConsumerWidget {
           onPlay: songs.isEmpty ? null : () => play(songs, 0),
           onShuffle: songs.isEmpty ? null : () => play(songs, 0, shuffle: true),
         )),
+        if (top.isNotEmpty) ...[
+          const SliverToBoxAdapter(child: SectionTitle('Top songs')),
+          SliverToBoxAdapter(
+            child: Column(
+              key: const Key('artist-top'),
+              children: [
+                for (final (i, s) in top.indexed)
+                  EncoreRow(
+                    key: ValueKey('top-${s.id}'),
+                    title: s.title,
+                    subtitle: s.albumTitle,
+                    leading: Artwork(of: ArtworkOf.song, id: s.id, size: 44, radius: 8),
+                    trailing: MoreButton(
+                      tooltip: 'More for ${s.title}',
+                      actions: (context) => songActions(context, ref, [s], place: SongPlace(artist: detail.artist.name)),
+                    ),
+                    onTap: () => play(top, i),
+                  ),
+              ],
+            ),
+          ),
+        ],
         if (detail.albums.isNotEmpty) ...[
           const SliverToBoxAdapter(child: SectionTitle('Albums')),
           SliverToBoxAdapter(child: SizedBox(
@@ -301,7 +331,63 @@ class ArtistPage extends ConsumerWidget {
           const SliverToBoxAdapter(child: SectionTitle('Songs')),
           SongList(rows: _listed(songs), onPlay: play, numbered: false, place: SongPlace(artist: detail.artist.name)),
         ],
+        if (similar.isNotEmpty) ...[
+          const SliverToBoxAdapter(child: SectionTitle('Similar artists')),
+          SliverToBoxAdapter(child: _ArtistShelf(similar)),
+        ],
       ],
+    );
+  }
+
+  static const _topSongs = 5;
+  static const _similar = 12;
+}
+
+/// A row of round portraits, each opening its artist.
+class _ArtistShelf extends StatelessWidget {
+  const _ArtistShelf(this.artists);
+
+  final List<ArtistSummary> artists;
+
+  static const _art = 104.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = EncoreType.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return SingleChildScrollView(
+      key: const Key('similar-artists'),
+      scrollDirection: Axis.horizontal,
+      padding: EdgeInsets.symmetric(horizontal: EncoreSpace.grid * 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final a in artists)
+            Padding(
+              padding: EdgeInsets.only(right: EncoreSpace.grid * 2),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => unawaited(context.push('/artist/${a.id}')),
+                child: SizedBox(
+                  width: _art,
+                  child: Column(
+                    children: [
+                      Artwork(of: ArtworkOf.artist, id: a.id, size: _art, round: true),
+                      const SizedBox(height: 8),
+                      Text(
+                        a.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: type.caption.copyWith(color: scheme.onSurface),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

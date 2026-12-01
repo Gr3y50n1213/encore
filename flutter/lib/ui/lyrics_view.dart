@@ -23,6 +23,64 @@ final lyricsProvider = FutureProvider.autoDispose.family<SongLyrics?, int>(
   retry: (_, _) => null,
 );
 
+/// What the lyrics view shows (board 17, Lyrics), kept on this computer.
+@immutable
+class LyricsLook {
+  const LyricsLook({this.words = true, this.translation = true, this.romanization = true, this.size = 'standard'});
+
+  /// Word-by-word highlighting, where the lyrics time each word.
+  final bool words;
+  final bool translation;
+  final bool romanization;
+
+  /// "small", "standard" or "large".
+  final String size;
+
+  double get scale => switch (size) { 'small' => 0.85, 'large' => 1.2, _ => 1 };
+
+  LyricsLook copyWith({bool? words, bool? translation, bool? romanization, String? size}) => LyricsLook(
+        words: words ?? this.words,
+        translation: translation ?? this.translation,
+        romanization: romanization ?? this.romanization,
+        size: size ?? this.size,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is LyricsLook &&
+      other.words == words &&
+      other.translation == translation &&
+      other.romanization == romanization &&
+      other.size == size;
+
+  @override
+  int get hashCode => Object.hash(words, translation, romanization, size);
+}
+
+class LyricsLooks extends Notifier<LyricsLook> {
+  @override
+  LyricsLook build() {
+    final kept = ref.read(preferencesProvider);
+    return LyricsLook(
+      words: kept.lyricsWords,
+      translation: kept.lyricsTranslation,
+      romanization: kept.lyricsRomanization,
+      size: kept.lyricsSize,
+    );
+  }
+
+  void set(LyricsLook look) {
+    ref.read(preferencesProvider)
+      ..lyricsWords = look.words
+      ..lyricsTranslation = look.translation
+      ..lyricsRomanization = look.romanization
+      ..lyricsSize = look.size;
+    state = look;
+  }
+}
+
+final lyricsLookProvider = NotifierProvider<LyricsLooks, LyricsLook>(LyricsLooks.new);
+
 /// A line lights a moment before it is sung (the Android app's lead).
 const lyricLeadMs = 150;
 
@@ -63,6 +121,7 @@ class LyricsView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final player = ref.watch(playerProvider);
+    final look = ref.watch(lyricsLookProvider);
     return PlayerSelect<Song?>(
       player: player,
       select: (state) => state.current?.song,
@@ -88,11 +147,12 @@ class LyricsView extends ConsumerWidget {
               song: song,
               lines: [for (final line in l.lines) line.text],
               builder: (context, picked, hold, toggle) => !lyricsFollow(l)
-                  ? _Plain(lyrics: l, large: large, edge: edge, picked: picked, hold: hold, toggle: toggle)
+                  ? _Plain(lyrics: l, look: look, large: large, edge: edge, picked: picked, hold: hold, toggle: toggle)
                   : _Synced(
                       key: ValueKey(song.id),
                       player: player,
                       lyrics: l,
+                      look: look,
                       large: large,
                       edge: edge,
                       picked: picked,
@@ -216,9 +276,18 @@ class _Instrumental extends StatelessWidget {
 
 /// Unsynced: a plain scroll, no highlight, and a "Not synced" tag.
 class _Plain extends StatelessWidget {
-  const _Plain({required this.lyrics, required this.large, required this.edge, required this.picked, required this.hold, required this.toggle});
+  const _Plain({
+    required this.lyrics,
+    required this.look,
+    required this.large,
+    required this.edge,
+    required this.picked,
+    required this.hold,
+    required this.toggle,
+  });
 
   final SongLyrics lyrics;
+  final LyricsLook look;
   final bool large;
   final Color? edge;
   final Set<int>? picked;
@@ -229,7 +298,7 @@ class _Plain extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final type = EncoreType.of(context);
-    final style = _lineStyle(context, large).copyWith(color: scheme.onSurface, fontSize: large ? 28 : 20);
+    final style = _lineStyle(context, large).copyWith(color: scheme.onSurface, fontSize: (large ? 28 : 20) * look.scale);
     return _Edges(
       edge,
       ListView(
@@ -311,8 +380,9 @@ class _From extends StatelessWidget {
       );
 }
 
-TextStyle _lineStyle(BuildContext context, bool large) => EncoreType.of(context).collectionTitle.copyWith(
-      fontSize: large ? 40 : 26,
+TextStyle _lineStyle(BuildContext context, bool large, [double scale = 1]) =>
+    EncoreType.of(context).collectionTitle.copyWith(
+      fontSize: (large ? 40 : 26) * scale,
       height: 1.25,
       fontWeight: FontWeight.w700,
       fontVariations: const [FontVariation('wght', 700)],
@@ -355,6 +425,7 @@ class _Synced extends StatefulWidget {
   const _Synced({
     required this.player,
     required this.lyrics,
+    required this.look,
     required this.large,
     required this.edge,
     required this.picked,
@@ -365,6 +436,7 @@ class _Synced extends StatefulWidget {
 
   final PlayerController player;
   final SongLyrics lyrics;
+  final LyricsLook look;
   final bool large;
   final Color? edge;
 
@@ -418,12 +490,19 @@ class _SyncedState extends State<_Synced> with Seen {
   void _run() {
     final moving = seen && widget.player.state.value.playing;
     final line = _current < 0 || _current >= widget.lyrics.lines.length ? null : widget.lyrics.lines[_current];
-    final fills = _gap != null || (line != null && (line.words.isNotEmpty || line.background.isNotEmpty));
+    final fills = _gap != null ||
+        (widget.look.words && line != null && (line.words.isNotEmpty || line.background.isNotEmpty));
     final every = !moving ? null : (fills ? _filling : _waiting);
     if (every == _every) return;
     _every = every;
     _clock?.cancel();
     _clock = every == null ? null : Timer.periodic(every, (_) => _tick());
+  }
+
+  @override
+  void didUpdateWidget(_Synced old) {
+    super.didUpdateWidget(old);
+    if (old.look != widget.look) _run();
   }
 
   @override
@@ -563,6 +642,7 @@ class _SyncedState extends State<_Synced> with Seen {
                               : _LineState.next,
                       position: _position,
                       large: widget.large,
+                      look: widget.look,
                       // Past lines near the sung one are soft; the rest are far off.
                       blurred: widget.picked == null && i < _current && i >= _current - _Line.softened,
                       picked: widget.picked?.contains(i) ?? false,
@@ -609,6 +689,7 @@ class _Line extends StatelessWidget {
     required this.state,
     required this.position,
     required this.large,
+    required this.look,
     required this.onTap,
     required this.onHold,
     this.blurred = false,
@@ -627,6 +708,7 @@ class _Line extends StatelessWidget {
   final _LineState state;
   final ValueNotifier<int> position;
   final bool large;
+  final LyricsLook look;
   final VoidCallback? onTap;
   final VoidCallback onHold;
   final bool blurred;
@@ -643,7 +725,7 @@ class _Line extends StatelessWidget {
 
   Widget _lit(BuildContext context, double light) {
     final scheme = Theme.of(context).colorScheme;
-    final style = _lineStyle(context, large);
+    final style = _lineStyle(context, large, look.scale);
     final now = state == _LineState.now;
     final opposite = line.side == LyricSide.opposite;
     final align = opposite ? TextAlign.end : TextAlign.start;
@@ -659,7 +741,7 @@ class _Line extends StatelessWidget {
         : s.copyWith(color: color);
     final small = quiet(style.copyWith(fontSize: style.fontSize! * 0.6));
     Widget words(List<LyricWord> list, String text, TextStyle style) {
-      if (!now || list.isEmpty) {
+      if (!now || list.isEmpty || !look.words) {
         return Text(text, textAlign: align, style: quiet(style));
       }
       return Wrap(
@@ -696,8 +778,8 @@ class _Line extends StatelessWidget {
                 if (now)
                   for (final b in line.background)
                     Opacity(opacity: 0.7, child: words(b.words, b.text, style.copyWith(fontSize: style.fontSize! * 0.65))),
-                if (line.pronunciation case final p?) Text(p, textAlign: align, style: small),
-                if (line.translation case final t?) Text(t, textAlign: align, style: small),
+                if (line.pronunciation case final p? when look.romanization) Text(p, textAlign: align, style: small),
+                if (line.translation case final t? when look.translation) Text(t, textAlign: align, style: small),
               ],
             ),
           ),

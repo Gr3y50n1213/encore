@@ -28,7 +28,7 @@ webOS 1.x and 2.x and Tizen 2.x (WebKit, 2014 to 2016) are not supported. CI run
 
 ## Features (all targets)
 
-Home (Jump back in, Made for you, Recently added, Favourite albums, Playlists), Library (Albums, Artists, Playlists, Songs, Favourites), album, artist, playlist and mix pages, Search, Now Playing with synced lyrics, queue (jump, move, remove), song menu (Play next, Add to queue, Add to playlist, favourite, Go to album or artist, Play similar songs), likes, one mode button (in order, shuffle, Smart shuffle with its spark symbol, repeat the song, Autoplay), Sleep mode with a sleep timer, the last queue kept, playback reports, and the companion server for history and mixes.
+Home (Jump back in, Made for you, Recently added, Liked albums, Playlists), Library (Albums, Artists, Playlists, Songs, Liked), album, artist, playlist and mix pages, Search, Now Playing with synced lyrics, queue (jump, move, remove), song menu (Play next, Add to queue, Add to playlist, Like, Go to album or artist, Play similar songs), likes, one mode button (in order, shuffle, Smart shuffle with its spark symbol, repeat the song, Autoplay), Sleep mode with a sleep timer, the last queue kept, playback reports, and the companion server for history and mixes.
 
 - Now Playing as in the apps: the wavy progress bar (its full height while playing; flat when paused and with reduced motion), names that don't fit glide to and fro (they end in "..." with reduced motion) and never move the layout, and the cover's colours behind.
 - **Playlists**: rename (Jellyfin and Emby); change the order on Jellyfin (arrows in a browser, a song's menu on a TV).

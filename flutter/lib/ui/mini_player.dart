@@ -180,11 +180,19 @@ class _WideBar extends ConsumerWidget {
   Widget _transport({required bool modes, required bool shaped}) {
     Widget arrow(bool previous) {
       void go() => previous ? player.previous() : player.next();
-      if (shaped) return TransportArrow(previous: previous, onPressed: go);
-      return IconButton(
-        tooltip: previous ? 'Previous song' : 'Next song',
-        onPressed: go,
-        icon: Icon(previous ? Icons.skip_previous_rounded : Icons.skip_next_rounded),
+      if (shaped) return TransportArrow(previous: previous, onPressed: go, player: player);
+      return HoldToScan(
+        player: player,
+        forward: !previous,
+        child: Tooltip(
+          message: previous ? 'Previous song' : 'Next song',
+          // A hold scans; the words show under the pointer.
+          triggerMode: TooltipTriggerMode.manual,
+          child: IconButton(
+            onPressed: go,
+            icon: Icon(previous ? Icons.skip_previous_rounded : Icons.skip_next_rounded),
+          ),
+        ),
       );
     }
 
@@ -449,12 +457,13 @@ class _VolumeControlState extends State<VolumeControl> {
 
 /// Previous and Next, shaped by their arrow (section 22): the end the arrow points
 /// to is fully round, the end beside Play is 10 px, tightening to 4 px when pressed.
-/// Desktop size 68 by 52.
+/// Desktop size 68 by 52. With `player`, holding one scans through the song.
 class TransportArrow extends StatefulWidget {
-  const TransportArrow({required this.previous, required this.onPressed, super.key});
+  const TransportArrow({required this.previous, required this.onPressed, this.player, super.key});
 
   final bool previous;
   final VoidCallback onPressed;
+  final PlayerController? player;
 
   @override
   State<TransportArrow> createState() => TransportArrowState();
@@ -473,8 +482,9 @@ class TransportArrowState extends State<TransportArrow> {
     final roundLeft = widget.previous != rtl;
     final radius = BorderRadius.horizontal(left: roundLeft ? outer : inner, right: roundLeft ? inner : outer);
     final label = widget.previous ? 'Previous song' : 'Next song';
-    return Tooltip(
+    final button = Tooltip(
       message: label,
+      triggerMode: TooltipTriggerMode.manual,
       child: Semantics(
         button: true,
         label: label,
@@ -499,6 +509,8 @@ class TransportArrowState extends State<TransportArrow> {
         ),
       ),
     );
+    final player = widget.player;
+    return player == null ? button : HoldToScan(player: player, forward: !widget.previous, child: button);
   }
 }
 

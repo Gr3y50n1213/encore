@@ -10,6 +10,7 @@ import 'collection_pages.dart';
 import 'components.dart';
 import 'dialogs.dart';
 import 'drag.dart';
+import 'home_screen.dart' show Mosaic;
 import 'material.dart';
 import 'menus.dart';
 import 'song_list.dart';
@@ -183,6 +184,64 @@ class LikedPage extends ConsumerWidget {
               SongList(rows: [for (final s in songs) ListedSong(s.id, s)], onPlay: play, numbered: false),
         ],
       ),
+    );
+  }
+}
+
+/// A genre's songs (Library, Genres), as on Android.
+class GenrePage extends ConsumerWidget {
+  const GenrePage({required this.name, super.key});
+
+  final String name;
+
+  static const _most = 5000;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final core = ref.watch(coreProvider);
+    ref.watch(syncProvider.select((s) => s.generation));
+    final List<Song> songs;
+    try {
+      songs = core.genreSongs(genre: name, offset: 0, limit: _most);
+    } on ApiError catch (e) {
+      return MissingPage("This genre couldn't be read", e.message);
+    }
+    if (songs.isEmpty) {
+      return const MissingPage('No songs in this genre', 'They may have been removed from the server.');
+    }
+    final player = ref.watch(playerProvider);
+    final actions = ref.watch(actionsProvider);
+    void play(List<Song> shown, int i, {bool shuffle = false}) =>
+        player.playSongs(shown, i, StartedFrom.genre, contextId: name, shuffle: shuffle);
+    // One cover for each of the first four albums.
+    final albums = <int?>{};
+    final covers = [
+      for (final s in songs)
+        if (albums.length < 4 && albums.add(s.albumId)) s.id,
+    ];
+    return SongScroll(
+      storageKey: PageStorageKey('genre-$name'),
+      slivers: [
+        SliverToBoxAdapter(
+          child: CollectionHeader(
+            tint: CollectionTint.of(context, null),
+            cover: Mosaic(songIds: covers, size: collectionCoverSize(context), radius: 20),
+            title: name,
+            more: (context) {
+              final host = Navigator.of(context, rootNavigator: true).context;
+              return [
+                MenuAction('Play next', () => actions.playNext(songs)),
+                MenuAction('Add to queue', () => actions.addToQueue(songs)),
+                MenuAction('Add to playlist…', () => showAddToPlaylist(host, songs)),
+              ];
+            },
+            meta: '${songsCount(songs.length)} · ${formatLength(songs.fold(0, (sum, s) => sum + s.durationMs))}',
+            onPlay: () => play(songs, 0),
+            onShuffle: () => play(songs, 0, shuffle: true),
+          ),
+        ),
+        SongList(rows: [for (final s in songs) ListedSong(s.id, s)], onPlay: play, numbered: false),
+      ],
     );
   }
 }

@@ -5,12 +5,18 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.captionBar
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.unit.dp
@@ -30,7 +36,16 @@ val LocalTopBanner = compositionLocalOf { 0.dp }
  * their colours still run edge to edge behind both while their content moves down.
  */
 fun Modifier.topBarsPadding(): Modifier = composed {
-    statusBarsPadding().padding(top = LocalTopBanner.current)
+    windowTopPadding().padding(top = LocalTopBanner.current)
+}
+
+/**
+ * Room for what the system draws along the window's top: the status bar, or in a desktop
+ * window its title bar (the caption bar, which `statusBarsPadding` doesn't count). The
+ * system draws that bar itself, with buttons that can be seen (ADR android-0019).
+ */
+fun Modifier.windowTopPadding(): Modifier = composed {
+    windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.captionBar).only(WindowInsetsSides.Top))
 }
 
 private fun Context.activity(): Activity? = when (this) {

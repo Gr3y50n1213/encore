@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import uk.gcartee.encore.app.ui.input.onRightClick
 import uk.gcartee.encore.app.ui.theme.LocalEncoreType
 import uk.gcartee.encore.tokens.EncoreTokens.Grid
 
@@ -187,7 +188,7 @@ fun GroupRow(
                 .fillMaxWidth()
                 .heightIn(min = ROW_HEIGHT_DP.dp)
                 .let { m ->
-                    if (onClick == null) m else m.combinedClickable(interactionSource = press, indication = LocalIndication.current, role = role, onLongClick = onLongClick, onClick = onClick)
+                    if (onClick == null) m else m.onRightClick(onLongClick).combinedClickable(interactionSource = press, indication = LocalIndication.current, role = role, onLongClick = onLongClick, onClick = onClick)
                 }
                 .padding(horizontal = (Grid.base * 2).dp, vertical = Grid.base.dp),
             verticalAlignment = Alignment.CenterVertically,

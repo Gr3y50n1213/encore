@@ -59,6 +59,9 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
+import uk.gcartee.encore.app.ui.input.HoverTip
+import uk.gcartee.encore.app.ui.input.handPointer
+import uk.gcartee.encore.app.ui.input.onRightClick
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -241,11 +244,20 @@ fun NowPlayingScreen(
         val landscape = maxWidth > maxHeight
         // Read here, in the BoxWithConstraints scope itself.
         val shortWindow = maxHeight < LANDSCAPE_TALL_DP.dp
+        // A desktop window can be any shape (ADR android-0019). Two columns need room for
+        // the transport beside the cover; a short one column scrolls instead of cutting.
+        val sideBySide = landscape && maxWidth >= SIDE_BY_SIDE_DP.dp
+        val narrowSides = maxWidth < ROOMY_SIDES_DP.dp
+        val scrollSide = maxHeight < SCROLL_SIDE_DP.dp
+        val squat = !sideBySide && maxHeight < SQUAT_DP.dp
+        // The cover gives way first, so play and pause show without scrolling.
+        val squatArt = minOf(maxWidth, (maxHeight - SQUAT_REST_DP.dp).coerceAtLeast(SQUAT_ART_MIN_DP.dp))
+        val queueList = androidx.compose.foundation.lazy.rememberLazyListState()
         // Boards 29 and 36: a foldable held half open.
         val fold = if (tv) Posture.Flat else LocalPosture.current
         // A phone on its side: nothing scrolls on the controls side, so the top bar's two
         // buttons move into that column and the spacing tightens. Half open, the same.
-        val dense = (landscape && shortWindow) || fold != Posture.Flat
+        val dense = (sideBySide && shortWindow) || fold != Posture.Flat
         AlbumField(colours, Modifier.fillMaxSize())
         // A projector's picture can be cut at its edges: TV keeps a wider margin (overscan).
         val framed = if (fold == Posture.Flat) {
@@ -257,12 +269,14 @@ fun NowPlayingScreen(
         Column(framed) {
             // Item 1: collapse, "Playing from", More.
             // Board 10: with Lyrics or the Queue open the header is the compact song row below.
-            if ((panel == PlayerPanel.Artwork || landscape) && !dense) Row(Modifier.fillMaxWidth().padding(vertical = Grid.base.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalIconButton(
-                    onClick = onCollapse,
-                    shapes = collapseShapes,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = content.copy(alpha = 0.16f), contentColor = content),
-                ) { Icon(Icons.collapse(), contentDescription = "Close Now Playing") }
+            if ((panel == PlayerPanel.Artwork || sideBySide) && !dense) Row(Modifier.fillMaxWidth().padding(vertical = Grid.base.dp), verticalAlignment = Alignment.CenterVertically) {
+                HoverTip("Close (Esc)") {
+                    FilledTonalIconButton(
+                        onClick = onCollapse,
+                        shapes = collapseShapes,
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = content.copy(alpha = 0.16f), contentColor = content),
+                    ) { Icon(Icons.collapse(), contentDescription = "Close Now Playing") }
+                }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     // Phase 8: offline, a small chip says why other songs are passed over.
                     if (!uk.gcartee.encore.app.ui.components.LocalDownloads.current.online) {
@@ -297,7 +311,7 @@ fun NowPlayingScreen(
                         }, onMenu = { menu = true }, onEnd = { endOfQueue = it })
                         PlayerPanel.Lyrics -> LyricsPanel(host, song, state.positionMs, state.isPlaying, state.durationMs, { scrubbing }, content, onSeek = { PlaybackHub.seekAndPlay(context, it) }, modifier = Modifier.fillMaxSize().fadingEdges())
                         PlayerPanel.Queue -> remoteDevice?.let { d -> RemoteQueuePanel(host, d, content, Modifier.fillMaxSize().fadingEdges()) }
-                            ?: QueuePanel(host, content, onPlayer = { panel = PlayerPanel.Artwork }, modifier = Modifier.fillMaxSize().fadingEdges(), onColour = colours.base)
+                            ?: QueuePanel(host, content, onPlayer = { panel = PlayerPanel.Artwork }, modifier = Modifier.fillMaxSize().fadingEdges(), onColour = colours.base, listState = queueList)
                     }
                 }
                 Box { FieldSheetTheme(colours) { SongMenu(song, expanded = menu, onDismiss = { menu = false }, place = MenuPlace(chosenBy = entry.chosenBy)) } }
@@ -330,6 +344,7 @@ fun NowPlayingScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .semantics { heading() }
+                                    .handPointer()
                                     .clickable(enabled = song.albumId != null) {
                                         onCollapse()
                                         song.albumId?.let { onOpen(Route.Album(it)) }
@@ -339,7 +354,7 @@ fun NowPlayingScreen(
                                 listOfNotNull(song.artist, song.albumTitle).joinToString(" · "),
                                 style = type.nowPlayingSubtitle,
                                 color = colours.secondary,
-                                modifier = Modifier.fillMaxWidth().clickable {
+                                modifier = Modifier.fillMaxWidth().handPointer().clickable {
                                     onCollapse()
                                     actions.goToArtist(song)
                                 },
@@ -388,7 +403,7 @@ fun NowPlayingScreen(
                             if (remaining) "-" + formatDuration(state.durationMs - pos) else formatDuration(state.durationMs),
                             style = type.caption,
                             color = colours.secondary,
-                            modifier = Modifier.clickable { remaining = !remaining },
+                            modifier = Modifier.handPointer().clickable { remaining = !remaining },
                         )
                     }
                     Spacer(Modifier.height(if (dense) Grid.base.dp else (Grid.base * 2).dp))
@@ -491,7 +506,7 @@ fun NowPlayingScreen(
                     }
                     Box(Modifier.weight(1f - TV_LEFT).fillMaxSize().fadingEdges()) {
                         when (panel) {
-                            PlayerPanel.Queue -> remoteDevice?.let { d -> RemoteQueuePanel(host, d, content, Modifier.fillMaxSize()) } ?: QueuePanel(host, content, onPlayer = { panel = PlayerPanel.Lyrics }, modifier = Modifier.fillMaxSize(), onColour = colours.base)
+                            PlayerPanel.Queue -> remoteDevice?.let { d -> RemoteQueuePanel(host, d, content, Modifier.fillMaxSize()) } ?: QueuePanel(host, content, onPlayer = { panel = PlayerPanel.Lyrics }, modifier = Modifier.fillMaxSize(), onColour = colours.base, listState = queueList)
                             else -> LyricsPanel(host, song, state.positionMs, state.isPlaying, state.durationMs, { scrubbing }, content, onSeek = { PlaybackHub.seekAndPlay(context, it) }, modifier = Modifier.fillMaxSize())
                         }
                     }
@@ -518,13 +533,17 @@ fun NowPlayingScreen(
                         }
                     },
                 )
-            } else if (landscape) {
+            } else if (sideBySide) {
                 // The controls side is fixed: it fits (the medium transport on a short window),
-                // so only the artwork's swipe, the lyrics and the queue move.
+                // so only the artwork's swipe, the lyrics and the queue move. A window too
+                // short for it scrolls it.
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy((Grid.base * 3).dp)) {
                     artArea(Modifier.weight(1f).fillMaxSize().padding(vertical = if (dense) Grid.base.dp else 0.dp))
                     Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
-                        controls(false, if (shortWindow) TransportSize.Medium else TransportSize.Large)
+                        val side = rememberScrollState()
+                        Box(Modifier.widthIn(max = CONTROLS_MAX_DP.dp).testTag("now-playing-controls").let { if (scrollSide) it.verticalScroll(side) else it }) {
+                            controls(false, if (shortWindow || narrowSides) TransportSize.Medium else TransportSize.Large)
+                        }
                     }
                 }
             } else if (panel != PlayerPanel.Artwork) {
@@ -569,22 +588,29 @@ fun NowPlayingScreen(
                         }
                     }
                 }
-                Box(Modifier.weight(1f).fillMaxWidth().then(watchTouches).fadingEdges()) {
+                Box(Modifier.weight(1f).align(Alignment.CenterHorizontally).widthIn(max = PANEL_MAX_DP.dp).fillMaxWidth().then(watchTouches).fadingEdges()) {
                     when (panel) {
                         PlayerPanel.Lyrics -> LyricsPanel(host, song, state.positionMs, state.isPlaying, state.durationMs, { scrubbing }, content, onSeek = { PlaybackHub.seekAndPlay(context, it) }, modifier = Modifier.fillMaxSize(), onEmptyTap = { controlsShown = true })
-                        else -> remoteDevice?.let { d -> RemoteQueuePanel(host, d, content, Modifier.fillMaxSize()) } ?: QueuePanel(host, content, onPlayer = { panel = PlayerPanel.Artwork }, modifier = Modifier.fillMaxSize(), onColour = colours.base)
+                        else -> remoteDevice?.let { d -> RemoteQueuePanel(host, d, content, Modifier.fillMaxSize()) } ?: QueuePanel(host, content, onPlayer = { panel = PlayerPanel.Artwork }, modifier = Modifier.fillMaxSize(), onColour = colours.base, listState = queueList)
                     }
                 }
                 AnimatedVisibility(
-                    controlsShown || panel != PlayerPanel.Lyrics,
+                    // A squat window has no room for both the queue and the controls.
+                    (controlsShown || panel != PlayerPanel.Lyrics) && !(squat && panel == PlayerPanel.Queue),
+                    modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = CONTROLS_MAX_DP.dp),
                     enter = if (still) fadeIn(tween(Timing.reduceMotionCrossfadeMs)) else expandVertically(tween(CONTROLS_MOVE_MS)) + fadeIn(tween(CONTROLS_MOVE_MS)),
                     exit = if (still) fadeOut(tween(Timing.reduceMotionCrossfadeMs)) else shrinkVertically(tween(CONTROLS_MOVE_MS)) + fadeOut(tween(CONTROLS_MOVE_MS)),
                 ) {
                     Box(watchTouches) { controls(true, TransportSize.Medium) }
                 }
+            } else if (squat) {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).testTag("now-playing-controls"), horizontalAlignment = Alignment.CenterHorizontally) {
+                    artArea(Modifier.fillMaxWidth().height(squatArt))
+                    Box(Modifier.widthIn(max = CONTROLS_MAX_DP.dp)) { controls(false, TransportSize.Medium) }
+                }
             } else {
                 artArea(Modifier.weight(1f).fillMaxWidth())
-                controls(false, TransportSize.Large)
+                Box(Modifier.align(Alignment.CenterHorizontally).widthIn(max = CONTROLS_MAX_DP.dp).testTag("now-playing-controls")) { controls(false, TransportSize.Large) }
             }
         }
     }
@@ -633,6 +659,7 @@ private fun ArtworkArea(
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(ART_RADIUS_DP.dp)
                         clip = true
                     }
+                    .onRightClick(onMenu)
                     .combinedClickable(
                         // The owner: a tap on the cover plays or pauses, like the button; the
                         // cover shrinks to 88 % paused and grows back playing (item 2).
@@ -693,6 +720,15 @@ private fun MoreButton(open: Boolean, content: Color, onOpen: () -> Unit) {
 }
 private const val ART_MAX_DP = 420
 private const val LANDSCAPE_TALL_DP = 520
+// Desktop windows (ADR android-0019).
+private const val SIDE_BY_SIDE_DP = 600
+private const val ROOMY_SIDES_DP = 700
+private const val SCROLL_SIDE_DP = 440
+private const val SQUAT_DP = 560
+private const val SQUAT_REST_DP = 340
+private const val SQUAT_ART_MIN_DP = 96
+private const val CONTROLS_MAX_DP = 640
+private const val PANEL_MAX_DP = 760
 
 // Encore TV's Now Playing (mock-up 45): the margins Android TV keeps clear of the picture's
 // edges, and the split between the cover's side and the lyrics.

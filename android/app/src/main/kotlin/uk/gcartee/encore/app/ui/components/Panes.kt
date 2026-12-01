@@ -1,6 +1,7 @@
 package uk.gcartee.encore.app.ui.components
 
 import android.os.Build
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.Window
@@ -17,6 +18,8 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -53,15 +56,17 @@ fun paneFor(posture: Posture, window: IntSize): PanePlace? = when (posture) {
 /**
  * Board 03 for a window of its own: a sheet or dialog open as the screen sleeps ignores
  * the touch that comes with waking it, as the app's own window does (MainActivity). It
- * wraps that window's touch dispatch for as long as the content shows.
+ * wraps that window's touch dispatch for as long as the content shows. [onEscape]: what a
+ * keyboard's Escape closes (ADR android-0019).
  */
 @Composable
-fun GuardWindow() {
+fun GuardWindow(onEscape: (() -> Unit)? = null) {
     val view = LocalView.current
+    val escape by rememberUpdatedState(onEscape)
     DisposableEffect(view) {
         val window = view.dialogWindow()
         val before = window?.callback
-        val guarded = before?.let { GuardedCallback(it) }
+        val guarded = before?.let { GuardedCallback(it) { escape } }
         if (guarded != null) window.callback = guarded
         onDispose { if (guarded != null && window.callback === guarded) window.callback = before }
     }
@@ -70,8 +75,22 @@ fun GuardWindow() {
 internal fun View.dialogWindow(): Window? =
     generateSequence(this as Any) { (it as? View)?.parent }.filterIsInstance<DialogWindowProvider>().firstOrNull()?.window
 
-private class GuardedCallback(private val next: Window.Callback) : Window.Callback by next {
+private class GuardedCallback(private val next: Window.Callback, private val escape: () -> (() -> Unit)?) : Window.Callback by next {
     private val guard = WakeTouchGuard(WakeTouchGuard.shared)
+    private var escaping = false
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val close = escape()
+        if (close == null || event.keyCode != KeyEvent.KEYCODE_ESCAPE || !event.hasNoModifiers()) return next.dispatchKeyEvent(event)
+        // Only a press that began in this window closes it.
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            escaping = true
+        } else if (event.action == KeyEvent.ACTION_UP && escaping) {
+            escaping = false
+            if (!event.isCanceled) close()
+        }
+        return true
+    }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         val action = event.actionMasked
@@ -137,7 +156,7 @@ fun EncoreSheet(
         sheetMaxWidth = widest,
         containerColor = containerColor,
     ) {
-        GuardWindow()
+        GuardWindow(onEscape = onDismissRequest)
         content()
     }
 }
@@ -167,7 +186,7 @@ fun EncoreDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = {
             // Here, inside the dialog's own window.
-            GuardWindow()
+            GuardWindow(onEscape = if (properties.dismissOnBackPress) onDismissRequest else null)
             PlaceDialog(place)
             confirmButton()
         },

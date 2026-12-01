@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:encore_core/encore_core.dart';
+import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -98,9 +99,23 @@ class PlayerFaceBuilder extends StatelessWidget {
       );
 }
 
+/// Whether the time after the progress line counts down.
+class TimeLeft extends Notifier<bool> {
+  @override
+  bool build() => ref.read(preferencesProvider).timeLeft;
+
+  void toggle() {
+    state = !state;
+    ref.read(preferencesProvider).timeLeft = state;
+  }
+}
+
+final timeLeftProvider = NotifierProvider<TimeLeft, bool>(TimeLeft.new);
+
 /// The song's place, or its length, as "3:41", in a space that doesn't change as
-/// the digits do. Builds again once a second.
-class PlayerTime extends StatelessWidget {
+/// the digits do. Builds again once a second. A click on the length shows what is
+/// left instead, "-1:12", and back (section 22, the progress bar).
+class PlayerTime extends ConsumerWidget {
   const PlayerTime({required this.player, this.length = false, this.align = TextAlign.start, this.fixed = true, super.key});
 
   final PlayerController player;
@@ -109,20 +124,87 @@ class PlayerTime extends StatelessWidget {
   final bool fixed;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final style = EncoreType.of(context).caption.copyWith(
       color: Theme.of(context).colorScheme.onSurfaceVariant,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
+    final left = length && ref.watch(timeLeftProvider);
     return PlayerSelect<(String, bool)>(
       player: player,
-      select: (s) => (formatTime(length ? s.durationMs : s.positionMs), s.durationMs >= 3600000),
+      select: (s) => (
+        left
+            // Whole seconds on both sides, so the two times always add up.
+            ? '-${formatTime((s.durationMs ~/ 1000 - s.positionMs ~/ 1000) * 1000)}'
+            : formatTime(length ? s.durationMs : s.positionMs),
+        s.durationMs >= 3600000,
+      ),
       builder: (context, shown) {
-        final text = Text(shown.$1, maxLines: 1, softWrap: false, textAlign: align, style: style);
-        if (!fixed) return text;
-        return SizedBox(width: MediaQuery.textScalerOf(context).scale(shown.$2 ? 56 : 40), child: text);
+        Widget text = Text(shown.$1, maxLines: 1, softWrap: false, textAlign: align, style: style);
+        if (fixed) {
+          // The countdown's minus sign has its room from the start.
+          final width = (shown.$2 ? 56.0 : 40.0) + (length ? 4 : 0);
+          text = SizedBox(width: MediaQuery.textScalerOf(context).scale(width), child: text);
+        }
+        if (!length) return text;
+        return Tooltip(
+          message: left ? 'Show the length' : 'Show the time left',
+          child: InkWell(
+            key: const Key('time-length'),
+            borderRadius: BorderRadius.circular(4),
+            onTap: ref.read(timeLeftProvider.notifier).toggle,
+            child: text,
+          ),
+        );
       },
     );
+  }
+}
+
+/// Previous or Next held (board 09, item 6): it scans until let go. The control
+/// inside keeps its click.
+class HoldToScan extends StatelessWidget {
+  const HoldToScan({required this.player, required this.forward, required this.child, super.key});
+
+  final PlayerController player;
+  final bool forward;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onLongPressStart: (_) => player.startScan(forward: forward),
+        onLongPressEnd: (_) => player.stopScan(),
+        onLongPressCancel: player.stopScan,
+        child: child,
+      );
+}
+
+/// Tells how tall its child is, whenever that changes.
+class HeightReport extends SingleChildRenderObjectWidget {
+  const HeightReport({required this.onHeight, super.child, super.key});
+
+  final ValueChanged<double> onHeight;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _HeightReportBox(onHeight);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _HeightReportBox).onHeight = onHeight;
+}
+
+class _HeightReportBox extends RenderProxyBox {
+  _HeightReportBox(this.onHeight);
+
+  ValueChanged<double> onHeight;
+  double? _told;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    if (size.height == _told) return;
+    _told = size.height;
+    onHeight(size.height);
   }
 }
 

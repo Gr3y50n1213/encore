@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/app_controller.dart';
+import '../components.dart' show songsCount;
 import '../dialogs.dart';
 import '../material.dart';
 import 'common.dart';
@@ -83,6 +84,7 @@ class _SuggestionsPageState extends ConsumerState<SuggestionsPage> {
             },
           ),
         ],
+        const _SoundRows(),
         if (hidden.isNotEmpty) ...[
           const SettingsGroup('Hidden mixes'),
           for (final m in hidden)
@@ -113,6 +115,82 @@ class _SuggestionsPageState extends ConsumerState<SuggestionsPage> {
       ],
     );
   }
+}
+
+/// Sound analysis (Phase 10): off until asked, with how far it is and forgetting it.
+class _SoundRows extends ConsumerStatefulWidget {
+  const _SoundRows();
+
+  @override
+  ConsumerState<_SoundRows> createState() => _SoundRowsState();
+}
+
+class _SoundRowsState extends ConsumerState<_SoundRows> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(soundProvider.notifier).refresh();
+    });
+  }
+
+  Future<void> _delete() async {
+    final yes = await confirm(
+      context,
+      title: 'Delete the sound analysis?',
+      line: 'It is forgotten on this computer, on your other devices and on the companion server.',
+      yes: 'Delete',
+      destructive: true,
+    );
+    if (!yes || !mounted) return;
+    await run(ref, () => ref.read(coreProvider).deleteSoundAnalysis(), done: 'Sound analysis deleted');
+    if (mounted) ref.read(soundProvider.notifier).refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final status = ref.watch(soundProvider);
+    if (status == null) return const SizedBox.shrink();
+    final on = status.settings.enabled;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SettingsSwitch(
+          'Sound analysis',
+          line: 'Works out what songs sound like, for moods in Search and even volume. '
+              'Reads about 1 MB of each song, while the app is open',
+          value: on,
+          onChanged: (value) async => say(ref, await ref.read(soundProvider.notifier).setEnabled(value)),
+        ),
+        if (on || status.analysed > 0)
+          SettingsRow(
+            '${status.analysed} of ${songsCount(status.songs)} analysed',
+            line: soundLine(status),
+            icon: Icons.graphic_eq_rounded,
+          ),
+        if (status.analysed > 0)
+          SettingsRow(
+            'Delete sound analysis',
+            icon: Icons.delete_outline_rounded,
+            destructive: true,
+            onTap: () => unawaited(_delete()),
+          ),
+      ],
+    );
+  }
+}
+
+/// Why the analysis isn't running, or that it is.
+String soundLine(SoundStatus status) {
+  if (!status.settings.enabled) return 'Off';
+  if (!status.modelLoaded) return 'This copy of the app has no sound model';
+  if (status.running) return 'Working';
+  return switch (status.lastStop) {
+    SoundStop.offline => 'Waiting for the network',
+    SoundStop.serverBusy => "The server didn't send songs; it is tried again after the next sync",
+    SoundStop.signInNeeded => 'Sign in again to carry on',
+    _ => status.analysed >= status.songs ? 'All done' : 'Carries on after the next sync',
+  };
 }
 
 String adventureLine(Adventurousness level) => switch (level) {

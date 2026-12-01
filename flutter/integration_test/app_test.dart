@@ -315,6 +315,10 @@ Future<void> _profilesAndTheRest(WidgetTester tester, ProviderContainer containe
   expect(core.listeningState().privateListening, isFalse);
 
   await open('/settings/suggestions', 'Reset suggestions', '28-suggestions');
+  // The model ships beside the app, and the core takes it.
+  expect(soundModelFile().existsSync(), isTrue);
+  expect(core.soundStatus().modelLoaded, isTrue);
+  expect(core.soundStatus().settings.enabled, isFalse);
   final mixes = core.mixSettings();
   core.setMixSettings(enabled: false, refreshHour: mixes.refreshHour);
   expect(core.mixSettings().enabled, isFalse);
@@ -500,6 +504,21 @@ void main() {
     container.read(routerProvider).go('/playlist/${list.id}');
     await _see(tester, find.text(list.name));
     await _shot(tester, '12-playlist');
+
+    // A genre's page, and the library's Genres shelf, where the replay has any.
+    final genre = core.genres().firstOrNull;
+    if (genre != null) {
+      expect(core.genreSongs(genre: genre.name, offset: 0, limit: 5), isNotEmpty);
+      container.read(routerProvider).go(genrePath(genre.name));
+      await _see(tester, find.text(genre.name));
+      await _shot(tester, '37-genre');
+      container.read(routerProvider).go('/library');
+      await _see(tester, find.byType(LibraryScreen));
+      await _tap(tester, find.text('Genres'));
+      await _see(tester, find.text(genre.name));
+      await _shot(tester, '38-genres');
+      await _tap(tester, find.text('Albums'));
+    }
 
     await _lyricsAndTheRest(tester, container);
 
