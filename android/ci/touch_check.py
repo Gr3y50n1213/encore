@@ -175,6 +175,26 @@ def profile_sheet(name, turned, scale, may_scroll):
     shell("settings", "put", "system", "font_scale", scale)
     time.sleep(3)
     fresh()
+    width, height, _ = screen()
+    resized = False
+    if name.startswith("sideways") and width < height:
+        # The API 28 emulator ignores the rotation setting: give the display the sideways
+        # size instead, which the app meets the same way.
+        shell("wm", "size", f"{height}x{width}")
+        resized = True
+        time.sleep(3)
+        fresh()
+    try:
+        open_settings_from_the_sheet(name, may_scroll)
+    finally:
+        if resized:
+            shell("wm", "size", "reset")
+            time.sleep(3)
+
+
+def open_settings_from_the_sheet(name, may_scroll):
+    width, height, _ = screen()
+    check((width > height) == name.startswith("sideways"), f"{name}: the screen is {width} by {height}")
     _, avatar = wait_for(AVATAR)
     if avatar is None:
         check(False, f"{name}: the profile picture is not on Home")
