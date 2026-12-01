@@ -697,7 +697,7 @@ impl Inner {
             store.apply_mix_pin(id, pinned, &payload["mix"], hlc, device)?;
         } else {
             let hidden = payload["hidden"].as_bool().unwrap_or(false);
-            store.apply_mix_hide(id, hidden, hlc, device)?;
+            store.apply_mix_hide(id, hidden, &payload["mix"], hlc, device)?;
         }
         if !guest {
             store.insert_event(&EventRecord {
@@ -1063,6 +1063,7 @@ impl EncoreCore {
         lock(&p.store)?.set_recs_state(MIX_SET_KEY, None)?;
         lock(&p.store)?.set_recs_state(RANKER_KEY, None)?;
         lock(&p.store)?.set_recs_state(MOOD_MIXES_KEY, None)?;
+        lock(&p.store)?.forget_mix_copies()?;
         self.inner.record_event(
             &p,
             "resetSuggestions",
@@ -1089,6 +1090,7 @@ impl EncoreCore {
             // A ranker learned from those plays goes with them, and the mood mixes it ordered.
             store.set_recs_state(RANKER_KEY, None)?;
             store.set_recs_state(MOOD_MIXES_KEY, None)?;
+            store.forget_mix_copies()?;
             n
         };
         self.inner.record_event(
@@ -1124,7 +1126,9 @@ impl EncoreCore {
         self.spawn(async move {
             // A new set starts over: no kept names or refreshed songs.
             if let Ok(p) = inner.profile() {
-                super::mix_edits::forget_edits(&*lock(&p.store)?)?;
+                let store = lock(&p.store)?;
+                super::mix_edits::forget_edits(&store)?;
+                store.forget_shown_mixes()?;
             }
             let from_server = server_set(&inner, true).await;
             let home = tokio::task::block_in_place(|| home_of(&inner, true, from_server));
@@ -1258,12 +1262,54 @@ impl EncoreCore {
             let guest = self.inner.in_guest(&p)?;
             let hlc = lock(&p.edits_clock)?.tick(now_ms()).to_string();
             let store = lock(&p.store)?;
-            let payload = serde_json::json!({ "mixId": mix_id, "hidden": true });
+            // The mix goes with the word, so any device can list it and show it again.
+            let mix = Inner::stored::<recs::MixSet>(&store, MIX_SET_KEY)
+                .and_then(|set| set.mixes.into_iter().find(|m| m.id == mix_id));
+            let payload = serde_json::json!({ "mixId": mix_id, "hidden": true, "mix": mix });
             self.inner
                 .keep_mix_word(&store, guest, "mixHide", &hlc, payload)?;
         }
         self.send_soon();
         // Next up may have been this one (Phase 9).
+        self.inner.widgets_soon();
+        Ok(())
+    }
+
+    /// The mixes hidden from today's set, the latest hidden first. Earlier days'
+    /// mixes don't come back, so they aren't listed.
+    pub fn hidden_mixes(&self) -> Result<Vec<HiddenMix>, EncoreError> {
+        let p = self.inner.profile()?;
+        let store = lock(&p.store)?;
+        Ok(store
+            .hidden_mixes_of_the_day()?
+            .into_iter()
+            .filter_map(|m| serde_json::from_value::<recs::Mix>(m).ok())
+            .map(|m| HiddenMix {
+                song_count: m.songs.len() as u32,
+                mix_id: m.id,
+                title: m.title,
+                subtitle: m.subtitle,
+            })
+            .collect())
+    }
+
+    /// Show a hidden mix again: it goes back into today's set, here and on the
+    /// profile's other devices. An ID that isn't hidden changes nothing.
+    pub fn unhide_mix(&self, mix_id: String) -> Result<(), EncoreError> {
+        let p = self.inner.profile()?;
+        let guest = self.inner.in_guest(&p)?;
+        let hlc = lock(&p.edits_clock)?.tick(now_ms()).to_string();
+        {
+            let store = lock(&p.store)?;
+            let hidden: Vec<String> = Inner::stored(&store, HIDDEN_KEY).unwrap_or_default();
+            if !hidden.contains(&mix_id) {
+                return Ok(());
+            }
+            let payload = serde_json::json!({ "mixId": mix_id, "hidden": false });
+            self.inner
+                .keep_mix_word(&store, guest, "mixHide", &hlc, payload)?;
+        }
+        self.send_soon();
         self.inner.widgets_soon();
         Ok(())
     }
@@ -1688,6 +1734,13 @@ async fn server_set(inner: &Arc<Inner>, regenerate: bool) -> Option<recs::MixSet
         // The server's set of today may be older than a hide.
         let hidden: Vec<String> = Inner::stored(&store, HIDDEN_KEY).unwrap_or_default();
         set.mixes.retain(|m| !hidden.contains(&m.id));
+        // It may also be older than a Show again: that mix goes back in.
+        if let Ok(mut v) = serde_json::to_value(&set)
+            && store.put_back_shown_mixes(&mut v, None).unwrap_or(false)
+            && let Ok(back) = serde_json::from_value(v)
+        {
+            set = back;
+        }
         super::mix_edits::apply_edits(&store, set.made_utc_ms, &mut set.mixes);
         let _ = Inner::store_json(&store, MIX_SET_KEY, &set);
     }

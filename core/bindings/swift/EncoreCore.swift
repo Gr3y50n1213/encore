@@ -2107,6 +2107,12 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
     func fewerLikeThis(songId: Int64) throws 
     
     /**
+     * The mixes hidden from today's set, the latest hidden first. Earlier days'
+     * mixes don't come back, so they aren't listed.
+     */
+    func hiddenMixes() throws  -> [HiddenMix]
+    
+    /**
      * Hide a mix from today's set (Undo: `unhide_mix`).
      */
     func hideMix(mixId: String) throws 
@@ -2234,6 +2240,12 @@ public protocol EncoreCoreProtocol: AnyObject, Sendable {
      * whether a new one was saved. Async.
      */
     func trainRankerIfDue() async throws  -> Bool
+    
+    /**
+     * Show a hidden mix again: it goes back into today's set, here and on the
+     * profile's other devices. An ID that isn't hidden changes nothing.
+     */
+    func unhideMix(mixId: String) throws 
     
     /**
      * Why this song (board 38): one or two reasons and up to two "sounds like".
@@ -5601,6 +5613,19 @@ open func fewerLikeThis(songId: Int64)throws   {try rustCallWithError(FfiConvert
 }
     
     /**
+     * The mixes hidden from today's set, the latest hidden first. Earlier days'
+     * mixes don't come back, so they aren't listed.
+     */
+open func hiddenMixes()throws  -> [HiddenMix]  {
+    return try  FfiConverterSequenceTypeHiddenMix.lift(try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_hidden_mixes(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
      * Hide a mix from today's set (Undo: `unhide_mix`).
      */
 open func hideMix(mixId: String)throws   {try rustCallWithError(FfiConverterTypeEncoreError_lift) {
@@ -5908,6 +5933,19 @@ open func trainRankerIfDue()async throws  -> Bool  {
             liftFunc: FfiConverterBool.lift,
             errorHandler: FfiConverterTypeEncoreError_lift
         )
+}
+    
+    /**
+     * Show a hidden mix again: it goes back into today's set, here and on the
+     * profile's other devices. An ID that isn't hidden changes nothing.
+     */
+open func unhideMix(mixId: String)throws   {try rustCallWithError(FfiConverterTypeEncoreError_lift) {
+        uniffiCallStatus in
+    uniffi_encore_core_fn_method_encorecore_unhide_mix(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(mixId),uniffiCallStatus
+    )
+}
 }
     
     /**
@@ -8527,6 +8565,77 @@ public func FfiConverterTypeHandoffInfo_lift(_ buf: RustBuffer) throws -> Handof
 #endif
 public func FfiConverterTypeHandoffInfo_lower(_ value: HandoffInfo) -> RustBuffer {
     return FfiConverterTypeHandoffInfo.lower(value)
+}
+
+
+/**
+ * A mix hidden from today's set (`hidden_mixes`), to show again with `unhide_mix`.
+ */
+public struct HiddenMix: Equatable, Hashable {
+    public var mixId: String
+    public var title: String
+    /**
+     * "Mostly A, B and 12 more".
+     */
+    public var subtitle: String
+    public var songCount: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(mixId: String, title: String, 
+        /**
+         * "Mostly A, B and 12 more".
+         */subtitle: String, songCount: UInt32) {
+        self.mixId = mixId
+        self.title = title
+        self.subtitle = subtitle
+        self.songCount = songCount
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension HiddenMix: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeHiddenMix: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> HiddenMix {
+        return
+            try HiddenMix(
+                mixId: FfiConverterString.read(from: &buf), 
+                title: FfiConverterString.read(from: &buf), 
+                subtitle: FfiConverterString.read(from: &buf), 
+                songCount: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: HiddenMix, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.mixId, into: &buf)
+        FfiConverterString.write(value.title, into: &buf)
+        FfiConverterString.write(value.subtitle, into: &buf)
+        FfiConverterUInt32.write(value.songCount, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHiddenMix_lift(_ buf: RustBuffer) throws -> HiddenMix {
+    return try FfiConverterTypeHiddenMix.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHiddenMix_lower(_ value: HiddenMix) -> RustBuffer {
+    return FfiConverterTypeHiddenMix.lower(value)
 }
 
 
@@ -21148,6 +21257,31 @@ fileprivate struct FfiConverterSequenceTypeGenreSummary: FfiConverterRustBuffer 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeHiddenMix: FfiConverterRustBuffer {
+    typealias SwiftType = [HiddenMix]
+
+    public static func write(_ value: [HiddenMix], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeHiddenMix.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [HiddenMix] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [HiddenMix]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeHiddenMix.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeHttpHeader: FfiConverterRustBuffer {
     typealias SwiftType = [HttpHeader]
 
@@ -22785,6 +22919,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_encore_core_checksum_method_encorecore_fewer_like_this() != 5586) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_encore_core_checksum_method_encorecore_hidden_mixes() != 17983) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_encore_core_checksum_method_encorecore_hide_mix() != 6726) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -22846,6 +22983,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_train_ranker_if_due() != 30378) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_encore_core_checksum_method_encorecore_unhide_mix() != 43830) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_encore_core_checksum_method_encorecore_why_this_song() != 5198) {

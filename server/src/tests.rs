@@ -295,6 +295,50 @@ async fn a_like_on_the_phone_reaches_the_waiting_mac_within_a_second() {
 }
 
 #[tokio::test]
+async fn a_device_ahead_of_the_log_is_told_at_once_to_send_again() {
+    let (app, state) = server();
+    state.db.begin_log_run(1).unwrap();
+    let phone = sign_in(&app, "good-sam", "phone").await;
+    let mac = sign_in(&app, "good-sam", "mac").await;
+    let phone_t = phone["access_token"].as_str().unwrap().to_owned();
+    let mac_t = mac["access_token"].as_str().unwrap().to_owned();
+    let (_, pushed) = call(
+        &app,
+        "POST",
+        "/sync/push",
+        Some(&phone_t),
+        Some(json!({ "events": [like("e1", "k1")] })),
+    )
+    .await;
+    let log = pushed["log"].as_str().unwrap().to_owned();
+    let seq = pushed["seq"].as_i64().unwrap();
+
+    // In step: no word of a restore.
+    let path = format!("/sync/pull?cursor={seq}&log={log}&seen={seq}");
+    let (_, got) = call(&app, "GET", &path, Some(&mac_t), None).await;
+    assert_eq!(got["log"].as_str(), Some(log.as_str()));
+    assert_eq!((got.get("restored"), &got["events"]), (None, &json!([])));
+
+    // It saw more than this log holds, or a run this log never had: told, from the
+    // start, without waiting, though the cursor alone would pass.
+    for query in [
+        format!("cursor={seq}&log={log}&seen={}", seq + 5),
+        "cursor=0&log=another&seen=0".to_owned(),
+    ] {
+        let t = Instant::now();
+        let path = format!("/sync/pull?wait=5&{query}");
+        let (_, got) = call(&app, "GET", &path, Some(&mac_t), None).await;
+        assert!(t.elapsed() < Duration::from_secs(4));
+        assert_eq!(got["restored"], true, "{got}");
+        assert_eq!(got["events"][0]["id"], "e1");
+    }
+    // An older app names no run and is answered as before.
+    let path = format!("/sync/pull?cursor={seq}");
+    let (_, old) = call(&app, "GET", &path, Some(&mac_t), None).await;
+    assert_eq!((old.get("restored"), &old["events"]), (None, &json!([])));
+}
+
+#[tokio::test]
 async fn two_people_on_one_ipad_never_see_each_others_events() {
     let (app, _) = server();
     let sam = sign_in(&app, "good-sam", "ipad").await;

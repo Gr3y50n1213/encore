@@ -207,6 +207,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
  PlatformInt64  handoffReady({required String transferId });
 
 
+ List<HiddenMix>  hiddenMixes();
+
+
  void  hideMix({required String mixId });
 
 
@@ -726,6 +729,9 @@ static Encore  create({required CoreConfig config })=>RustLib.instance.api.crate
 
 
  QueueState  undoQueue();
+
+
+ void  unhideMix({required String mixId });
 
 
  EditResult  unlike({required Int64List songIds });
@@ -1696,6 +1702,32 @@ final String? reason;
             other is HandoffInfo &&
                 runtimeType == other.runtimeType
                 && transferId == other.transferId&& deviceId == other.deviceId&& deviceName == other.deviceName&& entry == other.entry&& positionMs == other.positionMs&& playing == other.playing&& volume == other.volume&& unknownSongs == other.unknownSongs&& reason == other.reason;
+
+            }
+
+class HiddenMix  {
+                final String mixId;
+final String title;
+final String subtitle;
+final int songCount;
+
+                const HiddenMix({required this.mixId ,required this.title ,required this.subtitle ,required this.songCount ,});
+
+
+
+
+
+        @override
+        int get hashCode => mixId.hashCode^title.hashCode^subtitle.hashCode^songCount.hashCode;
+
+
+
+        @override
+        bool operator ==(Object other) =>
+            identical(this, other) ||
+            other is HiddenMix &&
+                runtimeType == other.runtimeType
+                && mixId == other.mixId&& title == other.title&& subtitle == other.subtitle&& songCount == other.songCount;
 
             }
 

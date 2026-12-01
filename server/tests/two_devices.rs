@@ -537,13 +537,31 @@ fn changes_wait_while_the_server_is_away_and_arrive_when_it_is_back() {
     // The server is restored from the backup, which never saw the like.
     drop(server);
     copy_files(&backup.0, &server_dir.0);
+    // Before the phone can look, another device pushes the restored log well past the
+    // phone's cursor (here on another port, which the phone doesn't know).
+    {
+        let (other_addr, _other) = start_server(&server_dir);
+        let (_dir, laptop, _, _) = device("laptop", other_addr);
+        block(laptop.connect_companion(format!("http://127.0.0.1:{}", other_addr.port()))).unwrap();
+        let spare = laptop
+            .songs(SongSort::Title, 0, 1000)
+            .unwrap()
+            .into_iter()
+            .find(|s| s.id != song)
+            .expect("another song")
+            .id;
+        for _ in 0..20 {
+            laptop.like(vec![spare]).unwrap();
+            laptop.unlike(vec![spare]).unwrap();
+        }
+        block(laptop.sync_now()).unwrap();
+        assert_eq!(laptop.sync_status().unwrap().pending, 0);
+        block(laptop.disconnect_companion()).unwrap();
+    }
     let (_, _server) = start_server_at(&server_dir, addr.port());
     phone
         .set_connectivity(true, Network::Wifi, Vec::new())
         .unwrap();
-    // The phone looks first: the server tells a restore only by a log shorter than what a
-    // device has seen, so a device that joined and sent its own events before then would
-    // hide it.
     block(phone.sync_now()).unwrap();
     // A device that joins now still gets it: the phone noticed and sent it again.
     let (_td, tablet, tablet_events, _) = device("tablet", addr);

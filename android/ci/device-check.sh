@@ -276,8 +276,8 @@ echo "device-check: passed on API $sdk ($abi)"
 # windows, which take a restart to switch on.
 # A tablet by its screen: the shorter side is at least 1500 pixels (the emulator doesn't
 # call itself one in ro.build.characteristics).
-short="$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | head -n 1 | tr x '
-' | sort -n | head -n 1)"
+read -r wide high <<< "$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | head -n 1 | tr x ' ')"
+short=$((wide < high ? wide : high))
 if [ "${short:-0}" -ge 1500 ]; then
   echo "== 4. Desktop windows on the tablet (best effort)"
   (

@@ -61,7 +61,7 @@ export function playingPage(ctx: Context): Page {
   const extras = h("div", { class: "extras" }, [
     lyricsTab,
     queueTab,
-    button("Sleep", "bedtime", () => ctx.app.sleep(), "chip sleep-button"),
+    button("Sleep mode", "bedtime", () => ctx.app.sleep(), "chip sleep-button"),
     button(
       "More",
       "more_vert",
