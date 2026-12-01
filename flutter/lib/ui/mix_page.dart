@@ -60,7 +60,7 @@ List<MenuAction> mixActions(BuildContext context, WidgetRef ref, MixSummary mix,
   return [
     MenuAction('Play', () => player.playMix(mix.mixId)),
     MenuAction('Shuffle', () => player.playSongs(songs(), 0, StartedFrom.mix, contextId: mix.mixId, shuffle: true)),
-    MenuAction('Smart shuffle', () => player.smartShuffle(songs(), StartedFrom.mix, contextId: mix.mixId)),
+    MenuAction('Smart shuffle', () => player.smartShuffle(songs(), StartedFrom.mix, contextId: mix.mixId), icon: smartShuffleIcon),
     MenuAction('Play next', () => actions.playNext(songs())),
     MenuAction('Add to queue', () => actions.addToQueue(songs())),
     if (!onPage) MenuAction('Open mix', () => unawaited(router.push(mixPath(mix.mixId)))),
@@ -153,7 +153,7 @@ class MixDetailPage extends ConsumerWidget {
               onPressed: songs.isEmpty
                   ? null
                   : () => player.smartShuffle(songs, StartedFrom.mix, contextId: mix.mixId),
-              icon: const Icon(Icons.auto_awesome_rounded),
+              icon: const Icon(smartShuffleIcon),
               label: const Text('Smart shuffle'),
             ),
           ),

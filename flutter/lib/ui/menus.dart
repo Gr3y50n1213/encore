@@ -15,13 +15,17 @@ import 'material.dart';
 
 /// One line of a menu (board 13). Destructive ones sit apart, in red, last.
 class MenuAction {
-  const MenuAction(this.label, this.run, {this.destructive = false, this.shortcut});
+  const MenuAction(this.label, this.run, {this.destructive = false, this.shortcut, this.icon});
 
   final String label;
   final VoidCallback run;
   final bool destructive;
   final String? shortcut;
+  final IconData? icon;
 }
+
+/// Smart shuffle's mark, everywhere it is offered (the Android app's spark).
+const smartShuffleIcon = Icons.auto_awesome_rounded;
 
 typedef MenuBuilder = List<MenuAction> Function(BuildContext context);
 
@@ -39,6 +43,10 @@ List<PopupMenuEntry<MenuAction>> _entries(BuildContext context, List<MenuAction>
       height: 40,
       child: Row(
         children: [
+          if (a.icon case final icon?) ...[
+            Icon(icon, size: 18, color: scheme.onSurfaceVariant),
+            const SizedBox(width: 8),
+          ],
           Expanded(
             child: Text(
               a.label,

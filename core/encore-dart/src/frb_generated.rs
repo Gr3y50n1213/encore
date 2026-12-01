@@ -14102,6 +14102,7 @@ const _: fn() = || {
         let _: Vec<crate::api::core::QueueEntry> = QueueState.up_next;
         let _: Vec<crate::api::core::QueueEntry> = QueueState.autoplay;
         let _: bool = QueueState.shuffle;
+        let _: bool = QueueState.smart_shuffle;
         let _: crate::api::core::RepeatMode = QueueState.repeat;
         let _: bool = QueueState.autoplay_enabled;
         let _: bool = QueueState.can_undo;
@@ -17509,6 +17510,7 @@ impl SseDecode for crate::api::core::QueueState {
         let mut var_upNext = <Vec<crate::api::core::QueueEntry>>::sse_decode(deserializer);
         let mut var_autoplay = <Vec<crate::api::core::QueueEntry>>::sse_decode(deserializer);
         let mut var_shuffle = <bool>::sse_decode(deserializer);
+        let mut var_smartShuffle = <bool>::sse_decode(deserializer);
         let mut var_repeat = <crate::api::core::RepeatMode>::sse_decode(deserializer);
         let mut var_autoplayEnabled = <bool>::sse_decode(deserializer);
         let mut var_canUndo = <bool>::sse_decode(deserializer);
@@ -17518,6 +17520,7 @@ impl SseDecode for crate::api::core::QueueState {
             up_next: var_upNext,
             autoplay: var_autoplay,
             shuffle: var_shuffle,
+            smart_shuffle: var_smartShuffle,
             repeat: var_repeat,
             autoplay_enabled: var_autoplayEnabled,
             can_undo: var_canUndo,
@@ -21630,6 +21633,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::core::QueueState> 
             self.0.up_next.into_into_dart().into_dart(),
             self.0.autoplay.into_into_dart().into_dart(),
             self.0.shuffle.into_into_dart().into_dart(),
+            self.0.smart_shuffle.into_into_dart().into_dart(),
             self.0.repeat.into_into_dart().into_dart(),
             self.0.autoplay_enabled.into_into_dart().into_dart(),
             self.0.can_undo.into_into_dart().into_dart(),
@@ -25610,6 +25614,7 @@ impl SseEncode for crate::api::core::QueueState {
         <Vec<crate::api::core::QueueEntry>>::sse_encode(self.up_next, serializer);
         <Vec<crate::api::core::QueueEntry>>::sse_encode(self.autoplay, serializer);
         <bool>::sse_encode(self.shuffle, serializer);
+        <bool>::sse_encode(self.smart_shuffle, serializer);
         <crate::api::core::RepeatMode>::sse_encode(self.repeat, serializer);
         <bool>::sse_encode(self.autoplay_enabled, serializer);
         <bool>::sse_encode(self.can_undo, serializer);

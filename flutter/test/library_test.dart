@@ -189,7 +189,9 @@ void main() {
     final app = await _open(tester, '/playlist/1');
     final first = tester.getRect(find.byKey(const ValueKey('song-0')));
     final gesture = await _drag(tester, tester.getCenter(_row('Song 3')), first.topCenter + const Offset(0, 6));
-    expect(find.byKey(const Key('insertion-line')), findsOneWidget);
+    // The row itself follows the pointer.
+    await Harness.settle(tester);
+    expect(find.byKey(const Key('drag-row')), findsOneWidget);
     await _drop(tester, gesture);
     expect(app.core.lists[1]!.songs, [3, 1, 2]);
   });

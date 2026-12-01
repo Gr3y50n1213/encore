@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:encore_core/encore_core.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
@@ -398,6 +399,7 @@ class _SyncedState extends State<_Synced> with Seen {
   final _scroll = ScrollController();
   int _current = -1;
   LyricGap? _gap;
+  final _dots = GlobalKey();
   Timer? _handTimer;
   Timer? _backTimer;
   int? _back;
@@ -444,12 +446,23 @@ class _SyncedState extends State<_Synced> with Seen {
     final gap = gapAt(widget.lyrics, at);
     if (line == _current && gap == _gap) return;
     final moved = line != _current;
+    _closeUp(gap, line);
     setState(() {
       _current = line;
       _gap = gap;
     });
     _run();
     if (moved) WidgetsBinding.instance.addPostFrameCallback((_) => _follow());
+  }
+
+  /// Dots leaving from above the sung line would lift every line below them by their
+  /// height at once, so the view scrolls back by as much and nothing seems to move.
+  void _closeUp(LyricGap? next, int line) {
+    final was = _gap;
+    if (was == null || next == was || !_scroll.hasClients || (was.afterLine ?? -1) >= line) return;
+    final height = _dots.currentContext?.size?.height;
+    if (height == null) return;
+    _scroll.position.correctBy(-min(height, _scroll.position.pixels));
   }
 
   void _follow({bool jump = false}) {
@@ -505,6 +518,7 @@ class _SyncedState extends State<_Synced> with Seen {
     final lyrics = widget.lyrics;
     final gap = _gap;
     Widget dots(LyricGap g) => Padding(
+          key: _dots,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           child: Align(
             alignment: Alignment.centerLeft,
@@ -606,6 +620,9 @@ class _Line extends StatelessWidget {
   static const softened = 5;
   static const _blur = 1.2;
 
+  /// A line brightens or dims as the lines move.
+  static const _light = Duration(milliseconds: 450);
+
   final LyricLine line;
   final _LineState state;
   final ValueNotifier<int> position;
@@ -616,15 +633,21 @@ class _Line extends StatelessWidget {
   final bool picked;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(
+          end: switch (state) { _LineState.now => 1.0, _LineState.past => 0.4, _LineState.next => 0.55 },
+        ),
+        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : _light,
+        builder: (context, light, _) => _lit(context, light),
+      );
+
+  Widget _lit(BuildContext context, double light) {
     final scheme = Theme.of(context).colorScheme;
     final style = _lineStyle(context, large);
     final now = state == _LineState.now;
     final opposite = line.side == LyricSide.opposite;
     final align = opposite ? TextAlign.end : TextAlign.start;
-    final color = scheme.onSurface.withValues(
-      alpha: switch (state) { _LineState.now => 1, _LineState.past => 0.4, _LineState.next => 0.55 },
-    );
+    final color = scheme.onSurface.withValues(alpha: light);
     // A soft line is painted through a blur of the glyphs themselves, which costs
     // far less than blurring a layer.
     TextStyle quiet(TextStyle s) => blurred
@@ -642,7 +665,7 @@ class _Line extends StatelessWidget {
       return Wrap(
         alignment: opposite ? WrapAlignment.end : WrapAlignment.start,
         children: [
-          for (final w in list) _Word(word: w, style: style.copyWith(color: scheme.onSurface), position: position),
+          for (final w in list) _Word(word: w, style: style.copyWith(color: color), position: position),
         ],
       );
     }
@@ -697,7 +720,7 @@ class _Word extends StatelessWidget {
     // The space after a word is part of its box, so syllables of one word touch.
     final text = Text(word.spaceAfter ? '${word.text} ' : word.text, style: style);
     final full = style.color!;
-    final dim = full.withValues(alpha: 0.35);
+    final dim = full.withValues(alpha: full.a * 0.35);
     return ValueListenableBuilder<int>(
       valueListenable: position,
       child: text,

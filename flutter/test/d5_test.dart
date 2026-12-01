@@ -253,6 +253,7 @@ void main() {
       upNext: const [],
       autoplay: const [],
       shuffle: false,
+      smartShuffle: false,
       repeat: RepeatMode.off,
       autoplayEnabled: false,
       canUndo: false,

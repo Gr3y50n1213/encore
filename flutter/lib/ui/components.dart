@@ -301,12 +301,20 @@ ButtonStyle encoreButtonStyle({required Color background, required Color foregro
 /// (33 % of the height) while playing, tighter (19 %) while pressed; a spinner while
 /// loading. The 8 % hover and 12 % pressed layers come from the theme.
 class PlayButton extends StatefulWidget {
-  const PlayButton({required this.playing, required this.onPressed, this.loading = false, this.size = 52, super.key});
+  const PlayButton({required this.playing, required this.onPressed, this.loading = false, this.size = 52, this.width, super.key});
+
+  /// Between the large Previous and Next: their height, and wider by the Android
+  /// app's share (112 to 88).
+  const PlayButton.wide({required this.playing, required this.onPressed, this.loading = false, super.key})
+      : size = 52,
+        width = 86;
 
   final bool playing;
   final bool loading;
   final VoidCallback? onPressed;
+  /// The height, and the width too unless [width] says otherwise.
   final double size;
+  final double? width;
 
   @override
   State<PlayButton> createState() => _PlayButtonState();
@@ -333,7 +341,7 @@ class _PlayButtonState extends State<PlayButton> {
       child: AnimatedContainer(
         duration: reduce ? Duration.zero : const Duration(milliseconds: 220),
         curve: Curves.easeOutBack,
-        width: h,
+        width: widget.width ?? h,
         height: h,
         decoration: BoxDecoration(color: scheme.primary, borderRadius: BorderRadius.circular(radius)),
         child: Material(
