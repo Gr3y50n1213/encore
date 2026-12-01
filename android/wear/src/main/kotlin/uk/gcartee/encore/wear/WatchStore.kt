@@ -71,6 +71,22 @@ object WatchStore {
     private val _notice = MutableStateFlow<Notice?>(null)
     val notice: StateFlow<Notice?> = _notice.asStateFlow()
 
+    /** A sentence from the watch itself, shown where the phone's are. */
+    fun say(words: String) {
+        _notice.value = Notice(words, System.currentTimeMillis())
+    }
+
+    /** The debug build's screenshots (DemoActivity) invent a Play on list. */
+    internal fun invent(outputs: Outputs?) {
+        _outputs.value = outputs
+    }
+
+    /** Reads the saved values again: DemoActivity writes new ones into a running process. */
+    internal fun reload(context: Context) {
+        synchronized(this) { loaded = false }
+        load(context)
+    }
+
     /** Bumped when the cover file changes. */
     private val _cover = MutableStateFlow(0)
     val coverVersion: StateFlow<Int> = _cover.asStateFlow()

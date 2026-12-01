@@ -2,14 +2,15 @@
 //
 // One window: the artist, the title in bold, a rule, the lyric line being sung in italics,
 // and an action bar: up = previous, select = play or pause, down = next, and a long press
-// of select = Like. The music plays on the phone; this is its remote. The phone's Encore
-// sends Now Playing through the Pebble app as AppMessages (title, artist, lyric, playing,
-// liked, private) and gets the buttons back as one "cmd" each.
+// of select = Like. A liked song has a heart on the rule. The music plays on the phone; this
+// is its remote. The phone's Encore sends Now Playing through the Pebble app as AppMessages
+// (title, artist, lyric, playing, liked, private) and gets the buttons back as one "cmd" each.
 //
 // With "private" set (the phone's "Hide listening history while locked", while nothing
-// plays), the phone sends no titles and this shows only "Encore" and the controls.
+// plays), the phone sends no titles and this shows only Encore's mark and name.
 // The Pebble's fonts have no italic, so the lyric is slanted here: drawn upright, then
 // each pixel row of each line is shifted right a little more the higher it is.
+// A text size above the watch's usual one (its settings) takes one step bigger fonts.
 
 #include <pebble.h>
 
@@ -29,10 +30,18 @@
 // One pixel of slant for every SLANT rows up a line.
 #define SLANT 4
 
+// The gaps between the artist and the title, and between the title and what follows.
+#define ARTIST_GAP 2
+#define TITLE_GAP 6
 // From the top of the rule to the top of the lyric.
 #define RULE_SPACE 4
+#define RULE_HEIGHT 2
 // What a font draws below the height it reports for a text.
 #define DESCENDER_ROOM 6
+// The room a heart takes on the rule.
+#define HEART_ROOM 18
+// How far text stays inside a round screen's edge.
+#define ROUND_MARGIN 4
 
 // The "cmd" values, as the phone reads them (PebbleCommand in PebbleProtocol.kt).
 enum {
@@ -61,24 +70,92 @@ static bool s_private;
 // Whether the phone has answered since the app opened.
 static bool s_heard;
 
-// --- Drawing ---
+// --- Sizes ---
 
 static bool prv_big_screen(void) {
   return PBL_DISPLAY_WIDTH >= 200;
+}
+
+// Whether the wearer asked for bigger text than this watch usually has (the screens 200 rows
+// and taller start at "large", the others at "medium").
+static bool prv_large_text(void) {
+#if defined(PBL_PLATFORM_APLITE)
+  return false;
+#else
+  const PreferredContentSize usual =
+      PBL_DISPLAY_HEIGHT >= 200 ? PreferredContentSizeLarge : PreferredContentSizeMedium;
+  return preferred_content_size() > usual;
+#endif
 }
 
 static GFont prv_font(const char *key) {
   return fonts_get_system_font(key);
 }
 
+// The artist's and the lyric's font.
+static GFont prv_text_font(void) {
+  if (prv_big_screen()) {
+    return prv_font(prv_large_text() ? FONT_KEY_GOTHIC_28 : FONT_KEY_GOTHIC_24);
+  }
+  return prv_font(prv_large_text() ? FONT_KEY_GOTHIC_24 : FONT_KEY_GOTHIC_18);
+}
+
+// The title's.
+static GFont prv_title_font(void) {
+  if (prv_big_screen() || prv_large_text()) {
+    return prv_font(FONT_KEY_GOTHIC_28_BOLD);
+  }
+  return prv_font(FONT_KEY_GOTHIC_24_BOLD);
+}
+
+static GColor prv_accent(void) {
+  return COLOR_FALLBACK(GColorImperialPurple, GColorBlack);
+}
+
+// --- Where things go ---
+
 // Where the text goes: clear of the action bar, and inside the circle on a round screen.
 static GRect prv_text_area(GRect bounds) {
 #if defined(PBL_ROUND)
   const int16_t side = bounds.size.w / 8;
-  const int16_t top = bounds.size.h / 7;
+  const int16_t top = bounds.size.h / 8;
   return GRect(side, top, bounds.size.w - side - ACTION_BAR_WIDTH - 6, bounds.size.h - 2 * top);
 #else
   return GRect(5, 2, bounds.size.w - ACTION_BAR_WIDTH - 9, bounds.size.h - 6);
+#endif
+}
+
+#if defined(PBL_ROUND)
+static int16_t prv_square_root(int32_t value) {
+  int32_t root = 0;
+  while ((root + 1) * (root + 1) <= value) {
+    root++;
+  }
+  return (int16_t)root;
+}
+#endif
+
+// The room for something h rows high at y: the text area's whole width on a rectangular
+// screen; on a round one, as wide as the circle allows at that height, about the same middle.
+static GRect prv_row(GRect area, int16_t y, int16_t h) {
+#if defined(PBL_ROUND)
+  const int32_t radius = PBL_DISPLAY_WIDTH / 2 - ROUND_MARGIN;
+  const int16_t middle = PBL_DISPLAY_HEIGHT / 2;
+  const int16_t above = middle - y;
+  const int16_t below = y + h - middle;
+  const int32_t far = above > below ? above : below;
+  const int16_t centre = area.origin.x + area.size.w / 2;
+  const int16_t half = far < radius ? prv_square_root(radius * radius - far * far) : 0;
+  int16_t reach = centre - (PBL_DISPLAY_WIDTH / 2 - half);
+  if (reach > area.size.w / 2) {
+    reach = area.size.w / 2;
+  }
+  if (reach < 24) {
+    reach = 24;
+  }
+  return GRect(centre - reach, y, 2 * reach, h);
+#else
+  return GRect(area.origin.x, y, area.size.w, h);
 #endif
 }
 
@@ -86,21 +163,46 @@ static GTextAlignment prv_alignment(void) {
   return PBL_IF_ROUND_ELSE(GTextAlignmentCenter, GTextAlignmentLeft);
 }
 
-// Draws text in box and returns the height it took.
-static int16_t prv_draw(GContext *ctx, const char *text, GFont font, GRect box) {
-  const GSize size = graphics_text_layout_get_content_size(
-      text, font, box, GTextOverflowModeTrailingEllipsis, prv_alignment());
-  graphics_draw_text(ctx, text, font, box, GTextOverflowModeTrailingEllipsis, prv_alignment(),
-                     NULL);
-  return size.h;
+// The height text takes in box, cut short with "..." where it doesn't fit.
+static int16_t prv_height(const char *text, GFont font, GRect box) {
+  return graphics_text_layout_get_content_size(text, font, box, GTextOverflowModeTrailingEllipsis,
+                                               prv_alignment())
+      .h;
 }
 
-static void prv_draw_centred(GContext *ctx, GRect area, const char *text, GFont font) {
+// Draws text in box and returns the height it took.
+static int16_t prv_draw(GContext *ctx, const char *text, GFont font, GRect box) {
+  const int16_t height = prv_height(text, font, box);
+  graphics_draw_text(ctx, text, font, box, GTextOverflowModeTrailingEllipsis, prv_alignment(),
+                     NULL);
+  return height;
+}
+
+// --- Drawing ---
+
+// The Encore mark, a repeat sign (two dots beside a thin and a thick bar), h rows high about
+// centre. The app icon draws it 34 by 38; the numbers here are those times ten.
+static void prv_draw_mark(GContext *ctx, GPoint centre, int16_t h) {
+  const int16_t x = centre.x - h * 17 / 38;
+  const int16_t y = centre.y - h / 2;
+  const int16_t radius = (h * 47 + 190) / 380;
+  graphics_context_set_fill_color(ctx, prv_accent());
+  graphics_fill_circle(ctx, GPoint(x + h * 47 / 380, y + h * 112 / 380), radius);
+  graphics_fill_circle(ctx, GPoint(x + h * 47 / 380, y + h * 268 / 380), radius);
+  graphics_fill_rect(ctx, GRect(x + h * 140 / 380, y, h * 48 / 380 + 1, h), 1, GCornersAll);
+  graphics_fill_rect(ctx, GRect(x + h * 234 / 380, y, h * 104 / 380, h), h * 52 / 380,
+                     GCornersAll);
+}
+
+// The mark with a few words under it, in the middle of the text area.
+static void prv_draw_notice(GContext *ctx, GRect area, const char *words, GFont font) {
+  const int16_t mark = prv_big_screen() ? 48 : 32;
   const GSize size = graphics_text_layout_get_content_size(
-      text, font, area, GTextOverflowModeWordWrap, GTextAlignmentCenter);
-  GRect box = GRect(area.origin.x, area.origin.y + (area.size.h - size.h) / 2 - 4, area.size.w,
-                    size.h + 8);
-  graphics_draw_text(ctx, text, font, box, GTextOverflowModeWordWrap, GTextAlignmentCenter, NULL);
+      words, font, area, GTextOverflowModeWordWrap, GTextAlignmentCenter);
+  const int16_t top = area.origin.y + (area.size.h - (mark + 6 + size.h)) / 2;
+  prv_draw_mark(ctx, GPoint(area.origin.x + area.size.w / 2, top + mark / 2), mark);
+  const GRect box = GRect(area.origin.x, top + mark + 6, area.size.w, size.h + 8);
+  graphics_draw_text(ctx, words, font, box, GTextOverflowModeWordWrap, GTextAlignmentCenter, NULL);
 }
 
 // A small filled heart centred on (cx, cy): the song is liked.
@@ -112,6 +214,27 @@ static void prv_draw_heart(GContext *ctx, int16_t cx, int16_t cy) {
   for (int16_t i = 0; i <= 6; i++) {
     graphics_draw_line(ctx, GPoint(cx - 6 + i, cy - 1 + i), GPoint(cx + 6 - i, cy - 1 + i));
   }
+}
+
+// The rule across row, with the heart on it when the song is liked: in its middle on a round
+// screen, at its end on a rectangular one.
+static void prv_draw_rule(GContext *ctx, GRect row, int16_t y) {
+  graphics_context_set_fill_color(ctx, prv_accent());
+  if (!s_liked) {
+    graphics_fill_rect(ctx, GRect(row.origin.x, y, row.size.w, RULE_HEIGHT), 0, GCornerNone);
+    return;
+  }
+#if defined(PBL_ROUND)
+  const int16_t half = (row.size.w - HEART_ROOM) / 2;
+  graphics_fill_rect(ctx, GRect(row.origin.x, y, half, RULE_HEIGHT), 0, GCornerNone);
+  graphics_fill_rect(ctx, GRect(row.origin.x + row.size.w - half, y, half, RULE_HEIGHT), 0,
+                     GCornerNone);
+  prv_draw_heart(ctx, row.origin.x + row.size.w / 2, y + 1);
+#else
+  graphics_fill_rect(ctx, GRect(row.origin.x, y, row.size.w - HEART_ROOM, RULE_HEIGHT), 0,
+                     GCornerNone);
+  prv_draw_heart(ctx, row.origin.x + row.size.w - 7, y + 1);
+#endif
 }
 
 static uint8_t prv_get_pixel(const GBitmapDataRowInfo *row, bool one_bit, int16_t x) {
@@ -203,75 +326,98 @@ static void prv_content_update(Layer *layer, GContext *ctx) {
   graphics_fill_rect(ctx, bounds, 0, GCornerNone);
   graphics_context_set_text_color(ctx, GColorBlack);
 
-  const bool big = prv_big_screen();
-  const GFont small = prv_font(big ? FONT_KEY_GOTHIC_24 : FONT_KEY_GOTHIC_18);
-  const GFont bold = prv_font(big ? FONT_KEY_GOTHIC_28_BOLD : FONT_KEY_GOTHIC_24_BOLD);
+  const GFont text = prv_text_font();
+  const GFont bold = prv_title_font();
   const GRect area = prv_text_area(bounds);
 
   if (s_private) {
-    prv_draw_centred(ctx, area, "Encore", bold);
+    prv_draw_notice(ctx, area, "Encore", bold);
     return;
   }
   if (!s_heard || s_title[0] == '\0') {
-    prv_draw_centred(ctx, area, "Open Encore on your phone", small);
+    prv_draw_notice(ctx, area, "Open Encore on your phone", text);
     return;
   }
 
-  const int16_t small_line = big ? 30 : 22;
-  const int16_t bold_lines = big ? 68 : 56;
+  const int16_t line_h = prv_line_height(text, area.size.w);
+  const int16_t max_shift = line_h / SLANT;
+  // One line for the artist, two at most for the title.
+  const int16_t artist_box = line_h + 4;
+  const int16_t title_box = 2 * prv_line_height(bold, area.size.w) + 8;
+  const bool lyric = s_lyric[0] != '\0';
   int16_t y = area.origin.y;
 
-  // The artist, with room for the heart when the song is liked.
-  const int16_t heart_room = s_liked ? 16 : 0;
-  y += prv_draw(ctx, s_artist, small,
-                GRect(area.origin.x, y, area.size.w - heart_room, small_line));
-  if (s_liked) {
-    prv_draw_heart(ctx, area.origin.x + area.size.w - 7, area.origin.y + small_line / 2);
+#if defined(PBL_ROUND)
+  // On a round screen the whole of it sits in the middle, where the circle is widest.
+  {
+    const int16_t artist_h = prv_height(s_artist, text, GRect(0, 0, area.size.w, artist_box));
+    const int16_t title_h = prv_height(s_title, bold, GRect(0, 0, area.size.w * 9 / 10, title_box));
+    int16_t whole = artist_h + ARTIST_GAP + title_h;
+    if (lyric) {
+      const int16_t lyric_h = prv_height(
+          s_lyric, text, GRect(0, 0, area.size.w * 4 / 5, 2 * line_h + DESCENDER_ROOM));
+      whole += TITLE_GAP + RULE_SPACE + lyric_h;
+    } else if (s_liked) {
+      whole += TITLE_GAP + RULE_SPACE + HEART_ROOM / 2;
+    }
+    const int16_t centred = (bounds.size.h - whole) / 2 - 2;
+    if (centred > y) {
+      y = centred;
+    }
   }
-  y += 2;
+#endif
 
-  // The title in bold, two lines at most.
-  y += prv_draw(ctx, s_title, bold, GRect(area.origin.x, y, area.size.w, bold_lines));
-  y += 6;
+  y += prv_draw(ctx, s_artist, text, prv_row(area, y, artist_box));
+  y += ARTIST_GAP;
+  y += prv_draw(ctx, s_title, bold, prv_row(area, y, title_box));
+  y += TITLE_GAP;
 
-  if (s_lyric[0] == '\0') {
+  if (!lyric) {
+    if (s_liked) {
+      prv_draw_heart(ctx,
+                     PBL_IF_ROUND_ELSE(area.origin.x + area.size.w / 2, area.origin.x + 7),
+                     y + HEART_ROOM / 2);
+    }
     return;
   }
+
   const int16_t bottom = area.origin.y + area.size.h;
-  const int16_t line_h = prv_line_height(small, area.size.w);
-  const int16_t max_shift = line_h / SLANT;
 #if !defined(PBL_ROUND)
   // As in the mock-up, the rule and the line sit at the foot of a rectangular screen. A
   // long title or line leaves no room to spare, and they follow the title.
   const int16_t room = bottom - y - RULE_SPACE;
-  if (room >= small_line) {
-    const int16_t lyric_h = graphics_text_layout_get_content_size(
-        s_lyric, small, GRect(0, 0, area.size.w - max_shift, room),
-        GTextOverflowModeTrailingEllipsis, prv_alignment()).h + DESCENDER_ROOM;
+  if (room >= artist_box) {
+    const int16_t lyric_h =
+        prv_height(s_lyric, text, GRect(0, 0, area.size.w - max_shift, room)) + DESCENDER_ROOM;
     if (lyric_h < room) {
       y = bottom - lyric_h - RULE_SPACE;
     }
   }
 #endif
 
-  // The rule, then the line being sung.
-  graphics_context_set_fill_color(ctx, COLOR_FALLBACK(GColorImperialPurple, GColorBlack));
-  graphics_fill_rect(ctx, GRect(area.origin.x, y, area.size.w, 2), 0, GCornerNone);
-  y += RULE_SPACE;
-
-  if (bottom - y < small_line) {
+  // The rule, then the line being sung: as many whole lines as there is room for, two at
+  // most on a round screen.
+  int16_t lyric_room = bottom - y - RULE_SPACE;
+#if defined(PBL_ROUND)
+  if (lyric_room > 2 * line_h + DESCENDER_ROOM) {
+    lyric_room = 2 * line_h + DESCENDER_ROOM;
+  }
+#endif
+  const bool fits = lyric_room >= line_h;
+  const GRect lyric_row = prv_row(area, y + RULE_SPACE, fits ? lyric_room : line_h);
+  prv_draw_rule(ctx, prv_row(area, y, RULE_SPACE), y);
+  if (!fits) {
     return;
   }
-  const GRect lyric_box = GRect(area.origin.x, y, area.size.w, bottom - y);
-  graphics_context_set_text_color(ctx, COLOR_FALLBACK(GColorImperialPurple, GColorBlack));
-  graphics_draw_text(ctx, s_lyric, small,
-                     GRect(lyric_box.origin.x, lyric_box.origin.y, lyric_box.size.w - max_shift,
-                           lyric_box.size.h),
+  graphics_context_set_text_color(ctx, prv_accent());
+  graphics_draw_text(ctx, s_lyric, text,
+                     GRect(lyric_row.origin.x, lyric_row.origin.y, lyric_row.size.w - max_shift,
+                           lyric_row.size.h),
                      GTextOverflowModeTrailingEllipsis, prv_alignment(), NULL);
   // The content layer sits at the window's top left, so its coordinates are the screen's.
   const GRect frame = layer_get_frame(layer);
-  prv_slant(ctx, GRect(frame.origin.x + lyric_box.origin.x, frame.origin.y + lyric_box.origin.y,
-                       lyric_box.size.w, lyric_box.size.h),
+  prv_slant(ctx, GRect(frame.origin.x + lyric_row.origin.x, frame.origin.y + lyric_row.origin.y,
+                       lyric_row.size.w, lyric_row.size.h),
             line_h);
 }
 
@@ -445,17 +591,6 @@ static void prv_init(void) {
   app_message_register_inbox_dropped(prv_inbox_dropped);
   app_message_register_outbox_failed(prv_outbox_failed);
   app_message_open(INBOX_SIZE, OUTBOX_SIZE);
-
-#ifdef ENCORE_DEMO
-  // CI's screenshot build only (wscript): invented music, since the emulator has no phone.
-  strcpy(s_title, "Low Water");
-  strcpy(s_artist, "The Tin Lanterns");
-  strcpy(s_lyric, "We fold the map and let it lie");
-  s_playing = true;
-  s_liked = true;
-  s_heard = true;
-  prv_update_icons();
-#endif
 
   // Tell the phone the app is open: it sends Now Playing only while it is.
   prv_hello(NULL);

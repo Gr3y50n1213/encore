@@ -242,6 +242,8 @@ jobs:
           - { form: tablet, api: 36, target: google_apis, arch: x86_64, profile: pixel_tablet, ram: 4096M }
           - { form: tv, api: 34, target: android-tv, arch: x86, profile: tv_1080p, ram: 3072M }
           - { form: wear, api: 34, target: android-wear, arch: x86_64, profile: wearos_large_round, ram: 2048M }
+          # A small round watch (a 40 mm Galaxy Watch): where text and buttons get tight.
+          - { form: wear-small, api: 34, target: android-wear, arch: x86_64, profile: wearos_small_round, ram: 2048M }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

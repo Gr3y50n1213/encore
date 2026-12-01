@@ -1,17 +1,22 @@
 package uk.gcartee.encore.wear
 
 import android.os.SystemClock
-import androidx.wear.protolayout.ActionBuilders
-import androidx.wear.protolayout.ColorBuilders.argb
-import androidx.wear.protolayout.DimensionBuilders.dp
-import androidx.wear.protolayout.DimensionBuilders.sp
+import androidx.wear.protolayout.DimensionBuilders.expand
 import androidx.wear.protolayout.LayoutElementBuilders
-import androidx.wear.protolayout.ModifiersBuilders
 import androidx.wear.protolayout.ResourceBuilders
 import androidx.wear.protolayout.TimelineBuilders
+import androidx.wear.protolayout.material3.ButtonColors
+import androidx.wear.protolayout.material3.ButtonGroupDefaults.DEFAULT_SPACER_BETWEEN_BUTTON_GROUPS
+import androidx.wear.protolayout.material3.ColorScheme
+import androidx.wear.protolayout.material3.MaterialScope
+import androidx.wear.protolayout.material3.Typography
+import androidx.wear.protolayout.material3.buttonGroup
 import androidx.wear.protolayout.material3.materialScope
 import androidx.wear.protolayout.material3.primaryLayout
 import androidx.wear.protolayout.material3.text
+import androidx.wear.protolayout.material3.textButton
+import androidx.wear.protolayout.modifiers.clickable
+import androidx.wear.protolayout.types.argb
 import androidx.wear.protolayout.types.layoutString
 import androidx.wear.tiles.RequestBuilders
 import androidx.wear.tiles.TileBuilders
@@ -24,27 +29,58 @@ import uk.gcartee.encore.wearlink.WatchPrivacy
 import uk.gcartee.encore.wearlink.WearCommand
 
 /**
- * Mock-up 50, screen 5: the Mixes tile. Up to four chips, the pinned mixes then Liked songs,
+ * Mock-up 50, screen 5: the Mixes tile. Up to four chips, the pinned mixes then Liked Songs,
  * and "Tap a mix to play". A tap sends `mix:<id>` (or `liked`) to the phone, which starts
  * it the way its own Quick Settings tile does. On a locked watch it shows no mix names.
+ * Laid out with Material 3 Expressive for tiles, so the chips fill small and large screens.
  */
-class MixesTileService : TileService() {
+open class MixesTileService : TileService() {
+
+    /** Whether the watch is locked (the debug build's screenshots also draw the locked tile). */
+    protected open fun locked(): Boolean = watchLocked(this)
 
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {
         clicked(requestParams.currentState.lastClickableId)
         WatchStore.load(this)
-        val locked = watchLocked(this)
+        val isLocked = locked()
         val chips = WatchStore.mixes.value.chips()
         val name = getString(R.string.app_name)
-        val layout = materialScope(this, requestParams.deviceConfiguration) {
+        val device = requestParams.deviceConfiguration
+        val layout = materialScope(
+            this,
+            device,
+            // Encore's own colours, as the app and the phone's widgets wear them.
+            allowDynamicTheme = false,
+            defaultColorScheme = ColorScheme(
+                primary = LILAC.argb,
+                onPrimary = INK.argb,
+                onSurface = WORDS.argb,
+                onSurfaceVariant = HINT.argb,
+                onBackground = WORDS.argb,
+            ),
+        ) {
+            val showMixes = WatchPrivacy.showMixes(isLocked) && chips.isNotEmpty()
+            // A small watch gives the hint's room to the chips.
+            val hint = showMixes && device.screenHeightDp >= HINT_FROM_DP
             primaryLayout(
                 titleSlot = { text(name.layoutString) },
                 mainSlot = {
                     when {
-                        !WatchPrivacy.showMixes(locked) -> message(getString(R.string.tile_locked))
+                        !WatchPrivacy.showMixes(isLocked) -> message(getString(R.string.tile_locked))
                         chips.isEmpty() -> message(getString(R.string.tile_empty, name))
                         else -> grid(chips)
                     }
+                },
+                bottomSlot = if (hint) {
+                    {
+                        text(
+                            getString(R.string.tile_hint).layoutString,
+                            typography = Typography.BODY_SMALL,
+                            color = colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    null
                 },
             )
         }
@@ -69,83 +105,54 @@ class MixesTileService : TileService() {
         if (command is WearCommand.PlayMix || command == WearCommand.PlayLiked) PhoneLink.send(this, command)
     }
 
-    private fun message(words: String): LayoutElementBuilders.LayoutElement =
-        LayoutElementBuilders.Text.Builder()
-            .setText(words)
-            .setMaxLines(3)
-            .setMultilineAlignment(LayoutElementBuilders.TEXT_ALIGN_CENTER)
-            .setFontStyle(LayoutElementBuilders.FontStyle.Builder().setSize(sp(13f)).setColor(argb(WORDS)).build())
-            .build()
-
-    private fun grid(chips: List<TileChip>): LayoutElementBuilders.LayoutElement {
-        val column = LayoutElementBuilders.Column.Builder()
-            .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-        chips.chunked(2).forEachIndexed { row, pair ->
-            if (row > 0) column.addContent(LayoutElementBuilders.Spacer.Builder().setHeight(dp(GAP)).build())
-            val r = LayoutElementBuilders.Row.Builder()
-            pair.forEachIndexed { i, chip ->
-                if (i > 0) r.addContent(LayoutElementBuilders.Spacer.Builder().setWidth(dp(GAP)).build())
-                r.addContent(chip(chip, row * 2 + i))
-            }
-            column.addContent(r.build())
-        }
-        column.addContent(LayoutElementBuilders.Spacer.Builder().setHeight(dp(GAP)).build())
-        column.addContent(
-            LayoutElementBuilders.Text.Builder()
-                .setText(getString(R.string.tile_hint))
-                .setMaxLines(1)
-                .setFontStyle(LayoutElementBuilders.FontStyle.Builder().setSize(sp(11f)).setColor(argb(HINT)).build())
-                .build(),
+    private fun MaterialScope.message(words: String): LayoutElementBuilders.LayoutElement =
+        text(
+            words.layoutString,
+            typography = Typography.BODY_MEDIUM,
+            maxLines = 3,
         )
+
+    /** Two to a row; a row with one chip gives it the whole width. */
+    private fun MaterialScope.grid(chips: List<TileChip>): LayoutElementBuilders.LayoutElement {
+        val column = LayoutElementBuilders.Column.Builder()
+            .setWidth(expand())
+            .setHeight(expand())
+        chips.chunked(2).forEachIndexed { row, pair ->
+            if (row > 0) column.addContent(DEFAULT_SPACER_BETWEEN_BUTTON_GROUPS)
+            column.addContent(
+                buttonGroup {
+                    pair.forEachIndexed { i, chip -> buttonGroupItem { mixChip(chip, row * 2 + i) } }
+                },
+            )
+        }
         return column.build()
     }
 
-    private fun chip(chip: TileChip, index: Int): LayoutElementBuilders.LayoutElement {
+    private fun MaterialScope.mixChip(chip: TileChip, index: Int): LayoutElementBuilders.LayoutElement {
         val (title, colour, ink) = when (chip) {
             is TileChip.Mix -> Triple(
                 chip.mix.title.ifBlank { getString(R.string.tile_label) },
                 chip.mix.colour.takeIf { it != 0 } ?: FALLBACK[index % FALLBACK.size],
-                chip.mix.text.takeIf { it != 0 && chip.mix.colour != 0 } ?: INK,
+                chip.mix.text.takeIf { it != 0 && chip.mix.colour != 0 } ?: INK_ON_CHIP,
             )
-            TileChip.Liked -> Triple(getString(R.string.tile_liked), LIKED, INK)
+            TileChip.Liked -> Triple(getString(R.string.liked_songs), LILAC, INK_ON_CHIP)
         }
-        return LayoutElementBuilders.Box.Builder()
-            .setWidth(dp(CHIP_W))
-            .setHeight(dp(CHIP_H))
-            .setModifiers(
-                ModifiersBuilders.Modifiers.Builder()
-                    .setBackground(
-                        ModifiersBuilders.Background.Builder()
-                            .setColor(argb(colour))
-                            .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(CHIP_RADIUS)).build())
-                            .build(),
-                    )
-                    .setClickable(
-                        ModifiersBuilders.Clickable.Builder()
-                            .setId(chip.command.wire)
-                            .setOnClick(ActionBuilders.LoadAction.Builder().build())
-                            .build(),
-                    )
-                    .setSemantics(ModifiersBuilders.Semantics.Builder().setContentDescription(title).build())
-                    .build(),
-            )
-            .addContent(
-                LayoutElementBuilders.Text.Builder()
-                    .setText(title)
+        return textButton(
+            onClick = clickable(id = chip.command.wire),
+            width = expand(),
+            height = expand(),
+            shape = shapes.large,
+            colors = ButtonColors(containerColor = colour.argb, labelColor = ink.argb),
+            labelContent = {
+                text(
+                    title.layoutString,
+                    typography = Typography.LABEL_SMALL,
                     // A mix's name takes two lines before it is cut short.
-                    .setMaxLines(2)
-                    .setOverflow(LayoutElementBuilders.TEXT_OVERFLOW_ELLIPSIZE_END)
-                    .setMultilineAlignment(LayoutElementBuilders.TEXT_ALIGN_CENTER)
-                    .setFontStyle(
-                        LayoutElementBuilders.FontStyle.Builder()
-                            .setSize(sp(11f))
-                            .setWeight(LayoutElementBuilders.FONT_WEIGHT_BOLD)
-                            .setColor(argb(ink))
-                            .build(),
-                    )
-                    .build(),
-            )
-            .build()
+                    maxLines = 2,
+                    overflow = LayoutElementBuilders.TEXT_OVERFLOW_ELLIPSIZE_END,
+                )
+            },
+        )
     }
 
     /** The tile is built from what is saved already, so its future is done at once. */
@@ -161,16 +168,13 @@ class MixesTileService : TileService() {
     private companion object {
         const val RESOURCES_VERSION = "1"
         const val SAME_TAP_MS = 2_000L
-        // Mock-up 50, screen 5: 62 by 40 there; 48 high here, the smallest touch target.
-        const val CHIP_W = 64f
-        const val CHIP_H = 48f
-        const val CHIP_RADIUS = 14f
-        const val GAP = 6f
-        const val INK = 0xFF1B1530.toInt()
+        const val HINT_FROM_DP = 210
+        const val INK = 0xFF2A1A73.toInt()
+        const val INK_ON_CHIP = 0xFF1B1530.toInt()
         const val HINT = 0xFFB9B2CF.toInt()
         const val WORDS = 0xFFF1ECFF.toInt()
-        const val LIKED = 0xFFE8DDFF.toInt()
-        val FALLBACK = intArrayOf(0xFFFFB59C.toInt(), 0xFFA9D7FF.toInt(), 0xFFC8F0A8.toInt(), 0xFFE8DDFF.toInt())
+        const val LILAC = 0xFFE8DDFF.toInt()
+        val FALLBACK = intArrayOf(0xFFFFB59C.toInt(), 0xFFA9D7FF.toInt(), 0xFFC8F0A8.toInt(), LILAC)
 
         @Volatile var lastClick: String? = null
         @Volatile var lastClickAt = 0L

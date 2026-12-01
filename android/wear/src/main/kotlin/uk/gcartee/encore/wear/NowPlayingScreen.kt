@@ -1,17 +1,11 @@
 package uk.gcartee.encore.wear
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.wear.compose.foundation.BasicSwipeToDismissBox
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,9 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.pager.VerticalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,21 +22,22 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -55,54 +48,54 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.wear.compose.material3.Button
-import androidx.wear.compose.material3.ButtonDefaults
-import androidx.wear.compose.material3.ColorScheme
-import androidx.wear.compose.material3.FilledIconButton
-import androidx.wear.compose.material3.FilledTonalIconButton
+import androidx.wear.compose.foundation.BasicSwipeToDismissBox
+import androidx.wear.compose.foundation.pager.VerticalPager
+import androidx.wear.compose.foundation.pager.rememberPagerState
+import androidx.wear.compose.foundation.requestFocusOnHierarchyActive
+import androidx.wear.compose.material3.AnimatedPage
+import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.Icon
-import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.PagerScaffoldDefaults
+import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.VerticalPagerScaffold
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import uk.gcartee.encore.wearlink.KeptSong
+import uk.gcartee.encore.wearlink.Mixes
 import uk.gcartee.encore.wearlink.NowPlaying
 import uk.gcartee.encore.wearlink.WatchPrivacy
 import uk.gcartee.encore.wearlink.WearCommand
 
-// Mock-up 50's watch colours (screen 4), on the phone's Iris accent.
-private val Lilac = Color(0xFFE8DDFF)
-private val Ink = Color(0xFF2A1A73)
-private val Words = Color(0xFFF1ECFF)
-private val Muted = Color(0xFFB9B2CF)
-private val Button2 = Color(0xFF2A2735)
-
-/** Material 3 for Wear (expressive), in Encore's colours. */
-@Composable
-fun EncoreWatchTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = ColorScheme(
-            primary = Lilac,
-            onPrimary = Ink,
-            primaryContainer = Lilac,
-            onPrimaryContainer = Ink,
-            surfaceContainer = Button2,
-            onSurface = Words,
-            onSurfaceVariant = Muted,
-        ),
-        content = content,
-    )
-}
-
 /** One step of the crown or bezel: this many scroll pixels turn the volume one step. */
 private const val VOLUME_STEP_PX = 48f
 private const val VOLUME_MIN_GAP_MS = 120L
+private const val VOLUME_SHOWN_MS = 1_200L
+private const val SENTENCE_SHOWN_MS = 4_000L
+private const val LOCK_CHECK_MS = 3_000L
+private const val RING_TICK_MS = 1_000L
+private const val RING_IDLE_MS = 10_000L
+
+/** What the app shows: Now Playing's pages, or one of the lists over them. */
+internal enum class Screen { NowPlaying, PlayOn, Kept }
 
 @Composable
 fun NowPlayingApp(locked: StateFlow<Boolean>, checkLocked: () -> Unit, send: (WearCommand) -> Unit) {
+    NowPlayingApp(locked, checkLocked, send, start = Screen.NowPlaying)
+}
+
+/** [start] is where it opens: Now Playing, except in the debug build's screenshots. */
+@Composable
+internal fun NowPlayingApp(
+    locked: StateFlow<Boolean>,
+    checkLocked: () -> Unit,
+    send: (WearCommand) -> Unit,
+    start: Screen,
+) {
     val context = LocalContext.current
     val now by WatchStore.now.collectAsState()
+    val mixes by WatchStore.mixes.collectAsState()
     val isLocked by locked.collectAsState()
     val coverVersion by WatchStore.coverVersion.collectAsState()
     val cover: ImageBitmap? = remember(coverVersion) { WatchStore.cover(context)?.asImageBitmap() }
@@ -113,67 +106,103 @@ fun NowPlayingApp(locked: StateFlow<Boolean>, checkLocked: () -> Unit, send: (We
             checkLocked()
         }
     }
-    val n = now
-    val showSong = WatchPrivacy.showSong(isLocked, n)
-    val pages = if (n == null || n.isEmpty) 1 else 2
-    val pager = rememberPagerState(pageCount = { pages })
     val kept by KeptStore.songs.collectAsState()
     LaunchedEffect(Unit) { KeptStore.load(context) }
-    var screen by rememberSaveable { mutableStateOf(Screen.NowPlaying) }
-    if (screen != Screen.NowPlaying) {
-        // Swiping right, or the side button, goes back.
-        BackHandler { screen = Screen.NowPlaying }
-        BasicSwipeToDismissBox(onDismissed = { screen = Screen.NowPlaying }) { background ->
-            Box(Modifier.fillMaxSize().background(Color.Black)) {
-                if (!background) {
-                    if (screen == Screen.PlayOn) PlayOnScreen(isLocked, send) else KeptScreen(isLocked)
+    var screen by rememberSaveable { mutableStateOf(start) }
+    AppScaffold {
+        if (screen != Screen.NowPlaying) {
+            // Swiping right, or the side button, goes back.
+            BackHandler { screen = Screen.NowPlaying }
+            BasicSwipeToDismissBox(onDismissed = { screen = Screen.NowPlaying }) { background ->
+                Box(Modifier.fillMaxSize().background(Color.Black)) {
+                    if (!background) {
+                        if (screen == Screen.PlayOn) PlayOnScreen(isLocked, send) else KeptScreen(isLocked)
+                    }
+                }
+            }
+        } else {
+            val n = now
+            if (n == null || n.isEmpty) {
+                // Mixes only once the phone has been heard from, and never on a locked watch.
+                val offered = if (n != null && WatchPrivacy.showMixes(isLocked)) mixes else Mixes.EMPTY
+                Empty(heard = n != null, offered, kept, send, onKept = { screen = Screen.Kept })
+            } else {
+                val showSong = WatchPrivacy.showSong(isLocked, n)
+                val pager = rememberPagerState(pageCount = { 2 })
+                VerticalPagerScaffold(pagerState = pager, pageIndicatorAnimationSpec = PagerScaffoldDefaults.FadeOutAnimationSpec) {
+                    VerticalPager(state = pager, rotaryScrollableBehavior = null) { page ->
+                        AnimatedPage(pageIndex = page, pagerState = pager) {
+                            if (page == 0) {
+                                // The ring goes round the edge, where the time would sit.
+                                ScreenScaffold(timeText = {}) { NowPlayingPage(n, showSong, send) }
+                            } else {
+                                MorePage(
+                                    n = n,
+                                    showSong = showSong,
+                                    cover = if (showSong) cover else null,
+                                    mixes = if (WatchPrivacy.showMixes(isLocked)) mixes else Mixes.EMPTY,
+                                    kept = kept.size,
+                                    send = send,
+                                    open = { screen = it },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+/**
+ * Nothing playing: what to do about it. With the phone heard from, the mixes and Liked Songs
+ * start it from here; songs kept on the watch play without it.
+ */
+@Composable
+private fun Empty(heard: Boolean, mixes: Mixes, kept: List<KeptSong>, send: (WearCommand) -> Unit, onKept: () -> Unit) {
+    val hasMixes = mixes.mixes.isNotEmpty() || mixes.likedSongs
+    val words = if (heard && hasMixes) {
+        stringResource(R.string.nothing_playing)
+    } else {
+        stringResource(R.string.open_on_phone, stringResource(R.string.app_name))
+    }
+    if (!hasMixes && kept.isEmpty()) {
+        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { MarkAndSentence(words) }
         return
     }
-    VerticalPager(state = pager, modifier = Modifier.fillMaxSize().background(Color.Black)) { page ->
-        if (n == null || n.isEmpty) {
-            Empty(hasKept = kept.isNotEmpty(), onKept = { screen = Screen.Kept })
-        } else if (page == 0) {
-            NowPlayingPage(n, showSong, send)
-        } else {
-            MorePage(n, showSong, if (showSong) cover else null, send, open = { screen = it })
+    WatchList { spec ->
+        item { MarkAndSentence(words) }
+        if (kept.isNotEmpty()) {
+            item {
+                WideButton(
+                    spec,
+                    stringResource(R.string.on_this_watch),
+                    icon = R.drawable.sym_watch,
+                    line = keptCount(kept.size),
+                    onClick = onKept,
+                )
+            }
         }
+        mixItems(spec, mixes, send)
     }
 }
 
-/** What the app shows: Now Playing's pages, or one of the lists over them. */
-private enum class Screen { NowPlaying, PlayOn, Kept }
-
-private const val LOCK_CHECK_MS = 3_000L
-
-@Composable
-private fun Empty(hasKept: Boolean, onKept: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(
-            stringResource(R.string.open_on_phone, stringResource(R.string.app_name)),
-            style = MaterialTheme.typography.bodyMedium,
-            color = Words,
-            textAlign = TextAlign.Center,
-        )
-        if (hasKept) {
-            Spacer(Modifier.height(8.dp))
-            WideButton(stringResource(R.string.on_this_watch), onClick = onKept)
-        }
-    }
-}
+/** A step of the volume to show, [at] telling one turn from the next. */
+private data class Turn(val up: Boolean, val at: Long)
 
 @Composable
 private fun NowPlayingPage(n: NowPlaying, showSong: Boolean, send: (WearCommand) -> Unit) {
-    val focus = remember { FocusRequester() }
     val turned = remember { mutableFloatStateOf(0f) }
     val lastStep = remember { mutableLongStateOf(0L) }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    var turn by remember { mutableStateOf<Turn?>(null) }
+    LaunchedEffect(turn) {
+        if (turn != null) {
+            delay(VOLUME_SHOWN_MS)
+            turn = null
+        }
+    }
+    val sentence = newSentence()
+    val haptics = LocalHapticFeedback.current
     val volumeHint = stringResource(R.string.volume_hint)
     Box(
         Modifier
@@ -183,154 +212,134 @@ private fun NowPlayingPage(n: NowPlaying, showSong: Boolean, send: (WearCommand)
                 turned.floatValue += event.verticalScrollPixels
                 val at = System.currentTimeMillis()
                 if (kotlin.math.abs(turned.floatValue) >= VOLUME_STEP_PX && at - lastStep.longValue >= VOLUME_MIN_GAP_MS) {
-                    send(WearCommand.Volume(up = turned.floatValue > 0))
+                    val up = turned.floatValue > 0
+                    send(WearCommand.Volume(up))
+                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    turn = Turn(up, at)
                     turned.floatValue = 0f
                     lastStep.longValue = at
                 }
                 true
             }
-            .focusRequester(focus)
+            .requestFocusOnHierarchyActive()
             .focusable()
             .semantics { contentDescription = volumeHint },
         contentAlignment = Alignment.Center,
     ) {
-        ProgressRing(n)
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 30.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+        WavyRing(progressOf(n), n.isPlaying)
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             if (showSong) {
-                SongName(n.artist, MaterialTheme.typography.labelSmall, Muted)
+                // Each line is as wide as the round screen is at its height.
+                SongName(n.artist, MaterialTheme.typography.labelSmall, Muted, Modifier.fillMaxWidth(ARTIST_WIDTH))
                 SongName(
                     n.title,
                     MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     Words,
-                    Modifier.semantics { heading() },
+                    Modifier.fillMaxWidth(TITLE_WIDTH).semantics { heading() },
                 )
-                if (n.line.isNotBlank()) {
-                    Text(
-                        "“${n.line}”",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Lilac,
-                        fontStyle = FontStyle.Italic,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
+                if (n.line.isNotBlank()) LyricLine(n.line)
             } else {
                 // Locked: the name and the controls only.
-                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium, color = Words, textAlign = TextAlign.Center)
+                MarkAndSentence(stringResource(R.string.app_name))
             }
-            Spacer(Modifier.height(8.dp))
-            Controls(n, send)
-        }
-    }
-}
-
-@Composable
-private fun Controls(n: NowPlaying, send: (WearCommand) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        FilledTonalIconButton(
-            onClick = { send(WearCommand.Previous) },
-            modifier = Modifier.size(48.dp),
-            colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Button2, contentColor = Words),
-        ) {
-            Icon(painterResource(R.drawable.sym_skip_previous_fill), contentDescription = stringResource(R.string.previous))
-        }
-        FilledIconButton(
-            onClick = { send(if (n.isPlaying) WearCommand.Pause else WearCommand.Play) },
-            modifier = Modifier.size(56.dp),
-            // Mock-up 50: the play button is a rounded square between two round skips.
-            shapes = IconButtonDefaults.shapes(RoundedCornerShape(18.dp)),
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = Lilac, contentColor = Ink),
-        ) {
-            Icon(
-                painterResource(if (n.isPlaying) R.drawable.sym_pause_fill else R.drawable.sym_play_arrow_fill),
-                contentDescription = stringResource(if (n.isPlaying) R.string.pause else R.string.play),
-                modifier = Modifier.size(28.dp),
+            Spacer(Modifier.height(if (smallWatch()) 4.dp else 8.dp))
+            Transport(
+                playing = n.isPlaying,
+                onPrevious = { send(WearCommand.Previous) },
+                onPlayPause = { send(if (n.isPlaying) WearCommand.Pause else WearCommand.Play) },
+                onNext = { send(WearCommand.Next) },
             )
         }
-        FilledTonalIconButton(
-            onClick = { send(WearCommand.Next) },
-            modifier = Modifier.size(48.dp),
-            colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Button2, contentColor = Words),
-        ) {
-            Icon(painterResource(R.drawable.sym_skip_next_fill), contentDescription = stringResource(R.string.next))
+        val shown = turn
+        if (shown != null) {
+            Pill(
+                stringResource(R.string.volume),
+                icon = if (shown.up) R.drawable.sym_volume_up else R.drawable.sym_volume_down,
+            )
+        } else if (sentence != null) {
+            Pill(sentence)
         }
     }
 }
 
-/** Mock-up 50, screen 4: the ring round the edge shows how far into the song it is. */
+/** The line being sung, in two lines; one on a small watch with large text. */
 @Composable
-private fun ProgressRing(n: NowPlaying) {
+private fun LyricLine(line: String) {
+    val tight = smallWatch() && LocalDensity.current.fontScale > LARGE_TEXT
+    Text(
+        "“$line”",
+        style = MaterialTheme.typography.bodySmall,
+        color = Lilac,
+        fontStyle = FontStyle.Italic,
+        maxLines = if (tight) 1 else 2,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(LINE_WIDTH).padding(top = 2.dp),
+    )
+}
+
+/** A short answer over the top of Now Playing: a volume step, or a sentence from the phone. */
+@Composable
+private fun BoxScope.Pill(text: String, icon: Int? = null) {
+    val top = LocalConfiguration.current.screenHeightDp * PILL_TOP
+    Row(
+        Modifier
+            .align(Alignment.TopCenter)
+            .padding(top = top.dp)
+            .fillMaxWidth(PILL_WIDTH)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(24.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            text,
+            style = MaterialTheme.typography.labelSmall,
+            color = Words,
+            textAlign = TextAlign.Center,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** A sentence that arrived while this page shows, for a few seconds. */
+@Composable
+private fun newSentence(): String? {
+    val said by WatchStore.notice.collectAsState()
+    // One already there when the page opens is old news.
+    val before = remember { said }
+    var shown by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(said) {
+        val heard = said
+        if (heard != null && heard != before) {
+            shown = heard.text
+            delay(SENTENCE_SHOWN_MS)
+            shown = null
+        }
+    }
+    return shown
+}
+
+/** How far into the song, looked at again every second while it plays. */
+@Composable
+private fun progressOf(n: NowPlaying): Float {
     val nowMs by produceState(System.currentTimeMillis(), n) {
         while (true) {
             value = System.currentTimeMillis()
             delay(if (n.isPlaying) RING_TICK_MS else RING_IDLE_MS)
         }
     }
-    val progress = n.progressAt(nowMs)
-    val label = stringResource(R.string.progress, (progress * 100).toInt())
-    Canvas(Modifier.fillMaxSize().padding(4.dp).semantics { contentDescription = label }) {
-        val stroke = 4.dp.toPx()
-        val inset = stroke / 2
-        val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
-        val size = androidx.compose.ui.geometry.Size(this.size.width - stroke, this.size.height - stroke)
-        drawArc(Lilac.copy(alpha = 0.18f), 0f, 360f, useCenter = false, topLeft = topLeft, size = size, style = Stroke(stroke))
-        if (progress > 0f) {
-            drawArc(Lilac, -90f, 360f * progress, useCenter = false, topLeft = topLeft, size = size, style = Stroke(stroke, cap = StrokeCap.Round))
-        }
-    }
+    return n.progressAt(nowMs)
 }
 
-private const val RING_TICK_MS = 1_000L
-private const val RING_IDLE_MS = 10_000L
-
-/**
- * Swipe up from Now Playing: Like and Up Next (mock-up 50, screen 4), then Play on and the
- * songs kept on the watch (ADR android-0017).
- */
-@Composable
-private fun MorePage(n: NowPlaying, showSong: Boolean, cover: ImageBitmap?, send: (WearCommand) -> Unit, open: (Screen) -> Unit) {
-    val notice by WatchStore.notice.collectAsState()
-    ScalingLazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (cover != null) item {
-            Image(
-                cover,
-                contentDescription = stringResource(R.string.cover),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(44.dp).clip(CircleShape),
-            )
-        }
-        item {
-            val likeLabel = stringResource(if (n.liked) R.string.unlike else R.string.like)
-            Button(
-                onClick = { send(if (n.liked) WearCommand.Unlike else WearCommand.Like) },
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = likeLabel },
-                colors = ButtonDefaults.filledTonalButtonColors(),
-                icon = {
-                    Icon(
-                        painterResource(if (n.liked) R.drawable.sym_favorite_fill else R.drawable.sym_favorite),
-                        contentDescription = null,
-                    )
-                },
-                label = {
-                    Text(stringResource(if (n.liked) R.string.liked else R.string.like))
-                },
-            )
-        }
-        if (showSong && n.upNext.isNotBlank()) item {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(stringResource(R.string.up_next), style = MaterialTheme.typography.labelSmall, color = Muted)
-                SongName(n.upNext, MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp), Words)
-            }
-        }
-        item { WideButton(stringResource(R.string.play_on), onClick = { open(Screen.PlayOn) }) }
-        item { WideButton(stringResource(R.string.keep_song), onClick = { send(WearCommand.KeepSong) }) }
-        item { WideButton(stringResource(R.string.keep_album), onClick = { send(WearCommand.KeepAlbum) }) }
-        notice?.let { said -> item { Text(said.text, style = MaterialTheme.typography.bodySmall, color = Muted, textAlign = TextAlign.Center) } }
-        item { WideButton(stringResource(R.string.on_this_watch), onClick = { open(Screen.Kept) }) }
-    }
-}
+private const val ARTIST_WIDTH = 0.58f
+private const val TITLE_WIDTH = 0.7f
+private const val LINE_WIDTH = 0.76f
+private const val PILL_WIDTH = 0.68f
+private const val PILL_TOP = 0.1f
+private const val LARGE_TEXT = 1.1f

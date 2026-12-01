@@ -17,7 +17,7 @@ import uk.gcartee.encore.wearlink.toBytes
 /**
  * Sends the watch's commands to the phone ([Paths.CMD]), one at a time and in order, to the
  * reachable node with the Encore phone app ([Paths.PHONE_CAPABILITY]), else to the node the
- * last Now Playing came from.
+ * last Now Playing came from. A command that can't go says so on the watch.
  */
 object PhoneLink {
     private const val TAG = "PhoneLink"
@@ -31,10 +31,12 @@ object PhoneLink {
             val node = phone(app)
             if (node == null) {
                 Log.w(TAG, "No phone to send ${command.wire} to")
+                WatchStore.say(app.getString(R.string.phone_away))
                 return@launch
             }
             if (Wearable.getMessageClient(app).sendMessage(node, Paths.CMD, command.toBytes()).awaitOrNull() == null) {
                 Log.w(TAG, "Couldn't send ${command.wire}")
+                WatchStore.say(app.getString(R.string.phone_away))
             }
         }
     }
