@@ -206,6 +206,31 @@ Future<void> _recapGallery(WidgetTester tester) async {
   await shoot('77-recap-text-narrow', const Size(420, 760));
   tester.platformDispatcher.clearTextScaleFactorTestValue();
 
+  // Home's card in its season, and the title bar over the story (Windows).
+  final card = fakes.Harness(signedIn: true, today: DateTime(2026, 12, 2));
+  addTearDown(card.container.dispose);
+  card.core.brand = 'Encore';
+  give(card.core, RecapDemo());
+  card.core.recapJson = RecapDemo().document(soFar: true);
+  tester.view.physicalSize = const Size(1280, 800);
+  await tester.pumpWidget(const SizedBox.shrink());
+  await tester.pumpWidget(_app(card.container));
+  await _see(tester, find.byKey(const Key('recap-card')));
+  await _shot(tester, '81-recap-card-home');
+  card.container.read(routerProvider).go(recapPath(2026));
+  await _see(tester, find.byKey(const Key('recap-welcome')));
+  await _frames(tester, 1500);
+  await _shot(tester, '82-recap-title-bar', atOnce: true);
+  card.container.read(routerProvider).go('/home');
+  await _see(tester, find.byKey(const Key('recap-card')));
+  tester.view.physicalSize = const Size(420, 800);
+  await _frames(tester, 600);
+  await _shot(tester, '83-recap-card-narrow');
+  await tester.pumpWidget(const SizedBox.shrink());
+  tester.view.physicalSize = const Size(1280, 800);
+  await tester.pumpWidget(_app(app.container));
+  await _frames(tester, 600);
+
   give(app.core, RecapDemo(), month: 11);
   await shoot('79-recap-month', const Size(1000, 700), month: 11);
 

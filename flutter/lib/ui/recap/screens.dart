@@ -92,7 +92,13 @@ class RecapActions {
   final VoidCallback savePlaylist;
 
   /// Saves a share picture; [capture] draws it as a PNG.
-  final Future<void> Function(SharePictureKind kind, Future<Uint8List?> Function() capture) savePicture;
+  /// [clear] says how high from the window's foot a message must sit to cover none
+  /// of the screen's controls.
+  final Future<void> Function(
+    SharePictureKind kind,
+    Future<Uint8List?> Function() capture,
+    double Function() clear,
+  ) savePicture;
   final VoidCallback toPlaylist;
 }
 
@@ -106,7 +112,8 @@ class _Screen {
   final ValueListenable<double> snippet;
 }
 
-RecapRole _roleOf(RecapPage page) => switch (page) {
+/// Which colours a screen takes.
+RecapRole recapRoleOf(RecapPage page) => switch (page) {
       WelcomePage() => RecapRole.welcome,
       ArtistPageData() => RecapRole.artist,
       SongsPageData() => RecapRole.songs,
@@ -156,10 +163,10 @@ class RecapScreen extends StatelessWidget {
       child: KeyedSubtree(
         key: ValueKey(at),
         child: RecapSkin(
-          tones: view.tones(_roleOf(page)),
+          tones: view.tones(recapRoleOf(page)),
           child: Builder(
             builder: (context) => Material(
-              key: Key('recap-${_roleOf(page).name}'),
+              key: Key('recap-${recapRoleOf(page).name}'),
               color: Theme.of(context).colorScheme.surface,
               child: Zoomed(builder: (context, wide) => _body(context, page, at, wide)),
             ),

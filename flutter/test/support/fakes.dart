@@ -12,9 +12,11 @@ import 'package:encore/core/folders.dart';
 import 'package:encore/core/preferences.dart';
 import 'package:encore/core/token_store.dart';
 import 'package:encore/desktop/media_bridge.dart';
+import 'package:encore/desktop/power.dart';
 import 'package:encore/player/audio_backend.dart';
 import 'package:encore/recap/saver.dart';
 import 'package:encore/ui/material.dart';
+import 'package:encore/ui/recap_pages.dart' show todayProvider;
 import 'package:encore_core/encore_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Int64List;
@@ -578,6 +580,7 @@ class FakeCore implements Encore {
     required StartedFrom startedFrom,
     String? contextId,
   }) {
+    _fail('play');
     final all = [for (final id in songIds) entry(songsList.firstWhere((s) => s.id == id.toInt()))];
     log.add('play $startIndex');
     return _queue(history: [], current: all[startIndex], upNext: all.sublist(startIndex + 1));
@@ -1035,6 +1038,11 @@ class FakeCore implements Encore {
 
   // Sound analysis, moods, genres and the artist page.
   bool soundOn = false;
+  bool soundWaitsForPower = false;
+
+  /// A run goes on until it is stopped.
+  bool soundTakesLong = false;
+  Completer<SoundRun>? soundRun;
   int analysed = 0;
   List<MoodTile> moodTiles = const [];
   List<GenreSummary> genreList = const [];
@@ -1044,10 +1052,11 @@ class FakeCore implements Encore {
   @override
   void setSoundModel({required String path}) => log.add('soundModel');
   @override
-  SoundSettings soundSettings() => SoundSettings(enabled: soundOn, wifiOnly: true, chargingOnly: false);
+  SoundSettings soundSettings() => SoundSettings(enabled: soundOn, wifiOnly: true, chargingOnly: soundWaitsForPower);
   @override
   void setSoundSettings({required SoundSettings settings}) {
     soundOn = settings.enabled;
+    soundWaitsForPower = settings.chargingOnly;
     log.add('sound $soundOn');
   }
 
@@ -1057,7 +1066,7 @@ class FakeCore implements Encore {
         songs: songsList.length,
         analysed: analysed,
         unavailable: 0,
-        running: false,
+        running: soundRun != null,
         modelLoaded: true,
         bytesEstimate: BigInt.zero,
         minutesEstimate: 0,
@@ -1065,11 +1074,20 @@ class FakeCore implements Encore {
   @override
   Future<SoundRun> runSoundAnalysis({required Network network, required PowerState power}) async {
     log.add('analyse');
-    return const SoundRun(analysed: 0, unreadable: 0, remaining: 0, stop: SoundStop.done);
+    expect(power.charging && !power.batterySaver, isTrue);
+    const done = SoundRun(analysed: 0, unreadable: 0, remaining: 0, stop: SoundStop.done);
+    if (!soundTakesLong) return done;
+    soundRun = Completer<SoundRun>();
+    return soundRun!.future;
   }
 
   @override
-  void stopSoundAnalysis() {}
+  void stopSoundAnalysis() {
+    if (soundRun == null) return;
+    log.add('stopSound');
+    soundRun!.complete(const SoundRun(analysed: 0, unreadable: 0, remaining: 1, stop: SoundStop.stopped));
+    soundRun = null;
+  }
   @override
   int deleteSoundAnalysis() {
     log.add('deleteSound');
@@ -1302,8 +1320,15 @@ class FakeBridge implements CoreBridge {
 
 /// The whole app over the stand-ins.
 class Harness {
-  Harness({bool signedIn = false, bool brokenKeyring = false, bool brokenCore = false, RecapSaver? saver})
-      : core = FakeCore(signedInAlready: signedIn),
+  Harness({
+    bool signedIn = false,
+    bool brokenKeyring = false,
+    bool brokenCore = false,
+    RecapSaver? saver,
+    PowerProbe? power,
+    DateTime? today,
+  })  : today = today ?? DateTime(2026, 6, 15),
+        core = FakeCore(signedInAlready: signedIn),
         secrets = FakeSecrets(broken: brokenKeyring) {
     if (signedIn) secrets.kept['p1/1'] = 'made-up-token';
     container = ProviderContainer(
@@ -1314,6 +1339,8 @@ class Harness {
         mediaBackendProvider.overrideWithValue(null),
         preferencesProvider.overrideWithValue(Preferences.inMemory()),
         networkProbeProvider.overrideWithValue(null),
+        powerProbeProvider.overrideWithValue(power),
+        todayProvider.overrideWithValue(() => this.today),
         foldersProvider.overrideWithValue(UserFolders(base: Directory.systemTemp)),
         urlOpenerProvider.overrideWithValue((url) async => opened.add(url)),
         if (saver != null) recapSaverProvider.overrideWithValue(saver),
@@ -1321,6 +1348,8 @@ class Harness {
     );
   }
 
+  /// The computer's day: outside the recap's season unless a test says otherwise.
+  final DateTime today;
   final FakeCore core;
   final FakeAudio audio = FakeAudio();
   final FakeSecrets secrets;

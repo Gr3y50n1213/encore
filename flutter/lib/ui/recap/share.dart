@@ -50,6 +50,18 @@ class _ShareScreenState extends ConsumerState<ShareScreen> with SingleTickerProv
       AnimationController.unbounded(vsync: this, duration: const Duration(milliseconds: 350));
   int _chosen = 0;
   final _boundaries = {for (final kind in SharePictureKind.values) kind: GlobalKey()};
+  final _dots = GlobalKey();
+
+  /// From the window's foot to above the dots, the highest of the controls down
+  /// there; never past the window's middle (a short window scrolls).
+  double _clearOfDots() {
+    if (!mounted) return 0;
+    final box = _dots.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached) return 0;
+    final view = View.of(context);
+    final height = view.physicalSize.height / view.devicePixelRatio;
+    return (height - box.localToGlobal(Offset.zero).dy).clamp(0.0, height * 0.55).toDouble();
+  }
 
   @override
   void dispose() {
@@ -107,7 +119,7 @@ class _ShareScreenState extends ConsumerState<ShareScreen> with SingleTickerProv
         onPressed: widget.view.pictures.ready
             ? () {
                 final kind = pictures[_chosen.clamp(0, pictures.length - 1).toInt()];
-                widget.actions.savePicture(kind, () => _capture(kind));
+                widget.actions.savePicture(kind, () => _capture(kind), _clearOfDots);
               }
             : null,
       ),
@@ -189,6 +201,7 @@ class _ShareScreenState extends ConsumerState<ShareScreen> with SingleTickerProv
           ),
           const SizedBox(height: 8),
           Row(
+            key: _dots,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               for (final (i, kind) in pictures.indexed)

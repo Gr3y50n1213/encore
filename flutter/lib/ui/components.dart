@@ -15,6 +15,7 @@ import 'drag.dart';
 import 'material.dart';
 import 'menus.dart';
 import 'playlist_cover.dart';
+import 'press.dart';
 
 export 'song_list.dart' show SongRow;
 
@@ -355,11 +356,13 @@ class ChoiceGroup<T> extends StatelessWidget {
 /// tighter while pressed.
 ButtonStyle encoreButtonStyle({required Color background, required Color foreground, double height = 48}) {
   return ButtonStyle(
+    // Disabled, both fall back to the theme's greys: the foreground's own tints are
+    // near white on a filled button and vanish into a light page.
     backgroundColor: WidgetStateProperty.resolveWith(
-      (s) => s.contains(WidgetState.disabled) ? foreground.withValues(alpha: 0.12) : background,
+      (s) => s.contains(WidgetState.disabled) ? null : background,
     ),
     foregroundColor: WidgetStateProperty.resolveWith(
-      (s) => s.contains(WidgetState.disabled) ? foreground.withValues(alpha: 0.38) : foreground,
+      (s) => s.contains(WidgetState.disabled) ? null : foreground,
     ),
     overlayColor: WidgetStateProperty.resolveWith((s) {
       if (s.contains(WidgetState.pressed)) return foreground.withValues(alpha: 0.12);
@@ -404,6 +407,13 @@ class PlayButton extends StatefulWidget {
 
 class _PlayButtonState extends State<PlayButton> {
   bool _pressed = false;
+  final _guard = PressGuard();
+
+  @override
+  void dispose() {
+    _guard.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -430,7 +440,7 @@ class _PlayButtonState extends State<PlayButton> {
           type: MaterialType.transparency,
           child: InkWell(
             customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
-            onTap: widget.onPressed,
+            onTap: switch (widget.onPressed) { null => null, final action => () => _guard.press(action) },
             onHighlightChanged: (v) => setState(() => _pressed = v),
             child: Center(
               child: widget.loading

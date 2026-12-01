@@ -42,6 +42,8 @@ class HomeScreen extends ConsumerWidget {
       children: [
         PageTitleRow(title: greeting(), showProfile: compact),
         const SyncRow(),
+        // The year's recap, in its season.
+        const RecapEntry(),
         ...switch (home) {
           AsyncData(:final value) => _content(context, ref, value),
           AsyncError(:final error) => [
@@ -102,7 +104,6 @@ class HomeScreen extends ConsumerWidget {
       shelf('Recently added', home.recentlyAdded),
       shelf('Most played', home.mostPlayed),
       if (nothing) const EmptyState('Play something to train your mixes', 'Your library is in the Library tab.'),
-      const RecapEntry(),
     ];
   }
 }
