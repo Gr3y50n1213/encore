@@ -92,7 +92,13 @@ class RecapActions {
   final VoidCallback savePlaylist;
 
   /// Saves a share picture; [capture] draws it as a PNG.
-  final Future<void> Function(SharePictureKind kind, Future<Uint8List?> Function() capture) savePicture;
+  /// [clear] says how high from the window's foot a message must sit to cover none
+  /// of the screen's controls.
+  final Future<void> Function(
+    SharePictureKind kind,
+    Future<Uint8List?> Function() capture,
+    double Function() clear,
+  ) savePicture;
   final VoidCallback toPlaylist;
 }
 

@@ -6,6 +6,7 @@
 - **Windows and Linux:** Home offers the year recap as the Android app does, a card from 1 December to 8 January with a New dot until the story is finished and, in January, the plays that arrived since you last looked.
 - **Windows and Linux:** a second press of Play, Previous or Next inside 200 ms is ignored, and a song that can't be played or a wrong password gives a small shake (still with Motion off).
 - **Windows:** the app's title bar takes the year recap's colours while the story is open.
+- **Windows and Linux, small fixes:** a button that can't be pressed yet, such as Sign in before a name is typed, can be seen; in the recap, "Picture saved" no longer covers the dots under the pictures.
 
 ## 1.1.0 (2026)
 

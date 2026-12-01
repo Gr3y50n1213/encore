@@ -13,9 +13,9 @@ import '../theme/encore_theme.dart';
 import 'avatar.dart';
 import 'drag.dart';
 import 'material.dart';
-import 'press.dart';
 import 'menus.dart';
 import 'playlist_cover.dart';
+import 'press.dart';
 
 export 'song_list.dart' show SongRow;
 
@@ -356,11 +356,13 @@ class ChoiceGroup<T> extends StatelessWidget {
 /// tighter while pressed.
 ButtonStyle encoreButtonStyle({required Color background, required Color foreground, double height = 48}) {
   return ButtonStyle(
+    // Disabled, both fall back to the theme's greys: the foreground's own tints are
+    // near white on a filled button and vanish into a light page.
     backgroundColor: WidgetStateProperty.resolveWith(
-      (s) => s.contains(WidgetState.disabled) ? foreground.withValues(alpha: 0.12) : background,
+      (s) => s.contains(WidgetState.disabled) ? null : background,
     ),
     foregroundColor: WidgetStateProperty.resolveWith(
-      (s) => s.contains(WidgetState.disabled) ? foreground.withValues(alpha: 0.38) : foreground,
+      (s) => s.contains(WidgetState.disabled) ? null : foreground,
     ),
     overlayColor: WidgetStateProperty.resolveWith((s) {
       if (s.contains(WidgetState.pressed)) return foreground.withValues(alpha: 0.12);

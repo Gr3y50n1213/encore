@@ -83,7 +83,7 @@ class RecapEntry extends ConsumerWidget {
     final line = more > 0
         ? '$more more ${more == 1 ? 'play' : 'plays'} since you last looked'
         : recap.soFar
-            ? 'So far, to ${RecapWords.countedThrough(recap)}'
+            ? 'So far, to ${RecapFormat.countedThrough(recap)}'
             : 'Your ${recap.year} is ready';
     void open() => unawaited(context.push(recapPath(recap.year)));
     return Padding(

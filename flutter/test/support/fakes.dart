@@ -1340,7 +1340,7 @@ class Harness {
         preferencesProvider.overrideWithValue(Preferences.inMemory()),
         networkProbeProvider.overrideWithValue(null),
         powerProbeProvider.overrideWithValue(power),
-        todayProvider.overrideWithValue(() => today),
+        todayProvider.overrideWithValue(() => this.today),
         foldersProvider.overrideWithValue(UserFolders(base: Directory.systemTemp)),
         urlOpenerProvider.overrideWithValue((url) async => opened.add(url)),
         if (saver != null) recapSaverProvider.overrideWithValue(saver),

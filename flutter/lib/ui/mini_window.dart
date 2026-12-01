@@ -9,8 +9,8 @@ import '../desktop/window_control.dart';
 import '../theme/encore_theme.dart';
 import 'components.dart';
 import 'material.dart';
-import 'press.dart';
 import 'player_pane.dart';
+import 'press.dart';
 import 'scrolling_text.dart';
 import 'wavy_progress.dart';
 

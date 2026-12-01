@@ -7,8 +7,9 @@ import 'package:encore/app.dart';
 import 'package:encore/core/app_controller.dart';
 import 'package:encore/desktop/power.dart';
 import 'package:encore/desktop/window_control.dart';
-import 'package:encore/ui/components.dart' show PlayButton;
+import 'package:encore/recap/saver.dart';
 import 'package:encore/recap/season.dart';
+import 'package:encore/ui/components.dart' show PlayButton;
 import 'package:encore/ui/material.dart';
 import 'package:encore/ui/press.dart';
 import 'package:encore/ui/recap_pages.dart';
@@ -19,6 +20,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fakes.dart';
 import 'support/recap_demo.dart';
+
+/// Takes what Save hands over.
+class _Saver implements RecapSaver {
+  @override
+  Future<SavedPicture?> save(String name, Uint8List png) async => (path: name, chosen: true);
+}
 
 Future<void> _go(WidgetTester tester, Harness app, String path) async {
   app.container.read(routerProvider).go(path);
@@ -88,6 +95,35 @@ void main() {
     await Harness.settle(tester);
     expect(bar().color, own);
     expect(tester.takeException(), isNull);
+  });
+
+  for (final (width, height) in const [(1200.0, 800.0), (420.0, 760.0)]) {
+    testWidgets('a saved picture is told above the dots and buttons ($width by $height)', (tester) async {
+      final app = Harness(signedIn: true, saver: _Saver());
+      RecapDemo().into(app.core);
+      await app.pump(tester, size: Size(width, height));
+      await _go(tester, app, recapPath(2026));
+      while (find.byKey(const Key('recap-share')).evaluate().isEmpty) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await Harness.settle(tester);
+      }
+      await _tap(tester, find.text('Save'));
+      final said = find.descendant(of: find.byKey(const Key('toast')), matching: find.byType(Material)).first;
+      final dots = tester.getRect(find.byKey(const Key('recap-dot-artist')));
+      expect(tester.getRect(said).bottom, lessThanOrEqualTo(dots.top));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a button that waits can still be seen', (tester) async {
+    final app = Harness();
+    await app.pump(tester);
+    await _go(tester, app, '/connect');
+    final button = find.widgetWithText(FilledButton, 'Sign in');
+    final surface = Theme.of(tester.element(button)).colorScheme.surface;
+    final label = tester.widget<RichText>(find.descendant(of: button, matching: find.byType(RichText)));
+    final ink = Color.alphaBlend(label.text.style!.color!, surface);
+    expect((ink.computeLuminance() - surface.computeLuminance()).abs(), greaterThan(0.15));
   });
 
   testWidgets('a second press of Play, Previous or Next inside 200 ms is dropped', (tester) async {
