@@ -64,7 +64,8 @@ const SVG = "http://www.w3.org/2000/svg";
 
 export function icon(name: string): SVGSVGElement {
   const svg = document.createElementNS(SVG, "svg") as SVGSVGElement;
-  svg.setAttribute("viewBox", "0 -960 960 960");
+  // Material Symbols' grid; the spark alone is drawn on the older 24 one.
+  svg.setAttribute("viewBox", name === "auto_awesome" ? "0 0 24 24" : "0 -960 960 960");
   svg.setAttribute("class", "icon icon-" + name);
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("focusable", "false");

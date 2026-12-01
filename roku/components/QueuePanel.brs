@@ -81,7 +81,9 @@ sub Draw()
             row.title.text = Words(song, "title")
             by = Words(song, "artist")
             if song.DoesExist("auto") then
-                if song.auto = true then by = "Autoplay · " + by
+                if song.auto = true then
+                    if song.suggested = true then by = "Suggested · " + by else by = "Autoplay · " + by
+                end if
             end if
             if n = m.index then by = "Playing now"
             if m.editing <> "" and n = m.cursor then by = "Up, down: move · Left: remove · OK: done"

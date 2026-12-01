@@ -254,6 +254,7 @@ Every device's plays arrive in the profile's store through sync, so any device c
 | `artist_songs(artist_id, offset, limit)` | `[Song]` |
 | `playlists(offset, limit)` | `[PlaylistSummary]` |
 | `playlist(playlist_id)` | `PlaylistDetail`; an entry whose song left the library has `song = null` and stays listed (board 20) |
+| `playlist_cover(playlist_id)` | `[song_id]`: a playlist's cover on every platform. Empty (show the icon), one (a single album: show it whole) or four, the cells of a 2x2 mix, left to right then top to bottom: the first songs of up to four different albums in playlist order; two albums give a b / b a, three a b / c a. The server's playlist picture is not used. |
 | `genres()` | `[GenreSummary]` |
 | `genre_songs(genre, offset, limit)` | `[Song]` |
 | `song(song_id)` | `Song` |

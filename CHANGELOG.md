@@ -4,6 +4,7 @@
 
 The release notes are `docs/releases/v1.1.0.md`. Upgrading from 1.0.0: `docs/install/upgrading.md`.
 
+- **The same on every version:** a playlist's cover mixes the albums in it (one album is shown whole), never four copies of one cover; the shuffle button goes off, shuffle, Smart shuffle (the spark symbol), on Android, the web, TVs and Roku, with the music server's picks as suggestions on the web and Roku; the web and Roku progress wave keeps its full height from start to end while playing.
 - **Small look fixes:** on a TV pages end above the mini player, with smaller album covers; full-screen lyrics on Windows and Linux fade out at the edges; the welcome screen there shows the app's mark with the name centred under it; the web player's button reads Sleep mode and the Roku queue panel is titled Queue.
 - **Volume normalization** also levels songs that have no ReplayGain, from the loudness the sound analysis measured (on this device, or on another through the companion server), and Opus files on the device with their own R128 gains.
 - **Companion server:** before upgrading its database it keeps a copy of it as it was; the Docker image carries the web player (set `ENCORE_WEB_DIR=/usr/share/encore/web`); the downloads and the image carry the licence texts of the libraries built into them.
@@ -13,7 +14,7 @@ The release notes are `docs/releases/v1.1.0.md`. Upgrading from 1.0.0: `docs/ins
 - **Android, TV and watch:** a long song name scrolls in the players instead of being cut, and nothing moves with it.
 - **Android:** songs of a server that can't be reached are dimmed, and a tap on the server retries it; refusing drop targets dim and say why; large screens dock Up next, Lyrics and Info; foldables keep the player, sheets and dialogs off the hinge.
 - **Web, LG and Samsung, polish:** a wavy progress bar, scrolling names, volume in a browser, cover colours, and playlist renaming and (on Jellyfin) reordering.
-- **Roku, polish:** long names glide, the progress wave eases in and out, the Encore server's address can be typed, and the tile, splash and waiting screens carry the Encore logo.
+- **Roku, polish:** long names glide, the progress wave moves smoothly, the Encore server's address can be typed, and the tile, splash and waiting screens carry the Encore logo.
 - **Android TV:** Sleep mode after a while untouched (off until chosen).
 - **One look and wording:** the web player and Roku say Like and Liked Songs, as the apps do; the desktop title bar and About show the app's sign; the server's status page fits a phone screen.
 - **Licences:** the Apache 2.0 text ships beside the Material icons.

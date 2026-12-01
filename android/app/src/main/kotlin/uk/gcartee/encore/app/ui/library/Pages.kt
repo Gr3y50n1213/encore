@@ -462,10 +462,10 @@ fun PlaylistScreen(host: CoreHost, playlistId: Long, playingSongId: Long?, onBac
     var version by remember { mutableIntStateOf(0) }
     val remote by host.remoteChanges.collectAsState()
     val detail: PlaylistDetail? = remember(playlistId, version, remote) { runCatching { host.core.playlist(playlistId) }.getOrNull() }
-    // Board 04: the page takes a tint from a palette. A playlist without its own image
-    // takes the palette of its first song's album, the top-left of its mosaic.
+    // Board 04: the page takes a tint from a palette: its first song's album, the top-left
+    // of its cover.
     val firstAlbum = detail?.entries?.firstNotNullOfOrNull { it.song?.albumId }
-    val tint = rememberTint({ host.core.playlistPalette(playlistId) ?: firstAlbum?.let { host.core.albumPalette(it) } }, playlistId to firstAlbum)
+    val tint = rememberTint({ firstAlbum?.let { host.core.albumPalette(it) } }, playlistId to firstAlbum)
     if (detail == null) {
         EmptyState("This playlist isn't in your library", "It may have been removed from the server.")
         return
@@ -478,6 +478,7 @@ fun PlaylistScreen(host: CoreHost, playlistId: Long, playingSongId: Long?, onBac
     SystemBarIconsFor(tint.top)
     val playable = remember(detail) { detail.entries.mapNotNull { it.song } }
     val ids = remember(playable) { playable.map { it.id } }
+    val cover = remember(detail) { runCatching { host.core.playlistCover(playlistId) }.getOrDefault(emptyList()) }
     val name = detail.playlist.name
     // Mock-up 46: picked songs can leave this playlist together, with one Undo.
     val removePicked: (List<uk.gcartee.encore.core.Song>) -> Unit = remember(detail) {
@@ -555,7 +556,7 @@ fun PlaylistScreen(host: CoreHost, playlistId: Long, playingSongId: Long?, onBac
                                 val sparkIcon = Icons.spark()
                                 uk.gcartee.encore.app.ui.components.ActionSheet(
                                     onDismiss = { open = false },
-                                    header = { SheetHeader(name, songs(detail.playlist.songCount.toInt())) { Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp))) { MosaicFill(coverSongs(playable), Modifier.fillMaxSize()) } } },
+                                    header = { SheetHeader(name, songs(detail.playlist.songCount.toInt())) { Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp))) { PlaylistCover(playlistId, Modifier.fillMaxSize()) } } },
                                     quick = listOf(
                                         uk.gcartee.encore.app.ui.components.SheetAction("Play next", next) { actions.playNext(playable) },
                                         uk.gcartee.encore.app.ui.components.SheetAction("Add to queue", queue) { actions.addToQueue(playable) },
@@ -577,11 +578,11 @@ fun PlaylistScreen(host: CoreHost, playlistId: Long, playingSongId: Long?, onBac
                         }
                     },
                 ) {
-                    // The server's playlist image, over a mosaic of its first songs for playlists without one.
-                    Box {
-                        // Owner, 24 November 2026: the server's own picture is its first four
-                        // songs, often one album four times; ours takes four different albums.
-                        Mosaic(coverSongs(playable))
+                    // A mix of its albums (owner, 30 November 2026), never the server's picture.
+                    if (cover.isEmpty()) {
+                        PlaylistCover(playlistId, Modifier.size(TV_COVER_DP.dp).clip(RoundedCornerShape(COVER_RADIUS_DP.dp)))
+                    } else {
+                        Mosaic(cover)
                     }
                 }
                 DownloadLine(download, tint)

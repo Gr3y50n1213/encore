@@ -28,7 +28,7 @@ sub Build()
         art.width = m.size : art.height = m.size
         art.loadWidth = m.size : art.loadHeight = m.size
         art.loadDisplayMode = "scaleToZoom"
-        ' A playlist of four albums or more: their covers in quarters.
+        ' A playlist of two albums or more: their covers in quarters.
         quarters = []
         half = m.size / 2
         for q = 0 to 3

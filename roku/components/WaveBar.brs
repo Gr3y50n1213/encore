@@ -89,13 +89,6 @@ function Eased(t as Float, x1 as Float, y1 as Float, x2 as Float, y2 as Float) a
     return 3 * (1 - s) * (1 - s) * s * y1 + 3 * (1 - s) * s * s * y2 + s * s * s
 end function
 
-' From 0 at t <= 0 to 1 at t >= 1, gently at both ends.
-function Smooth(t as Float) as Float
-    if t <= 0 then return 0
-    if t >= 1 then return 1
-    return t * t * (3 - 2 * t)
-end function
-
 ' How far the line's middle is below the bar's middle at x along the wave.
 function WaveAt(x as Float, peak as Float) as Float
     half = Int(x / 40)
@@ -123,13 +116,12 @@ sub Draw()
     m.handleNode.translation = [head - 4, 0]
 
     ' The played part runs from one round end (centre at 4) to the other, 4 px short of
-    ' the handle. Under 20 px of it there is none: a dot or a stub reads as a fault.
+    ' the handle. Shorter than the first crest (a quarter of a wave) there is none: a dot
+    ' or a stub reads as a fault.
     last = head - 12
-    played = last >= 16
-    ' The wave lies flat in a song's first moments, rises as the played part grows (from
-    ' half a wavelength to two) and settles again before the end.
-    risen = m.height * Smooth((last - 44) / 120) * Smooth((full - 8 - head) / 120)
-    level = Int(risen * 8 + 0.5)
+    played = last >= 24
+    ' Playing, the wave has its full height from there to the song's end.
+    level = Int(m.height * 8 + 0.5)
     waving = played and level > 0
     if m.level > 0 and (not waving or m.level <> level) then
         m.waves[m.level - 1].visible = false

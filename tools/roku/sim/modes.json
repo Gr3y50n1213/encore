@@ -45,6 +45,66 @@
       "wait": 800
     },
     {
+      "wait": 3000
+    },
+    {
+      "shot": "01b-smart-shuffle"
+    },
+    {
+      "key": "Up"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Left"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "01c-smart-queue"
+    },
+    {
+      "key": "Back"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Down"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Right"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "key": "Select"
+    },
+    {
+      "wait": 800
+    },
+    {
       "wait": 600
     },
     {

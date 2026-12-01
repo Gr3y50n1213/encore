@@ -4,6 +4,7 @@ import 'package:encore/app.dart';
 import 'package:encore/core/app_controller.dart';
 import 'package:encore/desktop/window_control.dart';
 import 'package:encore/ui/material.dart';
+import 'package:encore/ui/playlist_cover.dart';
 import 'package:encore_core/encore_core.dart' hide TimeOfDay;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -81,6 +82,8 @@ const _words = SongLyrics(
 void main() {
   testWidgets('a playlist: a click selects, a double click plays, the menu removes with Undo', (tester) async {
     final app = await _open(tester, '/playlist/1');
+    // Its cover is drawn from its songs, never the server's picture of it.
+    expect(find.byType(PlaylistCover), findsWidgets);
     await tester.tap(_row('Song 2'));
     await tester.pump(const Duration(milliseconds: 100));
     expect(app.audio.loads, isEmpty);

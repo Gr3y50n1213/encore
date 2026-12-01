@@ -631,6 +631,37 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// The first songs of the first four different albums in a playlist, in its order
+    /// (a song with no album counts as its own). Explicit songs that are hidden give
+    /// no cover.
+    pub fn playlist_album_firsts(&self, playlist_id: i64) -> Result<Vec<i64>> {
+        let explicit = if self.hides_explicit() {
+            " AND t.explicit = 0"
+        } else {
+            ""
+        };
+        let mut st = self.conn.prepare_cached(&format!(
+            "SELECT t.id, t.album_id FROM playlist_items i
+             JOIN playlists p ON p.id = i.playlist_id
+             JOIN tracks t ON t.source_id = p.source_id AND t.source_item_id = i.track_item_id
+             WHERE i.playlist_id = ?1{explicit} ORDER BY i.position"
+        ))?;
+        let mut rows = st.query([playlist_id])?;
+        let mut albums = Vec::with_capacity(4);
+        let mut firsts = Vec::with_capacity(4);
+        while firsts.len() < 4
+            && let Some(r) = rows.next()?
+        {
+            let id: i64 = r.get(0)?;
+            let album = r.get::<_, Option<i64>>(1)?.unwrap_or(-id);
+            if !albums.contains(&album) {
+                albums.push(album);
+                firsts.push(id);
+            }
+        }
+        Ok(firsts)
+    }
+
     pub fn playlist_entries(&self, playlist_id: i64) -> Result<Vec<PlaylistEntryRow>> {
         let mut st = self.conn.prepare_cached(
             "SELECT i.position, i.track_item_id, t.id FROM playlist_items i
@@ -967,6 +998,38 @@ mod tests {
         assert_eq!(entries.len(), 2);
         assert!(entries[0].track.is_none());
         assert_eq!(entries[0].track_item_id, "t3");
+    }
+
+    #[test]
+    fn a_playlist_cover_takes_the_first_song_of_each_album() {
+        let (s, src) = store();
+        let pl = s.playlists(ALL).unwrap()[0].id;
+        let entries = s.playlist_entries(pl).unwrap();
+        // t3 and t1 are one album: one cover, the first in the playlist's order.
+        let first = entries[0].track.as_ref().unwrap().id;
+        assert_eq!(s.playlist_album_firsts(pl).unwrap(), vec![first]);
+        // Songs with no album each count as their own.
+        s.conn
+            .execute("UPDATE tracks SET album_id = NULL", [])
+            .unwrap();
+        let both: Vec<i64> = entries
+            .iter()
+            .map(|e| e.track.as_ref().unwrap().id)
+            .collect();
+        assert_eq!(s.playlist_album_firsts(pl).unwrap(), both);
+        // A song that left the library gives no cover.
+        s.apply_delta(
+            src,
+            &encore_sources::LibraryDelta {
+                removed_item_ids: vec!["t3".into()],
+                favorite_item_ids: None,
+                play_counts: None,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(s.playlist_album_firsts(pl).unwrap(), vec![both[1]]);
+        assert!(s.playlist_album_firsts(-1).unwrap().is_empty());
     }
 
     #[test]

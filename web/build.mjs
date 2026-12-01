@@ -19,7 +19,7 @@ const read = (path) => readFile(path, "utf8");
 const pkg = JSON.parse(await read(join(here, "package.json")));
 
 const ICON_NAMES = [
-  "album", "autoplay", "bedtime", "check", "close", "dns", "edit", "expand_less", "expand_more", "favorite", "favorite_fill",
+  "album", "auto_awesome", "autoplay", "bedtime", "check", "close", "dns", "edit", "expand_less", "expand_more", "favorite", "favorite_fill",
   "home_fill", "library_music_fill", "lock", "lyrics", "more_vert", "music_note", "pause_fill", "person", "play_arrow_fill",
   "playlist_add", "queue_music", "queue_play_next", "radio", "remove", "repeat", "repeat_one", "search", "settings", "sort",
   "shuffle", "skip_next_fill", "skip_previous_fill", "sync", "volume_up",

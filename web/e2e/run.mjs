@@ -58,6 +58,11 @@ async function computer(browser, shot) {
   await page.locator(".tile").first().waitFor();
   assert.equal(await page.locator(".tile").count(), 14);
   await shot(page, "library");
+  // Playlists mix their albums' covers: many and two in quarters, one album whole.
+  await page.getByRole("tab", { name: "Playlists" }).click();
+  await until(async () => (await page.locator(".tile-playlist .mosaic").count()) === 2, "the playlists' mixed covers");
+  await until(async () => (await page.locator(".tile-playlist .cover img").count()) === 9, "their pictures");
+  await shot(page, "playlists");
   await page.getByRole("tab", { name: "Songs" }).click();
   await page.locator(".song").first().waitFor();
   assert.ok((await page.locator(".song").count()) >= 96);
@@ -108,6 +113,11 @@ async function computer(browser, shot) {
   const before = await titles();
   await page.locator(".controls .mode").click();
   await page.locator('.mode[data-mode="shuffle"]').waitFor();
+  await shot(page, "queue-shuffle");
+  await page.locator(".controls .mode").click();
+  await page.locator('.mode[data-mode="smart"] .icon-auto_awesome').waitFor();
+  await until(async () => (await page.locator(".panel .row", { hasText: "Suggested" }).count()) > 0, "Smart shuffle's suggestions");
+  await shot(page, "queue-smart-shuffle");
   await page.locator(".controls .mode").click();
   await page.locator('.mode[data-mode="one"]').waitFor();
   assert.deepEqual(await titles(), before);
@@ -474,7 +484,7 @@ async function look(browser, shot, name, options) {
   await seek(0);
   await shot(page, "start");
   await seek(0.06);
-  assert.equal(await amplitude(), 0, "flat in the first moments");
+  if (!still) await until(async () => (await amplitude()) > 2.9, "the wave up from the first moments");
   await shot(page, "early");
   await seek(0.15);
   await shot(page, "rising");
@@ -496,6 +506,7 @@ async function look(browser, shot, name, options) {
   await seek(0.86);
   await shot(page, "late");
   await seek(0.93);
+  if (!still) assert.ok((await amplitude()) > 2.9, "the wave still up near the end");
   await shot(page, "end");
   await page.locator(".controls .play").click();
   await page.waitForTimeout(700);

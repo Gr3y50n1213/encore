@@ -195,6 +195,7 @@ export class Player {
     this.changed();
     if (!this.lines) this.fetchWords(song.id);
     if (this.queue.mode === "autoplay" && this.queue.left() < 6) this.gather();
+    if (this.queue.mode === "smart" && this.queue.wantsSuggestion()) this.gather();
   }
 
   private load(atMs: number): void {
@@ -313,7 +314,7 @@ export class Player {
     this.parts.say(MODE_WORDS[mode]);
     this.changed();
     this.emit("state");
-    if (mode === "autoplay") this.gather();
+    if (mode === "autoplay" || (mode === "smart" && this.queue.wantsSuggestion())) this.gather();
   }
 
   cycleMode(): void {
@@ -510,13 +511,14 @@ export class Player {
     if (next && !this.words[next.id]) this.fetchWords(next.id);
   }
 
-  // --- Autoplay. ---
+  // --- Autoplay and Smart shuffle. ---
 
   /** What to pick from: songs like this one (the server's instant mix, the same artist)
    *  and songs marked as liked. */
   private gather(): void {
     const song = this.current();
-    if (this.queue.mode !== "autoplay" || this.mixing || !song) return;
+    const mode = this.queue.mode;
+    if ((mode !== "autoplay" && mode !== "smart") || this.mixing || !song) return;
     this.mixing = true;
     const none = (): Song[] => [];
     const server = this.parts.server;
@@ -528,8 +530,12 @@ export class Player {
       // A new queue or another mode meanwhile: of no use.
       if (!this.mixing || this.stopped) return;
       this.mixing = false;
-      if (this.queue.mode !== "autoplay") return;
       const pool: Pool = { like: found[0] as Song[], byArtist: found[1] as Song[], liked: found[2] as Song[] };
+      if (this.queue.mode === "smart") {
+        if (this.queue.suggest(pool) > 0) this.changed();
+        return;
+      }
+      if (this.queue.mode !== "autoplay") return;
       const picked = this.queue.mix(pool);
       if (picked === 0) {
         if (this.queue.left() === 0) this.parts.say("Autoplay found no more songs");
