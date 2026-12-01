@@ -59,15 +59,18 @@ private fun DesignScale(widthDp: Float, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalDensity provides Density(d.density * scale, 1f), content = content)
 }
 
+/** The screen a picture is made from, for its colours. */
+fun roleOf(kind: SharePictureKind): RecapRole = when (kind) {
+    SharePictureKind.ARTIST -> RecapRole.ARTIST
+    SharePictureKind.SONGS -> RecapRole.SONGS
+    SharePictureKind.ALBUM -> RecapRole.ALBUM
+    SharePictureKind.MINUTES -> RecapRole.MINUTES
+}
+
 /** One share picture, made from a screen, drawn to fill a 9:16 box. */
 @Composable
 fun SharePicture(view: RecapView, kind: SharePictureKind, modifier: Modifier = Modifier) {
-    val role = when (kind) {
-        SharePictureKind.ARTIST -> RecapRole.ARTIST
-        SharePictureKind.SONGS -> RecapRole.SONGS
-        SharePictureKind.ALBUM -> RecapRole.ALBUM
-        SharePictureKind.MINUTES -> RecapRole.MINUTES
-    }
+    val role = roleOf(kind)
     BoxWithConstraints(modifier.clearAndSetSemantics { }) {
         DesignScale(maxWidth.value) {
             RecapSkin(view.tones(role)) {

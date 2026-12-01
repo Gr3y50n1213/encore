@@ -125,7 +125,7 @@ class RecapModelTest {
         assertEquals(listOf("13 hours", "248 plays"), RecapWords.artistChips(artist.artist))
         val songs = pages[2] as RecapPage.Songs
         assertEquals("Your songs", RecapWords.songsTitle(songs))
-        assertEquals("Klonugu Rumaepir · 82 plays", RecapWords.songLine(songs.top.first()))
+        assertEquals("\u2068Klonugu Rumaepir\u2069 · 82 plays", RecapWords.songLine(songs.top.first()))
         val minutes = pages[4] as RecapPage.Minutes
         assertTrue(RecapWords.minutesLine(minutes).orEmpty().startsWith("3 whole days"))
         val playlist = pages[6] as RecapPage.Playlist
@@ -145,11 +145,11 @@ class RecapModelTest {
         val entry = AlbumEntry(1, "k", "Paper Harbour", "The Tin Lanterns", 140, 9 * 3_600_000L)
         val through = RecapPage.Album(entry, 14, 7)
         assertEquals("14×" to null, RecapWords.albumBadge(through))
-        assertEquals("The Tin Lanterns · front to back, 14 times", RecapWords.albumLine(through))
+        assertEquals("\u2068The Tin Lanterns\u2069 · front to back, 14 times", RecapWords.albumLine(through))
         assertEquals("front to back, once", RecapWords.albumLine(through.copy(playThroughs = 1)).substringAfter("· "))
         val none = through.copy(playThroughs = null)
         assertEquals("140" to "plays", RecapWords.albumBadge(none))
-        assertEquals("The Tin Lanterns · 9 hours", RecapWords.albumLine(none))
+        assertEquals("\u2068The Tin Lanterns\u2069 · 9 hours", RecapWords.albumLine(none))
         assertEquals("41 minutes", RecapWords.listened(41 * 60_000L))
         assertEquals("1 hour", RecapWords.listened(60 * 60_000L))
         fun minutes(m: Long, hour: Int? = null, part: String? = null) = RecapPage.Minutes(m, m / 1440, 0, hour, part, 7)

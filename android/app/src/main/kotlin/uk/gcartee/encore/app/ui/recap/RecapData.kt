@@ -230,6 +230,7 @@ suspend fun loadRecapPictures(context: Context, view: RecapView, publish: (Recap
             val image = load(ArtworkOf.SONG, lib.songs[first.key]?.id, BIG_PX) ?: return@async
             songs[first.key] = image
             seed(RecapRole.SONGS, image)
+            seed(RecapRole.PLAYLIST, image)
             update { it.copy(songs = songs.toMap()) }
         },
         async {

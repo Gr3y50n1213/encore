@@ -111,7 +111,10 @@ object RecapWords {
 
     fun songsTitle(page: RecapPage.Songs): String = if (page.top.size == 1) "Your top song" else "Your songs"
 
-    fun songLine(song: SongEntry): String = listOf(song.artist, plays(song.plays)).filter { it.isNotBlank() }.joinToString(" · ")
+    /** A name set apart (FSI, PDI), so a right-to-left one does not turn the line around. */
+    fun apart(name: String): String = if (name.isBlank()) "" else "\u2068$name\u2069"
+
+    fun songLine(song: SongEntry): String = listOf(apart(song.artist), plays(song.plays)).filter { it.isNotBlank() }.joinToString(" · ")
 
     /** The cookie badge on the top album: the number and, under a play count, what it counts. */
     fun albumBadge(page: RecapPage.Album): Pair<String, String?> {
@@ -128,7 +131,7 @@ object RecapWords {
     fun albumLine(page: RecapPage.Album): String {
         val through = page.playThroughs?.takeIf { it > 0 }
         val second = if (through != null) "front to back, ${times(through)}" else listened(page.album.listenedMs)
-        return listOf(page.album.artist, second).filter { it.isNotBlank() }.joinToString(" · ")
+        return listOf(apart(page.album.artist), second).filter { it.isNotBlank() }.joinToString(" · ")
     }
 
     fun minutesLabel(minutes: Long): String = if (minutes == 1L) "minute of music" else "minutes of music"

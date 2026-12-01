@@ -56,6 +56,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,6 +65,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -75,11 +77,14 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -170,7 +175,7 @@ fun RecapScreen(
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val grow = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val wide = maxWidth >= WIDE_FROM && maxWidth > maxHeight
+        val zoom = zoomFor(maxWidth, maxHeight)
         AnimatedContent(
             targetState = index.coerceIn(0, view.pages.lastIndex),
             transitionSpec = {
@@ -186,30 +191,32 @@ fun RecapScreen(
             val page = view.pages[i]
             RecapSkin(view.tones(roleOf(page))) {
                 val ground by animateColorAsState(MaterialTheme.colorScheme.surface, tween(if (status.still) 0 else 400), label = "ground")
-                Box(Modifier.fillMaxSize().background(ground), contentAlignment = Alignment.TopCenter) {
-                    Column(Modifier.widthIn(max = if (wide) WIDE_MAX else COLUMN_MAX).fillMaxSize().padding(insets)) {
-                        val chrome = Modifier.alpha(if (status.chromeHidden) 0f else 1f)
-                        val segments = remember(view.pages) { RecapPages.segments(view.pages) }
-                        if (page.seconds != null && segments.size > 1) {
-                            RecapSegments(
-                                count = segments.size,
-                                current = segments.indexOf(i).coerceAtLeast(0),
-                                progress = if (i == index) progress else ({ 1f }),
-                                still = status.still,
-                                modifier = chrome.fillMaxWidth().padding(horizontal = if (wide) 40.dp else 20.dp).padding(top = 10.dp),
-                            )
-                        } else {
-                            Spacer(Modifier.height(24.dp))
-                        }
-                        TopRow(view, page, status, actions, wide, chrome)
-                        when (page) {
-                            RecapPage.Welcome -> WelcomeScreen(view, status, actions, wide)
-                            is RecapPage.Artist -> ArtistScreen(view, page, status, actions, snippetProgress, wide)
-                            is RecapPage.Songs -> SongsScreen(view, page, status, actions, wide)
-                            is RecapPage.Album -> AlbumScreen(view, page, status, actions, wide)
-                            is RecapPage.Minutes -> MinutesScreen(view, page, status, actions, wide)
-                            is RecapPage.Share -> ShareScreen(view, page, status, actions)
-                            is RecapPage.Playlist -> PlaylistScreen(view, page, status, actions, wide)
+                Box(Modifier.fillMaxSize().background(ground).padding(insets)) {
+                    Zoomed(zoom) { wide ->
+                        Column(Modifier.widthIn(max = if (wide) WIDE_MAX else COLUMN_MAX).fillMaxSize()) {
+                            val chrome = Modifier.alpha(if (status.chromeHidden) 0f else 1f)
+                            val segments = remember(view.pages) { RecapPages.segments(view.pages) }
+                            if (page.seconds != null && segments.size > 1) {
+                                RecapSegments(
+                                    count = segments.size,
+                                    current = segments.indexOf(i).coerceAtLeast(0),
+                                    progress = if (i == index) progress else ({ 1f }),
+                                    still = status.still,
+                                    modifier = chrome.fillMaxWidth().padding(horizontal = if (wide) 40.dp else 20.dp).padding(top = 10.dp),
+                                )
+                            } else {
+                                Spacer(Modifier.height(24.dp))
+                            }
+                            TopRow(view, page, status, actions, wide, chrome)
+                            when (page) {
+                                RecapPage.Welcome -> WelcomeScreen(view, status, actions, wide)
+                                is RecapPage.Artist -> ArtistScreen(view, page, status, actions, snippetProgress, wide)
+                                is RecapPage.Songs -> SongsScreen(view, page, status, actions, wide)
+                                is RecapPage.Album -> AlbumScreen(view, page, status, actions, wide)
+                                is RecapPage.Minutes -> MinutesScreen(view, page, status, actions, wide)
+                                is RecapPage.Share -> ShareScreen(view, page, status, actions)
+                                is RecapPage.Playlist -> PlaylistScreen(view, page, status, actions, wide)
+                            }
                         }
                     }
                 }
@@ -221,6 +228,24 @@ fun RecapScreen(
 private val WIDE_FROM = 700.dp
 private val WIDE_MAX = 1120.dp
 private val COLUMN_MAX = 600.dp
+
+/** How much larger than a phone's a tablet draws everything: from 1 to 1.35 times. */
+private fun zoomFor(width: Dp, height: Dp): Float {
+    if (min(width, height) < 600.dp) return 1f
+    val room = if (width > height) minOf(width.value / 960f, height.value / 640f) else minOf(width.value / 600f, height.value / 900f)
+    return room.coerceIn(1f, 1.35f)
+}
+
+/** [content] with every dp and sp [zoom] times as large, told whether its window is wide. */
+@Composable
+private fun Zoomed(zoom: Float, content: @Composable (wide: Boolean) -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density * zoom, density.fontScale)) {
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            content(maxWidth >= WIDE_FROM && maxWidth > maxHeight)
+        }
+    }
+}
 
 // --- The top row ------------------------------------------------------------------------------
 
@@ -249,6 +274,7 @@ private fun TopRow(view: RecapView, page: RecapPage, status: RecapStatus, action
                     color = if (large) scheme.onSurface else scheme.primary,
                     maxLines = 2,
                     smallest = if (large) 24 else 17,
+                    preferOneLine = true,
                     isHeading = true,
                 )
             }
@@ -291,6 +317,40 @@ private fun ColumnScope.Middle(content: @Composable ColumnScope.(width: Dp, heig
         val scroll = rememberScrollState()
         val scrolls = scroll.maxValue > 0 && scroll.maxValue != Int.MAX_VALUE
         Column(Modifier.fillMaxWidth().verticalScroll(scroll, enabled = scrolls).heightIn(min = height)) { content(width, height) }
+    }
+}
+
+/**
+ * A picture and words in [height]: the words are measured first and the picture gets what
+ * they leave, between [smallest] and [largest]. With more words than room it all scrolls,
+ * so nothing is cut off. [artFirst] puts the picture above; [wordsAtFoot] keeps the words
+ * at the bottom of the room.
+ */
+@Composable
+private fun ArtGivesWay(
+    height: Dp,
+    smallest: Dp,
+    largest: Dp,
+    art: @Composable (room: Dp) -> Unit,
+    artFirst: Boolean = true,
+    wordsAtFoot: Boolean = false,
+    words: @Composable ColumnScope.() -> Unit,
+) {
+    SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
+        val across = Constraints(minWidth = constraints.maxWidth, maxWidth = constraints.maxWidth)
+        val text = subcompose("words") { Column(Modifier.fillMaxWidth(), content = words) }.first().measure(across)
+        val room = (height.roundToPx() - text.height).coerceIn(smallest.roundToPx(), maxOf(smallest.roundToPx(), largest.roundToPx()))
+        val picture = subcompose("art") { Box(Modifier.fillMaxWidth()) { art(room.toDp()) } }.first().measure(across)
+        val total = maxOf(height.roundToPx(), picture.height + text.height)
+        layout(constraints.maxWidth, total) {
+            if (artFirst) {
+                picture.place(0, 0)
+                text.place(0, if (wordsAtFoot) total - text.height else picture.height)
+            } else {
+                text.place(0, 0)
+                picture.place(0, text.height)
+            }
+        }
     }
 }
 
@@ -407,10 +467,13 @@ private fun ColumnScope.WelcomeScreen(view: RecapView, status: RecapStatus, acti
         }
     } else {
         Middle { _, height ->
-            Column(Modifier.fillMaxWidth().heightIn(min = height), verticalArrangement = Arrangement.SpaceBetween) {
-                Collage(view, status.still, Modifier.fillMaxWidth().height((height - 184.dp * textGrowth()).coerceIn(200.dp, 540.dp)))
-                Box(Modifier.padding(horizontal = 28.dp)) { words() }
-            }
+            ArtGivesWay(
+                height = height,
+                smallest = 150.dp,
+                largest = 560.dp,
+                wordsAtFoot = true,
+                art = { room -> Collage(view, status.still, Modifier.fillMaxWidth().height(room)) },
+            ) { Box(Modifier.padding(horizontal = 28.dp)) { words() } }
         }
         Box(Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 16.dp, bottom = 24.dp)) { play() }
     }
@@ -481,7 +544,7 @@ private fun ColumnScope.ArtistScreen(
     }
     val words: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Headline(page.artist.name, 64, maxLines = 3, smallest = 30, isHeading = true)
+            Headline(page.artist.name, 64, maxLines = 3, smallest = 26, preferOneLine = true, isHeading = true)
             FlowRow(
                 Modifier.enters(status.still, after = 160),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -501,12 +564,16 @@ private fun ColumnScope.ArtistScreen(
         }
     } else {
         Middle { width, height ->
-            val size = min(min(width - 48.dp, height - 168.dp * textGrowth()), 480.dp).coerceAtLeast(170.dp)
-            Spacer(Modifier.height(4.dp))
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { picture(size) }
-            Spacer(Modifier.height(24.dp))
-            Box(Modifier.padding(horizontal = 28.dp)) { words() }
-            Spacer(Modifier.height(8.dp))
+            ArtGivesWay(
+                height = height,
+                smallest = 178.dp,
+                largest = 508.dp,
+                art = { room ->
+                    Box(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 24.dp), contentAlignment = Alignment.Center) {
+                        picture(min(room - 28.dp, width - 48.dp))
+                    }
+                },
+            ) { Box(Modifier.padding(start = 28.dp, end = 28.dp, bottom = 4.dp)) { words() } }
         }
         Foot { foot() }
     }
@@ -522,7 +589,7 @@ private fun SnippetCard(view: RecapView, song: RecapTrack, status: RecapStatus, 
         Row(Modifier.padding(16.dp).heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Cover(view, song, song.key, 60.dp, 18.dp, variant = 1)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Words(song.title, 16, 800, color = scheme.onSurface)
+                Headline(song.title, 16, color = scheme.onSurface, maxLines = 2, smallest = 12)
                 if (note != null) Words(note, 13, 600) else SnippetWave(progress, playing, status.still)
             }
             SquirclePlay(playing, song.title, 60.dp, 20.dp) { actions.hear(song.key) }
@@ -574,7 +641,7 @@ private fun ColumnScope.SongsScreen(view: RecapView, page: RecapPage.Songs, stat
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Headline(first.title, 28, maxLines = 3, smallest = 20)
-            Words(status.note(first.key) ?: RecapWords.songLine(first), 15, 600)
+            Words(status.note(first.key) ?: RecapWords.songLine(first), 15, 600, direction = TextDirection.Ltr)
         }
     }
     val rows: @Composable () -> Unit = {
@@ -622,14 +689,17 @@ private fun ColumnScope.SongsScreen(view: RecapView, page: RecapPage.Songs, stat
         }
     } else {
         Middle { width, height ->
-            val others = page.top.size - 1
-            val reserved = 94.dp * textGrowth() + 67.dp * others * (1f + (textGrowth() - 1f) * 0.6f)
-            val cover = (height - reserved).coerceIn(150.dp, min(width - 48.dp, 420.dp).coerceAtLeast(150.dp))
-            hero(Modifier.padding(horizontal = 24.dp).fillMaxWidth().height(cover))
-            name()
-            Spacer(Modifier.height(16.dp))
-            rows()
-            Spacer(Modifier.height(4.dp))
+            ArtGivesWay(
+                height = height,
+                smallest = 150.dp,
+                largest = min(width - 48.dp, 420.dp),
+                art = { room -> hero(Modifier.padding(horizontal = 24.dp).fillMaxWidth().height(room)) },
+            ) {
+                name()
+                Spacer(Modifier.height(16.dp))
+                rows()
+                Spacer(Modifier.height(4.dp))
+            }
         }
         Foot { NextButton(status, actions) }
     }
@@ -669,8 +739,8 @@ private fun ColumnScope.AlbumScreen(view: RecapView, page: RecapPage.Album, stat
     }
     val words: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Headline(page.album.name, 52, maxLines = 3, smallest = 28, isHeading = true)
-            Words(RecapWords.albumLine(page), 18, 600)
+            Headline(page.album.name, 52, maxLines = 3, smallest = 26, preferOneLine = true, isHeading = true)
+            Words(RecapWords.albumLine(page), 18, 600, direction = TextDirection.Ltr)
         }
     }
     val buttons: @Composable () -> Unit = {
@@ -686,12 +756,17 @@ private fun ColumnScope.AlbumScreen(view: RecapView, page: RecapPage.Album, stat
         }
     } else {
         Middle { width, height ->
-            val size = min(min(width - 48.dp, height - 180.dp * textGrowth()), 480.dp).coerceAtLeast(170.dp)
-            Spacer(Modifier.height(8.dp))
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { art(size) }
-            Spacer(Modifier.height(56.dp))
-            Box(Modifier.padding(horizontal = 28.dp)) { words() }
-            Spacer(Modifier.height(8.dp))
+            ArtGivesWay(
+                height = height,
+                smallest = 214.dp,
+                largest = 544.dp,
+                art = { room ->
+                    // The badge hangs below the cover, into the space under it.
+                    Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 52.dp), contentAlignment = Alignment.Center) {
+                        art(min(room - 60.dp, width - 48.dp))
+                    }
+                },
+            ) { Box(Modifier.padding(start = 28.dp, end = 28.dp, bottom = 4.dp)) { words() } }
         }
         Foot { buttons() }
     }
@@ -701,7 +776,7 @@ private fun ColumnScope.AlbumScreen(view: RecapView, page: RecapPage.Album, stat
 @Composable
 private fun FixedSize(content: @Composable () -> Unit) {
     val density = LocalDensity.current
-    androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides Density(density.density, 1f), content = content)
+    CompositionLocalProvider(LocalDensity provides Density(density.density, 1f), content = content)
 }
 
 // --- 5, time listened ---------------------------------------------------------------------------
@@ -730,11 +805,13 @@ private fun ColumnScope.MinutesScreen(view: RecapView, page: RecapPage.Minutes, 
         }
     } else {
         Middle { _, height ->
-            Spacer(Modifier.height(16.dp))
-            Box(Modifier.padding(horizontal = 28.dp)) { words() }
-            Spacer(Modifier.height(28.dp))
-            Mosaic(view, status.still, Modifier.padding(horizontal = 24.dp).fillMaxWidth().height((height - 256.dp * textGrowth()).coerceIn(180.dp, 400.dp)))
-            Spacer(Modifier.height(8.dp))
+            ArtGivesWay(
+                height = height,
+                smallest = 188.dp,
+                largest = 408.dp,
+                artFirst = false,
+                art = { room -> Mosaic(view, status.still, Modifier.padding(horizontal = 24.dp).fillMaxWidth().height(room - 8.dp)) },
+            ) { Box(Modifier.padding(start = 28.dp, end = 28.dp, top = 16.dp, bottom = 28.dp)) { words() } }
         }
         Foot { NextButton(status, actions, soft = false) }
     }
@@ -789,13 +866,23 @@ private fun ColumnScope.ShareScreen(view: RecapView, page: RecapPage.Share, stat
                 beyondViewportPageCount = 2,
                 modifier = Modifier.fillMaxWidth().height(cardH),
             ) { i ->
+                val pill = Color(view.tones(roleOf(page.pictures[i])).containerHigh)
                 Box(
                     Modifier
                         .size(cardW, cardH)
                         .graphicsLayer {
                             // Read here, so a swipe only redraws.
+                            val offset = (pager.currentPage - i) + pager.currentPageOffsetFraction
                             clip = true
-                            shape = PeekShape((pager.currentPage - i) + pager.currentPageOffsetFraction)
+                            shape = PeekShape(offset)
+                            // Only the cards next to the middle one show.
+                            alpha = (2f - abs(offset)).coerceIn(0f, 1f)
+                        }
+                        .drawWithContent {
+                            drawContent()
+                            // To the side a card is a plain pill of its own colour.
+                            val away = abs((pager.currentPage - i) + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
+                            if (away > 0f) drawRect(pill, alpha = away)
                         }
                         .onFocusChanged { if (it.isFocused) scope.launch { pager.animateScrollToPage(i) } }
                         .clickable(onClickLabel = "Show this picture") { scope.launch { pager.animateScrollToPage(i) } }
@@ -827,6 +914,7 @@ private fun ColumnScope.ShareScreen(view: RecapView, page: RecapPage.Share, stat
                         actions.savePicture(page.pictures[pager.currentPage.coerceIn(0, page.pictures.lastIndex)])
                     }),
                 ),
+                Modifier.widthIn(max = BUTTONS_MAX),
             )
         }
         TextButton(
@@ -856,6 +944,7 @@ private data class PeekShape(private val offset: Float) : Shape {
 }
 
 private val PEEK = 40.dp
+private val BUTTONS_MAX = 440.dp
 
 // --- 7, the playlist ----------------------------------------------------------------------------
 

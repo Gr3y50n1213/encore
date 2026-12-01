@@ -175,6 +175,7 @@ fun Words(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     align: TextAlign? = null,
+    direction: TextDirection = TextDirection.ContentOrLtr,
 ) {
     Text(
         text,
@@ -183,7 +184,7 @@ fun Words(
             fontSize = size.sp,
             fontWeight = FontWeight(weight),
             lineHeight = if (tight(text)) 1.3.em else 1.45.em,
-            textDirection = TextDirection.Content,
+            textDirection = direction,
         ),
         color = color,
         textAlign = align ?: TextAlign.Start,
@@ -197,7 +198,8 @@ private const val HEADLINE_SCALE_MAX = 1.3f
 /**
  * Big words: set at [size], made smaller until no word is cut in two and they fit
  * [maxLines] (never below [smallest]), and then wrapped over as many lines as they need, so
- * a long name is never cut off. [oneLine] shrinks a number until it fits across.
+ * a long name is never cut off. [oneLine] shrinks a number until it fits across;
+ * [preferOneLine] keeps a short name or title on one line if a little smaller does it.
  */
 @Composable
 fun Headline(
@@ -208,6 +210,7 @@ fun Headline(
     maxLines: Int = 3,
     smallest: Int = 24,
     oneLine: Boolean = false,
+    preferOneLine: Boolean = false,
     align: TextAlign? = null,
     isHeading: Boolean = false,
 ) {
@@ -228,14 +231,24 @@ fun Headline(
         letterSpacing = tracking.em,
         lineHeight = if (latin) 1.06.em else 1.35.em,
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
-        textDirection = TextDirection.Content,
+        textDirection = TextDirection.ContentOrLtr,
     )
     val measurer = rememberTextMeasurer()
     val textAlign = align ?: TextAlign.Start
     BoxWithConstraints(modifier) {
         val bounded = constraints.hasBoundedWidth
         val width = constraints.maxWidth
-        val fitted = remember(text, style, bounded, width, maxLines, oneLine, measurer) {
+        val single: TextStyle? = remember(text, style, bounded, width, preferOneLine, measurer) {
+            if (!preferOneLine || !bounded) return@remember null
+            var sp = big
+            while (sp >= big * ONE_LINE_FROM) {
+                val tried = style.copy(fontSize = sp.sp)
+                if (measurer.measure(text, tried, softWrap = false, maxLines = 1).size.width <= width) return@remember tried
+                sp *= RecapFit.STEP
+            }
+            null
+        }
+        val fitted = single ?: remember(text, style, bounded, width, maxLines, oneLine, measurer) {
             var sp = big
             var tried = style
             while (bounded) {
@@ -256,7 +269,7 @@ fun Headline(
             text,
             style = fitted,
             color = color,
-            softWrap = !oneLine,
+            softWrap = !oneLine && single == null,
             textAlign = textAlign,
             // Only centred words take the whole width: others sit at the layout's start,
             // each paragraph reading in its own direction.
@@ -267,6 +280,8 @@ fun Headline(
 }
 
 private const val MIN_NUMBER_SP = 16f
+/** A name stays on one line if that takes no less than this share of its size. */
+private const val ONE_LINE_FROM = 0.72f
 
 // --- Art ------------------------------------------------------------------------------------
 
@@ -413,15 +428,38 @@ fun RecapPill(
 fun RecapGroup(buttons: List<GroupButton>, modifier: Modifier = Modifier) {
     val scale = LocalDensity.current.fontScale
     if (scale < 1.4f) {
-        ConnectedButtons(buttons, height = 64.dp, modifier = modifier)
+        ConnectedButtons(buttons.map(::heavy), height = 64.dp, modifier = modifier)
     } else {
         Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // Labelled buttons one under another; the icon-only ones share the last row.
-            buttons.filter { it.label != null }.forEach { ConnectedButtons(listOf(it), height = 64.dp * min(scale, 1.6f)) }
+            buttons.filter { it.label != null }.forEach { ConnectedButtons(listOf(heavy(it)), height = 64.dp * min(scale, 1.6f)) }
             val icons = buttons.filter { it.label == null }
             if (icons.isNotEmpty()) ConnectedButtons(icons, height = 64.dp)
         }
     }
+}
+
+/** A labelled button with its words in the recap's heavy type. */
+private fun heavy(b: GroupButton): GroupButton {
+    val label = b.label ?: return b
+    return GroupButton(
+        label = null,
+        container = b.container,
+        content = b.content,
+        weight = b.weight,
+        enabled = b.enabled,
+        custom = { colour ->
+            Text(
+                label,
+                style = TextStyle(fontFamily = RecapFont, fontSize = 17.sp, fontWeight = FontWeight(800)),
+                // A button that cannot be pressed yet says so faintly.
+                color = if (b.enabled) colour else colour.copy(alpha = 0.5f),
+                maxLines = 1,
+                softWrap = false,
+            )
+        },
+        onClick = b.onClick,
+    )
 }
 
 /**

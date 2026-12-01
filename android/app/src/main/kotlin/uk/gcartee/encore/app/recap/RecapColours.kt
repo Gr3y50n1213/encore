@@ -181,6 +181,8 @@ data class RecapSeed(val main: Int, val second: Int? = null) {
     companion object {
         private const val BINS = 24
         private const val GREY_CHROMA = 8.0
+        /** Past this chroma a pixel counts no more, so a wide ground can outweigh a vivid detail. */
+        private const val WEIGHT_CHROMA_MAX = 30.0
         /** Under this share of coloured pixels a picture counts as black and white. */
         private const val COLOURED_SHARE = 0.03
         /** The second colour is at least this many bins (60 degrees) from the first. */
@@ -189,8 +191,8 @@ data class RecapSeed(val main: Int, val second: Int? = null) {
 
         /**
          * The colour a picture leads with: its coloured pixels gathered by hue and weighted
-         * by how coloured they are, so a small bright shape counts for more than a wide dull
-         * ground. A picture with next to no colour gives its average (a neutral palette).
+         * by how coloured they are (up to a limit), so area counts and greys do not. A
+         * picture with next to no colour gives its average (a neutral palette).
          * [pixels] are ARGB, best a small copy of the picture; null when there are none.
          */
         fun of(pixels: IntArray): RecapSeed? {
@@ -207,10 +209,11 @@ data class RecapSeed(val main: Int, val second: Int? = null) {
                 if (chroma < GREY_CHROMA || tone < 8.0 || tone > 96.0) continue
                 coloured++
                 val bin = (hue / 360.0 * BINS).toInt().coerceIn(0, BINS - 1)
-                weight[bin] += chroma
-                sums[bin][0] += RecapColour.red(p) * chroma
-                sums[bin][1] += RecapColour.green(p) * chroma
-                sums[bin][2] += RecapColour.blue(p) * chroma
+                val counts = min(chroma, WEIGHT_CHROMA_MAX)
+                weight[bin] += counts
+                sums[bin][0] += RecapColour.red(p) * counts
+                sums[bin][1] += RecapColour.green(p) * counts
+                sums[bin][2] += RecapColour.blue(p) * counts
             }
             if (coloured < pixels.size * COLOURED_SHARE) {
                 return RecapSeed(RecapColour.rgb((all[0] / pixels.size).toInt(), (all[1] / pixels.size).toInt(), (all[2] / pixels.size).toInt()))

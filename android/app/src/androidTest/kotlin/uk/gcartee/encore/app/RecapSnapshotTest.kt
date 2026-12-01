@@ -86,6 +86,7 @@ class RecapSnapshotTest {
         PHONE("phone", 360, 740, 2f),
         TABLET("tablet", 1280, 800, 0.84f),
         TV("tv", 960, 540, 1.1f),
+        UPRIGHT("tablet-upright", 800, 1280, 1.1f),
     }
 
     private data class History(
@@ -249,6 +250,7 @@ class RecapSnapshotTest {
         val seeds = listOfNotNull(
             seedOf(portrait)?.let { RecapRole.ARTIST to it },
             seedOf(first)?.let { RecapRole.SONGS to it },
+            seedOf(first)?.let { RecapRole.PLAYLIST to it },
             seedOf(album)?.let { RecapRole.ALBUM to it },
         ).toMap()
         val shown = List(covers) { picture(it) }
@@ -308,6 +310,8 @@ class RecapSnapshotTest {
             History("long-names", view(names { (INVENTED[it] ?: it) + long }), every),
             History("non-latin", view(names { mixed })),
             History("rtl-names", view(names { arabic }), every, rtl = true),
+            // A tablet held upright: one column, larger.
+            History("upright", view(readable), listOf(Form.UPRIGHT)),
             History(
                 "huge",
                 view(
@@ -422,8 +426,8 @@ class RecapSnapshotTest {
 
     /** The screen shrunk to a small grid, as RRGGBB for each cell. */
     private fun fingerprint(bitmap: Bitmap, form: Form): String {
-        val w = if (form == Form.PHONE) GRID_SHORT else GRID_LONG
-        val h = if (form == Form.PHONE) GRID_LONG else GRID_SHORT
+        val w = if (form.w < form.h) GRID_SHORT else GRID_LONG
+        val h = if (form.w < form.h) GRID_LONG else GRID_SHORT
         val small = Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(bitmap, w * 8, h * 8, true), w, h, true)
         return buildString {
             for (y in 0 until h) for (x in 0 until w) append("%06x".format(small.getPixel(x, y) and 0xFFFFFF))
@@ -439,7 +443,7 @@ class RecapSnapshotTest {
 
     /** The screens side by side, with a gap between. */
     private fun sheet(thumbs: List<Bitmap>, form: Form): Bitmap {
-        val columns = if (form == Form.PHONE) thumbs.size else minOf(2, thumbs.size)
+        val columns = if (form.w < form.h) thumbs.size else minOf(2, thumbs.size)
         val rows = (thumbs.size + columns - 1) / columns
         val w = thumbs.first().width
         val h = thumbs.first().height
