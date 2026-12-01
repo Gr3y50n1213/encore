@@ -9,6 +9,7 @@ import '../core/app_controller.dart';
 import '../theme/encore_theme.dart';
 import 'components.dart';
 import 'material.dart';
+import 'press.dart';
 
 enum ServerType { jellyfin, emby, navidrome, plex }
 
@@ -71,6 +72,9 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   ServerType _chosen = ServerType.jellyfin;
   bool _signingIn = false;
   String? _signInError;
+
+  /// Goes up with each wrong password: the two fields shake.
+  int _refused = 0;
   ({String code, DateTime expiresAt})? _quick;
 
   /// Signing in with Plex: the code to approve, then the account's servers.
@@ -203,7 +207,10 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     } on ApiError catch (e) {
       if (!mounted) return;
       setState(() {
-        if (e.kind == ErrorKind.wrongCredentials) _password.clear();
+        if (e.kind == ErrorKind.wrongCredentials) {
+          _password.clear();
+          _refused++;
+        }
         _signInError = e.message;
       });
     } finally {
@@ -451,31 +458,40 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                     _plexStep(type, scheme)
                   else ...[
                     // Item 4: credentials. Nothing but the token is kept.
-                    TextField(
-                      controller: _username,
-                      autocorrect: false,
-                      autofillHints: const [AutofillHints.username],
-                      textInputAction: TextInputAction.next,
-                      onChanged: (_) => setState(() {}),
-                      decoration: field('Username', Icons.person_rounded),
-                    ),
-                    SizedBox(height: g * 2),
-                    TextField(
-                      controller: _password,
-                      obscureText: !_showPassword,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      autofillHints: const [AutofillHints.password],
-                      textInputAction: TextInputAction.done,
-                      onSubmitted: (_) => unawaited(_signIn()),
-                      decoration: field(
-                        'Password',
-                        Icons.lock_rounded,
-                        suffix: IconButton(
-                          tooltip: _showPassword ? 'Hide password' : 'Show password',
-                          onPressed: () => setState(() => _showPassword = !_showPassword),
-                          icon: Icon(_showPassword ? Icons.visibility_off_rounded : Icons.visibility_rounded),
-                        ),
+                    Shake(
+                      refusals: _refused,
+                      child: Column(
+                        key: const Key('credentials'),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          TextField(
+                            controller: _username,
+                            autocorrect: false,
+                            autofillHints: const [AutofillHints.username],
+                            textInputAction: TextInputAction.next,
+                            onChanged: (_) => setState(() {}),
+                            decoration: field('Username', Icons.person_rounded),
+                          ),
+                          SizedBox(height: g * 2),
+                          TextField(
+                            controller: _password,
+                            obscureText: !_showPassword,
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            autofillHints: const [AutofillHints.password],
+                            textInputAction: TextInputAction.done,
+                            onSubmitted: (_) => unawaited(_signIn()),
+                            decoration: field(
+                              'Password',
+                              Icons.lock_rounded,
+                              suffix: IconButton(
+                                tooltip: _showPassword ? 'Hide password' : 'Show password',
+                                onPressed: () => setState(() => _showPassword = !_showPassword),
+                                icon: Icon(_showPassword ? Icons.visibility_off_rounded : Icons.visibility_rounded),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     if (_signInError != null)

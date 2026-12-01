@@ -53,7 +53,7 @@ Nothing here has been tried on every kind of device. The [release notes](release
 | Linux: the desktop's own header bar, a tray icon | Both need parts that can't be tried without a Linux desktop. The system's title bar is used. |
 | A signed installer | A signing certificate costs money, so Windows warns about the download ([why](windows-linux/INSTALL.md#the-windows-protected-your-pc-warning)). |
 
-Small limits: a change to volume normalization starts with the next song; sound analysis runs only while the app is open; screen readers (Narrator, Orca) have not been tried.
+Small limits: a change to volume normalization starts with the next song; sound analysis runs only while the app is open, the computer is plugged in (one with no battery counts) and battery saver, or the power saver profile on Linux, is off; screen readers (Narrator, Orca) have not been tried.
 
 ## Web browser
 

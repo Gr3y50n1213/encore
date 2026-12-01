@@ -13,6 +13,8 @@ import 'drag.dart';
 import 'material.dart';
 import 'menus.dart';
 import 'new_rows.dart';
+import 'press.dart';
+import 'toast.dart';
 
 /// A song as a list shows it: `key` tells rows apart (the song's ID, or its place in
 /// a playlist, which may hold a song twice).
@@ -207,10 +209,22 @@ class _SongBehaviour extends ConsumerStatefulWidget {
 class _SongBehaviourState extends ConsumerState<_SongBehaviour> {
   static const _double = Duration(milliseconds: 500);
   DateTime? _clicked;
+  int _refused = 0;
+
+  /// Plays the song; when the core refuses, the row shakes and a line says why.
+  void _play() {
+    final player = ref.read(playerProvider);
+    final before = player.refusals;
+    widget.onPlay();
+    if (!mounted || player.refusals == before) return;
+    setState(() => _refused++);
+    final why = player.state.value.problem;
+    if (why != null) ref.read(toastProvider).show(why);
+  }
 
   void _tap(_SongListScopeState? scope) {
     if (scope == null) {
-      widget.onPlay();
+      _play();
       return;
     }
     final keys = HardwareKeyboard.instance;
@@ -224,14 +238,14 @@ class _SongBehaviourState extends ConsumerState<_SongBehaviour> {
     }
     if (!widget.clickSelects) {
       scope.selection.clear();
-      widget.onPlay();
+      _play();
       return;
     }
     final now = DateTime.now();
     final again = _clicked != null && now.difference(_clicked!) < _double;
     _clicked = again ? null : now;
     scope.selection.click(widget.row.key, scope.order);
-    if (again) widget.onPlay();
+    if (again) _play();
   }
 
   List<MenuAction> _menu(BuildContext context, _SongListScopeState? scope) {
@@ -286,8 +300,8 @@ class _SongBehaviourState extends ConsumerState<_SongBehaviour> {
         load: () => _load(scope),
         child: ContextMenuRegion(
           actions: menu,
-          onEnter: widget.onPlay,
-          child: widget.builder(context, selected, () => _tap(scope), menu),
+          onEnter: _play,
+          child: Shake(refusals: _refused, child: widget.builder(context, selected, () => _tap(scope), menu)),
         ),
       );
     }

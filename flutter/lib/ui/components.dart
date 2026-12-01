@@ -13,6 +13,7 @@ import '../theme/encore_theme.dart';
 import 'avatar.dart';
 import 'drag.dart';
 import 'material.dart';
+import 'press.dart';
 import 'menus.dart';
 import 'playlist_cover.dart';
 
@@ -404,6 +405,13 @@ class PlayButton extends StatefulWidget {
 
 class _PlayButtonState extends State<PlayButton> {
   bool _pressed = false;
+  final _guard = PressGuard();
+
+  @override
+  void dispose() {
+    _guard.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -430,7 +438,7 @@ class _PlayButtonState extends State<PlayButton> {
           type: MaterialType.transparency,
           child: InkWell(
             customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
-            onTap: widget.onPressed,
+            onTap: switch (widget.onPressed) { null => null, final action => () => _guard.press(action) },
             onHighlightChanged: (v) => setState(() => _pressed = v),
             child: Center(
               child: widget.loading

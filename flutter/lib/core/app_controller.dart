@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../desktop/media_bridge.dart';
+import '../desktop/power.dart';
 import '../player/audio_backend.dart';
 import '../player/player_controller.dart';
 import 'artwork_store.dart';
@@ -693,11 +694,23 @@ File soundModelFile([String? executable]) =>
     File('${File(executable ?? Platform.resolvedExecutable).parent.path}/data/yamnet-v1.bin');
 
 /// Sound analysis (Phase 10; ADR core-0019): what the songs sound like, for moods and
-/// even volume. The core does the work, one song at a time, while the app is open. The
-/// state is what the core last said, or null before it was asked.
+/// even volume. The core does the work, one song at a time, while the app is open and
+/// the computer is plugged in with battery saver off. The state is what the core last
+/// said, or null before it was asked.
 class SoundController extends Notifier<SoundStatus?> {
+  /// How often the power is looked at while the analysis is on.
+  static const powerEvery = Duration(seconds: 30);
+
+  Timer? _watch;
+
+  /// The power stopped it, or kept it from starting: it starts when that changes.
+  bool _held = false;
+
   @override
-  SoundStatus? build() => null;
+  SoundStatus? build() {
+    ref.onDispose(() => _watch?.cancel());
+    return null;
+  }
 
   void changed(SoundStatus? status) {
     if (status != null) {
@@ -717,24 +730,82 @@ class SoundController extends Notifier<SoundStatus?> {
     }
   }
 
-  /// Carries on with what waits, when the person turned it on.
+  /// Carries on with what waits, when the person turned it on and the power allows.
   Future<void> run() async {
     final core = ref.read(coreSlotProvider);
     if (core == null) return;
     try {
-      if (!core.soundSettings().enabled) return;
-      // A computer has no battery rule here: it runs while the app is open.
-      await core.runSoundAnalysis(
-        network: Network.wifi,
-        power: const PowerState(charging: true, batterySaver: false, hot: false),
-      );
+      final settings = core.soundSettings();
+      if (!settings.enabled) return _unwatch();
+      // Version 1.1.0 turned it on without the charging rule.
+      if (!settings.chargingOnly) {
+        core.setSoundSettings(
+          settings: SoundSettings(enabled: true, wifiOnly: settings.wifiOnly, chargingOnly: true),
+        );
+      }
+      if (ref.read(powerProbeProvider) != null) {
+        _watch ??= Timer.periodic(powerEvery, (_) => unawaited(checkPower()));
+      }
+      final power = await _power();
+      if (!ref.mounted) return;
+      if (!power.allows) {
+        _held = true;
+      } else {
+        await core.runSoundAnalysis(
+          network: Network.wifi,
+          power: PowerState(charging: power.pluggedIn, batterySaver: power.saver, hot: false),
+        );
+      }
     } on Object {
       // No profile now, or the server went away: the next sync tries again.
     }
     if (ref.mounted) refresh();
   }
 
+  /// Stops the run when the computer is unplugged or battery saver comes on, and
+  /// starts it again when it may.
+  Future<void> checkPower() async {
+    final core = ref.read(coreSlotProvider);
+    if (core == null) return;
+    try {
+      if (!core.soundSettings().enabled) return _unwatch();
+      final power = await _power();
+      if (!ref.mounted) return;
+      refresh();
+      final running = state?.running ?? false;
+      if (!power.allows) {
+        _held = true;
+        if (running) core.stopSoundAnalysis();
+      } else if (_held && !running) {
+        _held = false;
+        unawaited(run());
+      }
+    } on Object {
+      // No profile now.
+    }
+  }
+
+  Future<PowerNow> _power() async {
+    final probe = ref.read(powerProbeProvider);
+    if (probe == null) return const PowerNow();
+    var now = const PowerNow();
+    try {
+      now = await probe();
+    } on Object {
+      // The system didn't say: as a computer with no battery.
+    }
+    if (ref.mounted) ref.read(powerSeenProvider.notifier).seen(now);
+    return now;
+  }
+
+  void _unwatch() {
+    _watch?.cancel();
+    _watch = null;
+    _held = false;
+  }
+
   void stop() {
+    _unwatch();
     try {
       ref.read(coreSlotProvider)?.stopSoundAnalysis();
     } on Object {
@@ -748,12 +819,13 @@ class SoundController extends Notifier<SoundStatus?> {
     final core = ref.read(coreSlotProvider);
     if (core == null) return null;
     final problem = await AppController.attempt(
-      () => core.setSoundSettings(settings: SoundSettings(enabled: on, wifiOnly: true, chargingOnly: false)),
+      () => core.setSoundSettings(settings: SoundSettings(enabled: on, wifiOnly: true, chargingOnly: true)),
     );
     if (problem == null) {
       if (on) {
         unawaited(run());
       } else {
+        _unwatch();
         core.stopSoundAnalysis();
       }
     }
@@ -761,6 +833,16 @@ class SoundController extends Notifier<SoundStatus?> {
     return problem;
   }
 }
+
+/// The power as it was last looked at, for the analysis's line in Settings.
+class PowerSeen extends Notifier<PowerNow?> {
+  @override
+  PowerNow? build() => null;
+
+  void seen(PowerNow power) => state = power;
+}
+
+final powerSeenProvider = NotifierProvider<PowerSeen, PowerNow?>(PowerSeen.new);
 
 final soundProvider = NotifierProvider<SoundController, SoundStatus?>(SoundController.new);
 
@@ -772,6 +854,9 @@ class Revision extends Notifier<int> {
 
   void bump() => state++;
 }
+
+/// A recap's story was looked at or finished here.
+final recapLookedProvider = NotifierProvider<Revision, int>(Revision.new);
 
 /// Profile pictures.
 final profilePictureProvider = NotifierProvider<Revision, int>(Revision.new);

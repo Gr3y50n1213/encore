@@ -12,7 +12,7 @@ const _out = String.fromEnvironment('PROBE_OUT');
 const _label = String.fromEnvironment('PROBE_LABEL');
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized().framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('washes', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
@@ -37,7 +37,10 @@ void main() {
     };
     for (final MapEntry(key: name, value: child) in cases.entries) {
       final key = GlobalKey();
-      await tester.pumpWidget(RepaintBoundary(key: key, child: ColoredBox(color: bottom, child: SizedBox.expand(child: child))));
+      await tester.pumpWidget(Directionality(
+        textDirection: TextDirection.ltr,
+        child: RepaintBoundary(key: key, child: ColoredBox(color: bottom, child: SizedBox.expand(child: child))),
+      ));
       for (var i = 0; i < 20; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
@@ -50,18 +53,6 @@ void main() {
       });
       final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
       File('$_out/$_label-$name-toimage.png').writeAsBytesSync(png.buffer.asUint8List());
-      // The window itself, as the X server holds it.
-      if (Platform.isLinux) {
-        await tester.runAsync(() async {
-          final shot = await Process.run('import', ['-window', 'root', '$_out/$_label-$name-window.png']);
-          final column = await Process.run(
-              'convert', ['$_out/$_label-$name-window.png', '-crop', '1x1000+600+0', '+repage', '-depth', '8', 'rgb:-'],
-              stdoutEncoding: null);
-          final bytes = column.stdout as List<int>;
-          debugPrint('PROBE window capture exit ${shot.exitCode} ${column.exitCode}');
-          _report('$_label $name window', bytes.length ~/ 3, (y) => bytes.sublist(y * 3, y * 3 + 3));
-        });
-      }
     }
   });
 }

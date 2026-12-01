@@ -14,6 +14,7 @@ import 'collection_pages.dart';
 import 'components.dart';
 import 'lyrics_view.dart';
 import 'material.dart';
+import 'press.dart';
 import 'mini_player.dart';
 import 'scrolling_text.dart';
 import 'sleep_lyrics.dart';
@@ -457,11 +458,17 @@ class _SleepModeScreenState extends ConsumerState<SleepModeScreen> {
       );
 
   Widget _controls(BuildContext context, PlaybackState state, EncoreType type) {
-    Widget round(IconData icon, String label, VoidCallback onPressed, {Color color = _button, double size = 52}) => IconButton(
-          tooltip: label,
+    Widget round(IconData icon, String label, VoidCallback onPressed, {Color color = _button, double size = 52}) =>
+        // Play keeps its guard when it turns into Pause.
+        Guarded(
+          key: ValueKey(label == 'Pause' ? 'sleep-Play' : 'sleep-$label'),
           onPressed: onPressed,
-          style: IconButton.styleFrom(backgroundColor: color, foregroundColor: _icon, fixedSize: Size(size, size)),
-          icon: Icon(icon, size: size * 0.45),
+          builder: (context, press) => IconButton(
+            tooltip: label,
+            onPressed: press,
+            style: IconButton.styleFrom(backgroundColor: color, foregroundColor: _icon, fixedSize: Size(size, size)),
+            icon: Icon(icon, size: size * 0.45),
+          ),
         );
     return Wrap(
       alignment: WrapAlignment.center,

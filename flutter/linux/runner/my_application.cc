@@ -219,6 +219,17 @@ static gboolean window_state_cb(GtkWidget* window, GdkEventWindowState* event,
 
 // What the app asks of its window (lib/desktop/window_control.dart). What only
 // Windows has is answered "not implemented".
+// Whether the system's power saver profile is on. The monitor is kept: it learns of
+// changes over the session bus.
+static gboolean power_saver() {
+#if GLIB_CHECK_VERSION(2, 70, 0)
+  static GPowerProfileMonitor* monitor = g_power_profile_monitor_dup_default();
+  return g_power_profile_monitor_get_power_saver_enabled(monitor);
+#else
+  return FALSE;
+#endif
+}
+
 static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
                              gpointer data) {
   MyApplication* self = MY_APPLICATION(data);
@@ -241,6 +252,11 @@ static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
   } else if (strcmp(method, "setMini") == 0) {
     set_mini(self, map_flag(args, "on"), map_flag(args, "onTop"));
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (strcmp(method, "power") == 0) {
+    // Only the power saver profile: the app reads the mains itself.
+    g_autoptr(FlValue) power = fl_value_new_map();
+    fl_value_set_string_take(power, "saver", fl_value_new_bool(power_saver()));
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(power));
   } else if (strcmp(method, "setOnTop") == 0) {
     if (self->mini) {
       gtk_window_set_keep_above(self->window, on);

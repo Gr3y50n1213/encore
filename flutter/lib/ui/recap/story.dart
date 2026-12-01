@@ -27,6 +27,7 @@ import '../frame_clock.dart';
 import '../material.dart';
 import '../seen.dart';
 import '../settings/common.dart' show tryRead;
+import '../title_bar.dart' show titleSkinProvider;
 import '../toast.dart';
 import 'parts.dart';
 import 'screens.dart';
@@ -87,6 +88,7 @@ class RecapStoryState extends ConsumerState<RecapStory> with Seen {
   final _focus = FocusNode(debugLabel: 'recap', skipTraversal: true);
   late final RecapSnippet _snippet;
   late final Toaster _toast;
+  late final ValueNotifier<({Object owner, ThemeData theme})?> _titleSkin;
   double _toastUnder = 0;
 
   /// For tests: the screen showing and its time so far.
@@ -108,6 +110,7 @@ class RecapStoryState extends ConsumerState<RecapStory> with Seen {
     _snippet.state.addListener(_heard);
     _toast = ref.read(toastProvider);
     _toastUnder = _toast.under;
+    _titleSkin = ref.read(titleSkinProvider);
     unawaited(_load());
   }
 
@@ -132,6 +135,8 @@ class RecapStoryState extends ConsumerState<RecapStory> with Seen {
     // After the tree has settled: carrying on the music tells the player bar.
     scheduleMicrotask(_snippet.close);
     _toast.under = _toastUnder;
+    // After the tree has settled, as the title bar rebuilds with it.
+    scheduleMicrotask(() => _wear(null));
     _focus.dispose();
     _frame.dispose();
     super.dispose();
@@ -175,6 +180,12 @@ class RecapStoryState extends ConsumerState<RecapStory> with Seen {
           finished: place.finished && place.card >= RecapPages.finishedFrom(view.pages),
           count: view.pages.length,
         );
+      }
+      // The plays seen, for Home's "more plays since you last looked" (board 41).
+      if (month == null) {
+        final profile = ref.read(appProvider).profileId;
+        if (profile != null) ref.read(preferencesProvider).setRecapPlays(profile, widget.year, view.recap.plays);
+        ref.read(recapLookedProvider.notifier).bump();
       }
       setState(() {
         _view = view;
@@ -222,8 +233,14 @@ class RecapStoryState extends ConsumerState<RecapStory> with Seen {
     final view = _view!;
     if (widget.month == null) {
       // Every screen is kept, so another device resumes here; Share finishes it.
-      tryRead(() => _core.setRecapProgress(
-          year: widget.year, card: _index, finished: _index >= RecapPages.finishedFrom(view.pages)));
+      final finished = _index >= RecapPages.finishedFrom(view.pages);
+      tryRead(() => _core.setRecapProgress(year: widget.year, card: _index, finished: finished));
+      // Home's card drops its New dot.
+      if (finished) {
+        scheduleMicrotask(() {
+          if (mounted) ref.read(recapLookedProvider.notifier).bump();
+        });
+      }
     }
     _sync();
   }
@@ -540,6 +557,15 @@ class RecapStoryState extends ConsumerState<RecapStory> with Seen {
 
   // ------------------------------------------------------------ drawing
 
+  /// Gives the title bar the screen's colours, or with null gives it back.
+  void _wear(ThemeData? theme) {
+    if (theme != null) {
+      _titleSkin.value = (owner: this, theme: theme);
+    } else if (_titleSkin.value?.owner == this) {
+      _titleSkin.value = null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final view = _view;
@@ -605,6 +631,15 @@ class RecapStoryState extends ConsumerState<RecapStory> with Seen {
         ),
       );
     }
+    // The title bar matches the screen while the story is the page on top. Said after
+    // the frame, as it can't rebuild during one.
+    final onTop = ModalRoute.isCurrentOf(context) ?? true;
+    final skin = !onTop || view == null || view.pages.isEmpty || _problem != null
+        ? null
+        : RecapSkin.themeOf(view.tones(recapRoleOf(view.pages[_index])));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _wear(skin);
+    });
     return Focus(
       focusNode: _focus,
       autofocus: true,

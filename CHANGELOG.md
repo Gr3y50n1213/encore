@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Windows and Linux:** sound analysis runs only while the computer is plugged in and battery saver (on Linux, the power saver profile) is off, and says when it waits. A computer with no battery counts as plugged in.
+- **Windows and Linux:** Home offers the year recap as the Android app does, a card from 1 December to 8 January with a New dot until the story is finished and, in January, the plays that arrived since you last looked.
+- **Windows and Linux:** a second press of Play, Previous or Next inside 200 ms is ignored, and a song that can't be played or a wrong password gives a small shake (still with Motion off).
+- **Windows:** the app's title bar takes the year recap's colours while the story is open.
+
 ## 1.1.0 (2026)
 
 The release notes are `docs/releases/v1.1.0.md`. Upgrading from 1.0.0: `docs/install/upgrading.md`.

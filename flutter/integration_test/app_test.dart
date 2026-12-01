@@ -15,6 +15,7 @@ import 'package:encore/core/downloads.dart';
 import 'package:encore/core/folders.dart';
 import 'package:encore/core/handoff.dart';
 import 'package:encore/core/token_store.dart';
+import 'package:encore/desktop/power.dart';
 import 'package:encore/desktop/window_control.dart';
 import 'package:encore/library/actions.dart';
 import 'package:encore/player/audio_backend.dart';
@@ -260,6 +261,11 @@ Future<void> _lyricsAndTheRest(WidgetTester tester, ProviderContainer container)
   await _shot(tester, '20-lyrics-full');
   await tester.sendKeyEvent(LogicalKeyboardKey.escape);
   await _frames(tester);
+
+  // The runner says what the power is: the build computers are on the mains.
+  final power = await tester.runAsync(() => container.read(powerProbeProvider)!());
+  expect(power, const PowerNow());
+  expect(await tester.runAsync(() => container.read(windowControlProvider).power()), contains('saver'));
 
   // The runner fills the screen and keeps it on (these throw if it doesn't answer).
   for (final method in ['setFullScreen', 'setAwake']) {

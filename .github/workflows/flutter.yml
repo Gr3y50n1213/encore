@@ -1,11 +1,69 @@
+# CI for the Windows and Linux app (flutter/; docs/plan-desktop.md). On each system:
+# dependencies exactly as locked, analysis, widget tests, the release build (CMake builds
+# the Rust core and the audio engine into the bundle), the app run against the Jellyfin
+# replay (integration_test/: sign in with the system's secret store, browse, play with no
+# sound device, the media controls, screenshots), the release app's window remembered,
+# then the release packages made, installed, started and uninstalled, and they and the
+# screenshots uploaded as artifacts. Windows runs twice, on x64 and on ARM, each building
+# for its own processor. The engine's, the keyring's and MPRIS's own tests run
+# in core.yml. Rust and the pinned Flutter come from .github/actions/desktop-setup, and
+# the packaging from desktop-package; release.yml uses both.
+#
+# Actions are pinned to commit SHAs; the comment names the release.
 name: flutter
+
 on:
+  push:
+    branches: [main]
+    paths:
+      - "flutter/**"
+      - "!flutter/**/*.md"
+      - "core/**"
+      - "!core/**/*.md"
+      - "design/tokens.json"
+      - "tools/ci/replay*"
+      - "tools/ci/companion*"
+      - "server/**"
+      - "!server/**/*.md"
+      - "tools/fixtures/jellyfin/**"
+      - "tools/desktop/**"
+      - "tools/roku/images.py"
+      - "LICENSE"
+      - ".github/actions/desktop-*/**"
+      - ".github/workflows/flutter.yml"
+  pull_request:
+    paths:
+      - "flutter/**"
+      - "!flutter/**/*.md"
+      - "core/**"
+      - "!core/**/*.md"
+      - "design/tokens.json"
+      - "tools/ci/replay*"
+      - "tools/ci/companion*"
+      - "server/**"
+      - "!server/**/*.md"
+      - "tools/fixtures/jellyfin/**"
+      - "tools/desktop/**"
+      - "tools/roku/images.py"
+      - "LICENSE"
+      - ".github/actions/desktop-*/**"
+      - ".github/workflows/flutter.yml"
   workflow_dispatch:
+
 permissions:
   contents: read
+
+concurrency:
+  group: flutter-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
 jobs:
   probe:
-    name: "Linux: gradient probe"
+    name: "Temporary: gradient probe"
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     defaults:
@@ -14,26 +72,127 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/desktop-setup
-      - name: Probe the washes, renderer by renderer
+      - name: The washes, rasteriser by rasteriser
         working-directory: flutter
         run: |
-          sudo apt-get install -y -qq --no-install-recommends imagemagick mesa-utils >/dev/null
           mkdir -p "$GITHUB_WORKSPACE/probe"
-          xvfb-run -a -s "-screen 0 1600x1000x24" glxinfo -B || true
-          probe() {
-            label="$1"; shift
-            echo "=== $label"
-            env "$@" xvfb-run -a -s "-screen 0 1600x1000x24" flutter test integration_test/zz_probe_test.dart -d linux \
-              $FLAGS --dart-define=PROBE_LABEL="$label" --dart-define=PROBE_OUT="$GITHUB_WORKSPACE/probe" || true
-          }
-          FLAGS= probe llvmpipe LIBGL_ALWAYS_SOFTWARE=1
-          FLAGS= probe softpipe LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=softpipe
-          FLAGS= probe llvmpipe-128 LIBGL_ALWAYS_SOFTWARE=1 LP_NATIVE_VECTOR_WIDTH=128
-          FLAGS= probe llvmpipe-1thread LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=0
-          FLAGS=--enable-impeller probe impeller LIBGL_ALWAYS_SOFTWARE=1
+          cp tool/zz_probe_test.dart integration_test/
+          for driver in llvmpipe softpipe; do
+            env LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=$driver xvfb-run -a -s "-screen 0 1600x1000x24"               flutter test integration_test/zz_probe_test.dart -d linux               --dart-define=PROBE_LABEL=$driver --dart-define=PROBE_OUT="$GITHUB_WORKSPACE/probe"
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
           name: probe
           path: probe
           retention-days: 3
+
+  app:
+    name: "${{ matrix.name }}: analyze, test, build and run the app"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-24.04
+            platform: linux
+            id: linux
+            arch: x64
+          - name: Windows
+            os: windows-latest
+            platform: windows
+            id: windows
+            arch: x64
+          - name: Windows on ARM
+            os: windows-11-arm
+            platform: windows
+            id: windows-arm64
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/desktop-setup
+
+      - name: Analyze
+        working-directory: flutter
+        run: flutter analyze
+
+      - name: Widget tests
+        working-directory: flutter
+        run: flutter test
+
+      - name: Build the release app
+        working-directory: flutter
+        run: flutter build ${{ matrix.platform }} --release
+
+      # This commit's companion server, for the two-computer test.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: server/target
+          key: flutter-${{ matrix.id }}-server-${{ hashFiles('server/Cargo.lock') }}
+          restore-keys: flutter-${{ matrix.id }}-server-
+
+      - name: Build the companion server
+        working-directory: server
+        run: cargo build --locked -p encore-server
+
+      - name: The crates' licence texts are in the bundle
+        working-directory: flutter
+        run: |
+          file="$(find build/${{ matrix.platform }} -path '*data/RUST_LICENSES.txt' | head -n 1)"
+          test -s "$file"
+          grep -c '^crates: ' "$file"
+          grep -q 'symphonia' "$file"
+
+      # A session bus of its own, with a keyring unlocked on it: the Secret Service
+      # and MPRIS are the real ones.
+      - name: Run the app (Linux, on a virtual screen)
+        if: ${{ matrix.platform == 'linux' }}
+        working-directory: flutter
+        run: |
+          source ../tools/ci/companion.sh && start_companion
+          dbus-run-session -- bash -c 'printf ci | gnome-keyring-daemon --unlock --components=secrets >/dev/null &&
+            xvfb-run -a -s "-screen 0 1600x1000x24" flutter test integration_test -d linux \
+              --dart-define=ENCORE_REPLAY_URL="$ENCORE_REPLAY_URL" \
+              --dart-define=ENCORE_COMPANION_URL="$ENCORE_COMPANION_URL" \
+              --dart-define=ENCORE_SHOTS="$GITHUB_WORKSPACE/shots"'
+
+      - name: Run the app (Windows)
+        if: ${{ matrix.platform == 'windows' }}
+        working-directory: flutter
+        run: |
+          source ../tools/ci/companion.sh && start_companion
+          flutter test integration_test -d windows \
+            --dart-define=ENCORE_REPLAY_URL="$ENCORE_REPLAY_URL" \
+            --dart-define=ENCORE_COMPANION_URL="$ENCORE_COMPANION_URL" \
+            --dart-define=ENCORE_SHOTS="$(cygpath -m "$GITHUB_WORKSPACE")/shots"
+
+      - name: The window is remembered (Linux)
+        if: ${{ matrix.platform == 'linux' }}
+        run: |
+          dbus-run-session -- xvfb-run -a -s "-screen 0 1600x1000x24" \
+            bash flutter/tool/window_check_linux.sh "$PWD/flutter/build/linux/x64/release/bundle/encore"
+
+      - name: The window is remembered (Windows)
+        if: ${{ matrix.platform == 'windows' }}
+        shell: pwsh
+        run: |
+          flutter/tool/window_check_windows.ps1 -App "$PWD/flutter/build/windows/${{ matrix.arch }}/runner/Release/encore.exe" -Shots "$PWD/shots"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: encore-desktop-screenshots-${{ matrix.id }}
+          path: shots
+          retention-days: 14
+          if-no-files-found: warn
+
+      # The installer and the zip, or the tar.gz and the AppImage, each installed or run.
+      - uses: ./.github/actions/desktop-package
+        with:
+          artifact: encore-desktop-packages-${{ matrix.id }}

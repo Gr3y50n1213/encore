@@ -42,6 +42,15 @@ class Preferences {
 
   set recapSound(bool on) => _put('recapSound', on);
 
+  /// The plays a year's recap had when a profile last opened its story here; null
+  /// before it ever did.
+  int? recapPlays(String profile, int year) {
+    final v = _values['recapPlays $profile $year'];
+    return v is int ? v : null;
+  }
+
+  void setRecapPlays(String profile, int year, int plays) => _put('recapPlays $profile $year', plays);
+
   /// "system", "light" or "dark".
   String get theme => _values['theme'] is String ? _values['theme'] as String : 'system';
 

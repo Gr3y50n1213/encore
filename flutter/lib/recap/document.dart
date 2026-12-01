@@ -100,6 +100,7 @@ class Recap {
     required this.kind,
     this.month,
     this.noneReason,
+    this.plays = 0,
     this.soFar = false,
     this.sinceDay,
     this.countedThroughUtcMs = 0,
@@ -116,6 +117,8 @@ class Recap {
   /// "none", "short" or "full".
   final String kind;
   final String? noneReason;
+  /// All the plays counted.
+  final int plays;
   final bool soFar;
 
   /// "2026-08-03": the day the history starts, when it was cleared.
@@ -151,6 +154,7 @@ class Recap {
       month: said != null && said >= 1 && said <= 12 ? said : month,
       kind: kind as String,
       noneReason: _text(doc['noneReason']),
+      plays: _int(_map(doc['totals'])['plays']) ?? 0,
       soFar: doc['soFar'] == true,
       sinceDay: _text(_map(doc['since'])['day']),
       countedThroughUtcMs: _int(doc['countedThroughUtcMs']) ?? 0,
