@@ -177,7 +177,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
               MenuAction('Sleep mode', () => unawaited(context.push('/sleep'))),
               MenuAction('Full-screen lyrics', () => unawaited(context.push('/lyrics'))),
               if (state.queue?.upNext.isNotEmpty ?? false)
-                MenuAction('Smart shuffle Up Next', player.smartShuffleUpNext),
+                MenuAction('Smart shuffle Up Next', player.smartShuffleUpNext, icon: smartShuffleIcon),
               MenuAction(
                 state.normalise
                     ? 'Turn volume normalization off, from the next song'
@@ -248,7 +248,7 @@ class _Player extends StatelessWidget {
                     children: [
                       TransportArrow(previous: true, onPressed: player.previous),
                       const SizedBox(width: 8),
-                      PlayButton(playing: state.playing, loading: state.loading, size: 56, onPressed: player.togglePlayPause),
+                      PlayButton.wide(playing: state.playing, loading: state.loading, onPressed: player.togglePlayPause),
                       const SizedBox(width: 8),
                       TransportArrow(previous: false, onPressed: player.next),
                     ],
@@ -326,19 +326,13 @@ class _Player extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        ModeToggle(
-                          tooltip: 'Shuffle',
-                          on: queue?.shuffle ?? false,
-                          icon: Icons.shuffle_rounded,
-                          onPressed: () => player.setShuffle(!(queue?.shuffle ?? false)),
-                        ),
+                        ShuffleToggle(player: player, queue: queue),
                         const SizedBox(width: 12),
                         TransportArrow(previous: true, onPressed: player.previous),
                         const SizedBox(width: 8),
-                        PlayButton(
+                        PlayButton.wide(
                           playing: state.playing,
                           loading: state.loading,
-                          size: 72,
                           onPressed: player.togglePlayPause,
                         ),
                         const SizedBox(width: 8),

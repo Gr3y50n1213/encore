@@ -24,10 +24,6 @@ abstract final class Wave {
   /// How far the handle's clear space reaches from its centre.
   static const reach = handleWidth / 2 + gap;
 
-  /// The wave's height grows from flat over this much of the played line, and
-  /// falls back to flat over this much of what is left.
-  static const ease = 56.0;
-
   /// How fast the wave travels, in pixels a second.
   static const speed = 24.0;
 }
@@ -51,7 +47,6 @@ class WaveGeometry {
     final restStart = head + Wave.reach + cap;
     final restEnd = width - cap;
     final room = max(0.0, (height - Wave.stroke) / 2);
-    final eased = min(_smooth((head - Wave.reach) / Wave.ease), _smooth((width - Wave.reach - head) / Wave.ease));
     return WaveGeometry._(
       head,
       // Nothing until a whole round end fits before the handle: no stub.
@@ -59,7 +54,8 @@ class WaveGeometry {
       restEnd >= restStart ? (restStart, restEnd) : null,
       // The track's end dot, while the handle is clear of it.
       restEnd - restStart >= 2 * Wave.stroke ? restEnd : null,
-      min(Wave.height, room) * waving.clamp(0.0, 1.0) * eased,
+      // The same height from the first second to the last (the Android app's).
+      min(Wave.height, room) * waving.clamp(0.0, 1.0),
     );
   }
 
@@ -86,7 +82,7 @@ typedef WaveFrame = ({double fraction, double waving, double phase, bool held});
 
 /// The wavy progress line, the same wherever a song's place is shown. The played
 /// part waves while the song plays and lies flat when it is paused, loading or being
-/// dragged; the wave grows in near the start and settles near the end. It glides
+/// dragged. It glides
 /// between the player's reports, draws only its own area, 20 times a second,
 /// and not at all when paused, hidden or with animations off. A click seeks; a drag
 /// shows the time under the pointer; the arrow keys move 5 seconds.

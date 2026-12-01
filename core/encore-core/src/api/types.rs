@@ -595,6 +595,9 @@ pub struct QueueState {
     pub up_next: Vec<QueueEntry>,
     pub autoplay: Vec<QueueEntry>,
     pub shuffle: bool,
+    /// The shuffle on is Smart shuffle: suggestions are mixed in, and turning
+    /// shuffle off drops them.
+    pub smart_shuffle: bool,
     pub repeat: RepeatMode,
     pub autoplay_enabled: bool,
     /// Whether `undo_queue` has something to undo (the Undo toasts, board 11).

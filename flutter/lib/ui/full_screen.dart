@@ -16,6 +16,7 @@ import 'lyrics_view.dart';
 import 'material.dart';
 import 'mini_player.dart';
 import 'scrolling_text.dart';
+import 'sleep_lyrics.dart';
 import 'sleep_timer.dart';
 import 'wavy_progress.dart';
 
@@ -245,7 +246,7 @@ class _Transport extends StatelessWidget {
                   children: [
                     TransportArrow(previous: true, onPressed: player.previous),
                     const SizedBox(width: 8),
-                    PlayButton(playing: state.playing, loading: state.loading, size: 56, onPressed: player.togglePlayPause),
+                    PlayButton.wide(playing: state.playing, loading: state.loading, onPressed: player.togglePlayPause),
                     const SizedBox(width: 8),
                     TransportArrow(previous: false, onPressed: player.next),
                   ],
@@ -281,6 +282,9 @@ class SleepModeScreen extends ConsumerStatefulWidget {
 }
 
 class _SleepModeScreenState extends ConsumerState<SleepModeScreen> {
+  /// Wakes for the next line: the engine reports the position only now and then.
+  Timer? _next;
+  final _line = ValueNotifier<int>(-1);
   late final WindowControl _window = ref.read(windowControlProvider);
   late final PlayerController _player = ref.read(playerProvider);
   late final bool _wasFull = _window.fullScreen.value;
@@ -291,7 +295,34 @@ class _SleepModeScreenState extends ConsumerState<SleepModeScreen> {
     _wasFull;
     unawaited(_window.setFullScreen(true));
     _player.state.addListener(_awake);
+    _player.state.addListener(_sing);
     _awake();
+    _sing();
+  }
+
+  /// The words of the song playing, when they follow it.
+  SongLyrics? _words() {
+    final id = _player.state.value.current?.song.id;
+    final words = id == null ? null : ref.read(lyricsProvider(id)).value;
+    return words != null && lyricsFollow(words) ? words : null;
+  }
+
+  /// The line being sung, and a timer for the one after while the song moves.
+  void _sing() {
+    _next?.cancel();
+    if (!mounted) return;
+    final words = _words();
+    if (words == null) {
+      _line.value = -1;
+      return;
+    }
+    final at = _player.smoothPositionMs;
+    final line = lyricIndex(words, at);
+    _line.value = line;
+    if (!_player.state.value.playing || line + 1 >= words.lines.length) return;
+    final start = words.lines[line + 1].startMs;
+    // Short of a report the position stops, so look again before long.
+    if (start != null) _next = Timer(Duration(milliseconds: (start - lyricLeadMs - at).clamp(30, 1000)), _sing);
   }
 
   void _awake() => unawaited(_window.setAwake(_player.state.value.playing));
@@ -299,6 +330,9 @@ class _SleepModeScreenState extends ConsumerState<SleepModeScreen> {
   @override
   void dispose() {
     _player.state.removeListener(_awake);
+    _player.state.removeListener(_sing);
+    _next?.cancel();
+    _line.dispose();
     unawaited(_window.setAwake(false));
     unawaited(_window.setFullScreen(_wasFull));
     super.dispose();
@@ -318,56 +352,57 @@ class _SleepModeScreenState extends ConsumerState<SleepModeScreen> {
           builder: (context, shown) => LayoutBuilder(builder: (context, box) {
             // Sized from the window: wide or tall, the line stays whole.
             final big = min(box.maxWidth * 0.06, box.maxHeight * 0.09).clamp(24.0, 64.0);
-            // Built again for a new song, a new line, or play and pause; not for
-            // every position report.
-            return PlayerSelect<(int?, bool, int)>(
+            final still = MediaQuery.disableAnimationsOf(context);
+            // Built again for a new song, or play and pause; not for every position
+            // report. A new line only moves the lines.
+            return PlayerSelect<(int?, bool)>(
               player: _player,
-              select: (s) {
-                final id = s.current?.song.id;
-                final words = id == null ? null : ref.read(lyricsProvider(id)).value;
-                final line = words != null && lyricsFollow(words) ? lyricIndex(words, s.positionMs) : -1;
-                return (id, s.playing, line);
-              },
+              select: (s) => (s.current?.song.id, s.playing),
               builder: (context, _) {
                 final state = _player.state.value;
                 final song = state.current?.song;
                 final lyrics = song == null ? null : ref.watch(lyricsProvider(song.id)).value;
                 final follows = lyrics != null && lyricsFollow(lyrics);
-                final current = follows ? lyricIndex(lyrics, state.positionMs) : -1;
+                // Words that arrive after the song starts are followed at once.
+                if (follows) WidgetsBinding.instance.addPostFrameCallback((_) => _sing());
                 return Stack(
                   children: [
                     Positioned.fill(
-                      child: Padding(
+                      // The controls make room by sliding the words up, never by a jump.
+                      child: AnimatedPadding(
+                        duration: still ? Duration.zero : const Duration(milliseconds: 450),
+                        curve: Curves.easeInOutCubic,
                         padding: EdgeInsets.fromLTRB(box.maxWidth * 0.1, 56, box.maxWidth * 0.1, shown ? 152 : 80),
-                        child: Center(
-                          child: SingleChildScrollView(
-                            child: AnimatedSwitcher(
-                              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 600),
-                              child: Column(
-                                key: ValueKey('${song?.id} $current'),
-                                mainAxisSize: MainAxisSize.min,
-                                children: song == null
-                                    ? [Text('Nothing is playing', style: type.body.copyWith(color: _near, fontSize: big * 0.6))]
-                                    : !follows
-                                        // Without synced lyrics: the song, big and quiet.
-                                        ? [
-                                            _line(type, song.title, big * 0.9, _now),
-                                            _line(type, song.artist, big * 0.58, _near),
-                                          ]
-                                        : [
-                                            if (current > 0) _line(type, lyrics.lines[current - 1].text, big * 0.55, _near),
-                                            _line(
-                                              type,
-                                              current < 0 ? song.title : lyrics.lines[current].text,
-                                              big,
-                                              _now,
-                                              key: const Key('sleep-line'),
-                                            ),
-                                            if (current + 1 < lyrics.lines.length)
-                                              _line(type, lyrics.lines[current + 1].text, big * 0.58, _near),
-                                          ],
-                              ),
-                            ),
+                        child: AnimatedSwitcher(
+                          // Between songs only: lines of one song glide.
+                          duration: still ? Duration.zero : const Duration(milliseconds: 600),
+                          child: KeyedSubtree(
+                            key: ValueKey((song?.id, follows)),
+                            child: follows
+                                ? ValueListenableBuilder<int>(
+                                    valueListenable: _line,
+                                    builder: (context, line, _) => SleepLyrics(
+                                      lines: [for (final l in lyrics.lines) l.text],
+                                      // The timer may not have read a new song's words yet.
+                                      current: min(line, lyrics.lines.length - 1),
+                                      title: song!.title,
+                                      size: big,
+                                    ),
+                                  )
+                                : Center(
+                                    child: SingleChildScrollView(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: song == null
+                                            ? [Text('Nothing is playing', style: type.body.copyWith(color: _near, fontSize: big * 0.6))]
+                                            // Without synced lyrics: the song, big and quiet.
+                                            : [
+                                                _title(type, song.title, big * 0.9, _now),
+                                                _title(type, song.artist, big * 0.58, _near),
+                                              ],
+                                      ),
+                                    ),
+                                  ),
                           ),
                         ),
                       ),
@@ -406,8 +441,7 @@ class _SleepModeScreenState extends ConsumerState<SleepModeScreen> {
     );
   }
 
-  Widget _line(EncoreType type, String text, double size, Color color, {Key? key}) => Padding(
-        key: key,
+  Widget _title(EncoreType type, String text, double size, Color color) => Padding(
         padding: EdgeInsets.symmetric(vertical: size * 0.3),
         child: Text(
           text,

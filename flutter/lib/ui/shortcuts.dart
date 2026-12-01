@@ -198,7 +198,7 @@ class _AppShortcutsState extends ConsumerState<AppShortcuts> {
           player.setVolume(state.volume > 0 ? 0 : _beforeMute);
         };
       } else if (key == LogicalKeyboardKey.keyS) {
-        action = () => player.setShuffle(!(state.queue?.shuffle ?? false));
+        action = player.cycleShuffle;
       } else if (key == LogicalKeyboardKey.keyR) {
         action = player.cycleRepeat;
       } else if (key == LogicalKeyboardKey.keyL) {

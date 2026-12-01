@@ -269,6 +269,7 @@ class _SongBehaviourState extends ConsumerState<_SongBehaviour> {
     return DragLoad(
       songs: () => [for (final r in rows) r.song],
       label: rows.length == 1 ? song.title : songsWords(rows.length),
+      subtitle: song.artist,
       art: (of: ArtworkOf.song, id: song.id),
       fromPlaylist: scope?.widget.playlist?.id,
       positions: [for (final r in rows) r.position ?? r.key],
@@ -281,6 +282,7 @@ class _SongBehaviourState extends ConsumerState<_SongBehaviour> {
     Widget row(bool selected) {
       List<MenuAction> menu(BuildContext context) => _menu(context, scope);
       return DragSource(
+        row: true,
         load: () => _load(scope),
         child: ContextMenuRegion(
           actions: menu,
@@ -304,32 +306,40 @@ class _SongBehaviourState extends ConsumerState<_SongBehaviour> {
     final list = scope.widget.playlist;
     final position = widget.row.position;
     if (list != null) child = FlashRow(place: NewRows.playlist(list.id), songId: widget.row.song.id, child: child);
-    if (list != null && position != null && scope.widget.reorder) {
-      final actions = ref.read(actionsProvider);
-      child = InsertZone(
-        index: position,
-        tip: (load, line) => load.fromPlaylist == list.id ? 'Move here' : 'Add to ${list.name} here',
-        onDrop: (load, line) {
-          if (load.fromPlaylist == list.id) {
-            // Inside the same playlist it reorders.
-            actions.moveRows(list.id, load.positions, line);
-          } else {
-            actions.drop(
-              Navigator.of(context, rootNavigator: true).context,
-              DropPlace.playlist(list.id, list.name),
-              load.read,
-              position: line,
-              moveFrom: Dragging.moving && load.fromPlaylist != null
-                  ? (playlistId: load.fromPlaylist!, positions: load.positions)
-                  : null,
-            );
-          }
-        },
-        child: child,
-      );
+    if (list != null && position != null && scope.widget.reorder && GapList.maybeOf(context) != null) {
+      child = _playlistSlot(ref, list, position, child);
     }
     return child;
   }
+}
+
+/// A playlist's row, or the room under its last (`tail`): rows move along it, and
+/// songs from elsewhere go between them.
+Widget _playlistSlot(WidgetRef ref, PlaylistSummary list, int position, Widget child, {bool tail = false}) {
+  return Builder(builder: (context) {
+    final actions = ref.read(actionsProvider);
+    String tip(DragLoad load, int line, int? after) => load.fromPlaylist == list.id ? '' : 'Add to ${list.name} here';
+    void drop(DragLoad load, int line) {
+      if (load.fromPlaylist == list.id) {
+        // Inside the same playlist it reorders.
+        actions.moveRows(list.id, load.positions, line);
+      } else {
+        actions.drop(
+          Navigator.of(context, rootNavigator: true).context,
+          DropPlace.playlist(list.id, list.name),
+          load.read,
+          position: line,
+          moveFrom: Dragging.moving && load.fromPlaylist != null
+              ? (playlistId: load.fromPlaylist!, positions: load.positions)
+              : null,
+        );
+      }
+    }
+
+    return tail
+        ? GapTail(index: position, tip: tip, onDrop: drop)
+        : GapSlot(index: position, tip: tip, onDrop: drop, child: child);
+  });
 }
 
 /// A song in a list: its cover (or track number on an album), title, artist, time.
@@ -649,9 +659,12 @@ class _TableRow extends ConsumerWidget {
 /// A line between the songs that isn't one: a disc's heading, or an entry that left
 /// the library.
 class _Between {
-  const _Between(this.child);
+  const _Between(this.child, {this.position});
 
   final Widget child;
+
+  /// Its place in the playlist, when it holds one.
+  final int? position;
 }
 
 /// A page's songs, as a sliver (in a [SongScroll]): a table on wide windows and rows
@@ -744,7 +757,7 @@ class _SongListState extends ConsumerState<SongList> {
     for (var i = 0; i < rows.length; i++) {
       final s = rows[i].song;
       while (ownOrder && gap < gaps.length && gaps[gap] < (rows[i].position ?? i)) {
-        items.add(_Between(widget.missing[gaps[gap++]]!));
+        items.add(_Between(widget.missing[gaps[gap]]!, position: gaps[gap++]));
       }
       if (manyDiscs && s.discNumber != disc) {
         disc = s.discNumber;
@@ -756,8 +769,19 @@ class _SongListState extends ConsumerState<SongList> {
       items.add(i);
     }
     while (gap < gaps.length) {
-      items.add(_Between(widget.missing[gaps[gap++]]!));
+      items.add(_Between(widget.missing[gaps[gap]]!, position: gaps[gap++]));
     }
+
+    // A playlist in its own order opens a gap under a drag.
+    final list = ownOrder ? widget.playlist : null;
+    final length = rows.length + widget.missing.length;
+    Widget gapped(Widget sliver) => list == null
+        ? sliver
+        : GapList(
+            count: length,
+            lifts: (load) => load.fromPlaylist == list.id ? load.positions.toSet() : const {},
+            child: sliver,
+          );
 
     return SongListScope(
       rows: () => rows,
@@ -766,7 +790,7 @@ class _SongListState extends ConsumerState<SongList> {
       child: PlayerSelect<int?>(
         player: player,
         select: (state) => state.current?.song.id,
-        builder: (context, playingId) => SliverMainAxisGroup(
+        builder: (context, playingId) => gapped(SliverMainAxisGroup(
           slivers: [
             if (wide)
               SliverToBoxAdapter(
@@ -780,7 +804,10 @@ class _SongListState extends ConsumerState<SongList> {
               itemCount: items.length,
               itemBuilder: (context, at) {
                 final item = items[at];
-                if (item is _Between) return item.child;
+                if (item is _Between) {
+                  final position = item.position;
+                  return list == null || position == null ? item.child : _playlistSlot(ref, list, position, item.child);
+                }
                 final i = item as int;
                 if (widget.onNearEnd != null && i >= rows.length - 20) {
                   WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -819,8 +846,10 @@ class _SongListState extends ConsumerState<SongList> {
                 );
               },
             ),
+            if (list != null)
+              SliverToBoxAdapter(child: _playlistSlot(ref, list, length, const SizedBox.shrink(), tail: true)),
           ],
-        ),
+        )),
       ),
     );
   }
