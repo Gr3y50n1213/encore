@@ -229,6 +229,8 @@ button > .in { display: flex; align-items: center; }
   .head-art { width: 180px; margin: 0 0 16px; }
   .head-words { width: 100%; }
   .actions { justify-content: center; }
+  /* The four chips under the player stay on one line. */
+  .extras .chip > .in { padding: 8px 6px; }
   .mini { left: 0; bottom: 64px; padding: 0 10px; height: 72px; }
   .mini-controls { margin: 0 0 0 8px; }
   .mini-controls .side { display: none; }
