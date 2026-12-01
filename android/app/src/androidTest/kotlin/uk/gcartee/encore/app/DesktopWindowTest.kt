@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
@@ -150,6 +151,7 @@ class DesktopWindowTest {
                 await("Now Playing at $w by $h", nowPlaying)
                 await("its controls at $w by $h", hasTestTag("now-playing-controls"))
                 shot("${w}x$h-now-playing")
+                rule.onAllNodes(hasContentDescription("Pause") and hasAnyAncestor(nowPlaying)).onFirst().assertIsDisplayed()
             }
             // The queue stays chosen across a change of layout.
             window(1280, 800, screen)
@@ -240,9 +242,9 @@ class DesktopWindowTest {
             gone("Escape closes Now Playing", nowPlaying)
 
             press(KeyEvent.KEYCODE_COMMA, ctrl = true)
-            await("Settings", hasText("Appearance", substring = true))
+            await("Settings", hasText("Playback and quality"))
             press(KeyEvent.KEYCODE_DPAD_LEFT, alt = true)
-            gone("Alt+Left goes back", hasText("Appearance", substring = true))
+            gone("Alt+Left goes back", hasText("Playback and quality"))
         }
     }
 
@@ -311,13 +313,13 @@ class DesktopWindowTest {
     fun aSecondWindowClosingLeavesTheFirstPlaying() {
         window(1280, 800)
         val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val one = instrumentation.startActivitySync(open) as MainActivity
+        val one = start(open)
         try {
             await("the app", hasText("Library"))
             host.core.play(songs(), 0u, StartedFrom.ALBUM, null)
             instrumentation.runOnMainSync { PlaybackHub.playCurrent(one) }
             await("it plays") { playing() }
-            val two = instrumentation.startActivitySync(Intent(open).addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK)) as MainActivity
+            val two = start(Intent(open).addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK))
             assertNotSame(one, two)
             SystemClock.sleep(1_500)
             instrumentation.runOnMainSync { two.finishAndRemoveTask() }
@@ -336,6 +338,21 @@ class DesktopWindowTest {
     }
 
     // --- Helpers ---
+
+    /**
+     * Starts a window and hands it back. Not `startActivitySync`: it waits for the main
+     * thread to rest, which it never does while music plays and the bars move.
+     */
+    private fun start(intent: Intent): MainActivity {
+        val monitor = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
+        try {
+            context.startActivity(intent)
+            val activity = instrumentation.waitForMonitorWithTimeout(monitor, TIMEOUT)
+            return checkNotNull(activity as? MainActivity) { "the window never opened" }
+        } finally {
+            instrumentation.removeMonitor(monitor)
+        }
+    }
 
     private fun songs(): List<Long> {
         val all = host.core.songs(SongSort.TITLE, 0u, 100u)

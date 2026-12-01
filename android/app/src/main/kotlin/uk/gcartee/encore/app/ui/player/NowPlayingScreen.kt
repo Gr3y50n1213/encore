@@ -250,7 +250,8 @@ fun NowPlayingScreen(
         val narrowSides = maxWidth < ROOMY_SIDES_DP.dp
         val scrollSide = maxHeight < SCROLL_SIDE_DP.dp
         val squat = !sideBySide && maxHeight < SQUAT_DP.dp
-        val squatArt = minOf(maxWidth, maxHeight * SQUAT_ART)
+        // The cover gives way first, so play and pause show without scrolling.
+        val squatArt = minOf(maxWidth, (maxHeight - SQUAT_REST_DP.dp).coerceAtLeast(SQUAT_ART_MIN_DP.dp))
         val queueList = androidx.compose.foundation.lazy.rememberLazyListState()
         // Boards 29 and 36: a foldable held half open.
         val fold = if (tv) Posture.Flat else LocalPosture.current
@@ -724,7 +725,8 @@ private const val SIDE_BY_SIDE_DP = 600
 private const val ROOMY_SIDES_DP = 700
 private const val SCROLL_SIDE_DP = 440
 private const val SQUAT_DP = 560
-private const val SQUAT_ART = 0.45f
+private const val SQUAT_REST_DP = 340
+private const val SQUAT_ART_MIN_DP = 96
 private const val CONTROLS_MAX_DP = 640
 private const val PANEL_MAX_DP = 760
 
