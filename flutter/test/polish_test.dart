@@ -23,8 +23,13 @@ import 'support/recap_demo.dart';
 
 /// Takes what Save hands over.
 class _Saver implements RecapSaver {
+  int saved = 0;
+
   @override
-  Future<SavedPicture?> save(String name, Uint8List png) async => (path: name, chosen: true);
+  Future<SavedPicture?> save(String name, Uint8List png) async {
+    saved++;
+    return (path: name, chosen: true);
+  }
 }
 
 Future<void> _go(WidgetTester tester, Harness app, String path) async {
@@ -99,7 +104,8 @@ void main() {
 
   for (final (width, height) in const [(1200.0, 800.0), (420.0, 760.0)]) {
     testWidgets('a saved picture is told above the dots and buttons ($width by $height)', (tester) async {
-      final app = Harness(signedIn: true, saver: _Saver());
+      final saver = _Saver();
+      final app = Harness(signedIn: true, saver: saver);
       RecapDemo().into(app.core);
       await app.pump(tester, size: Size(width, height));
       await _go(tester, app, recapPath(2026));
@@ -107,7 +113,14 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
         await Harness.settle(tester);
       }
-      await _tap(tester, find.text('Save'));
+      await tester.tap(find.text('Save'));
+      // The picture is drawn by the engine, outside the test's own clock.
+      for (var i = 0; i < 100 && saver.saved == 0; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(saver.saved, 1);
+      await Harness.settle(tester);
       final said = find.descendant(of: find.byKey(const Key('toast')), matching: find.byType(Material)).first;
       final dots = tester.getRect(find.byKey(const Key('recap-dot-artist')));
       expect(tester.getRect(said).bottom, lessThanOrEqualTo(dots.top));
