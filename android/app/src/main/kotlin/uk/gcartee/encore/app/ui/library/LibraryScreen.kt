@@ -283,9 +283,10 @@ private fun AlbumsList(host: CoreHost, sort: AlbumSort, grid: Boolean, generatio
     if (grid) {
         val state = rememberLazyGridState()
         LoadMore(state, pager)
+        val tv = uk.gcartee.encore.app.ui.tv.LocalTv.current
         LazyVerticalGrid(
             // Smaller on a TV, so a row's names show above the mini player.
-            columns = if (uk.gcartee.encore.app.ui.tv.LocalTv.current) TvTiles else AtLeastTwo,
+            columns = if (tv) TvTiles else AtLeastTwo,
             state = state,
             contentPadding = PaddingValues(start = (Grid.base * 2).dp, end = (Grid.base * 2).dp, top = Grid.base.dp, bottom = padding.calculateBottomPadding() + (Grid.base * 2).dp),
             horizontalArrangement = Arrangement.spacedBy((Grid.base * 1.5f).dp),
@@ -294,7 +295,7 @@ private fun AlbumsList(host: CoreHost, sort: AlbumSort, grid: Boolean, generatio
             itemsIndexed(pager.items, key = { _, a -> a.id }) { _, album ->
                 // Board 06, item 4: a long press opens the album's sheet.
                 var menu by remember { mutableStateOf(false) }
-                AlbumTile(album, onClick = { onOpen(Route.Album(album.id)) }, onLongClick = { menu = true }, card = true)
+                AlbumTile(album, onClick = { onOpen(Route.Album(album.id)) }, onLongClick = { menu = true }, card = !tv)
                 if (menu) AlbumSheet(host, album) { menu = false }
             }
         }

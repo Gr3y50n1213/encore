@@ -611,14 +611,19 @@ private fun Shell(host: CoreHost, toaster: Toaster) {
                             // Board 29, item 2: on expanded windows Library is a 340 dp list with the
                             // chosen album, artist or playlist open beside it, two panes 12 dp apart.
                             if (expanded && tab == Tab.Library && route != null && route !is Route.Settings) {
+                                // The row has made room for the demo's or the offline pill; on a TV, with
+                                // no height to spare, the pages inside don't make it a second time.
+                                val paneBanner = if (tv) 0.dp else uk.gcartee.encore.app.ui.components.LocalTopBanner.current
                                 Row(Modifier.fillMaxSize().topBarsPadding().padding(PANE_GAP_DP.dp)) {
-                                    Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(PANE_RADIUS_DP.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.width((if (docked) DOCKED_LIST_PANE_DP else LIST_PANE_DP).dp).fillMaxSize()) {
-                                        LibraryScreen(host, actions.open, playingSongId, inner)
-                                    }
-                                    androidx.compose.foundation.layout.Spacer(Modifier.width(PANE_GAP_DP.dp))
-                                    Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(PANE_RADIUS_DP.dp), modifier = Modifier.weight(1f).fillMaxSize()) {
-                                        CompositionLocalProvider(uk.gcartee.encore.app.ui.components.LocalInPane provides true) {
-                                            Page(route, host, playingSongId, nav::back, inner, onProfiles = { profiles = true }, onAddServer = { if (demo) addingAccount = true else addingServer = true })
+                                    CompositionLocalProvider(uk.gcartee.encore.app.ui.components.LocalTopBanner provides paneBanner) {
+                                        Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(PANE_RADIUS_DP.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.width((if (docked) DOCKED_LIST_PANE_DP else LIST_PANE_DP).dp).fillMaxSize()) {
+                                            LibraryScreen(host, actions.open, playingSongId, inner)
+                                        }
+                                        androidx.compose.foundation.layout.Spacer(Modifier.width(PANE_GAP_DP.dp))
+                                        Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(PANE_RADIUS_DP.dp), modifier = Modifier.weight(1f).fillMaxSize()) {
+                                            CompositionLocalProvider(uk.gcartee.encore.app.ui.components.LocalInPane provides true) {
+                                                Page(route, host, playingSongId, nav::back, inner, onProfiles = { profiles = true }, onAddServer = { if (demo) addingAccount = true else addingServer = true })
+                                            }
                                         }
                                     }
                                 }
