@@ -83,6 +83,32 @@ class CrossfadeRulesTest {
     }
 
     @Test
+    fun whenItDoesNotFadeTheAppSaysWhy_andSaysNothingWhenItDoes() {
+        val cases = listOf(
+            facts(),
+            facts().copy(repeatOne = true),
+            facts(next = null),
+            facts().copy(onThisDevice = false),
+            facts(song(album = 7, track = 4), song(album = 7, track = 5)),
+            facts().copy(sleepStopsHere = true),
+            facts().copy(sleepEndsInMs = 20_000),
+            facts(next = song(album = 2, ms = 1_500)),
+            facts(current = song(album = 1, ms = 8_500), position = 0),
+            facts(choice = CrossfadeChoice(on = false, seconds = 6)),
+        )
+        for (f in cases) {
+            val faded = CrossfadeRules.fadeMs(f) > 0
+            val why = CrossfadeRules.whyNot(f)
+            when {
+                !f.choice.on -> assertEquals("off says nothing", null, why)
+                faded -> assertEquals("a song that fades has no reason", null, why)
+                else -> assertTrue("a song that doesn't fade says why: $f", why != null && why.startsWith("No crossfade:"))
+            }
+        }
+        assertTrue(CrossfadeRules.whyNot(facts(song(album = 7, track = 4), song(album = 7, track = 5)))!!.contains("same album"))
+    }
+
+    @Test
     fun gaplessIsOnlyTheNextTrackOfTheSameAlbum() {
         assertTrue(CrossfadeRules.gapless(song(album = 3, track = 1), song(album = 3, track = 2)))
         assertFalse(CrossfadeRules.gapless(song(album = 3, track = 1), song(album = 4, track = 2)))

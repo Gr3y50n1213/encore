@@ -524,6 +524,7 @@ private fun PlaybackPage(host: CoreHost, onBack: () -> Unit, contentPadding: Pad
     val sleep by uk.gcartee.encore.app.ui.player.rememberSleepTimer(host)
     val eq by uk.gcartee.encore.app.playback.audio.AudioEffects.eq.collectAsState()
     val crossfade by uk.gcartee.encore.app.playback.audio.AudioEffects.crossfade.collectAsState()
+    val crossfadeNote by uk.gcartee.encore.app.playback.audio.AudioEffects.crossfadeNote.collectAsState()
     val actions = LocalAppActions.current
     PlaybackPrefs.load(context) // once per process
     val playing by PlaybackPrefs.choice.collectAsState()
@@ -538,7 +539,7 @@ private fun PlaybackPage(host: CoreHost, onBack: () -> Unit, contentPadding: Pad
         ))
         playingRows(playing) { PlaybackPrefs.set(context, it) }
         item { Label("Between songs") }
-        crossfadeRows(crossfade) { uk.gcartee.encore.app.playback.audio.AudioEffects.setCrossfade(context, it) }
+        crossfadeRows(crossfade, crossfadeNote) { uk.gcartee.encore.app.playback.audio.AudioEffects.setCrossfade(context, it) }
         if (uk.gcartee.encore.app.ui.tv.isTv(context)) {
             item { Label("Sleep mode by itself") }
             item { uk.gcartee.encore.app.ui.tv.IdleSleepSetting() }

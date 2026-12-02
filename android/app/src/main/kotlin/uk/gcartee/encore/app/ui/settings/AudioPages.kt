@@ -103,7 +103,7 @@ private fun bandSpoken(i: Int): String = EqBands.LABELS[i].let { if (it.endsWith
  * Board 17's Crossfade row: the switch on the root page and on Playback and quality, then the
  * length (1 to 12 s) while it is on.
  */
-fun LazyListScope.crossfadeRows(choice: CrossfadeChoice, onChange: (CrossfadeChoice) -> Unit) {
+fun LazyListScope.crossfadeRows(choice: CrossfadeChoice, note: String? = null, onChange: (CrossfadeChoice) -> Unit) {
     group(null, listOf(Row0("Crossfade", if (choice.on) "Songs overlap as one ends and the next begins" else "Off: songs follow each other with no gap", trailing = {
         val haptics = rememberHaptics()
         CheckSwitch(choice.on, onCheckedChange = { on ->
@@ -122,6 +122,11 @@ fun LazyListScope.crossfadeRows(choice: CrossfadeChoice, onChange: (CrossfadeCho
             onChange = { onChange(choice.copy(seconds = it.roundToInt())) },
             modifier = Modifier.testTag("crossfade-length"),
         )
+    }
+    // A crossfade can't be heard from a settings page: the app says what happened to the last one.
+    if (choice.on && note != null) {
+        item { SectionLabel("Last crossfade") }
+        item { Body(note, modifier = Modifier.testTag("crossfade-note")) }
     }
     item { Body("Never between songs that follow each other on the same album, so live albums, classical works and DJ mixes stay gapless. Off with Repeat One, before the sleep timer stops, and on a TV or Cast.") }
 }

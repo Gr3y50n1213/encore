@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Android, crossfade:** Settings > Playback and quality now says what happened to the last song's crossfade ("Faded over 6 s into the next song", or why not: the same album in order, the song not whole on the phone, a pause or jump near the end, and so on), because a crossfade can't be heard from a settings page. It shows from the first song played after the app starts.
 ## 1.1.1 (2026)
 
 The release notes are `docs/releases/v1.1.1.md`. Update over 1.1.0; nothing is converted.
