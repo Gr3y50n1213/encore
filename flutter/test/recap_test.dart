@@ -445,6 +445,22 @@ void main() {
       expect(find.byTooltip('Saved to your library'), findsOneWidget);
     });
 
+    testWidgets('a drag on the pictures that the system cancels still settles on a card', (tester) async {
+      await _open(tester, size: const Size(900, 700));
+      await _to(tester, 5);
+      final card = find.byKey(const ValueKey(SharePictureKind.artist));
+      final middle = tester.getCenter(card).dx;
+      final drag = await tester.startGesture(tester.getCenter(card));
+      await drag.moveBy(const Offset(-30, 0));
+      await tester.pump();
+      await drag.moveBy(const Offset(-30, 0));
+      await tester.pump();
+      expect(tester.getCenter(card).dx, lessThan(middle - 5), reason: 'the cards follow the drag');
+      await drag.cancel();
+      await Harness.settle(tester);
+      expect(tester.getCenter(card).dx, closeTo(middle, 1), reason: 'and come back to the chosen card');
+    });
+
     testWidgets('Save draws the chosen picture at 1080 by 1920', (tester) async {
       final saver = _Saver();
       await _open(tester, saver: saver, size: const Size(900, 700));

@@ -524,7 +524,15 @@ impl EncoreCore {
                 last_emit = Instant::now();
                 inner.emit_sound(&p);
             }
-            tokio::time::sleep(SONG_GAP).await;
+            // Rest as long as the song took (at least SONG_GAP): about half of one core at most, so a
+            // weak computer stays easy to use while the app learns its songs (1 December 2026: a
+            // two-core laptop was at 100% and its recap cards stuttered).
+            let rest = if cfg!(test) {
+                SONG_GAP
+            } else {
+                SONG_GAP.max(started.elapsed())
+            };
+            tokio::time::sleep(rest).await;
         };
         if let Some(s) = &shared {
             share_rows(&inner, s, &mut outbox).await;

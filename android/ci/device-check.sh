@@ -29,6 +29,11 @@ on_exit() {
 trap on_exit EXIT
 
 adb wait-for-device
+# A system app on a busy emulator (the launcher, Google Play services) now and then stops
+# answering, and Android puts an "isn't responding" dialog over everything: the touch check
+# then finds nothing (1 December 2026, API 36 tablet, twice). Such dialogs are hidden. A crash
+# of the app itself still shows in the log, which is checked below.
+adb shell settings put global hide_error_dialogs 1 || true
 sdk="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
 abi="$(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
 page="$(adb shell getconf PAGE_SIZE | tr -d '\r' || echo unknown)"
