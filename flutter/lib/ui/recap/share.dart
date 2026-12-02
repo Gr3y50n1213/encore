@@ -190,9 +190,6 @@ class _ShareScreenState extends ConsumerState<ShareScreen> with SingleTickerProv
             onHorizontalDragUpdate: (d) => _at.value =
                 (_at.value - d.delta.dx / (width + _apart)).clamp(-0.3, pictures.length - 0.7).toDouble(),
             onHorizontalDragEnd: (_) => _show(_at.value.round()),
-            // A drag the system cancels (a window change, a touchpad gesture that doesn't finish)
-            // must settle on a card too, or the cards stay half way between two.
-            onHorizontalDragCancel: () => _show(_at.value.round()),
             child: SizedBox(
               width: constraints.maxWidth,
               height: height,
@@ -293,8 +290,11 @@ class _Card extends StatelessWidget {
           final away = offset.abs().clamp(0.0, 1.0).toDouble();
           // Only the cards next to the middle one show.
           final shows = (2 - offset.abs()).clamp(0.0, 1.0).toDouble();
+          // The first step from the middle is a whole card wide; every step past it
+          // only a pill, so the pills stay beside their neighbours while the cards move.
+          final near = offset.clamp(-1.0, 1.0).toDouble();
           return Positioned(
-            left: middle + offset * (width + _apart),
+            left: middle + near * (width + _apart) + (offset - near) * (_peek + _apart),
             top: 0,
             width: width,
             height: height,

@@ -445,20 +445,30 @@ void main() {
       expect(find.byTooltip('Saved to your library'), findsOneWidget);
     });
 
-    testWidgets('a drag on the pictures that the system cancels still settles on a card', (tester) async {
+    testWidgets('while the pictures are between two, the pills stay beside them', (tester) async {
       await _open(tester, size: const Size(900, 700));
       await _to(tester, 5);
-      final card = find.byKey(const ValueKey(SharePictureKind.artist));
-      final middle = tester.getCenter(card).dx;
-      final drag = await tester.startGesture(tester.getCenter(card));
+      await _tap(tester, find.byKey(const Key('recap-dot-songs')));
+      // What shows of a card: its own box, cut by its clip.
+      Rect shows(SharePictureKind kind) {
+        final clip = find.descendant(of: find.byKey(ValueKey(kind)), matching: find.byType(ClipRRect)).first;
+        final box = tester.getRect(clip);
+        return tester.widget<ClipRRect>(clip).clipper!.getClip(box.size).outerRect.shift(box.topLeft);
+      }
+
+      final whole = shows(SharePictureKind.songs);
+      final drag = await tester.startGesture(whole.center);
       await drag.moveBy(const Offset(-30, 0));
+      // About half way to the next picture, and held there.
+      await drag.moveBy(Offset(-(whole.width / 2 - 30), 0));
       await tester.pump();
-      await drag.moveBy(const Offset(-30, 0));
-      await tester.pump();
-      expect(tester.getCenter(card).dx, lessThan(middle - 5), reason: 'the cards follow the drag');
-      await drag.cancel();
+      final row = [for (final kind in SharePictureKind.values) shows(kind)];
+      expect(row[1].width, lessThan(whole.width - 20), reason: 'the cards are between two');
+      for (var i = 1; i < row.length; i++) {
+        expect(row[i].left - row[i - 1].right, closeTo(8, 1), reason: 'the gap before picture $i');
+      }
+      await drag.up();
       await Harness.settle(tester);
-      expect(tester.getCenter(card).dx, closeTo(middle, 1), reason: 'and come back to the chosen card');
     });
 
     testWidgets('Save draws the chosen picture at 1080 by 1920', (tester) async {
