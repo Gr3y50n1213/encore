@@ -48,6 +48,18 @@ object AudioEffects {
     private val _crossfade = MutableStateFlow(CrossfadeChoice())
     val crossfade: StateFlow<CrossfadeChoice> = _crossfade.asStateFlow()
 
+    private val _crossfadeNote = MutableStateFlow<String?>(null)
+
+    /**
+     * What happened to the last song's crossfade, in a sentence for Settings (null: nothing yet
+     * since the app started). Nobody can hear a crossfade from a settings page, so the app says.
+     */
+    val crossfadeNote: StateFlow<String?> = _crossfadeNote.asStateFlow()
+
+    fun noteCrossfade(text: String?) {
+        _crossfadeNote.value = text
+    }
+
     /** What the audio thread applies, updated with every change. */
     @Volatile
     var eqNow: EqSettings = EqSettings()

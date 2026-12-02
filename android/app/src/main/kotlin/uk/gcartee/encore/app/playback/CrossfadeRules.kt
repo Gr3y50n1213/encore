@@ -94,6 +94,25 @@ object CrossfadeRules {
     }
 
     /**
+     * Why [fadeMs] is 0, in a sentence for Settings; null when crossfade is off or the song does
+     * fade. The same checks in the same order as [fadeMs].
+     */
+    fun whyNot(f: Facts): String? {
+        if (!f.choice.on) return null
+        if (!f.onThisDevice) return "No crossfade: the music is playing on another device."
+        if (f.repeatOne) return "No crossfade: Repeat One is on."
+        val next = f.next ?: return "No crossfade: it was the last song in the queue."
+        if (gapless(f.current, next)) return "No crossfade: the next song follows on the same album, so it stays gapless."
+        if (f.sleepStopsHere) return "No crossfade: the sleep timer ends here."
+        val duration = if (f.durationMs > 0) f.durationMs else f.current.durationMs
+        if (duration <= 0) return "No crossfade: the song's length isn't known."
+        val wanted = f.choice.seconds.coerceIn(CrossfadeChoice.MIN_SECONDS, CrossfadeChoice.MAX_SECONDS) * 1_000L
+        val left = duration - f.positionMs
+        if (f.sleepEndsInMs != null && f.sleepEndsInMs < left + wanted + SLEEP_MARGIN_MS) return "No crossfade: the sleep timer ends soon."
+        return if (fadeMs(f) <= 0) "No crossfade: the song or the next one is too short." else null
+    }
+
+    /**
      * Two songs meant to run into each other: the next track of the same album (or the first
      * track of its next disc). Live albums, classical works and DJ mixes are albums played in
      * order; the library can't say which albums are gapless, so every album played in order is

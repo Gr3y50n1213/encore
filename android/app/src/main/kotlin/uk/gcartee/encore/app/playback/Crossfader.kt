@@ -86,6 +86,20 @@ internal class Crossfader(
     /** A song this didn't manage to crossfade: left to end by itself this time. */
     private var givenUp: String? = null
 
+    /** The song whose "why not" has been said already (it is judged every second). */
+    private var saidFor: String? = null
+
+    /** Settings says what happened to this crossfade (AudioEffects.crossfadeNote). */
+    private fun say(text: String) {
+        AudioEffects.noteCrossfade(text)
+    }
+
+    private fun sayOnce(id: String, text: String) {
+        if (saidFor == id) return
+        saidFor = id
+        say(text)
+    }
+
     /** Crossfades that reached the next song (tests read it). */
     var completed = 0
         private set
@@ -116,28 +130,35 @@ internal class Crossfader(
         if (duration - choice.seconds * 1_000L - position > PREPARE_AHEAD_MS) return
         val facts = host.facts(duration, position) ?: return
         val fade = CrossfadeRules.fadeMs(facts)
-        if (fade <= 0) return
+        if (fade <= 0) {
+            CrossfadeRules.whyNot(facts)?.let { sayOnce(id, it) }
+            return
+        }
         val switchAt = duration - fade
         val toSwitch = switchAt - position
         if (toSwitch > PREPARE_AHEAD_MS) return
         if (toSwitch < START_AHEAD_MS + SETUP_MS) {
             // Seeked into the last seconds: this time it ends by itself.
+            say("No crossfade: you jumped too close to the end of the song.")
             givenUp = id
             return
         }
         if (host.nextMediaId(strict = true) == null) return
         if (!mainEffects.tracking(id)) {
             Log.i(TAG, "no crossfade: this song's audio isn't one the app's audio step handles")
+            say("No crossfade: this song's sound format can't be faded.")
             givenUp = id
             return
         }
         val item = host.tailItem()
         if (item == null) {
             Log.i(TAG, "no crossfade: the song isn't whole on the device, and reading it again would ask the server")
+            say("No crossfade: the song isn't whole on this phone. Download it, or let it load completely first.")
             givenUp = id
             return
         }
         val t = runCatching(newTail).getOrElse {
+            say("No crossfade: the phone couldn't start the second player.")
             givenUp = id
             return
         }
@@ -288,6 +309,7 @@ internal class Crossfader(
             mediaId?.let(mainEffects.fades::remove)
             completed++
             Log.i(TAG, "crossfade: the next song is fading in")
+            say("Faded over ${(fadeMs + 500) / 1000} s into the next song.")
         } else {
             // The old song stays silent here to its end; the helper still plays its fade.
             Log.w(TAG, "crossfade: the next song couldn't start; the old one ends by itself")
@@ -309,12 +331,14 @@ internal class Crossfader(
     fun cancel(reason: String) {
         if (phase == Phase.IDLE) return
         Log.i(TAG, "crossfade stopped: $reason")
+        say("The crossfade stopped early: $reason.")
         end(fadeTail = true)
     }
 
     /** Didn't work out: this song ends by itself, as without crossfade. */
     private fun fail(reason: String) {
         Log.i(TAG, "no crossfade this time: $reason")
+        say("No crossfade this time: the two copies of the song couldn't be lined up in time (the phone was busy).")
         givenUp = mediaId
         end(fadeTail = true)
     }

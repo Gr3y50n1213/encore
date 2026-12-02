@@ -47,3 +47,4 @@ The settings belong to the device, not to a profile, because they describe its s
 - The join's quality depends on the two players' positions. CI's emulators run with no audio device, so it has to be heard on real phones (the checklist in the review).
 - ReplayGain is not applied on Android yet. When it is, it belongs in this step before the equalizer, and it changes nothing above.
 - Debug builds log the crossfade's decisions (`Crossfade`); CI keeps them in `device-check/logcat-playback.txt`.
+- Settings > Playback and quality says what happened to the last song's crossfade (`AudioEffects.crossfadeNote`, kept in memory, shown while crossfade is on; the sentences come from `CrossfadeRules.whyNot` and `Crossfader`). The owner could not tell from listening whether it ran at all (1 December 2026), and a release build logs nothing.
