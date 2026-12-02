@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Windows and Linux, year recap:** the pictures on the Share screen settle on one card even when a drag is cancelled by the system; before, they could stay half way between two, overlapping, with their words cut off (reported 1 December 2026).
+- **Sound analysis:** after each song it rests as long as the song took, so it never uses more than about half of one processor core. A two-core laptop had been at 100% while it learned its songs, and the app's own animations stuttered.
 ## 1.1.1 (2026)
 
 The release notes are `docs/releases/v1.1.1.md`. Update over 1.1.0; nothing is converted.
