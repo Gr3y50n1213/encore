@@ -6,6 +6,7 @@
 | --- | --- |
 | [Install guides](install/README.md) | One guide per device |
 | [What works where](platforms.md) | What each app can do, what it can't, and why |
+| [Quality checks](quality-checks.md) | The production checklist: what was fixed, what is open, what needs a person |
 | [Upgrading from 1.0.0](install/upgrading.md) | Read before updating |
 | [Companion server](server/INSTALL.md) | Installing, settings, backups, lost devices |
 | [Windows and Linux](windows-linux/INSTALL.md) | The desktop app |
