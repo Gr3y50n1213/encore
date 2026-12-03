@@ -11954,16 +11954,26 @@ public struct RemoteCommand: Equatable, Hashable {
     public var songIds: [Int64]
     public var uid: Int64?
     public var toIndex: UInt32?
+    /**
+     * Previous from a swipe: back means back, the song is never restarted (board 42,
+     * rule 3). An older app on the receiving end takes it as the button.
+     */
+    public var swipe: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(kind: RemoteCommandKind, positionMs: Int64?, level: Double?, songIds: [Int64], uid: Int64?, toIndex: UInt32?) {
+    public init(kind: RemoteCommandKind, positionMs: Int64?, level: Double?, songIds: [Int64], uid: Int64?, toIndex: UInt32?, 
+        /**
+         * Previous from a swipe: back means back, the song is never restarted (board 42,
+         * rule 3). An older app on the receiving end takes it as the button.
+         */swipe: Bool = false) {
         self.kind = kind
         self.positionMs = positionMs
         self.level = level
         self.songIds = songIds
         self.uid = uid
         self.toIndex = toIndex
+        self.swipe = swipe
     }
 
     
@@ -11987,7 +11997,8 @@ public struct FfiConverterTypeRemoteCommand: FfiConverterRustBuffer {
                 level: FfiConverterOptionDouble.read(from: &buf), 
                 songIds: FfiConverterSequenceInt64.read(from: &buf), 
                 uid: FfiConverterOptionInt64.read(from: &buf), 
-                toIndex: FfiConverterOptionUInt32.read(from: &buf)
+                toIndex: FfiConverterOptionUInt32.read(from: &buf), 
+                swipe: FfiConverterBool.read(from: &buf)
         )
     }
 
@@ -11998,6 +12009,7 @@ public struct FfiConverterTypeRemoteCommand: FfiConverterRustBuffer {
         FfiConverterSequenceInt64.write(value.songIds, into: &buf)
         FfiConverterOptionInt64.write(value.uid, into: &buf)
         FfiConverterOptionUInt32.write(value.toIndex, into: &buf)
+        FfiConverterBool.write(value.swipe, into: &buf)
     }
 }
 

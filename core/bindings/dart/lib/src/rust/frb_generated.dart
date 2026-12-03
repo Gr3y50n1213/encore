@@ -9003,13 +9003,14 @@ librarySyncSuggested: dco_decode_bool(arr[4]),); }
 
 @protected RemoteCommand dco_decode_remote_command(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 final arr = raw as List<dynamic>;
-                if (arr.length != 6) throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+                if (arr.length != 7) throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
                 return RemoteCommand(kind: dco_decode_remote_command_kind(arr[0]),
 positionMs: dco_decode_opt_box_autoadd_i_64(arr[1]),
 level: dco_decode_opt_box_autoadd_f_64(arr[2]),
 songIds: dco_decode_list_prim_i_64_strict(arr[3]),
 uid: dco_decode_opt_box_autoadd_i_64(arr[4]),
-toIndex: dco_decode_opt_box_autoadd_u_32(arr[5]),); }
+toIndex: dco_decode_opt_box_autoadd_u_32(arr[5]),
+swipe: dco_decode_bool(arr[6]),); }
 
 @protected RemoteCommandKind dco_decode_remote_command_kind(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
 return RemoteCommandKind.values[raw as int]; }
@@ -11177,7 +11178,8 @@ var var_level = sse_decode_opt_box_autoadd_f_64(deserializer);
 var var_songIds = sse_decode_list_prim_i_64_strict(deserializer);
 var var_uid = sse_decode_opt_box_autoadd_i_64(deserializer);
 var var_toIndex = sse_decode_opt_box_autoadd_u_32(deserializer);
-return RemoteCommand(kind: var_kind, positionMs: var_positionMs, level: var_level, songIds: var_songIds, uid: var_uid, toIndex: var_toIndex); }
+var var_swipe = sse_decode_bool(deserializer);
+return RemoteCommand(kind: var_kind, positionMs: var_positionMs, level: var_level, songIds: var_songIds, uid: var_uid, toIndex: var_toIndex, swipe: var_swipe); }
 
 @protected RemoteCommandKind sse_decode_remote_command_kind(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
 var inner = sse_decode_i_32(deserializer);
@@ -13066,6 +13068,7 @@ sse_encode_opt_box_autoadd_f_64(self.level, serializer);
 sse_encode_list_prim_i_64_strict(self.songIds, serializer);
 sse_encode_opt_box_autoadd_i_64(self.uid, serializer);
 sse_encode_opt_box_autoadd_u_32(self.toIndex, serializer);
+sse_encode_bool(self.swipe, serializer);
  }
 
 @protected void sse_encode_remote_command_kind(RemoteCommandKind self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs

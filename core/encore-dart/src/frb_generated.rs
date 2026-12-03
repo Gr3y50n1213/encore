@@ -14144,6 +14144,7 @@ const _: fn() = || {
         let _: Vec<i64> = RemoteCommand.song_ids;
         let _: Option<i64> = RemoteCommand.uid;
         let _: Option<u32> = RemoteCommand.to_index;
+        let _: bool = RemoteCommand.swipe;
     }
     {
         let RemoteQueue = None::<crate::api::core::RemoteQueue>.unwrap();
@@ -17637,6 +17638,7 @@ impl SseDecode for crate::api::core::RemoteCommand {
         let mut var_songIds = <Vec<i64>>::sse_decode(deserializer);
         let mut var_uid = <Option<i64>>::sse_decode(deserializer);
         let mut var_toIndex = <Option<u32>>::sse_decode(deserializer);
+        let mut var_swipe = <bool>::sse_decode(deserializer);
         return crate::api::core::RemoteCommand {
             kind: var_kind,
             position_ms: var_positionMs,
@@ -17644,6 +17646,7 @@ impl SseDecode for crate::api::core::RemoteCommand {
             song_ids: var_songIds,
             uid: var_uid,
             to_index: var_toIndex,
+            swipe: var_swipe,
         };
     }
 }
@@ -21807,6 +21810,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::core::RemoteComman
             self.0.song_ids.into_into_dart().into_dart(),
             self.0.uid.into_into_dart().into_dart(),
             self.0.to_index.into_into_dart().into_dart(),
+            self.0.swipe.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -25713,6 +25717,7 @@ impl SseEncode for crate::api::core::RemoteCommand {
         <Vec<i64>>::sse_encode(self.song_ids, serializer);
         <Option<i64>>::sse_encode(self.uid, serializer);
         <Option<u32>>::sse_encode(self.to_index, serializer);
+        <bool>::sse_encode(self.swipe, serializer);
     }
 }
 

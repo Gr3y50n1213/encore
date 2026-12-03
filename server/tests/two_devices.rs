@@ -1320,6 +1320,24 @@ fn playback_moves_between_devices_and_is_counted_once() {
                 == Some(RemoteCommand::of(RemoteCommandKind::Pause)))
             .is_some()
     );
+    // A swipe back on the controller arrives as a swipe, not as the button.
+    block(mac.remote_command(
+        phone_id.clone(),
+        RemoteCommand {
+            swipe: true,
+            ..RemoteCommand::of(RemoteCommandKind::Previous)
+        },
+    ))
+    .unwrap();
+    assert!(
+        phone_events
+            .wait_nth(Duration::from_secs(2), 1, |e| e
+                .remote_command
+                .as_ref()
+                .is_some_and(|c| c.kind == RemoteCommandKind::Previous && c.swipe))
+            .is_some(),
+        "the swipe arrived as a swipe"
+    );
     let remote = block(mac.remote_queue(phone_id.clone())).unwrap();
     assert_eq!(remote.current.unwrap().song.title, next.song.title);
     let extra = mac.songs(SongSort::Title, 0, 1).unwrap()[0].clone();

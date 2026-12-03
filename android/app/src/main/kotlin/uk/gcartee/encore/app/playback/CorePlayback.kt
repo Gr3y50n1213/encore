@@ -567,7 +567,8 @@ class CorePlayback(
             RemoteCommandKind.PLAY -> play()
             RemoteCommandKind.PAUSE -> pause()
             RemoteCommandKind.NEXT -> next(SkipOrigin.BUTTON)
-            RemoteCommandKind.PREVIOUS -> previous(SkipOrigin.BUTTON)
+            // A swipe on the controlling device goes back, as a swipe here would (board 42).
+            RemoteCommandKind.PREVIOUS -> previous(if (c.swipe) SkipOrigin.SWIPE else SkipOrigin.BUTTON)
             RemoteCommandKind.SEEK_TO -> c.positionMs?.let(::seekTo)
             // Owner, 24 November 2026: the slider on the controlling device was a volume
             // inside this device's volume. It now moves this device's own media volume, as

@@ -2246,6 +2246,10 @@ pub struct RemoteCommand {
     pub song_ids: Vec<i64>,
     pub uid: Option<i64>,
     pub to_index: Option<u32>,
+    /// Previous from a swipe: back means back, the song is never restarted (board 42,
+    /// rule 3). An older app on the receiving end takes it as the button.
+    #[cfg_attr(feature = "uniffi", uniffi(default = false))]
+    pub swipe: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2274,6 +2278,7 @@ impl RemoteCommand {
             song_ids: Vec::new(),
             uid: None,
             to_index: None,
+            swipe: false,
         }
     }
 }

@@ -330,7 +330,8 @@ class PlayerController {
       case RemoteCommandKind.next:
         next();
       case RemoteCommandKind.previous:
-        previous();
+        // A phone's swipe goes back; its button restarts first, as here.
+        previous(origin: command.swipe ? SkipOrigin.swipe : SkipOrigin.button);
       case RemoteCommandKind.seekTo:
         final to = command.positionMs;
         if (to != null) seek(to);

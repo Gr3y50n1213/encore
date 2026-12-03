@@ -106,7 +106,7 @@ object PlaybackHub {
         if (RemoteControl.active) RemoteControl.send(RemoteCommandKind.NEXT) else withPlayback(context) { it.next(SkipOrigin.SWIPE) }
     }
     fun swipePrevious(context: Context) {
-        if (RemoteControl.active) RemoteControl.send(RemoteCommandKind.PREVIOUS) else withPlayback(context) { it.previous(SkipOrigin.SWIPE) }
+        if (RemoteControl.active) RemoteControl.send(RemoteCommandKind.PREVIOUS, swipe = true) else withPlayback(context) { it.previous(SkipOrigin.SWIPE) }
     }
     // Holding the skip buttons scans through this device's song only.
     fun startScan(context: Context, forward: Boolean) {

@@ -6,6 +6,7 @@
 - **Android, sleep timer:** swiping to another song while it fades no longer brings the volume back up.
 - **Android, Sleep mode:** the play button is round while paused, as elsewhere.
 - **Web player on a phone with a notch or gesture bar:** the page stays clear of them.
+- **Controlling another device:** swiping back goes to the previous song every time, as on the device itself; before, it restarted a song more than a few seconds in.
 
 ## 1.1.3 (2026)
 

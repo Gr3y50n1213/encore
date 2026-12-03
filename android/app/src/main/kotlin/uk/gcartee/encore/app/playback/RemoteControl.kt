@@ -116,6 +116,7 @@ object RemoteControl {
         songIds: List<Long> = emptyList(),
         uid: Long? = null,
         toIndex: UInt? = null,
+        swipe: Boolean = false,
     ) {
         val d = _device.value ?: return
         val h = host ?: return
@@ -128,7 +129,7 @@ object RemoteControl {
             else -> Unit
         }
         scope.launch(Dispatchers.IO) {
-            runCatching { h.core.remoteCommand(d.deviceId, RemoteCommand(kind, positionMs, level, songIds, uid, toIndex)) }
+            runCatching { h.core.remoteCommand(d.deviceId, RemoteCommand(kind, positionMs, level, songIds, uid, toIndex, swipe)) }
                 .onFailure { Log.w(TAG, "remote command $kind failed: ${it.message}") }
         }
     }

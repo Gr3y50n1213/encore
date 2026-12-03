@@ -2911,15 +2911,16 @@ final double? level;
 final Int64List songIds;
 final PlatformInt64? uid;
 final int? toIndex;
+final bool swipe;
 
-                const RemoteCommand({required this.kind ,this.positionMs ,this.level ,required this.songIds ,this.uid ,this.toIndex ,});
+                const RemoteCommand({required this.kind ,this.positionMs ,this.level ,required this.songIds ,this.uid ,this.toIndex ,required this.swipe ,});
 
 
 
 
 
         @override
-        int get hashCode => kind.hashCode^positionMs.hashCode^level.hashCode^songIds.hashCode^uid.hashCode^toIndex.hashCode;
+        int get hashCode => kind.hashCode^positionMs.hashCode^level.hashCode^songIds.hashCode^uid.hashCode^toIndex.hashCode^swipe.hashCode;
 
 
 
@@ -2928,7 +2929,7 @@ final int? toIndex;
             identical(this, other) ||
             other is RemoteCommand &&
                 runtimeType == other.runtimeType
-                && kind == other.kind&& positionMs == other.positionMs&& level == other.level&& songIds == other.songIds&& uid == other.uid&& toIndex == other.toIndex;
+                && kind == other.kind&& positionMs == other.positionMs&& level == other.level&& songIds == other.songIds&& uid == other.uid&& toIndex == other.toIndex&& swipe == other.swipe;
 
             }
 
