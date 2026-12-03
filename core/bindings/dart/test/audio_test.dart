@@ -86,7 +86,7 @@ void main() {
     });
     final a = player.load(
         id: 11, stream: downloaded(1, first), startMs: 0, play: true);
-    last = player.setNext(id: 12, stream: downloaded(2, second));
+    last = player.setNext(id: 12, stream: downloaded(2, second), crossfadeMs: 0);
     await done.future.timeout(const Duration(seconds: 20));
 
     final order = [
