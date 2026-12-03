@@ -25,7 +25,8 @@ runs:
         if [ "$RUNNER_OS" = Windows ] && [ "$RUNNER_ARCH" = ARM64 ]; then
           rustup toolchain install stable-aarch64-pc-windows-msvc --profile minimal --force-non-host
           rustup default stable-aarch64-pc-windows-msvc
-          rustc -vV | grep -qx 'host: aarch64-pc-windows-msvc'
+          # Not grep -q: it stops reading at the match, and rustc then fails on the closed pipe.
+          rustc -vV | grep -x 'host: aarch64-pc-windows-msvc' > /dev/null
           command -v clang >/dev/null || cygpath -w "$PROGRAMFILES/LLVM/bin" >> "$GITHUB_PATH"
         fi
         rustc --version
