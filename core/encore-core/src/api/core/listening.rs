@@ -12,6 +12,7 @@
 //!
 //! Every change of what is recorded sends `ListeningChanged` with the new state.
 
+use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
