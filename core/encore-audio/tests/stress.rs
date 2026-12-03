@@ -13,7 +13,7 @@ use std::thread;
 use std::time::Duration;
 
 use common::*;
-use encore_audio::{EQ_BANDS, EqSettings, Event, Item, ManualOutput};
+use encore_audio::{EqSettings, Event, Item, ManualOutput};
 
 const RUNS: u64 = 40;
 const STEPS: usize = 120;
@@ -63,8 +63,8 @@ fn equalizer(rng: &mut Rng) -> EqSettings {
         ..EqSettings::default()
     };
     let flat = rng.below(5) == 0;
-    for i in 0..EQ_BANDS {
-        s.gains_db[i] = if flat {
+    for gain in &mut s.gains_db {
+        *gain = if flat {
             0.0
         } else {
             rng.below(25) as f64 - 12.0
