@@ -189,7 +189,8 @@ pub fn history_from(events: &[Event], catalog: &recs::Catalog) -> recs::History 
                     ),
                 });
             }
-            "playlistAdd" | "playlistCreate" => {
+            // Marked by the device when it was made while nothing was learned.
+            "playlistAdd" | "playlistCreate" if v["learn"] != false => {
                 for k in v["songKeys"]
                     .as_array()
                     .into_iter()

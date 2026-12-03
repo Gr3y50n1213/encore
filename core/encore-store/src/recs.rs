@@ -233,7 +233,9 @@ impl Store {
         let mut out = Vec::new();
         for row in rows {
             let (payload, at) = row?;
-            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&payload) {
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&payload)
+                && v["learn"] != false
+            {
                 for k in v["songKeys"].as_array().into_iter().flatten() {
                     if let Some(k) = k.as_str() {
                         out.push((k.to_owned(), at));
@@ -242,6 +244,29 @@ impl Store {
             }
         }
         Ok(out)
+    }
+
+    /// Mark a playlist edit not yet sent as one to learn nothing from: made under Private
+    /// listening or with Learn from my listening off (section 21). The mark travels with the
+    /// event, so no other device learns from it either.
+    pub fn keep_edit_out_of_suggestions(&self, edit_id: &str) -> Result<()> {
+        let mut st = self.conn.prepare(
+            "SELECT id, payload FROM events
+             WHERE synced = 0 AND kind IN ('playlistAdd', 'playlistCreate')",
+        )?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+        for (id, payload) in rows.collect::<rusqlite::Result<Vec<_>>>()? {
+            if let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&payload)
+                && v["editId"] == edit_id
+            {
+                v["learn"] = false.into();
+                self.conn.execute(
+                    "UPDATE events SET payload = ?2 WHERE id = ?1",
+                    rusqlite::params![id, v.to_string()],
+                )?;
+            }
+        }
+        Ok(())
     }
 
     /// The media server's play counts (from other apps) for one source's songs.

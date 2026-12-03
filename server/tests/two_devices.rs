@@ -1281,7 +1281,10 @@ fn playback_moves_between_devices_and_is_counted_once() {
         "30 s on the phone + 170 s on the Mac"
     );
 
-    // Pull: the Mac plays the next song; the phone pulls it back.
+    // Pull: the Mac plays the next song; the phone pulls it back. The Mac is listening
+    // privately, so the phone does too once the music is its own.
+    mac.set_private_listening(true).unwrap();
+    assert!(!phone.listening_state().unwrap().private_listening);
     let next = mac.queue().unwrap().current.unwrap();
     mac.playback_started(next.uid, 60).unwrap();
     mac.playback_progress(5_000, 5_000).unwrap();
@@ -1290,6 +1293,12 @@ fn playback_moves_between_devices_and_is_counted_once() {
     block(phone.pull_from(mac_id.clone())).unwrap();
     let (pulled, _) = phone_player.join().unwrap();
     assert_eq!(pulled.entry.unwrap().song.title, next.song.title);
+    assert!(
+        phone.listening_state().unwrap().private_listening,
+        "Private listening went with the music"
+    );
+    phone.set_private_listening(false).unwrap();
+    mac.set_private_listening(false).unwrap();
     assert!(
         mac_events
             .wait_nth(Duration::from_secs(2), 1, |e| e.kind

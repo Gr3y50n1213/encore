@@ -3408,7 +3408,8 @@ impl EncoreCore {
     ) -> Result<EditResult, EncoreError> {
         let p = self.inner.profile()?;
         let target_kind = target_of(&target)?;
-        let guest = lock(&p.playback)?.log.mode() == crate::playlog::ListeningMode::Guest;
+        let mode = lock(&p.playback)?.log.mode();
+        let guest = mode == crate::playlog::ListeningMode::Guest;
         if guest
             && matches!(
                 target_kind,
@@ -3433,6 +3434,13 @@ impl EncoreCore {
                 undo_ms: tokens().undo_ms,
             }
             .add(target_kind, &songs, position, allow_duplicates)?;
+            // Under Private listening or with learning off the songs are added, and
+            // nothing is learned from it.
+            if !mode.records()
+                && let Some(edit_id) = &applied.edit_id
+            {
+                store.keep_edit_out_of_suggestions(edit_id)?;
+            }
             edit_result(applied, now)
         };
         self.send_soon();

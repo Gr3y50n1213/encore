@@ -196,7 +196,9 @@ class PlayerController {
     final loaded = _loaded;
     if (loaded != null && loaded.started) {
       _guard(() => _core.playbackEnded(
-            reason: _now.playing ? EndReason.interrupted : EndReason.pausedAbandoned,
+            // Quitting or switching profile isn't an interruption (a call, say), which
+            // the year recap leaves out: this song was listened to.
+            reason: _now.playing ? EndReason.endedBySystem : EndReason.pausedAbandoned,
             listenedMs: loaded.listenedMs,
           ));
     }

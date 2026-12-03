@@ -267,6 +267,12 @@ impl PlayLog {
         if !self.mode.records() || store.has_play_at(&s.song_key, s.started_utc_ms)? {
             return Ok(false);
         }
+        // Delivered late, but made before Clear listening history: it stays cleared, as the
+        // server and a synced play do.
+        let cleared = store.state_number(encore_store::CLEARED_KEY)?;
+        if s.started_utc_ms < cleared.unwrap_or(i64::MIN) {
+            return Ok(false);
+        }
         let current = self.open.take();
         let ended = s
             .started_utc_ms
