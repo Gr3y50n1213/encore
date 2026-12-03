@@ -8,8 +8,8 @@ import 'audio_effects.dart';
 class CrossfadeSong {
   const CrossfadeSong({required this.durationMs, this.albumId, this.disc, this.track});
 
-  CrossfadeSong.of(Song song)
-      : this(albumId: song.albumId, disc: song.discNumber, track: song.trackNumber, durationMs: song.durationMs);
+  factory CrossfadeSong.of(Song song) =>
+      CrossfadeSong(albumId: song.albumId, disc: song.discNumber, track: song.trackNumber, durationMs: song.durationMs);
 
   final int? albumId;
   final int? disc;
