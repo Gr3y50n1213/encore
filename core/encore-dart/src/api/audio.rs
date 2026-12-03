@@ -7,7 +7,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use encore_audio::{Engine, EngineConfig, Event, FailKind, Item, OutputKind, Source};
+use encore_audio::{Engine, EngineConfig, EqSettings, Event, FailKind, Item, OutputKind, Source};
 use flutter_rust_bridge::frb;
 
 use crate::api::core::StreamInfo;
@@ -65,6 +65,9 @@ pub struct AudioEvent {
     pub position_ms: i64,
     /// Sound actually played, for `playback_progress` and `playback_ended`.
     pub listened_ms: i64,
+    /// `Ended`: how long the song's end overlapped the next song's start (a crossfade; 0: a
+    /// gapless join). It is counted in `position_ms` and `listened_ms`.
+    pub crossfade_ms: i64,
     pub duration_ms: Option<i64>,
     pub buffering: bool,
     pub available: bool,
@@ -179,7 +182,9 @@ impl AudioPlayer {
     }
 
     /// The song to follow without a gap (on the core's `Preload` event). Replaces an
-    /// earlier next song. Ignored when nothing is loaded.
+    /// earlier next song. Ignored when nothing is loaded. `crossfade_ms` above 0: it fades
+    /// in over the end of the current song for that long, at most 12 s (ADR windows-0010);
+    /// the join is gapless when less than a second can overlap.
     #[frb(sync)]
     pub fn set_next(
         &self,
@@ -187,8 +192,10 @@ impl AudioPlayer {
         stream: StreamInfo,
         replay_gain_db: Option<f64>,
         certificate_sha256: Option<String>,
+        crossfade_ms: i64,
     ) -> i64 {
-        let item = item(id, stream, replay_gain_db, 0, certificate_sha256);
+        let mut item = item(id, stream, replay_gain_db, 0, certificate_sha256);
+        item.crossfade_ms = crossfade_ms.max(0);
         // A song given always gets a ticket.
         self.engine.set_next(Some(item)).map_or(0, |t| t as i64)
     }
@@ -217,6 +224,22 @@ impl AudioPlayer {
     #[frb(sync)]
     pub fn set_volume(&self, level: f64) {
         self.engine.set_volume(level as f32);
+    }
+
+    /// The 10-band equalizer (31 Hz to 16 kHz), heard at once: `gains_db` are the ten
+    /// bands and `preamp_db` the preamp, each -12 to +12 dB. Off, or on and flat, the
+    /// sound is untouched. Missing bands count as 0 dB.
+    #[frb(sync)]
+    pub fn set_equalizer(&self, enabled: bool, gains_db: Vec<f64>, preamp_db: f64) {
+        let mut settings = EqSettings {
+            enabled,
+            preamp_db,
+            ..EqSettings::default()
+        };
+        for (band, db) in settings.gains_db.iter_mut().zip(gains_db) {
+            *band = db;
+        }
+        self.engine.set_equalizer(settings);
     }
 
     /// Stops and forgets both songs.
@@ -258,6 +281,7 @@ fn to_dart(event: Event) -> AudioEvent {
         id: 0,
         position_ms: 0,
         listened_ms: 0,
+        crossfade_ms: 0,
         duration_ms: None,
         buffering: false,
         available: false,
@@ -299,9 +323,11 @@ fn to_dart(event: Event) -> AudioEvent {
             id,
             position_ms,
             listened_ms,
+            crossfade_ms,
         } => {
             out.position_ms = position_ms;
             out.listened_ms = listened_ms;
+            out.crossfade_ms = crossfade_ms;
             (AudioEventKind::Ended, ticket, id)
         }
         Event::Failed {
