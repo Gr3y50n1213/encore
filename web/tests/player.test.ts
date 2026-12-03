@@ -219,3 +219,43 @@ test("music that was paused, or is paused meanwhile, does not come back by itsel
   assert.equal(t.player.wanted, false);
 });
 
+test("the sleep timer fades out, and what it stopped isn't called a skip", () => {
+  const t = set();
+  t.player.playList(songs, 0, source);
+  t.sound.start(200);
+  t.sound.volume = 0.8;
+  t.time.now += 5000;
+  t.player.setSleep({ kind: "at", at: t.time.now + 20000 });
+  t.player.tick();
+  assert.equal(t.sound.volume, 0.8, "not yet");
+  t.time.now += 15000;
+  t.player.tick();
+  assert.ok(Math.abs(t.sound.volume - 0.4) < 1e-9, "half way down the last ten seconds");
+  t.time.now += 5000;
+  t.player.tick();
+  assert.equal(t.player.wanted, false);
+  assert.equal(t.sound.volume, 0.8, "the volume comes back once paused");
+  t.player.playList(songs, 1, source);
+  assert.deepEqual(
+    t.log.waiting().map((p) => p.endReason),
+    ["endedBySystem"],
+  );
+});
+
+test("an error while paused starts nothing; Play tries the same song again", () => {
+  const t = set();
+  t.player.playList(songs, 0, source);
+  t.sound.start(200);
+  t.sound.currentTime = 30;
+  t.player.pause();
+  const plays = t.sound.plays;
+  t.sound.fire("error");
+  assert.equal(t.player.current()?.id, "a");
+  assert.equal(t.player.wanted, false);
+  assert.equal(t.sound.plays, plays, "nothing sounds by itself");
+  assert.deepEqual(t.said, []);
+  t.player.toggle();
+  assert.equal(t.player.wanted, true);
+  assert.equal(t.player.current()?.id, "a");
+  assert.equal(t.sound.plays, plays + 1);
+});

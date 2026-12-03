@@ -439,6 +439,26 @@ class PlaybackFlowTest {
         android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).use { it.readBytes() }
     }
 
+    /** Board 42: a pause pressed while a swipe is still settling stays a pause. */
+    @Test
+    fun pauseRightAfterASwipeStaysPausedOnTheNewSong() {
+        assumeTrue("needs the Jellyfin replay (replayUrl)", replayUrl != null)
+        val host = CoreHost.get(rule.activity)
+        step("the profile from the sign-in test is open", TIMEOUT) { host.profileOpen.value }
+        val songs = albumSongs(host)
+        host.core.play(songs.map { it.id }, 0u, StartedFrom.ALBUM, null)
+        rule.runOnUiThread { PlaybackHub.playCurrent(rule.activity) }
+        step("the first song plays", TIMEOUT) { host.core.queue().current?.song?.id == songs[0].id && playing() }
+        // Both on the main thread at once: well inside the 600 ms the swipe waits.
+        rule.runOnUiThread {
+            PlaybackHub.swipeNext(rule.activity)
+            PlaybackHub.togglePlay(rule.activity)
+        }
+        Thread.sleep(SETTLE_MS)
+        assertEquals("the swipe went to the next song", songs[1].id, host.core.queue().current?.song?.id)
+        assertFalse("and the pause held", playing())
+    }
+
     private fun playing(): Boolean = runBlocking { PlaybackHub.state.first().isPlaying }
 
     private fun <T> onMain(block: () -> T): T {
