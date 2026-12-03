@@ -10,7 +10,7 @@
 | [Upgrading from 1.0.0](install/upgrading.md) | Read before updating |
 | [Companion server](server/INSTALL.md) | Installing, settings, backups, lost devices |
 | [Windows and Linux](windows-linux/INSTALL.md) | The desktop app |
-| [Release notes](releases/v1.1.2.md) and [changelog](../CHANGELOG.md) | What changed ([1.1.1 notes](releases/v1.1.1.md), [1.1.0 notes](releases/v1.1.0.md), [1.0.0 notes](releases/v1.0.0.md)) |
+| [Release notes](releases/v1.1.3.md) and [changelog](../CHANGELOG.md) | What changed ([1.1.2 notes](releases/v1.1.2.md), [1.1.1 notes](releases/v1.1.1.md), [1.1.0 notes](releases/v1.1.0.md), [1.0.0 notes](releases/v1.0.0.md)) |
 | [Privacy](../PRIVACY.md) and [security](../SECURITY.md) | What is stored and sent; reporting a vulnerability |
 
 ## Publishing
