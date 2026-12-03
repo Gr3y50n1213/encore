@@ -103,6 +103,13 @@ private fun Context.activity(): Activity? = when (this) {
     else -> null
 }
 
+/** Above this luminance, dark icons stand out more than light ones: where black and white
+ * contrast the same, (L + 0.05)² = 1.05 × 0.05. */
+private const val ICON_SWITCH_LUMINANCE = 0.179f
+
+/** Light status icons over [background]? Whichever of the two reads better. */
+internal fun lightStatusIcons(background: Color): Boolean = background.luminance() < ICON_SWITCH_LUMINANCE
+
 /**
  * Edge to edge, the status and navigation bar icons sit over whatever the screen draws.
  * Over an album's dark field they must be light, over a light page dark; the previous
@@ -115,7 +122,7 @@ fun SystemBarIconsFor(background: Color) {
     if (LocalInPane.current) return
     val view = LocalView.current
     val themeDark = isSystemInDarkTheme()
-    val lightIcons = background.luminance() < 0.5f
+    val lightIcons = lightStatusIcons(background)
     DisposableEffect(lightIcons) {
         val window = view.context.activity()?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
