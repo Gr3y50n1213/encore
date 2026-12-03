@@ -72,6 +72,17 @@ class AudioSettingsPageTest {
             assertTrue("saved on the device", prefs(context).getBoolean("crossfade-on", false))
             shot("20-playback-crossfade")
 
+            // The line that says what happened to the last song's crossfade (CrossfadeRules.whyNot's own words).
+            rule.runOnUiThread { AudioEffects.noteCrossfade("No crossfade: the next song follows on the same album, so it stays gapless.") }
+            rule.onNodeWithTag(PLAYBACK_PAGE).performScrollToNode(hasTestTag("crossfade-note"))
+            // Then to the middle of the page, so that on a phone its heading and the switch above show too.
+            val noteTop = rule.onNodeWithTag("crossfade-note").fetchSemanticsNode().positionInRoot.y
+            val pageMiddle = rule.onNodeWithTag(PLAYBACK_PAGE).fetchSemanticsNode().boundsInRoot.center.y
+            rule.onNodeWithTag(PLAYBACK_PAGE).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, noteTop - pageMiddle) }
+            // Whatever it says by now: a song still playing from an earlier test may have spoken since.
+            step("the last crossfade is told", TIMEOUT) { has("Last crossfade") && has(AudioEffects.crossfadeNote.value.orEmpty()) }
+            shot("20c-playback-last-crossfade")
+
             // ADR android-0012: the rest of board 17's playback settings, saved on the device.
             val playbackWas = PlaybackPrefs.choice.value
             for (title in listOf("Loudness normalization", "Pause when headphones unplug", "Resume after interruptions")) {
@@ -116,6 +127,7 @@ class AudioSettingsPageTest {
             rule.runOnUiThread {
                 AudioEffects.setEq(context, eqWas)
                 AudioEffects.setCrossfade(context, crossfadeWas)
+                AudioEffects.noteCrossfade(null)
             }
         }
     }
