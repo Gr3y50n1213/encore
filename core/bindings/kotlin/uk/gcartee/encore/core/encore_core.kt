@@ -14632,6 +14632,12 @@ data class RemoteCommand (
     var `uid`: kotlin.Long?
     , 
     var `toIndex`: kotlin.UInt?
+    , 
+    /**
+     * Previous from a swipe: back means back, the song is never restarted (board 42,
+     * rule 3). An older app on the receiving end takes it as the button.
+     */
+    var `swipe`: kotlin.Boolean = false 
     
 ){
     
@@ -14654,6 +14660,7 @@ public object FfiConverterTypeRemoteCommand: FfiConverterRustBuffer<RemoteComman
             FfiConverterSequenceLong.read(buf),
             FfiConverterOptionalLong.read(buf),
             FfiConverterOptionalUInt.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -14663,7 +14670,8 @@ public object FfiConverterTypeRemoteCommand: FfiConverterRustBuffer<RemoteComman
             FfiConverterOptionalDouble.allocationSize(value.`level`) +
             FfiConverterSequenceLong.allocationSize(value.`songIds`) +
             FfiConverterOptionalLong.allocationSize(value.`uid`) +
-            FfiConverterOptionalUInt.allocationSize(value.`toIndex`)
+            FfiConverterOptionalUInt.allocationSize(value.`toIndex`) +
+            FfiConverterBoolean.allocationSize(value.`swipe`)
     )
 
     override fun write(value: RemoteCommand, buf: ByteBuffer) {
@@ -14673,6 +14681,7 @@ public object FfiConverterTypeRemoteCommand: FfiConverterRustBuffer<RemoteComman
             FfiConverterSequenceLong.write(value.`songIds`, buf)
             FfiConverterOptionalLong.write(value.`uid`, buf)
             FfiConverterOptionalUInt.write(value.`toIndex`, buf)
+            FfiConverterBoolean.write(value.`swipe`, buf)
     }
 }
 

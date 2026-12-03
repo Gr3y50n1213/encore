@@ -30,7 +30,10 @@ class Toaster(val host: SnackbarHostState, private val scope: CoroutineScope) {
      */
     var keepClearPx by mutableIntStateOf(0)
 
-    fun show(message: String, undo: (() -> Unit)? = null) {
+    fun show(message: String, undo: (() -> Unit)? = null) = show(message, "Undo", undo)
+
+    /** A toast whose one action has words of its own. */
+    fun show(message: String, label: String, undo: (() -> Unit)?) {
         job?.cancel()
         host.currentSnackbarData?.dismiss()
         job = scope.launch {
@@ -40,7 +43,7 @@ class Toaster(val host: SnackbarHostState, private val scope: CoroutineScope) {
             }
             val result = host.showSnackbar(
                 message = message,
-                actionLabel = if (undo != null) "Undo" else null,
+                actionLabel = if (undo != null) label else null,
                 duration = SnackbarDuration.Indefinite,
             )
             timeout.cancel()

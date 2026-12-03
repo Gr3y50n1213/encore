@@ -936,6 +936,7 @@ pub struct _RemoteCommand {
     pub song_ids: Vec<i64>,
     pub uid: Option<i64>,
     pub to_index: Option<u32>,
+    pub swipe: bool,
 }
 
 #[frb(mirror(RemoteQueueItem))]

@@ -319,6 +319,11 @@ Future<void> _profilesAndTheRest(WidgetTester tester, ProviderContainer containe
   await open('/settings/servers', 'Find on my network', '25-servers');
   expect(core.syncStatus().state, SyncState.notConnected);
   await open('/settings/playback', 'Volume normalization', '26-playback');
+  // ADR windows-0010: the equalizer page, with a preset on, as the real engine plays it.
+  await open('/settings/equalizer', 'Presets', '26-equalizer');
+  await _tap(tester, find.byKey(const Key('eq-preset-rock')));
+  await _shot(tester, '26-equalizer-rock');
+  await _tap(tester, find.byKey(const Key('eq-switch')));
   await open('/settings/privacy', 'What this app connects to', '27-privacy');
   expect(core.connections(), isNotEmpty);
   await _tap(tester, find.text('Private listening'));

@@ -139,6 +139,29 @@ class LargeScreenTest {
         assertEquals(current, host.core.queue().current?.uid)
     }
 
+    /** Board 43: a song already in the playlist is said so, and "Add anyway" adds it again. */
+    @Test
+    fun aSongAlreadyInAPlaylistCanBeAddedAnyway() {
+        assumeTrue("needs the Jellyfin replay (replayUrl)", replayUrl != null)
+        val host = CoreHost.get(rule.activity)
+        step("the profile is open") { host.profileOpen.value }
+        val playlist = host.core.playlists(0u, 50u).first { it.songCount > 0u }
+        fun size() = host.core.playlist(playlist.id).entries.size
+        val song = host.core.playlist(playlist.id).entries.firstNotNullOf { it.song }
+        val snacks = SnackbarHostState()
+        val runner = DropRunner(AppActions(host, Toaster(snacks, MainScope()), rule.activity, open = {}, openNowPlaying = {}))
+        val before = size()
+        rule.runOnUiThread { runner.drop(DragPayload.Songs(listOf(song)), DropPlace.Playlist(playlist.id, playlist.name)) }
+        step("it offers to add it anyway") { snacks.currentSnackbarData?.visuals?.actionLabel == "Add anyway" }
+        assertEquals("nothing added yet", before, size())
+        rule.runOnUiThread { snacks.currentSnackbarData?.performAction() }
+        step("it is in the playlist twice") { size() == before + 1 }
+        // And back, so the tests after this one find the playlist as it was.
+        step("Undo is offered") { snacks.currentSnackbarData?.visuals?.actionLabel == "Undo" }
+        rule.runOnUiThread { snacks.currentSnackbarData?.performAction() }
+        step("the playlist is as it was") { size() == before }
+    }
+
     private fun press(key: Int, ctrl: Boolean = false) {
         rule.waitForIdle()
         val meta = if (ctrl) KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON else 0

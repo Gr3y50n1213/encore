@@ -1,6 +1,6 @@
 # What works where
 
-Encore's apps don't all do the same things. This page says what each one does, what it can't do, and why. It was checked against the code on 1 December 2026, for version 1.1.3.
+Encore's apps don't all do the same things. This page says what each one does, what it can't do, and why. It was checked against the code on 1 December 2026, for version 1.2.0.
 
 Nothing here has been tried on every kind of device. The [release notes](releases/v1.1.0.md#not-yet-tried) list what has only run on build servers.
 
@@ -28,7 +28,7 @@ Nothing here has been tried on every kind of device. The [release notes](release
 | Listening history shared with your other devices | With the companion | With the companion | With the companion | With the companion | With the companion |
 | Downloads and offline play | Yes | Yes (while the app is open) | - | - | - |
 | Volume normalization | Yes | Yes | - | - | - |
-| Equalizer and crossfade | Yes | - | - | - | - |
+| Equalizer and crossfade | Yes | Yes | - | - | - |
 | Move music to another of your devices ("Play on") | Yes | Yes | - | - | Receives from the phone |
 | Send music to a Chromecast, Roku or DLNA player | Yes | - | - | - | - |
 | Year recap | Yes | Yes | With the companion (Jellyfin) | With the companion (Jellyfin) | - |
@@ -42,7 +42,6 @@ Nothing here has been tried on every kind of device. The [release notes](release
 
 | Not there | Why |
 | --- | --- |
-| Equalizer and crossfade | The desktop sound engine was built for gapless play; these two have not been written for it yet. |
 | Music files stored on the computer, and the demo library | Only the Android app can pick folders and hand their files to the shared engine so far. |
 | Sending music to a Chromecast, Roku or DLNA player | Planned as a phone feature: the phone stays the remote. |
 | Widgets on the Windows Widgets board | Windows takes widgets from Microsoft Store apps only, and Encore is not in the Store. |
@@ -53,7 +52,7 @@ Nothing here has been tried on every kind of device. The [release notes](release
 | Linux: the desktop's own header bar, a tray icon | Both need parts that can't be tried without a Linux desktop. The system's title bar is used. |
 | A signed installer | A signing certificate costs money, so Windows warns about the download ([why](windows-linux/INSTALL.md#the-windows-protected-your-pc-warning)). |
 
-Small limits: a change to volume normalization starts with the next song; sound analysis runs only while the app is open, the computer is plugged in (one with no battery counts) and battery saver, or the power saver profile on Linux, is off; screen readers (Narrator, Orca) have not been tried.
+Small limits: a change to volume normalization starts with the next song; a crossfade needs the next song set at least its length plus a few seconds before the end, so one turned on near the end of a song starts with the next, and a pause during a fade pauses it rather than ending it (on Android it ends); the recap's song snippets are not equalized; sound analysis runs only while the app is open, the computer is plugged in (one with no battery counts) and battery saver, or the power saver profile on Linux, is off; screen readers (Narrator, Orca) have not been tried.
 
 ## Web browser
 

@@ -340,6 +340,8 @@ class CorePlayback(
         if (pendingSettle != null) {
             pendingPlay = false
             publish()
+            // As any pause during the sleep timer's fade: the volume comes back.
+            abortFade()
         }
         exo.pause()
     }
@@ -372,7 +374,6 @@ class CorePlayback(
      */
     private fun settle(entry: QueueEntry?) {
         pendingPlay = playing()
-        if (exo.playWhenReady) exo.pause()
         pendingSettle?.cancel()
         pendingSettle = scope.launch {
             delay(Gestures.PlayerSwipe.coalesceMs.toLong())
@@ -381,6 +382,8 @@ class CorePlayback(
             pendingPlay = false
             show(entry, play)
         }
+        // After the settle is marked: this pause is the swipe's, not the listener's.
+        if (exo.playWhenReady) exo.pause()
         publish(entry, positionMs = 0)
     }
 
@@ -564,7 +567,8 @@ class CorePlayback(
             RemoteCommandKind.PLAY -> play()
             RemoteCommandKind.PAUSE -> pause()
             RemoteCommandKind.NEXT -> next(SkipOrigin.BUTTON)
-            RemoteCommandKind.PREVIOUS -> previous(SkipOrigin.BUTTON)
+            // A swipe on the controlling device goes back, as a swipe here would (board 42).
+            RemoteCommandKind.PREVIOUS -> previous(if (c.swipe) SkipOrigin.SWIPE else SkipOrigin.BUTTON)
             RemoteCommandKind.SEEK_TO -> c.positionMs?.let(::seekTo)
             // Owner, 24 November 2026: the slider on the controlling device was a volume
             // inside this device's volume. It now moves this device's own media volume, as
@@ -754,7 +758,8 @@ class CorePlayback(
         // Play now starts a new one (`playback_started`, not `playback_resumed`).
         if (isPlaying && uid != null && startedUid == uid) endSleepTimerIfRunOut()
         // Phase 9: a pause during the fade stops it and puts the volume back.
-        if (!isPlaying && !exo.playWhenReady && fadeBase != null) abortFade()
+        // (A swipe stops the sound while it settles: the sleep timer's fade carries on.)
+        if (!isPlaying && !exo.playWhenReady && fadeBase != null && pendingSettle == null) abortFade()
         if (isPlaying && uid != null && startedUid != uid) {
             started(uid)
         } else if (startedUid == uid && uid != null) {
@@ -1047,7 +1052,11 @@ class CorePlayback(
         if (timer == null) {
             // It ran out while paused and the core found it (`sleep_timer()` closes that
             // paused play as ended by the system): the next Play is a new play.
-            if (before != null && ranOut(before) && !exo.playWhenReady) startedUid = null
+            if (before != null && ranOut(before) && !exo.playWhenReady) {
+                startedUid = null
+                // A swipe still settling loads its song paused: the timer's stop stands.
+                pendingPlay = false
+            }
             // Cancelled, or ended by a handoff: no fade.
             abortFade()
         } else if (fadeBase != null && exo.isPlaying) {
@@ -1121,6 +1130,8 @@ class CorePlayback(
         sleepFade.clear()
         // Reported as an ordinary pause (`playback_paused`), which never logs a skip.
         exo.pause()
+        // A swipe still settling loads its song paused: the timer's stop stands.
+        pendingPlay = false
         val open = startedUid != null
         val listened = if (open) clock.listenedMs else 0L
         startedUid = null
@@ -1176,6 +1187,7 @@ class CorePlayback(
         val listened = if (startedUid != null) clock.listenedMs else 0L
         startedUid = null
         sleepTimer = null
+        pendingPlay = false
         abortFade()
         runCatching { core.sleepTimerEnded(listened) }
         Log.i(TAG, "sleep timer: ran out while paused")

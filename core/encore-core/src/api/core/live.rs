@@ -730,6 +730,7 @@ impl Inner {
                     "seekTo" => RemoteCommandKind::SeekTo,
                     _ => RemoteCommandKind::SetVolume,
                 });
+                c.swipe = kind == "previous" && cmd["swipe"].as_bool().unwrap_or(false);
                 if kind == "seekTo" {
                     c.position_ms = Some(cmd["positionMs"].as_i64().unwrap_or(0));
                 }
@@ -1174,6 +1175,7 @@ fn command_wire(p: &Profile, cmd: &RemoteCommand) -> Result<Value, EncoreError> 
         K::Play => json!({ "kind": "play" }),
         K::Pause => json!({ "kind": "pause" }),
         K::Next => json!({ "kind": "next" }),
+        K::Previous if cmd.swipe => json!({ "kind": "previous", "swipe": true }),
         K::Previous => json!({ "kind": "previous" }),
         K::SeekTo => json!({ "kind": "seekTo",
             "positionMs": cmd.position_ms.ok_or_else(|| need("position_ms"))? }),

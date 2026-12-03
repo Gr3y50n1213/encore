@@ -303,7 +303,8 @@ fun SleepModeScreen(host: CoreHost, onExit: () -> Unit, onSleepTimer: () -> Unit
                     if (state.isPlaying) "Pause" else "Play",
                     SLEEP_PLAY,
                     size = 64.dp,
-                    shape = RoundedCornerShape(20.dp),
+                    // Board 35: round while paused, a rounded square while playing.
+                    shape = if (state.isPlaying) RoundedCornerShape(20.dp) else CircleShape,
                     modifier = Modifier.focusRequester(play),
                 ) { poke++; PlaybackHub.togglePlay(context) }
                 SleepButton(Icons.next(), "Next", SLEEP_BUTTON) { poke++; PlaybackHub.next(context) }

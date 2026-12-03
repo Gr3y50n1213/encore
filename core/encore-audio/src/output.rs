@@ -1,10 +1,12 @@
-//! The device's side of the ring: volume and pause are applied here, so they are heard at once.
-//! Nothing here waits: it runs inside the sound device's callback.
+//! The device's side of the ring: the equalizer, volume and pause are applied here, so they are
+//! heard at once. Nothing here waits or allocates: it runs inside the sound device's callback.
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::engine::lock;
+use crate::eq::{Design, EqDsp, EqSettings, EqSlot};
 use crate::ring::Ring;
 
 /// Pause and volume changes are spread over this long, so they don't click.
@@ -33,6 +35,7 @@ struct Mixer {
     fade: f32,
     /// The gain applied now.
     gain: f32,
+    eq: EqDsp,
 }
 
 /// What the device callback takes sound from.
@@ -41,6 +44,11 @@ pub(crate) struct Sink {
     /// The target gain, as `f32` bits.
     gain: AtomicU32,
     mixer: Mutex<Mixer>,
+    /// The equalizer's filters on their way to the callback.
+    eq_slot: EqSlot,
+    /// The listener's equalizer settings and the output's rate. Only the engine's calls take
+    /// this lock, never the callback.
+    eq_settings: Mutex<(EqSettings, u32)>,
 }
 
 impl Sink {
@@ -53,8 +61,20 @@ impl Sink {
                 format,
                 fade: 1.0,
                 gain: 1.0,
+                eq: EqDsp::new(format.rate, usize::from(format.channels)),
             }),
+            eq_slot: EqSlot::new(),
+            eq_settings: Mutex::new((EqSettings::default(), format.rate)),
         }
+    }
+
+    /// The equalizer from now on: heard from the device's next buffer.
+    pub(crate) fn set_equalizer(&self, settings: EqSettings) {
+        let mut kept = lock(&self.eq_settings);
+        kept.0 = settings.clean();
+        let (settings, rate) = *kept;
+        self.eq_slot
+            .publish(rate, Design::new(&settings, rate).as_ref());
     }
 
     pub(crate) fn is_paused(&self) -> bool {
@@ -87,10 +107,19 @@ impl Sink {
 
     /// A new ring and format (the output device changed).
     pub(crate) fn replace(&self, ring: Arc<Ring>, format: OutputFormat) {
+        // Made here, so the callback never allocates.
+        let eq = EqDsp::new(format.rate, usize::from(format.channels));
         if let Ok(mut m) = self.mixer.lock() {
             m.ring = ring;
             m.format = format;
+            m.eq = eq;
         }
+        // The equalizer's filters again, for the new rate.
+        let mut kept = lock(&self.eq_settings);
+        kept.1 = format.rate;
+        let (settings, rate) = *kept;
+        self.eq_slot
+            .publish(rate, Design::new(&settings, rate).as_ref());
     }
 
     pub(crate) fn format(&self) -> OutputFormat {
@@ -108,6 +137,7 @@ impl Sink {
         if m.format != format {
             return 0;
         }
+        m.eq.poll(&self.eq_slot);
         let channels = usize::from(format.channels.max(1));
         let paused = self.is_paused();
         let target = f32::from_bits(self.gain.load(Ordering::Acquire));
@@ -122,6 +152,7 @@ impl Sink {
             return 0;
         }
         let taken = m.ring.pop(&mut out[..wanted * channels]) / channels;
+        m.eq.process(&mut out[..taken * channels]);
         let (mut fade, mut gain) = (m.fade, m.gain);
         for frame in out[..taken * channels].chunks_exact_mut(channels) {
             fade = if !paused {

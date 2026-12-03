@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+use crate::eq::EqSettings;
 use crate::error::Failure;
 use crate::output::{self, ManualOutput, OutputFormat, Sink};
 use crate::ring::Ring;
@@ -75,12 +76,16 @@ pub enum Event {
         id: i64,
         buffering: bool,
     },
-    /// The song played to its end. A next song set in time is already playing.
+    /// The song played to its end. A next song set in time is already playing. With a
+    /// crossfade, this comes as the next song starts to fade in: `crossfade_ms` is how long the
+    /// two overlap (0: a gapless join), and it is counted in `position_ms` and `listened_ms`,
+    /// so the song reads as played to its end.
     Ended {
         ticket: u64,
         id: i64,
         position_ms: i64,
         listened_ms: i64,
+        crossfade_ms: i64,
     },
     /// The song can't be played, or stopped part way. Nothing follows it.
     Failed {
@@ -132,6 +137,8 @@ pub(crate) struct Segment {
     pub(crate) buffering: bool,
     /// Heard before `start` (before a seek).
     pub(crate) listened_before_ms: i64,
+    /// Its last milliseconds, heard under the start of the next song (a crossfade).
+    pub(crate) extra_ms: i64,
     silent_since: Option<Instant>,
 }
 
@@ -154,6 +161,7 @@ impl Segment {
             started: false,
             buffering: false,
             listened_before_ms: 0,
+            extra_ms: 0,
             silent_since: None,
         }
     }
@@ -241,8 +249,9 @@ impl Timeline {
                     None => Event::Ended {
                         ticket,
                         id,
-                        position_ms,
-                        listened_ms,
+                        position_ms: position_ms + s.extra_ms,
+                        listened_ms: listened_ms + s.extra_ms,
+                        crossfade_ms: s.extra_ms,
                     },
                 });
                 self.segments.pop_front();
@@ -524,6 +533,12 @@ impl Engine {
     /// earlier next song; the very last quarter second before the join is too late for that.
     /// Ignored when no song is loaded, or it has already played to its end with no next
     /// song: use [`Engine::load`] then.
+    ///
+    /// With [`Item::crossfade_ms`] above 0 the two songs overlap by that much (at most 12 s),
+    /// the end of this one fading out as the next fades in. The end is held back for it as
+    /// soon as the next song is set, so set it at least that long, plus the buffer, before
+    /// the end. Less than a second of overlap left, or the next song not ready by the end:
+    /// the join is gapless, exactly as without crossfade.
     pub fn set_next(&self, item: Option<Item>) -> Option<u64> {
         let Some(item) = item else {
             self.send(Command::ClearNext);
@@ -566,6 +581,12 @@ impl Engine {
     /// The volume control's position, 0 to 1.
     pub fn set_volume(&self, level: f32) {
         self.shared.sink.set_volume(level);
+    }
+
+    /// The equalizer, heard from the sound device's next buffer (docs/adr/windows-0010). Off
+    /// (the default), or on and flat, the sound is untouched.
+    pub fn set_equalizer(&self, settings: EqSettings) {
+        self.shared.sink.set_equalizer(settings);
     }
 
     /// Stops and forgets both songs.

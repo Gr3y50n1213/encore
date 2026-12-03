@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier, im
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show Int64List;
 
 import 'audio_backend.dart';
+import 'audio_effects.dart';
+import 'crossfade_rules.dart';
 import 'loudness.dart';
 import 'sleep_fade.dart';
 
@@ -83,6 +85,9 @@ class _Loaded {
   /// `playback_started` was reported.
   bool started = false;
 
+  /// As the next song: how long it was asked to fade in over the current one (0: gapless).
+  int crossfadeMs = 0;
+
   /// Heard on earlier tickets of the same play (a stream tried again).
   int listenedBefore = 0;
   int listenedMs = 0;
@@ -103,14 +108,19 @@ class PlayerController {
     this._audio, {
     double volume = 1,
     bool normalise = false,
+    EqChoice equalizer = const EqChoice(),
+    CrossfadeChoice crossfade = const CrossfadeChoice(),
     Random? random,
     int Function()? utcOffsetMinutes,
     int Function()? clockMs,
   })  : _clock = clockMs ?? (() => DateTime.now().millisecondsSinceEpoch),
         _random = random ?? Random(),
         _utcOffset = utcOffsetMinutes ?? (() => DateTime.now().timeZoneOffset.inMinutes),
-        _state = ValueNotifier(PlaybackState(volume: volume, normalise: normalise)) {
+        _state = ValueNotifier(PlaybackState(volume: volume, normalise: normalise)),
+        _equalizer = ValueNotifier(equalizer.clean()),
+        _crossfade = ValueNotifier(crossfade.clean()) {
     _audio.setVolume(volume);
+    _sendEqualizer();
     _events = _audio.events.listen(_onAudio);
   }
 
@@ -159,6 +169,112 @@ class PlayerController {
 
   /// The running sleep timer (the core owns it), or null.
   ValueListenable<SleepTimer?> get sleepTimer => _sleep;
+
+  // ------------------------------------------------------------ equalizer and crossfade
+
+  final ValueNotifier<EqChoice> _equalizer;
+  final ValueNotifier<CrossfadeChoice> _crossfade;
+  final ValueNotifier<String?> _crossfadeNote = ValueNotifier(null);
+
+  /// The equalizer as chosen on this computer (ADR windows-0010).
+  ValueListenable<EqChoice> get equalizer => _equalizer;
+
+  /// Crossfade as chosen on this computer.
+  ValueListenable<CrossfadeChoice> get crossfade => _crossfade;
+
+  /// What happened to the last song's crossfade, in a sentence for Settings (null: nothing
+  /// yet since the app started). Nobody can hear a crossfade from a settings page, so the
+  /// app says, as the Android app does.
+  ValueListenable<String?> get crossfadeNote => _crossfadeNote;
+
+  /// The fade asked for at the current song's end (0: none), and why not when none.
+  int _plannedFadeMs = 0;
+  String? _fadeWhyNot;
+
+  /// The last seek landed too near the end for the asked-for fade to be held back.
+  bool _seekedNearEnd = false;
+
+  /// While a crossfade is heard: when it ends, on [_clock].
+  int _fadingUntil = 0;
+
+  /// Heard from the engine's next buffer; saved by the app.
+  void setEqualizer(EqChoice choice) {
+    if (_disposed) return;
+    _equalizer.value = choice.clean();
+    _sendEqualizer();
+  }
+
+  void _sendEqualizer() {
+    final c = _equalizer.value;
+    _audio.setEqualizer(enabled: c.on, gainsDb: c.gainsDb, preampDb: c.preampDb);
+  }
+
+  /// From the next song's end: the song already set to follow is set again with the new fade.
+  void setCrossfade(CrossfadeChoice choice) {
+    if (_disposed) return;
+    _crossfade.value = choice.clean();
+    _guard(_keepNext);
+  }
+
+  void _noteCrossfade(String? text) {
+    if (!_disposed) _crossfadeNote.value = text;
+  }
+
+  /// Whether the song after the current one fades in, and for how long.
+  CrossfadeFacts _facts(_Loaded loaded, QueueEntry? next) {
+    final timer = _sleep.value;
+    return CrossfadeFacts(
+      choice: _crossfade.value,
+      // The engine plays only on this computer; music moved to another device stops here.
+      onThisDevice: true,
+      repeatOne: _now.queue?.repeat == RepeatMode.one,
+      current: CrossfadeSong.of(loaded.entry.song),
+      next: next == null ? null : CrossfadeSong.of(next.song),
+      durationMs: loaded.entry.song.durationMs,
+      positionMs: _now.positionMs,
+      sleepStopsHere: _stopsAfterThis,
+      sleepEndsInMs: timer != null && timer.mode == SleepTimerMode.minutes ? timer.endsAtUtcMs - _clock() : null,
+    );
+  }
+
+  /// Works out the fade into `next` and remembers what to say about it.
+  int _judgeFade(_Loaded loaded, QueueEntry? next) {
+    final facts = _facts(loaded, next);
+    _plannedFadeMs = CrossfadeRules.fadeMs(facts);
+    _fadeWhyNot = CrossfadeRules.whyNot(facts);
+    return _plannedFadeMs;
+  }
+
+  /// A seek or another song while a crossfade is heard ends it (the engine drops the old
+  /// song's end).
+  void _crossfadeStopped(String reason) {
+    if (_fadingUntil == 0) return;
+    if (_clock() < _fadingUntil) _noteCrossfade('The crossfade stopped early: $reason.');
+    _fadingUntil = 0;
+  }
+
+  /// The song ended: say what happened to its crossfade.
+  void _sayCrossfade(_Loaded loaded, AudioEvent event, QueueEntry? following) {
+    if (!_crossfade.value.on) return;
+    final faded = event.crossfadeMs;
+    if (faded > 0) {
+      _fadingUntil = _clock() + faded;
+      _noteCrossfade('Faded over ${(faded + 500) ~/ 1000} s into the next song.');
+    } else if (_plannedFadeMs > 0) {
+      _noteCrossfade(_seekedNearEnd ? 'No crossfade: you jumped too close to the end of the song.' : _notReady);
+    } else {
+      _noteCrossfade(_fadeWhyNot ?? (following == null ? CrossfadeRules.whyNot(_facts(loaded, null)) : _notReady));
+    }
+  }
+
+  static const _notReady = "No crossfade this time: the next song wasn't ready in time.";
+
+  /// A new song is the current one: its own fade is still to be decided.
+  void _newSongForFade() {
+    _plannedFadeMs = 0;
+    _fadeWhyNot = null;
+    _seekedNearEnd = false;
+  }
 
   /// The position now, carried on from the engine's last report while playing.
   int get smoothPositionMs {
@@ -209,6 +325,7 @@ class PlayerController {
   void _forget() {
     _endScan();
     _endFade();
+    _fadingUntil = 0;
     _audio.stop();
     _loaded = null;
     _next = null;
@@ -330,7 +447,8 @@ class PlayerController {
       case RemoteCommandKind.next:
         next();
       case RemoteCommandKind.previous:
-        previous();
+        // A phone's swipe goes back; its button restarts first, as here.
+        previous(origin: command.swipe ? SkipOrigin.swipe : SkipOrigin.button);
       case RemoteCommandKind.seekTo:
         final to = command.positionMs;
         if (to != null) seek(to);
@@ -418,6 +536,8 @@ class PlayerController {
     _guard(() {
       if (_loaded != null) {
         final from = _now.positionMs;
+        _crossfadeStopped('a seek');
+        _seekedNearEnd = current.song.durationMs - to < _crossfade.value.seconds * 1000 + _seekMarginMs;
         _audio.seek(to);
         if (_loaded!.started) _core.playbackSeeked(fromMs: from, toMs: to);
       }
@@ -428,6 +548,9 @@ class PlayerController {
   }
 
   void seekBy(int deltaMs) => seek(_now.positionMs + deltaMs);
+
+  /// A seek this close to the end, plus the fade, leaves the engine too little to hold back.
+  static const _seekMarginMs = 4000;
 
   /// How often a held button moves the song, and how many times faster than
   /// playing it goes.
@@ -715,6 +838,8 @@ class PlayerController {
       certificate: certificate(stream),
       play: play,
     );
+    _crossfadeStopped('the song changed');
+    _newSongForFade();
     _loaded = _Loaded(entry, ticket, stream);
     _positionAt = _clock();
     _now = _now.copyWith(playing: play, loading: play, positionMs: startMs);
@@ -740,18 +865,24 @@ class PlayerController {
   }
 
   void _keepNext() {
-    if (_loaded != null && _stopsAfterThis) {
+    final loaded = _loaded;
+    if (loaded != null && _stopsAfterThis) {
+      _plannedFadeMs = 0;
+      _fadeWhyNot = CrossfadeRules.sleepEndsHere;
       _dropNext();
       return;
     }
-    if (_loaded == null || !_preloadDue) return;
+    if (loaded == null || !_preloadDue) return;
     final target = _songAfterThis();
     if (target == null || target.uid == _nextFailedUid) {
+      _judgeFade(loaded, null);
       _dropNext();
       return;
     }
+    // ADR windows-0010: whether the next song fades in, by the Android app's rules.
+    final fade = _judgeFade(loaded, target);
     final next = _next;
-    if (next != null) {
+    if (next != null && next.crossfadeMs == fade) {
       if (next.entry.uid == target.uid) return;
       if (next.entry.song.id == target.song.id) {
         // The same song under a new uid (Autoplay refilled): keep what is loading.
@@ -766,8 +897,9 @@ class PlayerController {
         stream: stream,
         gainDb: _gain(target),
         certificate: certificate(stream),
+        crossfadeMs: fade,
       );
-      _next = ticket == 0 ? null : _Loaded(target, ticket, stream);
+      _next = ticket == 0 ? null : (_Loaded(target, ticket, stream)..crossfadeMs = fade);
     } on ApiError {
       // It is tried again as the current song, and says why then.
       _dropNext();
@@ -852,7 +984,10 @@ class PlayerController {
     if (!loaded.started) {
       _core.playbackStarted(uid: loaded.entry.uid, utcOffsetMinutes: _utcOffset());
     }
+    // With a crossfade, `listened` already counts the end heard under the next song: the
+    // play reads as an ordinary finish, once.
     final following = _core.playbackEnded(reason: EndReason.finished, listenedMs: listened);
+    _sayCrossfade(loaded, event, following);
     final queue = _core.queue();
     _now = _now.copyWith(queue: queue, positionMs: 0);
     if (sleepStops) {
@@ -873,12 +1008,13 @@ class PlayerController {
     final same = prepared != null &&
         (prepared.entry.uid == following.uid || prepared.entry.song.id == following.song.id);
     if (same && _audio.currentTicket() == prepared.ticket) {
-      // Gapless: it is already playing. Its `started` event reports it.
+      // Gapless (or fading in): it is already playing. Its `started` event reports it.
       prepared.entry = following;
       _loaded = prepared;
       _tried.clear();
       _retried = false;
       _nextFailedUid = null;
+      _newSongForFade();
       return;
     }
     _load(following, play: _now.playing);
@@ -975,6 +1111,9 @@ class PlayerController {
     _fadeTicks?.cancel();
     _sleepExpiry?.cancel();
     _sleep.dispose();
+    _equalizer.dispose();
+    _crossfade.dispose();
+    _crossfadeNote.dispose();
     unawaited(_events.cancel());
     _audio.dispose();
     _state.dispose();
