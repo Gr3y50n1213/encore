@@ -18,7 +18,7 @@ use encore_core::api::{
     CoreConfig, CoreEvent, CoreListener, EncoreCore, EndReason, EventKind, SongSort, SourceToken,
     StartedFrom, SyncState,
 };
-use encore_server::{AppState, CheckFuture, CheckedUser, Config, MediaCheck};
+use encore_server::{AppState, CheckFuture, CheckedUser, Config, DB_FILE, MediaCheck};
 use encore_sources::transport::{BoxFuture, Request, Response};
 use encore_sources::{FixtureTransport, Transport};
 
@@ -440,6 +440,23 @@ fn a_like_on_the_phone_shows_on_the_mac_within_a_second() {
 }
 
 /// Replace the files of `to` with those of `from` (the server must be stopped).
+/// The server's data as SQLite sees it, whether or not the stopped server has let go of its
+/// files yet. Copying them one by one could miss what was still only in the write-ahead log (a
+/// sign-in) when the database finished closing mid-copy, and the restored server then turned
+/// the phone away (seen on Windows build servers, 3 December 2026).
+fn back_up(server: &std::path::Path, backup: &std::path::Path) {
+    let db = rusqlite::Connection::open(server.join(DB_FILE)).unwrap();
+    db.busy_timeout(Duration::from_secs(10)).unwrap();
+    let to = backup.join(DB_FILE);
+    db.execute("VACUUM INTO ?1", [to.to_str().unwrap()])
+        .unwrap();
+    for file in std::fs::read_dir(server).unwrap().map(|e| e.unwrap()) {
+        if !file.file_name().to_string_lossy().starts_with(DB_FILE) {
+            std::fs::copy(file.path(), backup.join(file.file_name())).unwrap();
+        }
+    }
+}
+
 fn copy_files(from: &std::path::Path, to: &std::path::Path) {
     let files = |d: &std::path::Path| {
         std::fs::read_dir(d)
@@ -484,7 +501,7 @@ fn changes_wait_while_the_server_is_away_and_arrive_when_it_is_back() {
 
     // The server goes away; a backup of it as it is now is restored further down.
     drop(server);
-    copy_files(&server_dir.0, &backup.0);
+    back_up(&server_dir.0, &backup.0);
     let song = phone
         .songs(SongSort::Title, 0, 1000)
         .unwrap()

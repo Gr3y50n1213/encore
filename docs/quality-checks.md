@@ -41,11 +41,9 @@ re-read a second time. Nothing here was tried on a device, except where it says 
 
 ## Things to know about the build
 
-- `changes_wait_while_the_server_is_away_and_arrive_when_it_is_back` (server tests) has failed
-  repeatedly on one Windows build and passed on others with the same server code. It restores a
-  companion server from copied files and a phone's sign-in is sometimes refused afterwards
-  ("sign-in has ended"). Likely the test (copying a just-stopped server's database), not
-  proven. In real use a restored server may ask a device to sign in again.
+- A server test that restores a companion server from a backup failed on Windows when its
+  backup copied the database files one by one and missed a sign-in. It now takes the backup
+  with SQLite itself. Back up a real server the same careful way (its own backups do).
 - GitHub's dependency warnings (41 on 3 December, two critical) are all inside LG's packaging
   tool `@webos-tools/cli` 3.2.6, which locks its own libraries. It is used only to build the
   LG package. 3.2.6 was the newest version.
