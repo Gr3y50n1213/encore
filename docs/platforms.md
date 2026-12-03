@@ -1,6 +1,6 @@
 # What works where
 
-Encore's apps don't all do the same things. This page says what each one does, what it can't do, and why. It was checked against the code on 1 December 2026, for version 1.1.3.
+Encore's apps don't all do the same things. This page says what each one does, what it can't do, and why. It was checked against the code on 1 December 2026, for version 1.2.0.
 
 Nothing here has been tried on every kind of device. The [release notes](releases/v1.1.0.md#not-yet-tried) list what has only run on build servers.
 

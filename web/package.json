@@ -1,6 +1,6 @@
 {
   "name": "encore-web",
-  "version": "1.1.3",
+  "version": "1.2.0",
   "private": true,
   "description": "Encore's player for browsers, LG webOS TVs and Samsung Tizen TVs",
   "license": "MPL-2.0",

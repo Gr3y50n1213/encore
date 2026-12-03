@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.2.0 (2026)
+
+The release notes are `docs/releases/v1.2.0.md`. Update over 1.1.3; nothing is converted.
+
 - **Android, sleep timer:** swiping to another song just as the timer runs out no longer leaves the new song playing with no timer.
 - **Android, status bar:** the clock and battery icons turn light or dark at the point where each reads better, so they no longer look faint partway through a fade from dark to light.
 - **Android tablet, drag and drop:** a song that is already in the playlist can be added again with "Add anyway".

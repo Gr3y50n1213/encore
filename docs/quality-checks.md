@@ -1,7 +1,8 @@
 # Quality checks (plan section 24)
 
 Where Encore stands against the production-readiness checklist (`docs/shared/PLAN-UX.md`,
-section 24), from a read of the code and its tests on 3 December 2026, version 1.1.2. Apple
+section 24), from a read of the code and its tests on 3 December 2026 (version 1.1.2), brought
+up to date for 1.2.0. Apple
 items are left out (there are no Apple apps) and store items too (releases are GitHub only).
 
 **How far to trust this.** Every fault below was checked in the code before it was fixed or
@@ -20,16 +21,34 @@ re-read a second time. Nothing here was tried on a device, except where it says 
   swipe didn't stick; About left out the sound-analysis libraries and 13 others (now checked
   in CI by `tools/ci/check_about_list.py`).
 
+## Found and fixed (in 1.2.0)
+
+- Swiping back while controlling another device restarted the song instead of going back.
+- Android: the sleep timer running out just after a swipe left the new song playing; a swipe
+  during its fade made the volume jump; Sleep mode's play button did not change shape.
+- Android tablet: dropping a song already in a playlist offered no "Add anyway".
+- Android: status-bar icons could be faint partway through a dark-to-light fade.
+- Web: content could sit under a phone's notch or gesture bar (`viewport-fit=cover` removed).
+- New, so listed here: the desktop equalizer and crossfade. Reviewed independently and put
+  through a seeded random-control stress test (`core/encore-audio/tests/stress.rs`). Not yet
+  heard on a real computer.
+
 ## Known faults, not fixed
 
 | Fault | Why it waits |
 | --- | --- |
-| Swiping back while controlling another device restarts the song instead of going back (board 42, rule 3) | The remote command has no "swipe" flag: needs a core API change and regenerated bindings |
-| Android tablet drag and drop skips duplicates with no "Add anyway" | Small feature, not a fault in data |
 | Foldables: Sleep mode and the recap ignore the fold; scroll position may be lost folding to book posture | No foldable to try them on |
-| Android: a swipe-skip during the sleep fade makes the volume jump; Sleep mode's play button does not change shape | Minor |
-| Status-bar icons can be faint partway through a dark-to-light fade (the switch is at 0.5 luminance; about 0.18 would be right) | Changes how screens look: owner's call |
-| Web: `viewport-fit=cover` with no safe-area padding; content may sit under a phone's notch or gesture bar | Not seen on a device |
+
+## Things to know about the build
+
+- `changes_wait_while_the_server_is_away_and_arrive_when_it_is_back` (server tests) has failed
+  repeatedly on one Windows build and passed on others with the same server code. It restores a
+  companion server from copied files and a phone's sign-in is sometimes refused afterwards
+  ("sign-in has ended"). Likely the test (copying a just-stopped server's database), not
+  proven. In real use a restored server may ask a device to sign in again.
+- GitHub's dependency warnings (41 on 3 December, two critical) are all inside LG's packaging
+  tool `@webos-tools/cli` 3.2.6, which locks its own libraries. It is used only to build the
+  LG package. 3.2.6 was the newest version.
 
 ## The checklist
 
@@ -39,7 +58,7 @@ device or senses. Open = could be tested automatically and isn't.
 ### Playback and state
 | Item | State | Notes |
 | --- | --- | --- |
-| Gapless, crossfade, repeat, profile switch | Partly | Desktop sample-exact join and core repeat rules proven; Android sample-level gaplessness and behaviour across a profile switch are open. Crossfade is Android only |
+| Gapless, crossfade, repeat, profile switch | Partly | Desktop sample-exact join and core repeat rules proven; Android sample-level gaplessness and behaviour across a profile switch are open. Crossfade on Android and desktop (desktop sample-exact) |
 | Interruptions | Partly, Person | Transient audio focus (Android) and lost output (desktop, fake engine) proven. Open: unplugged headphones, lost network (by the code a network error retries, then skips, and does not resume by itself) |
 | Play/pause under a failing server | Partly | Desktop proven; web fixed above; Android button state open |
 | Fold, rotate, resize, split screen | Partly | Library scroll and playback across window sizes proven; split screen and posture changes open |
@@ -49,7 +68,7 @@ device or senses. Open = could be tested automatically and isn't.
 | Item | State | Notes |
 | --- | --- | --- |
 | Screenshot tests for every control state | Partly | Play and Previous/Next only |
-| No pill-shaped pause button | Partly | Token numbers tested, not the drawn pixels; Sleep mode breaks it |
+| No pill-shaped pause button | Partly | Token numbers tested, not the drawn pixels |
 | Radii against the pinned Material 3 Expressive | Open | `design/tokens.json` still says to confirm |
 | Haptics | Person | Check long press for a double buzz, and with Haptics off |
 | Reduce Motion, contrast, 200% font, right to left | Partly | Android 200% with right to left proven on main screens; Increase Contrast not handled; desktop and web partial |
@@ -58,10 +77,10 @@ device or senses. Open = could be tested automatically and isn't.
 ### Cut-outs and foldables
 | Item | State | Notes |
 | --- | --- | --- |
-| Insets from the system, lint | Proven (Android, watch) | Desktop uses SafeArea without a lint; web see faults |
+| Insets from the system, lint | Proven (Android, watch) | Desktop uses SafeArea without a lint |
 | Test matrix | Open | No foldable or cutout run recorded |
 | Nothing tappable on a fold | Partly | See faults |
-| Status text readable during the artwork fade | Partly | See faults |
+| Status text readable during the artwork fade | Partly | Icon switch point tested; not measured on a device |
 
 ### Smart picks
 | Item | State | Notes |
@@ -92,7 +111,7 @@ device or senses. Open = could be tested automatically and isn't.
 | Mini player and artwork swipes | Partly | Signals and arm points proven; the 600 ms settle now has a test |
 | Next/Previous as accessibility actions, same code for headset, car, lock screen | Partly, Person | |
 | Row swipes and 5 s Undo | Partly | Undo time open |
-| Drag and drop | Partly | Core proven; Android "Add anyway" missing (above); over-100 dialog untested |
+| Drag and drop | Partly | Core proven; over-100 dialog untested |
 | Refusals, Escape, menu twins | Partly | |
 
 ### Data, sync and security
