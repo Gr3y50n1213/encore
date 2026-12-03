@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Windows and Linux, equalizer and crossfade:** the Android app's 10-band equalizer (presets, Custom, a preamp, -12 to +12 dB, never clipping, heard at once) and crossfade (1 to 12 s, never between songs that follow each other on the same album, off with Repeat One and before the sleep timer stops) are now in the desktop app, under Settings > Playback and lyrics. Both are off until turned on and are kept on the computer. With them off the sound and gapless play are exactly as before. A faded song counts as played to its end, once (ADR windows-0010).
 - **Private listening goes with the music:** moving playback from a device that is listening privately turns Private listening on where it arrives, so nothing is stored there either (undone if the move fails).
 - **Playlists and Private listening:** songs added while listening privately, or with Learn from my listening off, no longer shape suggestions on any device. The songs are still added.
 - **Clear listening history:** a play made on a watch before the Clear, and delivered after it, stays cleared.
