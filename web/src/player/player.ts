@@ -43,6 +43,9 @@ export interface PlayerParts {
   now(): number;
 }
 
+/** The sleep timer fades out over its last ten seconds (plan section 24). */
+const FADE_MS = 10000;
+
 export type SleepTimer = { kind: "off" } | { kind: "at"; at: number } | { kind: "end" };
 
 const QUEUE = "queue";
@@ -58,6 +61,8 @@ export class Player {
   wanted = false;
   loading = false;
   sleep: SleepTimer = { kind: "off" };
+  /** The volume the listener had, while the sleep timer is fading it down. */
+  private faded: number | null = null;
 
   private listeners: Array<(change: Change) => void> = [];
   /** Where the sound's own time starts in the song (a converted stream started partway). */
@@ -385,6 +390,8 @@ export class Player {
     if (!isFinite(level)) return;
     this.parts.sound.muted = false;
     this.parts.sound.volume = Math.max(0, Math.min(1, level));
+    // Moved during a fade: this is what comes back, and what is kept.
+    if (this.faded !== null) this.faded = this.parts.sound.volume;
     this.keepVolume();
   }
 
@@ -394,7 +401,8 @@ export class Player {
   }
 
   private keepVolume(): void {
-    writeJson(this.parts.store, VOLUME, { level: this.parts.sound.volume, muted: this.parts.sound.muted });
+    const level = this.faded !== null ? this.faded : this.parts.sound.volume;
+    writeJson(this.parts.store, VOLUME, { level: level, muted: this.parts.sound.muted });
     this.emit("volume");
   }
 
@@ -457,6 +465,7 @@ export class Player {
     this.finish("finished");
     if (this.sleep.kind === "end") {
       this.sleep = { kind: "off" };
+      this.unfade();
       this.stopHere();
     } else if (this.queue.mode === "one") {
       this.start();
@@ -485,6 +494,17 @@ export class Player {
   private onError(): void {
     // Taking the song away (sign out) is not an error.
     if (!this.loaded || this.stopped) return;
+    if (!this.wanted) {
+      // Paused: nothing starts by itself. Play loads this song again from where it was.
+      const at = this.position();
+      this.loaded = false;
+      this.loading = false;
+      this.waiting = false;
+      this.base = 0;
+      this.startAt = at;
+      this.emit("state");
+      return;
+    }
     this.finish("error");
     this.errors += 1;
     if (this.errors < 3 && this.queue.upcoming()) {
@@ -514,16 +534,46 @@ export class Player {
 
   /** Called every second. */
   tick(): void {
-    if (this.sleep.kind === "at" && this.parts.now() >= this.sleep.at) {
+    const sleep = this.sleep;
+    if (sleep.kind === "at") {
+      const left = sleep.at - this.parts.now();
+      if (left > 0) {
+        this.fade(left);
+        return;
+      }
       this.sleep = { kind: "off" };
+      // The song's turn is over, ended by the system: choosing another later isn't a skip.
+      this.finish("endedBySystem");
       this.pause();
+      this.unfade();
       this.parts.say("Sleep timer: paused");
+    } else if (sleep.kind === "end" && this.loaded && this.duration() > 0) {
+      this.fade(this.duration() - this.position());
+    } else {
+      this.unfade();
     }
   }
 
   setSleep(sleep: SleepTimer): void {
+    this.unfade();
     this.sleep = sleep;
     this.emit("state");
+  }
+
+  /** The sleep timer's last ten seconds: the sound goes down to nothing, a step a second. */
+  private fade(left: number): void {
+    if (left >= FADE_MS || !this.wanted) {
+      this.unfade();
+      return;
+    }
+    if (this.faded === null) this.faded = this.parts.sound.volume;
+    this.parts.sound.volume = (this.faded * Math.max(0, left)) / FADE_MS;
+  }
+
+  private unfade(): void {
+    if (this.faded === null) return;
+    this.parts.sound.volume = this.faded;
+    this.faded = null;
   }
 
   // --- Words. ---

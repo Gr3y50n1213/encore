@@ -6,6 +6,11 @@
 - **Playlists and Private listening:** songs added while listening privately, or with Learn from my listening off, no longer shape suggestions on any device. The songs are still added.
 - **Clear listening history:** a play made on a watch before the Clear, and delivered after it, stays cleared.
 - **Windows and Linux, year recap:** a song cut off by quitting or switching profile now counts, as on Android; before, it was left out as an interruption.
+- **Sleep timer, web, LG and Samsung:** it now fades out over its last ten seconds, and what it stopped is no longer counted as a skipped song; on Roku too it is no longer counted as a skip.
+- **Web, LG and Samsung:** if a paused song's connection fails, nothing starts by itself any more (it used to skip and play the next song aloud). Play tries the same song again.
+- **Android, skip buttons:** after holding Previous or Next to scan and sliding the finger off, the next tap works again.
+- **Android, swipes:** pausing right after swiping to another song now stays paused; before, the old song could restart and the new one then play.
+- **Android, About:** the list of open-source libraries now shows the sound-analysis libraries and model, and 13 more that were missing.
 
 ## 1.1.2 (2026)
 

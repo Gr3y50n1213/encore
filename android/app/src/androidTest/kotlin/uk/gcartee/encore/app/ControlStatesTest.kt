@@ -30,6 +30,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
@@ -150,8 +151,37 @@ class ControlStatesTest {
         picture("next-focused")
     }
 
+    /** Board 09, item 6: held, the skip buttons scan; neither way of letting go skips. */
+    @Test
+    fun holdingScansAndTheNextPressIsASkipAgain() {
+        var skips = 0
+        val scans = mutableListOf<Boolean>()
+        show { SkipButton(next = true, onClick = { skips++ }, onScan = { scans.add(it) }) }
+        // Held, then the finger slides off: the scan stops and nothing is skipped.
+        button().performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(HOLD_MS)
+        button().performTouchInput { cancel() }
+        rule.waitForIdle()
+        assertEquals(listOf(true, false), scans)
+        button().performClick()
+        rule.waitForIdle()
+        assertEquals("the press after a slid-off hold is a skip", 1, skips)
+        // Held and let go: the scan stops, and that release is no skip. (The pause is for
+        // the 200 ms transport debounce, which runs on the real clock.)
+        Thread.sleep(DEBOUNCE_PAUSE_MS)
+        scans.clear()
+        button().performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(HOLD_MS)
+        button().performTouchInput { up() }
+        rule.waitForIdle()
+        assertEquals(listOf(true, false), scans)
+        assertEquals(1, skips)
+    }
+
     private companion object {
         const val FRAME = "frame"
         const val SETTLE_MS = 600L
+        const val HOLD_MS = 1_500L
+        const val DEBOUNCE_PAUSE_MS = 400L
     }
 }

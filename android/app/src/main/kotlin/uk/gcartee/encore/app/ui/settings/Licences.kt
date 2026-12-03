@@ -104,10 +104,13 @@ internal fun parseShipped(text: String): Shipped {
         when {
             section.startsWith("In the release APK") ->
                 android += Component(name.substringAfter(':'), name.substringBefore(':', missingDelimiterValue = "").ifBlank { null }, version, licence)
-            section.startsWith("Compiled into the apps") -> core += Component(name, null, version, licence)
+            // Libraries added later are listed under their own heading until the list is
+            // next made again (tools/ci/check_about_list.py holds the two to what ships).
+            section.startsWith("Compiled into the apps") || section.startsWith("Added in Phase 10") ->
+                core += Component(name, null, version, licence)
         }
     }
-    return Shipped(android, core)
+    return Shipped(android, core.distinctBy { it.name to it.version })
 }
 
 /** The SPDX identifiers in a licence expression, notes in brackets and exceptions left out. */

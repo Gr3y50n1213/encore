@@ -275,6 +275,8 @@ jobs:
         run: |
           python3 -I -B tools/ci/check_licences.py --self-test
           python3 -I -B tools/ci/check_licences.py tools/ci/licences.json core server tools
+          python3 -I -B tools/ci/check_about_list.py --self-test
+          python3 -I -B tools/ci/check_about_list.py
 
       # Board 07: search answers in under search.budgetMs (50 ms); every browse page
       # (first and last, every sort) is held to the same. 50,000 songs, release

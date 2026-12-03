@@ -168,11 +168,13 @@ fun SkipButton(
     if (onScan != null) {
         LaunchedEffect(interaction) {
             var job: Job? = null
+            var scanning = false
             interaction.interactions.collect { i ->
                 when (i) {
                     is PressInteraction.Press -> job = launch {
                         delay(Timing.longPressAndroidMs.toLong())
                         scanned = true
+                        scanning = true
                         onScan(true)
                         while (isActive) {
                             haptics.perform(Haptic.Tick)
@@ -181,7 +183,13 @@ fun SkipButton(
                     }
                     is PressInteraction.Release, is PressInteraction.Cancel -> {
                         job?.cancel()
-                        if (scanned) onScan(false)
+                        // Its own flag: the click may already have taken `scanned` back.
+                        if (scanning) {
+                            scanning = false
+                            onScan(false)
+                        }
+                        // Slid off: no click follows, so the next press is a skip again.
+                        if (i is PressInteraction.Cancel) scanned = false
                     }
                 }
             }
