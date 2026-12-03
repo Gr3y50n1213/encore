@@ -25,6 +25,7 @@ import 'ui/playlist_pages.dart';
 import 'ui/queue_view.dart';
 import 'ui/recap_pages.dart';
 import 'ui/search_screen.dart';
+import 'ui/settings/audio_pages.dart';
 import 'ui/settings/privacy_page.dart';
 import 'ui/settings/profiles_page.dart';
 import 'ui/settings/servers_page.dart';
@@ -109,6 +110,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           page('/settings/profiles', (_) => const ProfilesPage()),
           page('/settings/servers', (_) => const ServersPage()),
           page('/settings/playback', (_) => const PlaybackPage()),
+          page('/settings/equalizer', (_) => const EqualizerPage()),
           page('/settings/suggestions', (_) => const SuggestionsPage()),
           page('/settings/not-interested', (_) => const NotInterestedPage()),
           page('/settings/removed', (_) => const RemovedPage()),

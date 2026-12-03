@@ -1,3 +1,5 @@
+import 'dart:typed_data' show Float64List;
+
 import 'package:encore_core/encore_core.dart';
 
 /// The sound, as the player drives it: `core/encore-audio` behind [EngineAudioBackend],
@@ -20,14 +22,19 @@ abstract class AudioBackend {
     String? certificate,
   });
 
-  /// The song to follow without a gap. 0 when nothing is loaded.
-  int setNext({required int id, required StreamInfo stream, double? gainDb, String? certificate});
+  /// The song to follow without a gap, or fading in over the end of the current one for
+  /// [crossfadeMs] (ADR windows-0010). 0 when nothing is loaded.
+  int setNext({required int id, required StreamInfo stream, double? gainDb, String? certificate, int crossfadeMs = 0});
 
   void clearNext();
   void play();
   void pause();
   void seek(int positionMs);
   void setVolume(double level);
+
+  /// The equalizer, heard at once: ten band gains and the preamp, in dB. Off, or flat, the
+  /// sound is untouched.
+  void setEqualizer({required bool enabled, required List<double> gainsDb, required double preampDb});
   void stop();
 
   /// The ticket of the song being heard (or opened), or null.
@@ -71,8 +78,14 @@ class EngineAudioBackend implements AudioBackend {
       );
 
   @override
-  int setNext({required int id, required StreamInfo stream, double? gainDb, String? certificate}) =>
-      _engine.setNext(id: id, stream: stream, replayGainDb: gainDb, certificateSha256: certificate);
+  int setNext({required int id, required StreamInfo stream, double? gainDb, String? certificate, int crossfadeMs = 0}) =>
+      _engine.setNext(
+        id: id,
+        stream: stream,
+        replayGainDb: gainDb,
+        certificateSha256: certificate,
+        crossfadeMs: crossfadeMs,
+      );
 
   @override
   void clearNext() => _engine.clearNext();
@@ -88,6 +101,10 @@ class EngineAudioBackend implements AudioBackend {
 
   @override
   void setVolume(double level) => _engine.setVolume(level: level);
+
+  @override
+  void setEqualizer({required bool enabled, required List<double> gainsDb, required double preampDb}) =>
+      _engine.setEqualizer(enabled: enabled, gainsDb: Float64List.fromList(gainsDb), preampDb: preampDb);
 
   @override
   void stop() => _engine.stop();

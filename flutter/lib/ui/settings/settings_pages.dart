@@ -9,12 +9,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/app_controller.dart';
 import '../../desktop/window_control.dart';
+import '../../player/audio_effects.dart';
 import '../app_mark.dart';
 import '../components.dart';
 import '../lyrics_view.dart';
 import '../material.dart';
 import '../player_pane.dart';
 import '../sleep_timer.dart';
+import 'audio_pages.dart';
 import 'common.dart';
 
 /// The app's own look: the system's, light or dark.
@@ -47,7 +49,8 @@ final motionProvider = NotifierProvider<MotionController, String>(MotionControll
 const settingsPages = [
   ('Profiles', 'Switch, PINs and Guest', Icons.people_alt_outlined, '/settings/profiles'),
   ('Servers', 'Media servers, the companion server and devices', Icons.dns_outlined, '/settings/servers'),
-  ('Playback and lyrics', 'Volume normalization, quality, online lyrics', Icons.play_circle_outline_rounded,
+  ('Playback and lyrics', 'Volume normalization, equalizer, crossfade, quality, online lyrics',
+      Icons.play_circle_outline_rounded,
       '/settings/playback'),
   ('Downloads', 'Saved music and offline', Icons.download_for_offline_outlined, '/downloads'),
   ('Mixes and suggestions', 'Made for you, Not interested, removed songs', Icons.auto_awesome_outlined,
@@ -65,7 +68,8 @@ const _settings = {
     'Add server', 'Sync library', 'Sign in a TV', 'Choose libraries', 'Encore companion server', 'Devices',
   ],
   '/settings/playback': [
-    'Volume normalization', 'Streaming quality', 'Sleep timer', 'Find lyrics online', 'Show lyrics by default',
+    'Volume normalization', 'Equalizer', 'Crossfade', 'Streaming quality', 'Sleep timer', 'Find lyrics online',
+    'Show lyrics by default',
     'Word-by-word highlighting', 'Translation', 'Romanization', 'Text size',
   ],
   '/downloads': ['Download quality', 'Storage limit', 'Download Liked Songs', 'Smart downloads', 'Remove all downloads'],
@@ -165,6 +169,18 @@ class _PlaybackPageState extends ConsumerState<PlaybackPage> {
             onChanged: player.setNormalise,
           ),
         ),
+        // ADR windows-0010: the equalizer's page, and crossfade's rows.
+        ValueListenableBuilder<EqChoice>(
+          valueListenable: player.equalizer,
+          builder: (context, eq, _) => SettingsRow(
+            'Equalizer',
+            key: const Key('equalizer-row'),
+            line: eqSummary(eq),
+            icon: Icons.equalizer_rounded,
+            onTap: () => unawaited(context.push('/settings/equalizer')),
+          ),
+        ),
+        CrossfadeRows(player: player),
         if (quality != null)
           SettingsChoice<StreamQuality>(
             'Streaming quality',

@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 /// What this computer remembers of its own: the volume, volume normalization, the
-/// pane's width and the playlists added to last.
+/// equalizer and crossfade, the pane's width and the playlists added to last.
 /// Nothing private, so a small file in the app's folder.
 class Preferences {
   Preferences._(this._file, this._values);
@@ -36,6 +36,44 @@ class Preferences {
   bool get normalise => _values['normalise'] == true;
 
   set normalise(bool on) => _put('normalise', on);
+
+  /// The equalizer (ADR windows-0010): the computer's, not a profile's, as it describes its
+  /// speakers and headphones. Off by default; the preset by the Android app's names.
+  bool get eqOn => _values['eqOn'] == true;
+
+  set eqOn(bool on) => _put('eqOn', on);
+
+  String? get eqPreset => _values['eqPreset'] is String ? _values['eqPreset'] as String : null;
+
+  set eqPreset(String? id) => _put('eqPreset', id ?? 'flat');
+
+  /// Custom's ten bands in dB; null when none were saved (or they are damaged).
+  List<double>? get eqCustom {
+    final v = _values['eqCustom'];
+    if (v is! List || v.length != 10 || !v.every((x) => x is num)) return null;
+    return [for (final x in v.cast<num>()) x.toDouble()];
+  }
+
+  set eqCustom(List<double>? gains) => _put('eqCustom', gains ?? const <double>[]);
+
+  double get eqPreamp {
+    final v = _values['eqPreamp'];
+    return v is num ? v.toDouble() : 0;
+  }
+
+  set eqPreamp(double db) => _put('eqPreamp', db);
+
+  /// Crossfade: off by default, 6 seconds when turned on.
+  bool get crossfadeOn => _values['crossfadeOn'] == true;
+
+  set crossfadeOn(bool on) => _put('crossfadeOn', on);
+
+  int get crossfadeSeconds {
+    final v = _values['crossfadeSeconds'];
+    return v is int ? v : 6;
+  }
+
+  set crossfadeSeconds(int seconds) => _put('crossfadeSeconds', seconds);
 
   /// The recap's Sound button, remembered on this computer (it doesn't sync).
   bool get recapSound => _values['recapSound'] != false;
