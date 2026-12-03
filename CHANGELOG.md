@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.1.2 (2026)
+
+The release notes are `docs/releases/v1.1.2.md`. Update over 1.1.1; nothing is converted.
+
 - **Windows and Linux, year recap:** while the pictures on the Share screen move, or are held between two, the narrow bars at the sides stay beside them instead of standing far out with wide gaps (reported 1 December 2026).
 - **Sound analysis:** after each song it rests at least as long as the song took, so it works no more than about half the time, which leaves a slow computer room for everything else.
 - **Android, scrolling pages:** on Home, Mixes, Settings and the artist, album, playlist, mix and genre pages, text no longer runs under the clock and battery icons: as a page moves, its own colour comes in behind the status bar.
