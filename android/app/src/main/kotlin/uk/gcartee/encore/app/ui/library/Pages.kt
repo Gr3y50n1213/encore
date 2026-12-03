@@ -79,6 +79,7 @@ import uk.gcartee.encore.app.ui.components.TILE_ART_DP
 import uk.gcartee.encore.app.ui.components.describe
 import uk.gcartee.encore.app.ui.components.formatLength
 import uk.gcartee.encore.app.ui.components.rememberHaptics
+import uk.gcartee.encore.app.ui.components.statusBarBacking
 import uk.gcartee.encore.app.ui.nav.Route
 import uk.gcartee.encore.app.ui.theme.LocalEncoreType
 import uk.gcartee.encore.app.ui.drag.DragPayload
@@ -333,7 +334,8 @@ fun AlbumScreen(host: CoreHost, albumId: Long, playingSongId: Long?, onBack: () 
     }
     val type = LocalEncoreType.current
     Box(Modifier.fillMaxSize().background(tint.brush)) {
-        LazyColumn(contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + (Grid.base * 2).dp)) {
+        val list = androidx.compose.foundation.lazy.rememberLazyListState()
+        LazyColumn(Modifier.statusBarBacking(list, tint.top), state = list, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + (Grid.base * 2).dp)) {
             item {
                 Header(
                     tint,
@@ -522,7 +524,7 @@ fun PlaylistScreen(host: CoreHost, playlistId: Long, playingSongId: Long?, onBac
                 } else {
                     Resolved(DropPlace.Playlist(playlistId, name, detail.entries[gap.first].position.toInt()), gap.second)
                 }
-            },
+            }.statusBarBacking(rows, tint.top),
             state = rows,
             contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + (Grid.base * 2).dp),
         ) {
@@ -680,7 +682,8 @@ fun MixScreen(host: CoreHost, mixId: String, playingSongId: Long?, onBack: () ->
     val capsule = summary.kind == uk.gcartee.encore.core.MixKind.CAPSULE
     Box(Modifier.fillMaxSize().background(field.base)) {
         uk.gcartee.encore.app.ui.player.AlbumField(field, Modifier.matchParentSize())
-        LazyColumn(contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + (Grid.base * 2).dp)) {
+        val list = androidx.compose.foundation.lazy.rememberLazyListState()
+        LazyColumn(Modifier.statusBarBacking(list, field.base), state = list, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + (Grid.base * 2).dp)) {
             item {
                 Header(
                     tint,

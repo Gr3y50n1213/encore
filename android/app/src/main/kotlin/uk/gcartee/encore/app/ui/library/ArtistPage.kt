@@ -67,6 +67,8 @@ import uk.gcartee.encore.app.ui.components.SongItem
 import uk.gcartee.encore.app.ui.components.TILE_ART_DP
 import uk.gcartee.encore.app.ui.components.shareText
 import uk.gcartee.encore.app.ui.components.topBarsPadding
+import uk.gcartee.encore.app.ui.components.windowTopPx
+import uk.gcartee.encore.app.ui.components.statusBarBacking
 import uk.gcartee.encore.app.ui.nav.Route
 import uk.gcartee.encore.app.ui.theme.LocalEncoreType
 import uk.gcartee.encore.core.AlbumSummary
@@ -116,9 +118,13 @@ fun ArtistScreen(host: CoreHost, artistId: Long, playingSongId: Long?, onBack: (
     val surface = MaterialTheme.colorScheme.surface
     val content = MaterialTheme.colorScheme.onSurface
     val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    LazyColumn(Modifier.fillMaxSize().background(surface), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + (Grid.base * 2).dp)) {
+    val hero = min(window * HERO_SHARE, HERO_MAX_DP.dp)
+    // The picture is made to sit under the status bar: the backing comes once it has moved past.
+    val past = with(LocalDensity.current) { hero.roundToPx() } - windowTopPx()
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize().background(surface).statusBarBacking(list, surface, after = past), state = list, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + (Grid.base * 2).dp)) {
         item {
-            Box(Modifier.fillMaxWidth().height(min(window * HERO_SHARE, HERO_MAX_DP.dp))) {
+            Box(Modifier.fillMaxWidth().height(hero)) {
                 Artwork(ArtworkOf.ARTIST, artistId, HERO_MAX_DP.dp, Modifier.fillMaxSize(), cornerRadius = 0.dp, fill = true)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, FADE_FROM to Color.Transparent, 1f to surface)))
                 Row(Modifier.fillMaxWidth().topBarsPadding().padding((Grid.base * 2).dp)) {

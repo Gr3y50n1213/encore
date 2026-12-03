@@ -87,6 +87,7 @@ import uk.gcartee.encore.app.ui.components.Haptic
 import uk.gcartee.encore.app.ui.components.Icons
 import uk.gcartee.encore.app.ui.components.LocalAppActions
 import uk.gcartee.encore.app.ui.components.rememberHaptics
+import uk.gcartee.encore.app.ui.components.statusBarBacking
 import uk.gcartee.encore.app.ui.nav.Route
 import uk.gcartee.encore.app.ui.theme.ACCENTS
 import uk.gcartee.encore.app.ui.theme.Appearance
@@ -277,7 +278,8 @@ internal fun Page(title: String, onBack: (() -> Unit)?, contentPadding: PaddingV
     // as wide as the window, so a swipe or the wheel scrolls it from the margins too.
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val side = ((maxWidth - PAGE_MAX_DP.dp) / 2).coerceAtLeast(0.dp)
-        LazyColumn(Modifier.fillMaxSize().testTag("page:$title"), contentPadding = PaddingValues(start = side, end = side, bottom = contentPadding.calculateBottomPadding() + (Grid.base * 3).dp)) {
+        val list = androidx.compose.foundation.lazy.rememberLazyListState()
+        LazyColumn(Modifier.fillMaxSize().testTag("page:$title").statusBarBacking(list, MaterialTheme.colorScheme.surface), state = list, contentPadding = PaddingValues(start = side, end = side, bottom = contentPadding.calculateBottomPadding() + (Grid.base * 3).dp)) {
             item {
                 Column(Modifier.topBarsPadding().padding(horizontal = (Grid.base * 2).dp)) {
                     Row(Modifier.fillMaxWidth().padding(top = (Grid.base * 2).dp, bottom = Grid.base.dp), verticalAlignment = Alignment.CenterVertically) {

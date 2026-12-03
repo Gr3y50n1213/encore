@@ -68,6 +68,11 @@ class ShowcaseTest {
             rule.waitForIdle()
             if (rule.onAllNodes(hasText("Not now")).fetchSemanticsNodes().isNotEmpty()) press("Not now")
             shot("01-home")
+            // Scrolled: the status bar is backed by the page's colour, and nothing runs under the clock.
+            if (!tv) {
+                scrollUp()
+                shot("01b-home-scrolled")
+            }
 
             press("Library")
             await(hasText(demo.title))
@@ -75,6 +80,10 @@ class ShowcaseTest {
             press(demo.title)
             await(hasText("Shuffle"))
             shot("03-album")
+            if (!tv) {
+                scrollUp()
+                shot("03b-album-scrolled")
+            }
 
             // Back to the first song, a few lines into its words.
             fromTheTop(activity, host, ids)
@@ -149,6 +158,14 @@ class ShowcaseTest {
     private fun fromTheTop(activity: ActivityScenario<MainActivity>, host: CoreHost, ids: List<Long>) {
         if (host.core.queue().current?.song?.id != ids[0]) play(activity, host, ids)
         activity.onActivity { PlaybackHub.seekTo(it, SEEK_MS) }
+    }
+
+    /** A slow finger swipe up the middle of the screen. */
+    private fun scrollUp() {
+        val screen = context.resources.displayMetrics
+        val x = screen.widthPixels / 2
+        val swipe = "input swipe $x ${screen.heightPixels * 7 / 10} $x ${screen.heightPixels * 3 / 10} 600"
+        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(swipe)).use { it.readBytes() }
     }
 
     private fun reopen(mini: SemanticsMatcher) {
