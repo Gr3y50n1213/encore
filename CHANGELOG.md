@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Sleep timer, web, LG and Samsung:** it now fades out over its last ten seconds, and what it stopped is no longer counted as a skipped song; on Roku too it is no longer counted as a skip.
+- **Web, LG and Samsung:** if a paused song's connection fails, nothing starts by itself any more (it used to skip and play the next song aloud). Play tries the same song again.
+- **Android, skip buttons:** after holding Previous or Next to scan and sliding the finger off, the next tap works again.
+- **Android, swipes:** pausing right after swiping to another song now stays paused; before, the old song could restart and the new one then play.
+- **Android, About:** the list of open-source libraries now shows the sound-analysis libraries and model, and 13 more that were missing.
+
 ## 1.1.2 (2026)
 
 The release notes are `docs/releases/v1.1.2.md`. Update over 1.1.1; nothing is converted.

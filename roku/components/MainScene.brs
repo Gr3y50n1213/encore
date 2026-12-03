@@ -637,6 +637,8 @@ sub onSleepAction()
     else if a = "toggle" then
         Toggle()
     else if a = "stopmusic" then
+        ' The sleep timer ends this song's turn: choosing another tomorrow isn't a skip.
+        EndPlay("endedBySystem")
         Pause()
     else
         Command(a)

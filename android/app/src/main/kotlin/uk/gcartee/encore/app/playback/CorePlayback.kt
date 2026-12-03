@@ -318,9 +318,15 @@ class CorePlayback(
         }
     }
 
-    fun togglePlay() = if (exo.playWhenReady) pause() else play()
+    fun togglePlay() = if (playing()) pause() else play()
 
     fun play() {
+        // A swipe still settling (below): only what happens when its song loads.
+        if (pendingSettle != null) {
+            pendingPlay = true
+            publish()
+            return
+        }
         if (exo.mediaItemCount == 0) {
             core.queue().current?.let { load(it, play = true) }
             return
@@ -330,7 +336,13 @@ class CorePlayback(
         exo.play()
     }
 
-    fun pause() = exo.pause()
+    fun pause() {
+        if (pendingSettle != null) {
+            pendingPlay = false
+            publish()
+        }
+        exo.pause()
+    }
 
     /** Board 42, rule 4: a skip keeps the play state; skipping while paused stays paused. */
     fun next(origin: SkipOrigin) {
@@ -362,7 +374,6 @@ class CorePlayback(
         pendingPlay = playing()
         if (exo.playWhenReady) exo.pause()
         pendingSettle?.cancel()
-        publish(entry, positionMs = 0)
         pendingSettle = scope.launch {
             delay(Gestures.PlayerSwipe.coalesceMs.toLong())
             pendingSettle = null
@@ -370,6 +381,7 @@ class CorePlayback(
             pendingPlay = false
             show(entry, play)
         }
+        publish(entry, positionMs = 0)
     }
 
     /** Board 09, item 6: holding Previous or Next scans at 4x, one seek report at the end. */
@@ -1334,7 +1346,8 @@ class CorePlayback(
             ?: runCatching { core.queue().current }.getOrNull()
         _state.value = PlayerState(
             entry = current,
-            isPlaying = exo.isPlaying,
+            // While a swipe settles the button says what will happen when its song loads.
+            isPlaying = if (pendingSettle != null) pendingPlay else exo.isPlaying,
             buffering = exo.playbackState == Player.STATE_BUFFERING,
             positionMs = positionMs ?: if (pendingSettle != null) 0 else exo.currentPosition.coerceAtLeast(0),
             durationMs = current?.song?.durationMs ?: 0,
