@@ -8,7 +8,7 @@ items are left out (there are no Apple apps) and store items too (releases are G
 listed. The "proven" lines name tests that exist and run in CI; they were not each re-run or
 re-read a second time. Nothing here was tried on a device, except where it says so.
 
-## Found and fixed (not in 1.1.2: in the next release)
+## Found and fixed (in 1.1.3)
 
 - Moving playback from a device listening privately kept recording where it arrived.
 - Songs added to playlists under Private listening, or with learning off, fed suggestions.

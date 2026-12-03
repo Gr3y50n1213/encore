@@ -24,8 +24,8 @@ android {
         minSdk = 28
         targetSdk = 36
         // major * 10000 + minor * 100 + patch, so every release installs over the last.
-        versionCode = 10102
-        versionName = "1.1.2"
+        versionCode = 10103
+        versionName = "1.1.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Package only the ABIs the core is built for: JNA's aar also carries armeabi
         // and MIPS libraries, and a device must never get an ABI without the core.
