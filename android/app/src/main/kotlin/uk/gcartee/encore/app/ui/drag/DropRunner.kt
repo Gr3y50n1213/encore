@@ -156,7 +156,13 @@ class DropRunner(private val actions: AppActions) {
                     place is DropPlace.UpNext -> ({ runCatching { core.undoQueue() }; Unit })
                     else -> r.editId?.let { id -> { runCatching { core.undo(id) }; changed() } }
                 }
-                if (added == 0) actions.toaster.show(words) else if (undo != null) done(words, undo) else actions.toaster.show(words)
+                when {
+                    // Board 43: duplicates are found by song, and can still be added.
+                    added == 0 && there > 0 && place is DropPlace.Playlist && !allowDuplicates ->
+                        actions.toaster.show(words, "Add anyway") { apply(songs, place, allowDuplicates = true) }
+                    added > 0 && undo != null -> done(words, undo)
+                    else -> actions.toaster.show(words)
+                }
             }
             .onFailure { refuse(it.userMessage()) }
     }

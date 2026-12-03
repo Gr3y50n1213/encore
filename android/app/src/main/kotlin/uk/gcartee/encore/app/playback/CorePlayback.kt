@@ -340,6 +340,8 @@ class CorePlayback(
         if (pendingSettle != null) {
             pendingPlay = false
             publish()
+            // As any pause during the sleep timer's fade: the volume comes back.
+            abortFade()
         }
         exo.pause()
     }
@@ -372,7 +374,6 @@ class CorePlayback(
      */
     private fun settle(entry: QueueEntry?) {
         pendingPlay = playing()
-        if (exo.playWhenReady) exo.pause()
         pendingSettle?.cancel()
         pendingSettle = scope.launch {
             delay(Gestures.PlayerSwipe.coalesceMs.toLong())
@@ -381,6 +382,8 @@ class CorePlayback(
             pendingPlay = false
             show(entry, play)
         }
+        // After the settle is marked: this pause is the swipe's, not the listener's.
+        if (exo.playWhenReady) exo.pause()
         publish(entry, positionMs = 0)
     }
 
@@ -754,7 +757,8 @@ class CorePlayback(
         // Play now starts a new one (`playback_started`, not `playback_resumed`).
         if (isPlaying && uid != null && startedUid == uid) endSleepTimerIfRunOut()
         // Phase 9: a pause during the fade stops it and puts the volume back.
-        if (!isPlaying && !exo.playWhenReady && fadeBase != null) abortFade()
+        // (A swipe stops the sound while it settles: the sleep timer's fade carries on.)
+        if (!isPlaying && !exo.playWhenReady && fadeBase != null && pendingSettle == null) abortFade()
         if (isPlaying && uid != null && startedUid != uid) {
             started(uid)
         } else if (startedUid == uid && uid != null) {

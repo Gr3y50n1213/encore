@@ -459,6 +459,34 @@ class PlaybackFlowTest {
         assertFalse("and the pause held", playing())
     }
 
+    /** A swipe during the sleep timer's fade doesn't bring the volume back up. */
+    @Test
+    fun aSwipeDuringTheSleepFadeKeepsTheVolumeDown() {
+        assumeTrue("needs the Jellyfin replay (replayUrl)", replayUrl != null)
+        val host = CoreHost.get(rule.activity)
+        step("the profile from the sign-in test is open", TIMEOUT) { host.profileOpen.value }
+        val songs = albumSongs(host)
+        val network = host.network()
+        val quality = host.core.streamQuality(network)
+        host.core.setStreamQuality(network, StreamQuality.ORIGINAL)
+        try {
+            host.core.play(songs.map { it.id }, 0u, StartedFrom.ALBUM, null)
+            rule.runOnUiThread { PlaybackHub.playCurrent(rule.activity) }
+            step("the first song plays", TIMEOUT) { host.core.queue().current?.song?.id == songs[0].id && playing() }
+            onMain { PlaybackHub.seekTo(rule.activity, 0) }
+            host.core.setSleepTimerSeconds(SLEEP_SECONDS.toUInt())
+            step("the volume ramps down", SLEEP_TIMEOUT) { volume() < FADING_BELOW }
+            onMain { PlaybackHub.swipeNext(rule.activity) }
+            Thread.sleep(SWIPE_LOOK_MS)
+            assertTrue("still turned down while the swipe settles (volume ${volume()})", volume() < 1f)
+            step("playback pauses at the end", SLEEP_TIMEOUT) { !playing() }
+            step("the volume is back to full", TIMEOUT) { volume() == 1f }
+        } finally {
+            runCatching { host.core.cancelSleepTimer() }
+            host.core.setStreamQuality(network, quality)
+        }
+    }
+
     private fun playing(): Boolean = runBlocking { PlaybackHub.state.first().isPlaying }
 
     private fun <T> onMain(block: () -> T): T {
@@ -489,6 +517,7 @@ class PlaybackFlowTest {
         const val SLEEP_SECONDS = 15
         const val SLEEP_TIMEOUT = 22_000L
         const val FADING_BELOW = 0.95f
+        const val SWIPE_LOOK_MS = 250L
         // ADR android-0011: a 3 s crossfade, started 12 s from the end (the helper is made 7 s before the fade).
         const val CROSSFADE_S = 3
         const val CROSSFADE_FROM_END_MS = 12_000L

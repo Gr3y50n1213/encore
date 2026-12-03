@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Android tablet, drag and drop:** a song that is already in the playlist can be added again with "Add anyway".
+- **Android, sleep timer:** swiping to another song while it fades no longer brings the volume back up.
+- **Android, Sleep mode:** the play button is round while paused, as elsewhere.
+- **Web player on a phone with a notch or gesture bar:** the page stays clear of them.
+
 - **Private listening goes with the music:** moving playback from a device that is listening privately turns Private listening on where it arrives, so nothing is stored there either (undone if the move fails).
 - **Playlists and Private listening:** songs added while listening privately, or with Learn from my listening off, no longer shape suggestions on any device. The songs are still added.
 - **Clear listening history:** a play made on a watch before the Clear, and delivered after it, stays cleared.
