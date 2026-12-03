@@ -133,4 +133,47 @@ fn a_play_delivered_later_is_written_once() {
         core.record_offline_play(-1, then, 0, 1, OfflineEnd::Skipped),
         Err(EncoreError::NotFound { .. })
     ));
+    // Cleared: a play from before the Clear, delivered afterwards, stays gone; one made
+    // after it counts.
+    core.clear_listening_history().unwrap();
+    assert!(!record(then + 200_000).unwrap());
+    assert!(record(now_ms()).unwrap());
+}
+
+/// Section 21: songs added to a playlist while nothing is learned teach nothing.
+#[test]
+fn playlist_adds_while_nothing_is_learned_teach_nothing() {
+    let dir = temp_dir("private-adds");
+    let (core, _) = core_on_recording(&dir);
+    signed_in(&core);
+    block(core.sync_library()).unwrap();
+    let songs: Vec<i64> = core
+        .songs(SongSort::Title, 0, 6)
+        .unwrap()
+        .iter()
+        .map(|s| s.id)
+        .collect();
+    let new_list = |two: &[i64]| {
+        let target = DropTarget {
+            kind: DropTargetKind::NewPlaylist,
+            id: None,
+        };
+        core.add_to(target, two.to_vec(), None, false)
+            .unwrap()
+            .added
+    };
+    let learned = || {
+        let p = core.inner.profile().unwrap();
+        let adds = lock(&p.store).unwrap().playlist_adds().unwrap();
+        adds.len()
+    };
+    core.set_private_listening(true).unwrap();
+    assert_eq!(new_list(&songs[..2]), 2, "the songs are still added");
+    core.set_private_listening(false).unwrap();
+    core.set_learning(false).unwrap();
+    new_list(&songs[2..4]);
+    assert_eq!(learned(), 0);
+    core.set_learning(true).unwrap();
+    new_list(&songs[4..6]);
+    assert_eq!(learned(), 2);
 }

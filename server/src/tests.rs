@@ -3001,3 +3001,26 @@ async fn a_player_opens_no_live_link() {
     // No player is on the link.
     assert_eq!(welcome["devices"], json!([]), "{welcome}");
 }
+
+/// A playlist edit the device marked (made under Private listening, or with learning off)
+/// teaches the server's picks nothing; an unmarked one does.
+#[test]
+fn a_marked_playlist_edit_teaches_nothing() {
+    let add = |id: &str, payload: Value| db::Event {
+        id: id.into(),
+        device_id: "d".into(),
+        kind: "playlistAdd".into(),
+        hlc: id.into(),
+        version: 0,
+        payload,
+        created_utc_ms: 1,
+    };
+    let history = history_from(
+        &[
+            add("a", json!({ "songKeys": ["kept"] })),
+            add("b", json!({ "songKeys": ["private"], "learn": false })),
+        ],
+        &encore_recs::Catalog::new(Vec::new()),
+    );
+    assert_eq!(history.added, [("kept".to_owned(), 1)]);
+}

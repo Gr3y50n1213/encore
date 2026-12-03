@@ -40,6 +40,10 @@ pub(crate) struct Snapshot {
     pub volume: f64,
     /// Listening time of the current song so far, carried on by the target.
     pub listened_ms: u64,
+    /// The sender was listening privately: the target does too (section 21, nothing is
+    /// stored). Absent from an older app's offer.
+    #[serde(default)]
+    pub private: bool,
 }
 
 impl Snapshot {
@@ -183,6 +187,7 @@ mod tests {
             playing,
             volume: 0.8,
             listened_ms: 60_000,
+            private: false,
         }
     }
 

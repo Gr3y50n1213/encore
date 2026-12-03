@@ -51,6 +51,8 @@ struct Incoming {
     uid: u64,
     received_local_ms: i64,
     duration_ms: i64,
+    /// This offer turned Private listening on here: undone if the handoff fails.
+    made_private: bool,
 }
 
 /// The live state of one open profile.
@@ -450,6 +452,7 @@ impl Inner {
         };
         let listened = pb.last_listened_ms;
         let radio = pb.radio_seed.clone();
+        let private = pb.log.mode() == ListeningMode::Private;
         let snapshot_lists = (list(v.history), list(v.up_next), list(v.autoplay));
         let (shuffle, autoplay_enabled) = (v.shuffle, v.autoplay_enabled);
         drop(store);
@@ -470,6 +473,7 @@ impl Inner {
             playing: live.playing,
             volume: live.volume,
             listened_ms: listened,
+            private,
         })
     }
 
@@ -542,7 +546,7 @@ impl Inner {
     }
 
     /// Another device offers its playback (section 11, steps 2 and 3).
-    fn on_offer(&self, p: &Profile, from: &str, transfer_id: &str, snapshot: Snapshot) {
+    fn on_offer(self: &Arc<Self>, p: &Profile, from: &str, transfer_id: &str, snapshot: Snapshot) {
         let decline = |reason: &str| {
             if let Ok(live) = lock(&p.live) {
                 let _ = live.relay(
@@ -623,6 +627,15 @@ impl Inner {
             }
             Err(e) => return decline(&e.to_string()),
         };
+        // Before the platform loads or starts anything: a private session stays private.
+        let made_private = if snapshot.private {
+            match self.private_for_handoff(p) {
+                Ok(changed) => changed,
+                Err(e) => return decline(&e.to_string()),
+            }
+        } else {
+            false
+        };
         let (name, position) = {
             let Ok(mut live) = lock(&p.live) else { return };
             let server_now = live.clock.to_server(now_ms());
@@ -638,6 +651,7 @@ impl Inner {
                 received_local_ms: now_ms(),
                 duration_ms: duration,
                 snapshot: snapshot.clone(),
+                made_private,
             });
             (live.name_of(from), position)
         };
@@ -1272,13 +1286,22 @@ impl EncoreCore {
     /// playing and shows `reason`.
     pub fn handoff_failed(&self, transfer_id: String, reason: String) -> Result<(), EncoreError> {
         let p = self.inner.profile()?;
-        let mut live = lock(&p.live)?;
-        if let Some(i) = live.incoming.take_if(|i| i.transfer_id == transfer_id) {
-            let _ = live.relay(
-                &i.from,
-                &i.transfer_id,
-                json!({ "kind": "decline", "transferId": i.transfer_id, "reason": reason }),
-            );
+        let undo_private = {
+            let mut live = lock(&p.live)?;
+            match live.incoming.take_if(|i| i.transfer_id == transfer_id) {
+                Some(i) => {
+                    let _ = live.relay(
+                        &i.from,
+                        &i.transfer_id,
+                        json!({ "kind": "decline", "transferId": i.transfer_id, "reason": reason }),
+                    );
+                    i.made_private
+                }
+                None => false,
+            }
+        };
+        if undo_private {
+            self.private(&p, false)?;
         }
         Ok(())
     }

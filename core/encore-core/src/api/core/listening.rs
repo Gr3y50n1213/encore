@@ -166,6 +166,39 @@ impl Inner {
         Ok(due)
     }
 
+    /// A handed-off session was private on the other device: Private listening goes on here
+    /// too. True when this call turned it on. Runs inside the runtime (a live message).
+    pub(super) fn private_for_handoff(self: &Arc<Self>, p: &Profile) -> Result<bool, EncoreError> {
+        if lock(&p.playback)?.log.mode() == LogMode::Private {
+            return Ok(false);
+        }
+        self.set_mode_now(p, LogMode::Private, Some(now_ms()))?;
+        if !self.private_watch.swap(true, Ordering::SeqCst) {
+            tokio::spawn(self.clone().private_watch_loop());
+        }
+        Ok(true)
+    }
+
+    /// While Private listening is on, ends it when its hours of silence are up, with
+    /// `ListeningChanged`, even when nothing else happens.
+    async fn private_watch_loop(self: Arc<Self>) {
+        loop {
+            let deadline = self.profile().ok().and_then(|p| {
+                let pb = lock(&p.playback).ok()?;
+                (pb.log.mode() == LogMode::Private).then(|| {
+                    pb.private_last_activity_utc_ms.unwrap_or(0) + tokens().private_ends_after_ms
+                })
+            });
+            let Some(deadline) = deadline else { break };
+            let wait = (deadline - now_ms()).max(0) as u64 + 1_000;
+            tokio::time::sleep(Duration::from_millis(wait.min(60_000))).await;
+            if let Ok(p) = self.profile() {
+                let _ = self.expire_private(&p);
+            }
+        }
+        self.private_watch.store(false, Ordering::SeqCst);
+    }
+
     /// A song started under Private listening: its clock starts again (kept across a
     /// restart).
     pub(super) fn private_activity(&self, p: &Profile, now: i64) -> Result<(), EncoreError> {
@@ -192,25 +225,7 @@ impl EncoreCore {
         if self.inner.private_watch.swap(true, Ordering::SeqCst) {
             return;
         }
-        let inner = self.inner.clone();
-        rt.spawn(async move {
-            loop {
-                let deadline = inner.profile().ok().and_then(|p| {
-                    let pb = lock(&p.playback).ok()?;
-                    (pb.log.mode() == LogMode::Private).then(|| {
-                        pb.private_last_activity_utc_ms.unwrap_or(0)
-                            + tokens().private_ends_after_ms
-                    })
-                });
-                let Some(deadline) = deadline else { break };
-                let wait = (deadline - now_ms()).max(0) as u64 + 1_000;
-                tokio::time::sleep(Duration::from_millis(wait.min(60_000))).await;
-                if let Ok(p) = inner.profile() {
-                    let _ = inner.expire_private(&p);
-                }
-            }
-            inner.private_watch.store(false, Ordering::SeqCst);
-        });
+        rt.spawn(self.inner.clone().private_watch_loop());
     }
 
     /// Change what is recorded the old way, one mode for all (kept for apps built on it):
@@ -240,7 +255,7 @@ impl EncoreCore {
         }
     }
 
-    fn private(&self, p: &Profile, on: bool) -> Result<(), EncoreError> {
+    pub(super) fn private(&self, p: &Profile, on: bool) -> Result<(), EncoreError> {
         if on {
             let since = {
                 let pb = lock(&p.playback)?;

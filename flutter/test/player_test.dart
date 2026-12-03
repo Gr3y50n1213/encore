@@ -170,7 +170,7 @@ void main() {
   test('quitting closes the open play', () {
     start();
     player.shutdown();
-    expect(core.log.last, startsWith('ended interrupted'));
+    expect(core.log.last, startsWith('ended endedBySystem'));
   });
 
   test("the album's gain in an album run, else the song's own, only when asked", () {

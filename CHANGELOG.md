@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Private listening goes with the music:** moving playback from a device that is listening privately turns Private listening on where it arrives, so nothing is stored there either (undone if the move fails).
+- **Playlists and Private listening:** songs added while listening privately, or with Learn from my listening off, no longer shape suggestions on any device. The songs are still added.
+- **Clear listening history:** a play made on a watch before the Clear, and delivered after it, stays cleared.
+- **Windows and Linux, year recap:** a song cut off by quitting or switching profile now counts, as on Android; before, it was left out as an interruption.
+
 ## 1.1.2 (2026)
 
 The release notes are `docs/releases/v1.1.2.md`. Update over 1.1.1; nothing is converted.
