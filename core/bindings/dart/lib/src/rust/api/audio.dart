@@ -47,9 +47,17 @@ static AudioPlayer  create({required AudioOutput output })=>RustLib.instance.api
  void  seek({required PlatformInt64 positionMs });
 
 
+/// The 10-band equalizer (31 Hz to 16 kHz), heard at once: `gains_db` are the ten
+/// bands and `preamp_db` the preamp, each -12 to +12 dB. Off, or on and flat, the
+/// sound is untouched. Missing bands count as 0 dB.
+ void  setEqualizer({required bool enabled , required List<double> gainsDb , required double preampDb });
+
+
 /// The song to follow without a gap (on the core's `Preload` event). Replaces an
-/// earlier next song. Ignored when nothing is loaded.
- PlatformInt64  setNext({required PlatformInt64 id , required StreamInfo stream , double? replayGainDb , String? certificateSha256 });
+/// earlier next song. Ignored when nothing is loaded. `crossfade_ms` above 0: it fades
+/// in over the end of the current song for that long, at most 12 s (ADR windows-0010);
+/// the join is gapless when less than a second can overlap.
+ PlatformInt64  setNext({required PlatformInt64 id , required StreamInfo stream , double? replayGainDb , String? certificateSha256 , required PlatformInt64 crossfadeMs });
 
 
 /// The volume control's position, 0 to 1.
@@ -84,20 +92,23 @@ final PlatformInt64 id;
 final PlatformInt64 positionMs;
 /// Sound actually played, for `playback_progress` and `playback_ended`.
 final PlatformInt64 listenedMs;
+/// `Ended`: how long the song's end overlapped the next song's start (a crossfade; 0: a
+/// gapless join). It is counted in `position_ms` and `listened_ms`.
+final PlatformInt64 crossfadeMs;
 final PlatformInt64? durationMs;
 final bool buffering;
 final bool available;
 final AudioFailKind? failure;
 final String? message;
 
-                const AudioEvent({required this.kind ,required this.ticket ,required this.id ,required this.positionMs ,required this.listenedMs ,this.durationMs ,required this.buffering ,required this.available ,this.failure ,this.message ,});
+                const AudioEvent({required this.kind ,required this.ticket ,required this.id ,required this.positionMs ,required this.listenedMs ,required this.crossfadeMs ,this.durationMs ,required this.buffering ,required this.available ,this.failure ,this.message ,});
 
 
 
 
 
         @override
-        int get hashCode => kind.hashCode^ticket.hashCode^id.hashCode^positionMs.hashCode^listenedMs.hashCode^durationMs.hashCode^buffering.hashCode^available.hashCode^failure.hashCode^message.hashCode;
+        int get hashCode => kind.hashCode^ticket.hashCode^id.hashCode^positionMs.hashCode^listenedMs.hashCode^crossfadeMs.hashCode^durationMs.hashCode^buffering.hashCode^available.hashCode^failure.hashCode^message.hashCode;
 
 
 
@@ -106,7 +117,7 @@ final String? message;
             identical(this, other) ||
             other is AudioEvent &&
                 runtimeType == other.runtimeType
-                && kind == other.kind&& ticket == other.ticket&& id == other.id&& positionMs == other.positionMs&& listenedMs == other.listenedMs&& durationMs == other.durationMs&& buffering == other.buffering&& available == other.available&& failure == other.failure&& message == other.message;
+                && kind == other.kind&& ticket == other.ticket&& id == other.id&& positionMs == other.positionMs&& listenedMs == other.listenedMs&& crossfadeMs == other.crossfadeMs&& durationMs == other.durationMs&& buffering == other.buffering&& available == other.available&& failure == other.failure&& message == other.message;
 
             }
 

@@ -362,6 +362,10 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_SystemSecretsPtr =
 
 @protected List<PlexServerChoice> dco_decode_list_plex_server_choice(dynamic raw);
 
+@protected List<double> dco_decode_list_prim_f_64_loose(dynamic raw);
+
+@protected Float64List dco_decode_list_prim_f_64_strict(dynamic raw);
+
 @protected Int32List dco_decode_list_prim_i_32_strict(dynamic raw);
 
 @protected Int64List dco_decode_list_prim_i_64_strict(dynamic raw);
@@ -1044,6 +1048,10 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_SystemSecretsPtr =
 
 @protected List<PlexServerChoice> sse_decode_list_plex_server_choice(SseDeserializer deserializer);
 
+@protected List<double> sse_decode_list_prim_f_64_loose(SseDeserializer deserializer);
+
+@protected Float64List sse_decode_list_prim_f_64_strict(SseDeserializer deserializer);
+
 @protected Int32List sse_decode_list_prim_i_32_strict(SseDeserializer deserializer);
 
 @protected Int64List sse_decode_list_prim_i_64_strict(SseDeserializer deserializer);
@@ -1725,6 +1733,10 @@ CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_SystemSecretsPtr =
 @protected void sse_encode_list_playlist_summary(List<PlaylistSummary> self, SseSerializer serializer);
 
 @protected void sse_encode_list_plex_server_choice(List<PlexServerChoice> self, SseSerializer serializer);
+
+@protected void sse_encode_list_prim_f_64_loose(List<double> self, SseSerializer serializer);
+
+@protected void sse_encode_list_prim_f_64_strict(Float64List self, SseSerializer serializer);
 
 @protected void sse_encode_list_prim_i_32_strict(Int32List self, SseSerializer serializer);
 
