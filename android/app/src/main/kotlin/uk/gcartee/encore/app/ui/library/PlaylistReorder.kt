@@ -53,6 +53,7 @@ import uk.gcartee.encore.app.ui.components.LocalAppActions
 import uk.gcartee.encore.app.ui.components.ROW_ART_DP
 import uk.gcartee.encore.app.ui.components.rememberHaptics
 import uk.gcartee.encore.app.ui.components.topBarsPadding
+import uk.gcartee.encore.app.ui.components.statusBarBacking
 import uk.gcartee.encore.app.ui.theme.LocalEncoreType
 import uk.gcartee.encore.core.ArtworkOf
 import uk.gcartee.encore.core.PlaylistDetail
@@ -127,7 +128,7 @@ fun ReorderPlaylist(host: CoreHost, detail: PlaylistDetail, onChanged: () -> Uni
         commit(from, to)
     }
 
-    LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface), state = list, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + (Grid.base * 2).dp)) {
+    LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).statusBarBacking(list, MaterialTheme.colorScheme.surface), state = list, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + (Grid.base * 2).dp)) {
         item(key = "head") {
             Row(Modifier.fillMaxWidth().topBarsPadding().padding((Grid.base * 2).dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

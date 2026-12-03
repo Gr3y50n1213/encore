@@ -96,6 +96,7 @@ import uk.gcartee.encore.app.ui.components.TILE_ART_DP
 import uk.gcartee.encore.app.ui.components.TILE_RADIUS_DP
 import uk.gcartee.encore.app.ui.components.rememberHaptics
 import uk.gcartee.encore.app.ui.components.toPath
+import uk.gcartee.encore.app.ui.components.statusBarBacking
 import uk.gcartee.encore.app.ui.library.EmptyState
 import uk.gcartee.encore.app.ui.library.Mosaic
 import uk.gcartee.encore.app.ui.library.MosaicFill
@@ -166,7 +167,7 @@ fun HomeScreen(host: CoreHost, data: HomeData, onProfile: () -> Unit, reselect: 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         // Whole screen: pull down refreshes the library (and Home after it).
         PullToRefreshBox(isRefreshing = sync.running, onRefresh = { host.sync.syncNow() }) {
-            LazyColumn(state = list, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + (Grid.base * 2).dp)) {
+            LazyColumn(Modifier.statusBarBacking(list, MaterialTheme.colorScheme.surface), state = list, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + (Grid.base * 2).dp)) {
                 // A greeting for the time of day, the way a listening app says hello.
                 // Phase 11: touch and hold the greeting to open this year's recap so far, so the
                 // story can be tried outside December (no menu or hint; it is a tester's way in).
@@ -659,7 +660,7 @@ fun MixesScreen(host: CoreHost, data: HomeData, onProfile: () -> Unit, contentPa
             contentPadding = PaddingValues(start = (Grid.base * 2).dp, end = (Grid.base * 2).dp, bottom = contentPadding.calculateBottomPadding() + (Grid.base * 2).dp),
             horizontalArrangement = Arrangement.spacedBy((Grid.base * 2).dp),
             verticalArrangement = Arrangement.spacedBy((Grid.base * 3).dp),
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().statusBarBacking(grid, MaterialTheme.colorScheme.surface),
         ) {
             item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                 // The grid pads its sides; the title row brings its own padding, so it bleeds.

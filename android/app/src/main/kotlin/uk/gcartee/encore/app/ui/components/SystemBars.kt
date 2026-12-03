@@ -12,16 +12,27 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.tappableElement
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.padding
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -52,6 +63,39 @@ fun Modifier.windowTopPadding(): Modifier = composed {
 /** How tall that room is, in pixels. */
 @Composable
 fun windowTopPx(): Int = WindowInsets.statusBars.union(WindowInsets.captionBar).getTop(LocalDensity.current)
+
+/**
+ * A page whose heading scrolls away passes its rows under the status bar, where they ran into
+ * the clock and the icons. As [list] moves, [color], the page's own colour there, comes in
+ * behind that bar (and a desktop window's title bar). At the top of the page nothing is drawn,
+ * and a list that doesn't reach under the bar (in a pane, on a TV) draws none. [after] is how
+ * many pixels the page may move first, for a picture made to sit under the bar.
+ */
+fun Modifier.statusBarBacking(list: LazyListState, color: Color, after: Int = 0): Modifier =
+    statusBarBacking(color) { if (list.firstVisibleItemIndex > 0) Float.MAX_VALUE else (list.firstVisibleItemScrollOffset - after).toFloat() }
+
+/** The same for a page that is a grid (Mixes). */
+fun Modifier.statusBarBacking(grid: LazyGridState, color: Color): Modifier =
+    statusBarBacking(color) { if (grid.firstVisibleItemIndex > 0) Float.MAX_VALUE else grid.firstVisibleItemScrollOffset.toFloat() }
+
+private fun Modifier.statusBarBacking(color: Color, moved: () -> Float): Modifier = composed {
+    val bar = windowTopPx()
+    val soft = with(LocalDensity.current) { BACKING_FADE_DP.dp.toPx() }
+    var listTop by remember { mutableFloatStateOf(0f) }
+    onGloballyPositioned { listTop = it.positionInWindow().y }.drawWithContent {
+        drawContent()
+        val height = bar - listTop
+        if (height <= 0f) return@drawWithContent
+        // Read while drawing, so a scroll only redraws.
+        val alpha = (moved() / height).coerceIn(0f, 1f)
+        if (alpha == 0f) return@drawWithContent
+        val brush = Brush.verticalGradient(0f to color, height / (height + soft) to color, 1f to color.copy(alpha = 0f), endY = height + soft)
+        drawRect(brush, size = Size(size.width, height + soft), alpha = alpha)
+    }
+}
+
+/** The backing's soft lower edge, below the bar. */
+private const val BACKING_FADE_DP = 8
 
 private fun Context.activity(): Activity? = when (this) {
     is Activity -> this

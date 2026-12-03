@@ -41,6 +41,7 @@ import uk.gcartee.encore.app.ui.components.SheetAction
 import uk.gcartee.encore.app.ui.components.SongItem
 import uk.gcartee.encore.app.ui.components.SwipeAction
 import uk.gcartee.encore.app.ui.components.formatLength
+import uk.gcartee.encore.app.ui.components.statusBarBacking
 import uk.gcartee.encore.app.ui.nav.Route
 import uk.gcartee.encore.core.DownloadKind
 import uk.gcartee.encore.core.DownloadTarget
@@ -236,7 +237,8 @@ private fun SongCollection(
     val selection = uk.gcartee.encore.app.ui.components.LocalSongSelection.current
     var addAll by remember { mutableStateOf(false) }
     if (addAll) AddToPlaylistSheet(songs) { addAll = false }
-    LazyColumn(Modifier.fillMaxSize().background(tint.field), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + (Grid.base * 2).dp)) {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize().background(tint.field).statusBarBacking(list, tint.field), state = list, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + (Grid.base * 2).dp)) {
         item {
             Header(
                 tint,
