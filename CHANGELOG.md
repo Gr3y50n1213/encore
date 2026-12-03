@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Android tablet, drag and drop:** a song that is already in the playlist can be added again with "Add anyway".
+- **Android, sleep timer:** swiping to another song while it fades no longer brings the volume back up.
+- **Android, Sleep mode:** the play button is round while paused, as elsewhere.
+- **Web player on a phone with a notch or gesture bar:** the page stays clear of them.
+
 ## 1.1.3 (2026)
 
 The release notes are `docs/releases/v1.1.3.md`. Update over 1.1.2; nothing is converted.
