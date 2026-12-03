@@ -325,7 +325,10 @@ void main() {
       await go(tester, app, '/settings/equalizer');
       final band = find.bySemanticsLabel('1 kilohertz');
       expect(band, findsWidgets);
-      expect(tester.getSemantics(band.first).value, '0 decibels');
+      // The merged node is what a screen reader gets: name and value in one.
+      final heard = tester.getSemantics(band.first).getSemanticsData();
+      expect(heard.label, '1 kilohertz');
+      expect(heard.value, '0 decibels');
       semantics.dispose();
     });
 
