@@ -1148,13 +1148,16 @@ class FakeCore implements Encore {
 }
 
 class Load {
-  Load(this.ticket, this.id, this.url, this.startMs, this.play, this.gainDb);
+  Load(this.ticket, this.id, this.url, this.startMs, this.play, this.gainDb, {this.crossfadeMs = 0});
   final int ticket;
   final int id;
   final String url;
   final int startMs;
   final bool play;
   final double? gainDb;
+
+  /// As a next song: how long it was asked to fade in (0: gapless).
+  final int crossfadeMs;
 }
 
 class FakeAudio implements AudioBackend {
@@ -1165,6 +1168,9 @@ class FakeAudio implements AudioBackend {
   int _ticket = 0;
   int? playing;
   double volume = 1;
+
+  /// The equalizer as last set: on, the ten bands, the preamp.
+  (bool, List<double>, double)? equalizer;
 
   @override
   Stream<AudioEvent> get events => _events.stream;
@@ -1185,8 +1191,8 @@ class FakeAudio implements AudioBackend {
   }
 
   @override
-  int setNext({required int id, required StreamInfo stream, double? gainDb, String? certificate}) {
-    nexts.add(Load(++_ticket, id, stream.url, 0, true, gainDb));
+  int setNext({required int id, required StreamInfo stream, double? gainDb, String? certificate, int crossfadeMs = 0}) {
+    nexts.add(Load(++_ticket, id, stream.url, 0, true, gainDb, crossfadeMs: crossfadeMs));
     return _ticket;
   }
 
@@ -1201,6 +1207,9 @@ class FakeAudio implements AudioBackend {
   @override
   void setVolume(double level) => volume = level;
   @override
+  void setEqualizer({required bool enabled, required List<double> gainsDb, required double preampDb}) =>
+      equalizer = (enabled, [...gainsDb], preampDb);
+  @override
   void stop() => log.add('stop');
   @override
   int? currentTicket() => playing;
@@ -1212,6 +1221,7 @@ class FakeAudio implements AudioBackend {
     int ticket, {
     int position = 0,
     int listened = 0,
+    int crossfade = 0,
     AudioFailKind? failure,
     bool available = false,
   }) =>
@@ -1221,6 +1231,7 @@ class FakeAudio implements AudioBackend {
         id: 0,
         positionMs: position,
         listenedMs: listened,
+        crossfadeMs: crossfade,
         buffering: false,
         available: available,
         failure: failure,

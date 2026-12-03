@@ -7,6 +7,7 @@
 - **Android, Sleep mode:** the play button is round while paused, as elsewhere.
 - **Web player on a phone with a notch or gesture bar:** the page stays clear of them.
 - **Controlling another device:** swiping back goes to the previous song every time, as on the device itself; before, it restarted a song more than a few seconds in.
+- **Windows and Linux, equalizer and crossfade:** the Android app's 10-band equalizer (presets, Custom, a preamp, -12 to +12 dB, never clipping, heard at once) and crossfade (1 to 12 s, never between songs that follow each other on the same album, off with Repeat One and before the sleep timer stops) are now in the desktop app, under Settings > Playback and lyrics. Both are off until turned on and are kept on the computer. With them off the sound and gapless play are exactly as before. A faded song counts as played to its end, once (ADR windows-0010).
 
 ## 1.1.3 (2026)
 

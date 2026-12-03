@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../desktop/media_bridge.dart';
 import '../desktop/power.dart';
 import '../player/audio_backend.dart';
+import '../player/audio_effects.dart';
 import '../player/player_controller.dart';
 import 'artwork_store.dart';
 import 'bridge.dart';
@@ -575,10 +576,32 @@ final playerProvider = Provider<PlayerController>((ref) {
     ref.watch(audioBackendProvider)(),
     volume: prefs.volume,
     normalise: prefs.normalise,
+    equalizer: EqChoice(
+      on: prefs.eqOn,
+      preset: EqPreset.byId(prefs.eqPreset),
+      custom: prefs.eqCustom ?? EqBands.flat,
+      preampDb: prefs.eqPreamp,
+    ),
+    crossfade: CrossfadeChoice(on: prefs.crossfadeOn, seconds: prefs.crossfadeSeconds),
   );
   player.state.addListener(() {
     prefs.volume = player.state.value.volume;
     prefs.normalise = player.state.value.normalise;
+  });
+  // ADR windows-0010: kept per computer, like the volume.
+  player.equalizer.addListener(() {
+    final eq = player.equalizer.value;
+    prefs
+      ..eqOn = eq.on
+      ..eqPreset = eq.preset.id
+      ..eqCustom = eq.custom
+      ..eqPreamp = eq.preampDb;
+  });
+  player.crossfade.addListener(() {
+    final crossfade = player.crossfade.value;
+    prefs
+      ..crossfadeOn = crossfade.on
+      ..crossfadeSeconds = crossfade.seconds;
   });
   ref.onDispose(player.dispose);
   return player;

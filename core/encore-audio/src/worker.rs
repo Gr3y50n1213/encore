@@ -4,6 +4,13 @@
 //! Songs are decoded ahead of what is heard, so at a join the decoder is already in the next
 //! song while the output still plays the one before. Changing the next song, or seeking, then
 //! means taking that back.
+//!
+//! A crossfade (docs/adr/windows-0010) is made here too. While a next song with a crossfade is
+//! set, the end of the current one is held back from the ring (`held`); when the current song
+//! has been decoded to its end and the next is ready, what is held becomes the overlap, mixed
+//! into the next song's start with equal-power curves. The current song's stretch of the ring
+//! ends where the overlap begins, so the timeline, the events and every take-back work as for
+//! a gapless join. Without a crossfade nothing is held, and the samples are untouched.
 
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -14,6 +21,7 @@ use std::time::Duration;
 use crate::decode::{SongDecoder, Step};
 use crate::engine::{EngineConfig, Event, Segment, Shared, lock};
 use crate::error::Failure;
+use crate::gain;
 use crate::output::OutputFormat;
 use crate::pipe::Pipe;
 use crate::ring::Ring;
@@ -21,6 +29,10 @@ use crate::source::{Item, ReaderCtl};
 
 /// How long the thread rests when there is nothing to decode.
 const REST: Duration = Duration::from_millis(5);
+/// The longest crossfade.
+const MAX_FADE_MS: i64 = 12_000;
+/// With less than this to overlap there is no crossfade: the join is gapless.
+const MIN_FADE_MS: i64 = 1_000;
 
 pub(crate) enum Command {
     Load {
@@ -85,6 +97,19 @@ impl Lane {
     }
 }
 
+/// A crossfade: the end of one song mixed into the start of the next.
+struct Overlap {
+    /// The song fading out.
+    from: u64,
+    /// The song fading in.
+    into: u64,
+    /// The fading song's last samples, at the output's rate. Kept whole until that song has
+    /// been heard, so taking the next song back can give them back to it.
+    tail: Vec<f32>,
+    /// Samples of `tail` mixed so far.
+    at: usize,
+}
+
 /// The song to follow.
 enum Next {
     None,
@@ -113,6 +138,11 @@ struct Worker {
     pending: Vec<f32>,
     pushed: usize,
     raw: Vec<f32>,
+    /// The end of the song being decoded, at the output's rate, held back from the ring while
+    /// a crossfade into the next song may come.
+    held: VecDeque<f32>,
+    /// A crossfade under way, or one whose fading song can still be given its end back.
+    overlap: Option<Overlap>,
 }
 
 pub(crate) fn run(
@@ -135,6 +165,8 @@ pub(crate) fn run(
         pending: Vec::new(),
         pushed: 0,
         raw: Vec::new(),
+        held: VecDeque::new(),
+        overlap: None,
     };
     let mut queue = VecDeque::new();
     loop {
@@ -212,6 +244,8 @@ impl Worker {
         self.pipe.reset();
         self.pending.clear();
         self.pushed = 0;
+        self.held.clear();
+        self.overlap = None;
     }
 
     fn drop_next(&mut self) {
@@ -335,20 +369,47 @@ impl Worker {
         if timeline.epoch != self.epoch || timeline.segments.len() < 2 {
             return;
         }
-        let Some(start) = timeline.segments.back().map(|s| s.start) else {
+        let Some((start, ticket)) = timeline.segments.back().map(|s| (s.start, s.ticket)) else {
             return;
         };
+        let before = self.ring.written_frames();
         if !self.ring.truncate(start, margin) {
             return; // About to be heard: too late.
         }
         timeline.segments.pop_back();
+        // The song taken back faded in over the end of the one before: that end is its own
+        // again, and may fade into another song.
+        let (restored, kept) = match self.overlap.take() {
+            Some(o) if o.into == ticket => (Some(o.tail), None),
+            other => (None, other),
+        };
         let written = self.ring.written_frames();
         if let Some(last) = timeline.segments.back_mut() {
-            last.end = Some(last.end.map_or(written, |end| end.min(written)));
+            if restored.is_some() {
+                last.end = None;
+                last.extra_ms = 0;
+            } else {
+                last.end = Some(last.end.map_or(written, |end| end.min(written)));
+            }
         }
         drop(timeline);
+        // The end of the song before, not yet in the ring when the next one was chained.
+        let mut end = Vec::new();
+        if restored.is_some() && start > before {
+            let left = self.pending.len() - self.pushed;
+            let n = (((start - before) as usize) * self.channels()).min(left);
+            end.extend_from_slice(&self.pending[self.pushed..self.pushed + n]);
+        }
         self.current = self.behind.pop();
         self.drop_pending();
+        self.overlap = kept;
+        if let Some(tail) = restored {
+            end.extend(tail);
+            self.held = VecDeque::from(end);
+            if let Some(lane) = self.current.as_mut() {
+                lane.closed = false;
+            }
+        }
     }
 
     fn seek(&mut self, position_ms: i64) {
@@ -372,6 +433,7 @@ impl Worker {
             s.start = start;
             s.base_ms = target;
             s.end = None;
+            s.extra_ms = 0;
             s.failure = None;
             s.listened_before_ms = listened;
         }
@@ -486,6 +548,7 @@ impl Worker {
             s.start = 0;
             s.base_ms = position;
             s.end = None;
+            s.extra_ms = 0;
             s.listened_before_ms = listened;
         }
         self.shared.sink.replace(Arc::clone(&ring), format);
@@ -524,6 +587,14 @@ impl Worker {
         }
         let heard = |ticket: u64| !timeline.segments.iter().any(|s| s.ticket == ticket);
         self.behind.retain(|l| !heard(l.ticket));
+        // A finished crossfade's tail is kept only while its song can still be taken back to.
+        if self
+            .overlap
+            .as_ref()
+            .is_some_and(|o| o.at >= o.tail.len() && heard(o.from))
+        {
+            self.overlap = None;
+        }
         if matches!(self.next, Next::None)
             && self
                 .current
@@ -545,18 +616,27 @@ impl Worker {
         }
         self.pending.clear();
         self.pushed = 0;
+        if self.release_held() {
+            return true;
+        }
+        let hold = self.hold_frames() * self.channels();
         let Some(lane) = self.current.as_mut() else {
             return false;
         };
         if !lane.finished {
-            if lane.broken || self.ring.free_frames() == 0 {
+            // While its end is held back, the song decodes on even with the ring full.
+            let room = self.ring.free_frames() > 0 || self.held.len() < hold;
+            if lane.broken || !room {
                 return false;
             }
             let Some(song) = lane.song.as_mut() else {
                 return false;
             };
             match song.step(&mut self.raw) {
-                Ok(Step::Audio { rate }) => self.pipe.feed(rate, &self.raw, &mut self.pending),
+                Ok(Step::Audio { rate }) => {
+                    self.pipe.feed(rate, &self.raw, &mut self.pending);
+                    self.shape();
+                }
                 Ok(Step::End) => lane.finished = true,
                 Err(_) if song.ctl.is_cancelled() => lane.broken = true,
                 Err(failure) => self.fail(failure),
@@ -564,6 +644,21 @@ impl Worker {
             return true;
         }
         let closed = lane.closed;
+        if !closed {
+            if self.finish_overlap() || self.begin_overlap() {
+                return true;
+            }
+            if !self.held.is_empty() {
+                if matches!(self.next, Next::Opening { .. }) {
+                    // The next song may still open in time; meanwhile `release_held` gives
+                    // the ring what it needs.
+                    return false;
+                }
+                // Too little left to fade over: it all goes on, and the join is gapless.
+                self.pending.extend(self.held.drain(..));
+                return true;
+            }
+        }
         let ready_rate = match &self.next {
             Next::Ready(next) => next.song.as_ref().map(|s| s.rate),
             _ => None,
@@ -573,7 +668,7 @@ impl Worker {
                 // The same rate: the next song continues through the resampler.
                 Some(rate) if self.pipe.carries(rate) => {
                     let join = self.ring.written_frames() + self.pipe.frames_owed();
-                    self.close(join);
+                    self.close(join, 0);
                     self.chain(join);
                     return true;
                 }
@@ -588,7 +683,7 @@ impl Worker {
             self.pipe.flush(&mut self.pending);
             if self.pending.is_empty() {
                 let end = self.ring.written_frames();
-                self.close(end);
+                self.close(end, 0);
             }
             return true;
         }
@@ -600,8 +695,142 @@ impl Worker {
         false
     }
 
-    /// Sets where the current song ends in the ring.
-    fn close(&mut self, end: u64) {
+    /// Frames of the current song's end to hold back for a crossfade into the next (0: none).
+    fn hold_frames(&self) -> usize {
+        let ms = match &self.next {
+            Next::Opening { item, .. } => item.crossfade_ms,
+            Next::Ready(lane) => lane.item.crossfade_ms,
+            Next::None => 0,
+        };
+        if ms <= 0 || self.current.as_ref().is_none_or(|l| l.closed) {
+            return 0;
+        }
+        (ms.min(MAX_FADE_MS) as u64 * u64::from(self.format.rate) / 1000) as usize
+    }
+
+    /// Gives the ring all that is held when no crossfade can follow any more, or a little of
+    /// it when the ring runs low, so holding a song's end back never stops the sound (the
+    /// crossfade is shorter then). False: nothing to give now.
+    fn release_held(&mut self) -> bool {
+        if self.held.is_empty() {
+            return false;
+        }
+        let rate = self.format.rate as usize;
+        let n = if self.hold_frames() == 0 {
+            self.held.len()
+        } else if self.ring.available_frames() < rate / 2 {
+            self.held.len().min(rate / 10 * self.channels())
+        } else {
+            return false;
+        };
+        self.pending.extend(self.held.drain(..n));
+        true
+    }
+
+    /// What the pipe just gave (in `pending`): mixed with the end of the song before while
+    /// they overlap, then held back while a crossfade into the next song may come.
+    fn shape(&mut self) {
+        self.mix_overlap();
+        self.hold_pending();
+    }
+
+    /// Moves `pending` behind what is held, and gives back what is more than a crossfade needs.
+    fn hold_pending(&mut self) {
+        let hold = self.hold_frames() * self.channels();
+        if hold == 0 && self.held.is_empty() {
+            return;
+        }
+        self.held.extend(self.pending.drain(..));
+        let excess = self.held.len().saturating_sub(hold);
+        self.pending.extend(self.held.drain(..excess));
+    }
+
+    /// Mixes the end of the song before into the start of this one, in `pending`.
+    fn mix_overlap(&mut self) {
+        let ch = self.channels();
+        let current = self.current.as_ref().map(|l| l.ticket);
+        let Some(o) = self.overlap.as_mut() else {
+            return;
+        };
+        let total = o.tail.len() / ch;
+        if Some(o.into) != current || o.at >= o.tail.len() || total == 0 {
+            return;
+        }
+        for frame in self.pending.chunks_exact_mut(ch) {
+            if o.at >= o.tail.len() {
+                break;
+            }
+            let (fall, rise) = fade_gains(o.at / ch, total);
+            for (s, a) in frame.iter_mut().zip(&o.tail[o.at..o.at + ch]) {
+                *s = gain::limit(*s * rise + *a * fall);
+            }
+            o.at += ch;
+        }
+    }
+
+    /// The song fading in ended before the fade did: the rest of the one fading out goes on
+    /// alone. False: no fade under way.
+    fn finish_overlap(&mut self) -> bool {
+        let ch = self.channels();
+        let current = self.current.as_ref().map(|l| l.ticket);
+        let Some(o) = self.overlap.as_mut() else {
+            return false;
+        };
+        let total = o.tail.len() / ch;
+        if Some(o.into) != current || o.at >= o.tail.len() || total == 0 {
+            return false;
+        }
+        for (k, frame) in o.tail[o.at..].chunks_exact(ch).enumerate() {
+            let (fall, _) = fade_gains(o.at / ch + k, total);
+            self.pending.extend(frame.iter().map(|a| a * fall));
+        }
+        o.at = o.tail.len();
+        self.hold_pending();
+        true
+    }
+
+    /// The current song has been decoded to its end and the next is ready: it fades in over
+    /// what is held of this one's end. False: no crossfade here.
+    fn begin_overlap(&mut self) -> bool {
+        let ch = self.channels();
+        let rate = u64::from(self.format.rate);
+        let (wanted_ms, into) = match &self.next {
+            Next::Ready(next) if next.song.is_some() => {
+                (next.item.crossfade_ms.min(MAX_FADE_MS), next.ticket)
+            }
+            _ => return false,
+        };
+        let Some(from) = self.current.as_ref().map(|l| l.ticket) else {
+            return false;
+        };
+        let least = (MIN_FADE_MS as u64 * rate / 1000) as usize;
+        let have = self.held.len() / ch + self.pipe.frames_owed() as usize;
+        if wanted_ms <= 0 || have < least {
+            return false;
+        }
+        // What the resampler still holds of this song is its very end.
+        self.pipe.flush(&mut self.pending);
+        self.held.extend(self.pending.drain(..));
+        let wanted = (wanted_ms as u64 * rate / 1000) as usize;
+        let excess = (self.held.len() / ch).saturating_sub(wanted) * ch;
+        self.pending.extend(self.held.drain(..excess));
+        let tail: Vec<f32> = self.held.drain(..).collect();
+        let fade_ms = ((tail.len() / ch) as u64 * 1000 / rate.max(1)) as i64;
+        let start = self.ring.written_frames() + (self.pending.len() / ch) as u64;
+        self.close(start, fade_ms);
+        self.chain(start);
+        self.overlap = Some(Overlap {
+            from,
+            into,
+            tail,
+            at: 0,
+        });
+        true
+    }
+
+    /// Sets where the current song ends in the ring, and how much of its end is heard under
+    /// the next song (a crossfade).
+    fn close(&mut self, end: u64, extra_ms: i64) {
         let Some(lane) = self.current.as_mut() else {
             return;
         };
@@ -616,6 +845,7 @@ impl Worker {
             .find(|s| s.ticket == lane.ticket)
         {
             s.end = Some(end);
+            s.extra_ms = extra_ms;
         }
     }
 
@@ -671,5 +901,30 @@ impl Worker {
             s.end = Some(end.max(s.start));
             s.failure = Some(failure);
         }
+    }
+}
+
+/// The gains of the song fading out and of the one fading in, `frame` frames into an overlap
+/// of `total`: equal power (cosine and sine), as two songs' sounds don't correlate.
+fn fade_gains(frame: usize, total: usize) -> (f32, f32) {
+    let x = frame as f64 / total.max(1) as f64 * std::f64::consts::FRAC_PI_2;
+    (x.cos() as f32, x.sin() as f32)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fade_gains;
+
+    #[test]
+    fn the_fade_is_equal_power_from_one_song_to_the_other() {
+        assert_eq!(fade_gains(0, 100), (1.0, 0.0));
+        for k in [1, 25, 50, 75, 99] {
+            let (fall, rise) = fade_gains(k, 100);
+            assert!((fall * fall + rise * rise - 1.0).abs() < 1e-6);
+            assert!(fall > 0.0 && rise > 0.0);
+        }
+        let (early, _) = fade_gains(10, 100);
+        let (late, _) = fade_gains(90, 100);
+        assert!(early > late);
     }
 }
