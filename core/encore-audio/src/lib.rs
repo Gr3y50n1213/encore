@@ -9,6 +9,8 @@
 //! - [`Engine::load`] plays a song; [`Engine::set_next`] gets the following one ready, and the
 //!   engine moves on to it without a gap.
 //! - [`Engine::seek`], [`Engine::pause`], [`Engine::set_volume`]; ReplayGain per [`Item`].
+//! - [`Engine::set_equalizer`]: the 10-band equalizer; [`Item::crossfade_ms`]: a crossfade
+//!   into the next song (docs/adr/windows-0010).
 //! - [`Event`]s say when a song is ready, started, how far it is, when it ended or failed.
 //!
 //! Inside: a decoder thread reads and decodes into a ring buffer, the sound device takes from
@@ -20,6 +22,7 @@
 
 mod decode;
 mod engine;
+mod eq;
 mod error;
 mod gain;
 mod http;
@@ -34,6 +37,7 @@ mod system;
 mod worker;
 
 pub use engine::{Engine, EngineConfig, Event, OutputKind, Status};
+pub use eq::{EQ_BANDS, EQ_CENTERS_HZ, EQ_MAX_DB, EQ_MIN_DB, EqSettings};
 pub use error::{FailKind, Failure};
 pub use output::{ManualOutput, OutputFormat};
 pub use source::{Item, Source};

@@ -50,7 +50,8 @@ fn a_file_plays_bit_for_bit_and_says_how_far_it_is() {
             ticket,
             id: 7,
             position_ms: 1_000,
-            listened_ms: 1_000
+            listened_ms: 1_000,
+            crossfade_ms: 0
         }
     );
     let positions: Vec<i64> = log
@@ -348,7 +349,8 @@ fn the_silent_output_plays_in_real_time() {
             ticket,
             id: 1,
             position_ms: 500,
-            listened_ms: 500
+            listened_ms: 500,
+            crossfade_ms: 0
         }
     );
     assert!(log.started_at(ticket).is_some());

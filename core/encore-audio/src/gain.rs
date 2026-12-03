@@ -26,7 +26,8 @@ pub(crate) fn apply(samples: &mut [f32], factor: f32) {
     }
 }
 
-fn limit(v: f32) -> f32 {
+/// Leaves `v` as it is up to 0.95 and eases what is above toward full scale.
+pub(crate) fn limit(v: f32) -> f32 {
     let size = v.abs();
     if size <= KNEE {
         return v;

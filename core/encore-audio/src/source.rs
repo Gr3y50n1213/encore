@@ -20,6 +20,9 @@ pub struct Item {
     pub replay_gain_db: Option<f64>,
     /// Where to start, in milliseconds (0: the beginning).
     pub start_ms: i64,
+    /// As a next song ([`crate::Engine::set_next`]): how long it fades in over the end of
+    /// the song before, in milliseconds (0: a gapless join).
+    pub crossfade_ms: i64,
 }
 
 impl Item {
@@ -29,6 +32,7 @@ impl Item {
             source,
             replay_gain_db: None,
             start_ms: 0,
+            crossfade_ms: 0,
         }
     }
 }
@@ -41,6 +45,7 @@ impl fmt::Debug for Item {
             .field("source", &self.source)
             .field("replay_gain_db", &self.replay_gain_db)
             .field("start_ms", &self.start_ms)
+            .field("crossfade_ms", &self.crossfade_ms)
             .finish()
     }
 }
