@@ -47,15 +47,10 @@ class CrossfadeRows extends StatelessWidget {
               onChanged: (on) => player.setCrossfade(choice.copyWith(on: on)),
             ),
             if (choice.on)
-              LevelSlider(
+              _CrossfadeLength(
                 key: const Key('crossfade-length'),
-                title: 'Length',
-                value: choice.seconds.toDouble(),
-                min: CrossfadeChoice.minSeconds.toDouble(),
-                max: CrossfadeChoice.maxSeconds.toDouble(),
-                shown: (v) => '${v.round()} s',
-                spoken: (v) => v.round() == 1 ? '1 second' : '${v.round()} seconds',
-                onChanged: (v) => player.setCrossfade(choice.copyWith(seconds: v.round())),
+                seconds: choice.seconds,
+                onChosen: (s) => player.setCrossfade(choice.copyWith(seconds: s)),
               ),
             // A crossfade can't be heard from a settings page: the app says what happened.
             if (choice.on && note != null) ...[
@@ -65,6 +60,39 @@ class CrossfadeRows extends StatelessWidget {
             const SettingsNote(crossfadeExplained),
           ],
         );
+      },
+    );
+  }
+}
+
+/// The length is set when the slider is let go, not at each step on the way: near a song's
+/// end every new length opens the next song again.
+class _CrossfadeLength extends StatefulWidget {
+  const _CrossfadeLength({required this.seconds, required this.onChosen, super.key});
+
+  final int seconds;
+  final ValueChanged<int> onChosen;
+
+  @override
+  State<_CrossfadeLength> createState() => _CrossfadeLengthState();
+}
+
+class _CrossfadeLengthState extends State<_CrossfadeLength> {
+  double? _held;
+
+  @override
+  Widget build(BuildContext context) {
+    return LevelSlider(
+      title: 'Length',
+      value: _held ?? widget.seconds.toDouble(),
+      min: CrossfadeChoice.minSeconds.toDouble(),
+      max: CrossfadeChoice.maxSeconds.toDouble(),
+      shown: (v) => '${v.round()} s',
+      spoken: (v) => v.round() == 1 ? '1 second' : '${v.round()} seconds',
+      onChanged: (v) => setState(() => _held = v),
+      onChangeEnd: (v) {
+        setState(() => _held = null);
+        widget.onChosen(v.round());
       },
     );
   }
@@ -83,6 +111,7 @@ class LevelSlider extends StatelessWidget {
     required this.spoken,
     required this.onChanged,
     this.spokenTitle,
+    this.onChangeEnd,
     super.key,
   });
 
@@ -98,6 +127,9 @@ class LevelSlider extends StatelessWidget {
 
   /// Called with whole steps only.
   final ValueChanged<double> onChanged;
+
+  /// Called once, when the slider is let go.
+  final ValueChanged<double>? onChangeEnd;
 
   @override
   Widget build(BuildContext context) {
@@ -138,6 +170,7 @@ class LevelSlider extends StatelessWidget {
                       final step = v.roundToDouble();
                       if (step != value) onChanged(step);
                     },
+                    onChangeEnd: onChangeEnd == null ? null : (v) => onChangeEnd!(v.roundToDouble()),
                   ),
                 ),
               ),

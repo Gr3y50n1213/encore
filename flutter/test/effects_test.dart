@@ -345,6 +345,29 @@ void main() {
       expect(find.text('Presets'), findsOneWidget);
     });
 
+    testWidgets('the crossfade length is set once, when the slider is let go', (tester) async {
+      final app = Harness(signedIn: true);
+      await app.pump(tester);
+      await go(tester, app, '/settings/playback');
+      await tap(tester, find.byKey(const Key('crossfade-switch')));
+      final player = app.container.read(playerProvider);
+      var changes = 0;
+      player.crossfade.addListener(() => changes++);
+      final slider = find.descendant(of: find.byKey(const Key('crossfade-length')), matching: find.byType(Slider));
+      await tester.ensureVisible(slider);
+      await Harness.settle(tester);
+      final finger = await tester.startGesture(tester.getCenter(slider));
+      for (var i = 0; i < 4; i++) {
+        await finger.moveBy(const Offset(40, 0));
+        await tester.pump();
+      }
+      expect(changes, 0, reason: 'nothing is set while the slider is held');
+      await finger.up();
+      await Harness.settle(tester);
+      expect(changes, 1);
+      expect(player.crossfade.value.seconds, greaterThan(6));
+    });
+
     testWidgets('crossfade: the switch, its length, the last crossfade and when it never happens', (tester) async {
       final app = Harness(signedIn: true);
       app.core.songsList[1] = song(2, album: 2);

@@ -487,6 +487,36 @@ class PlaybackFlowTest {
         }
     }
 
+    /** The timer running out while a swipe is still settling still stops the music. */
+    @Test
+    fun aSwipeAsTheSleepTimerRunsOutStaysStopped() {
+        assumeTrue("needs the Jellyfin replay (replayUrl)", replayUrl != null)
+        val host = CoreHost.get(rule.activity)
+        step("the profile from the sign-in test is open", TIMEOUT) { host.profileOpen.value }
+        val songs = albumSongs(host)
+        val network = host.network()
+        val quality = host.core.streamQuality(network)
+        host.core.setStreamQuality(network, StreamQuality.ORIGINAL)
+        try {
+            host.core.play(songs.map { it.id }, 0u, StartedFrom.ALBUM, null)
+            rule.runOnUiThread { PlaybackHub.playCurrent(rule.activity) }
+            step("the first song plays", TIMEOUT) { host.core.queue().current?.song?.id == songs[0].id && playing() }
+            onMain { PlaybackHub.seekTo(rule.activity, 0) }
+            val setAt = android.os.SystemClock.elapsedRealtime()
+            host.core.setSleepTimerSeconds(SLEEP_SECONDS.toUInt())
+            val swipeAt = setAt + SLEEP_SECONDS * 1_000L - SWIPE_BEFORE_END_MS
+            Thread.sleep((swipeAt - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+            onMain { PlaybackHub.swipeNext(rule.activity) }
+            Thread.sleep(SETTLE_MS)
+            assertFalse("the timer's stop held", playing())
+            step("the timer is cleared", TIMEOUT) { host.core.sleepTimer() == null }
+            step("the volume is back to full", TIMEOUT) { volume() == 1f }
+        } finally {
+            runCatching { host.core.cancelSleepTimer() }
+            host.core.setStreamQuality(network, quality)
+        }
+    }
+
     private fun playing(): Boolean = runBlocking { PlaybackHub.state.first().isPlaying }
 
     private fun <T> onMain(block: () -> T): T {
@@ -518,6 +548,8 @@ class PlaybackFlowTest {
         const val SLEEP_TIMEOUT = 22_000L
         const val FADING_BELOW = 0.95f
         const val SWIPE_LOOK_MS = 250L
+        // Inside the swipe's 600 ms settle, so the timer ends before the new song loads.
+        const val SWIPE_BEFORE_END_MS = 300L
         // ADR android-0011: a 3 s crossfade, started 12 s from the end (the helper is made 7 s before the fade).
         const val CROSSFADE_S = 3
         const val CROSSFADE_FROM_END_MS = 12_000L

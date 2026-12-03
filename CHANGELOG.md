@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Android, sleep timer:** swiping to another song just as the timer runs out no longer leaves the new song playing with no timer.
 - **Android, status bar:** the clock and battery icons turn light or dark at the point where each reads better, so they no longer look faint partway through a fade from dark to light.
 - **Android tablet, drag and drop:** a song that is already in the playlist can be added again with "Add anyway".
 - **Android, sleep timer:** swiping to another song while it fades no longer brings the volume back up.

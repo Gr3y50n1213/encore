@@ -1052,7 +1052,11 @@ class CorePlayback(
         if (timer == null) {
             // It ran out while paused and the core found it (`sleep_timer()` closes that
             // paused play as ended by the system): the next Play is a new play.
-            if (before != null && ranOut(before) && !exo.playWhenReady) startedUid = null
+            if (before != null && ranOut(before) && !exo.playWhenReady) {
+                startedUid = null
+                // A swipe still settling loads its song paused: the timer's stop stands.
+                pendingPlay = false
+            }
             // Cancelled, or ended by a handoff: no fade.
             abortFade()
         } else if (fadeBase != null && exo.isPlaying) {
@@ -1126,6 +1130,8 @@ class CorePlayback(
         sleepFade.clear()
         // Reported as an ordinary pause (`playback_paused`), which never logs a skip.
         exo.pause()
+        // A swipe still settling loads its song paused: the timer's stop stands.
+        pendingPlay = false
         val open = startedUid != null
         val listened = if (open) clock.listenedMs else 0L
         startedUid = null
@@ -1181,6 +1187,7 @@ class CorePlayback(
         val listened = if (startedUid != null) clock.listenedMs else 0L
         startedUid = null
         sleepTimer = null
+        pendingPlay = false
         abortFade()
         runCatching { core.sleepTimerEnded(listened) }
         Log.i(TAG, "sleep timer: ran out while paused")
