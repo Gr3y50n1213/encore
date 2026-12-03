@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Controlling another device:** swiping back goes to the previous song every time, as on the device itself; before, it restarted a song more than a few seconds in.
+
 - **Private listening goes with the music:** moving playback from a device that is listening privately turns Private listening on where it arrives, so nothing is stored there either (undone if the move fails).
 - **Playlists and Private listening:** songs added while listening privately, or with Learn from my listening off, no longer shape suggestions on any device. The songs are still added.
 - **Clear listening history:** a play made on a watch before the Clear, and delivered after it, stays cleared.

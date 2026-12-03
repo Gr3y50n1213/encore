@@ -177,6 +177,7 @@ class HandoffController extends Notifier<HandoffUi> {
             level: level,
             songIds: Int64List.fromList(songIds),
             uid: uid,
+            swipe: false,
           ),
         )));
     return true;

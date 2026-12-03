@@ -274,7 +274,7 @@ void main() {
     expect(app.container.read(playerProvider).state.value.positionMs, 42000);
     app.core.events_.add(_event(
       EventKind.remoteCommand,
-      command: RemoteCommand(kind: RemoteCommandKind.pause, songIds: Int64List(0)),
+      command: RemoteCommand(kind: RemoteCommandKind.pause, songIds: Int64List(0), swipe: false),
     ));
     await Harness.settle(tester);
     expect(app.container.read(playerProvider).state.value.playing, isFalse);
