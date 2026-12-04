@@ -1,0 +1,25 @@
+Encore is a free, open-source music player for your own music. It plays from a music server that you (or someone at home) run, or from folders on your phone. It is not a streaming service: it comes with no music, no account and no subscription.
+
+<b>Where your music can be</b>
+<ul>
+<li>Jellyfin, Emby, Navidrome and other OpenSubsonic servers, or Plex</li>
+<li>Folders on the phone itself</li>
+<li>No server yet? Try the built-in demo library</li>
+</ul>
+
+<b>What it does</b>
+<ul>
+<li>Library, search, albums, artists, playlists and likes</li>
+<li>Downloads and offline play</li>
+<li>Synced lyrics, word by word when your music has them</li>
+<li>Mixes that learn from your listening, on your own devices and server</li>
+<li>Equalizer, crossfade, volume leveling and a sleep timer</li>
+<li>A profile for each person, widgets, Android Auto and a year-end recap</li>
+<li>"Play on": move the music to another of your devices, a DLNA player or a Roku</li>
+</ul>
+
+Nothing is sent to the project: no ads, no analytics, no crash reports.
+
+An optional companion server, also free software, shares history, likes and mixes between your devices.
+
+This F-Droid build has no Google libraries, so it cannot play on a Chromecast or work with the Wear OS watch app. The builds on the project's GitHub page can.

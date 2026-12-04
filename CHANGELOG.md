@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Nothing changes in the released apps.
+
+- **F-Droid preparation:** a `foss` build of the Android phone app without Google's libraries (so without Chromecast and the Wear OS link), store text, and a workflow for the project's own F-Droid source (`docs/publishing/fdroid.md`, ADR android-0021).
+
 ## 1.2.0 (2026)
 
 The release notes are `docs/releases/v1.2.0.md`. Update over 1.1.3; nothing is converted.

@@ -1,0 +1,1 @@
+Equalizer and crossfade on Windows and Linux, and small fixes on Android, the web player and remote control.

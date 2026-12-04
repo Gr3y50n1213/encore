@@ -1,10 +1,7 @@
 package uk.gcartee.encore.app.wear
 
 import android.content.Context
-import android.net.Uri
 import android.util.Log
-import com.google.android.gms.wearable.PutDataMapRequest
-import com.google.android.gms.wearable.Wearable
 import java.io.File
 import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.core.EncoreException
@@ -13,8 +10,6 @@ import uk.gcartee.encore.wearlink.KeptSong
 import uk.gcartee.encore.wearlink.Paths
 import uk.gcartee.encore.wearlink.ForgetCodec
 import uk.gcartee.encore.wearlink.WatchPlay
-import uk.gcartee.encore.wearlink.WearGms
-import uk.gcartee.encore.wearlink.awaitOrNull
 
 /**
  * When a profile recorded nothing (Private listening, Guest, Learn from my listening off),
@@ -162,16 +157,8 @@ object WatchForget {
             current,
         )
         prefs.edit().putStringSet(KNOWN, known).putStringSet(FORGOTTEN, forgotten).apply()
-        if (forgotten.isEmpty() || prefs.getStringSet(SENT, null) == forgotten || !WearGms.available(context)) return
-        val request = PutDataMapRequest.create(Paths.FORGET)
-        WearGms.put(request.dataMap, ForgetCodec.encode(forgotten))
-        request.setUrgent()
-        val put = runCatching { Wearable.getDataClient(context).putDataItem(request.asPutDataRequest()).awaitOrNull() }.getOrNull()
-        if (put != null) prefs.edit().putStringSet(SENT, forgotten).apply()
-    }
-
-    /** The items the phone has handled are deleted, so they aren't delivered again. */
-    internal fun done(context: Context, item: Uri) {
-        runCatching { Wearable.getDataClient(context).deleteDataItems(item) }
+        if (forgotten.isEmpty() || prefs.getStringSet(SENT, null) == forgotten || !WearBridge.available(context)) return
+        val put = runCatching { WearBridge.put(context, Paths.FORGET, ForgetCodec.encode(forgotten), urgent = true) }.getOrDefault(false)
+        if (put) prefs.edit().putStringSet(SENT, forgotten).apply()
     }
 }

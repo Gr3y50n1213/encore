@@ -83,6 +83,11 @@ android {
             dimension = "device"
             applicationIdSuffix = ".tv"
         }
+        // The phone app for F-Droid, with no Google library: no Google Cast and no Wear OS
+        // link (docs/adr/android-0021). The same app ID as "phone".
+        create("foss") {
+            dimension = "device"
+        }
     }
 
     // Reproducible builds: AGP otherwise adds Google's dependency list to the signing block,
@@ -292,7 +297,8 @@ abstract class CheckVerifierVersion : DefaultTask() {
         if (version != expected.get()) {
             throw GradleException(
                 "core/Cargo.lock has rustls-platform-verifier-android $version but " +
-                    "gradle/libs.versions.toml pins ${expected.get()}: update rustlsPlatformVerifier",
+                    "gradle/libs.versions.toml pins ${expected.get()}: update rustlsPlatformVerifier " +
+                    "and the copy in app/src/foss/kotlin/org/rustls",
             )
         }
         stamp.get().asFile.writeText(version)
@@ -376,6 +382,12 @@ androidComponents {
             addStaticSourceDirectory(coreRoot.dir("bindings/tokens").asFile.absolutePath)
             // Stage W1: the phone-watch protocol, shared with the wear module (ADR android-0008).
             addStaticSourceDirectory(rootProject.layout.projectDirectory.dir("wearlink/src").asFile.absolutePath)
+            // The code that needs Google's libraries: every build but F-Droid's, which has
+            // twins of it in src/foss (AGP adds that folder to "foss" by itself).
+            if (variant.flavorName != "foss") {
+                addStaticSourceDirectory(layout.projectDirectory.dir("src/google/kotlin").asFile.absolutePath)
+                addStaticSourceDirectory(rootProject.layout.projectDirectory.dir("wearlink/gms").asFile.absolutePath)
+            }
         }
         variant.sources.assets?.addGeneratedSourceDirectory(licenceAssets, LicenceAssets::outputDir)
         variant.sources.assets?.addGeneratedSourceDirectory(soundModelAssets, SoundModelAssets::outputDir)
@@ -400,20 +412,25 @@ dependencies {
     implementation(libs.core.ktx)
     implementation(libs.jna) { artifact { type = "aar" } }
     implementation(libs.coroutines.android)
-    implementation(libs.rustls.platform.verifier)
+    // F-Droid compiles this one from source instead (src/foss/kotlin/org/rustls).
+    "phoneImplementation"(libs.rustls.platform.verifier)
+    "tvImplementation"(libs.rustls.platform.verifier)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
     implementation(libs.media3.datasource)
     // Play on a TV (ADR android-0007): Media3's Cast player and Google's Cast framework.
-    implementation(libs.media3.cast)
-    implementation(libs.play.services.cast.framework)
+    "phoneImplementation"(libs.media3.cast)
+    "phoneImplementation"(libs.play.services.cast.framework)
+    "tvImplementation"(libs.media3.cast)
+    "tvImplementation"(libs.play.services.cast.framework)
     // The Cast library's usage reports to Google: see the manifest, where the data-transport
     // "cct" backend's registration is removed (ADR android-0007).
     // Phase 9 (WP6): home-screen widgets.
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
     // Stage W1 (approved by the owner, 27 November 2026): the Wear OS link (ADR android-0008).
-    implementation(libs.play.services.wearable)
+    "phoneImplementation"(libs.play.services.wearable)
+    "tvImplementation"(libs.play.services.wearable)
 
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)

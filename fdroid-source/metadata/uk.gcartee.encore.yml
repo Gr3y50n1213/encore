@@ -1,0 +1,18 @@
+AntiFeatures:
+  - NonFreeDep
+Categories:
+  - Multimedia
+License: MPL-2.0
+AuthorName: Gr3y50n1213
+SourceCode: https://github.com/Gr3y50n1213/encore
+IssueTracker: https://github.com/Gr3y50n1213/encore/issues
+Changelog: https://github.com/Gr3y50n1213/encore/releases
+Name: Encore
+Summary: Music player for your own music
+Description: |-
+  Encore plays your own music, from a Jellyfin, Emby, Navidrome (or other OpenSubsonic)
+  or Plex server that you or someone at home runs, or from folders on the phone. It comes
+  with no music, no account and no subscription, and sends nothing to the project.
+
+  This build includes Google's Cast library (Play on a Chromecast) and Google's watch
+  library (the Wear OS app). Both are closed source.
