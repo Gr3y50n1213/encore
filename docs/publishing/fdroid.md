@@ -7,7 +7,7 @@ Facts read on **4 December 2026**. There are two separate things:
 | Who finds it | People you give the address to | Everyone who searches F-Droid |
 | What it serves | The files from GitHub releases | A build F-Droid makes itself, without Google libraries |
 | Chromecast and Wear OS watch | Yes | No |
-| When | Once the two settings below are made | Not before about 6 February 2027 |
+| When | **Live since 4 December 2026** | Not before about 6 February 2027 |
 
 ## 1. The project's own source
 
@@ -18,7 +18,7 @@ Address: `https://gr3y50n1213.github.io/encore/fdroid/repo`. The page
 hand. It takes the phone and TV APKs of the two newest releases, checks their sums and
 signature, and signs the index with the source's own key. It builds nothing.
 
-**It needs, once:**
+**Set up on 4 December 2026 (needed again only if the repository moves):**
 
 1. Two repository secrets: `ENCORE_FDROID_REPO_KEYSTORE_B64` (the keystore file, base64) and
    `ENCORE_FDROID_REPO_KEYSTORE_PASSWORD`. Key name inside the keystore: `encore-repo`.
@@ -29,6 +29,9 @@ signature, and signs the index with the source's own key. It builds nothing.
 added the source has to remove it and add it again. Keep two copies off GitHub; never commit it.
 
 The watch app is left out: it has the phone app's ID and a higher version code.
+
+`fdroidserver` is installed from `fdroid-source/requirements.txt`, at exact versions with file
+hashes (Ubuntu's own is too old for apps built with the newest Android).
 
 ## 2. The official catalogue
 
@@ -44,12 +47,15 @@ The watch app is left out: it has the phone app's ID and a higher version code.
   (IzzyOnDroid, another catalogue, **rejects** such apps, so do not submit there.)
 
 **Ready in the repository:** the `foss` flavour, checked by `make check-android`, and the store
-text and icon in `fastlane/metadata/android/en-US/`. Screenshots are still to be added, in
-`images/phoneScreenshots/`, after the owner approves them.
+text, icon and phone screenshots (owner approved) in `fastlane/metadata/android/en-US/`.
+
+**Not tried yet:** the `foss` build is compiled by every check but has never been run on a
+device or emulator. Before submitting, install it, sign in to a server over `https` (its
+certificate check is compiled from the copied source) and play a song.
 
 **Steps, in February:**
 
-1. Check the policy pages again. Add the screenshots.
+1. Check the policy pages again, and try the `foss` build on a device (see above).
 2. Make a normal release, so a tag contains the `foss` flavour and the store text. Add
    `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (500 characters at most).
 3. Create a free account on gitlab.com and fork `fdroid/fdroiddata`.
