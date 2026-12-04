@@ -38,10 +38,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: fdroidserver, from Ubuntu's own packages
+      # Ubuntu's own fdroidserver is too old to read apps built for the newest Android.
+      # Installed before any step holds the key; apksigner comes from the runner's Android SDK.
+      - name: fdroidserver, at exact versions with their fingerprints
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends fdroidserver apksigner
+          python3 -m venv "$RUNNER_TEMP/fdroid"
+          "$RUNNER_TEMP/fdroid/bin/pip" install --quiet --require-hashes -r fdroid-source/requirements.txt
 
       # The watch app is left out on purpose: it has the phone app's ID and a higher version
       # code, so a phone could be offered it as an update.
@@ -92,7 +94,7 @@ jobs:
             echo "keypass: $password"
             echo "keydname: CN=Encore F-Droid repository"
           } > work/config.yml
-          (cd work && fdroid update)
+          (cd work && "$RUNNER_TEMP/fdroid/bin/fdroid" update)
           rm -f work/source.p12 work/config.yml
 
       - name: It lists both apps and is signed with the source's key
@@ -102,7 +104,10 @@ jobs:
           packages = json.load(open("work/repo/index-v2.json"))["packages"]
           assert sorted(packages) == ["uk.gcartee.encore", "uk.gcartee.encore.tv"], sorted(packages)
           for name, app in packages.items():
-              print(name, sorted(v["manifest"]["versionName"] for v in app["versions"].values()))
+              for version in app["versions"].values():
+                  labels = sorted(version.get("antiFeatures", {}))
+                  print(name, version["manifest"]["versionName"], labels)
+                  assert labels == ["NonFreeDep"], (name, labels)
           PY
           keytool -printcert -jarfile work/repo/index-v1.jar | tr -d ':' | grep -qi "$REPO_CERT"
 
