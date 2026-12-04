@@ -90,6 +90,7 @@ androidComponents {
     onVariants { variant ->
         // The phone-watch protocol, shared with the phone app.
         variant.sources.kotlin?.addStaticSourceDirectory(rootProject.layout.projectDirectory.dir("wearlink/src").asFile.absolutePath)
+        variant.sources.kotlin?.addStaticSourceDirectory(rootProject.layout.projectDirectory.dir("wearlink/gms").asFile.absolutePath)
         variant.resValues.put(
             variant.makeResValueKey("string", "app_name"),
             appName.map { ResValue(it, "From core/encore-core/src/brand.rs") },

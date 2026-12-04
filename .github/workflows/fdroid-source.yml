@@ -1,0 +1,132 @@
+# Encore's own F-Droid source (docs/publishing/fdroid.md). It takes the phone and TV APKs
+# of the two newest GitHub releases, checks that they are those releases' files signed with
+# the app's key, has fdroidserver write and sign the F-Droid index with the source's own
+# key, and publishes the result on GitHub Pages. It builds no app.
+#
+# It needs two repository secrets (the source's keystore, base64, and its password) and
+# GitHub Pages set to "GitHub Actions".
+#
+# Actions are pinned to commit SHAs; the comment names the release.
+name: fdroid-source
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fdroid-source
+  cancel-in-progress: false
+
+env:
+  # The app's signing certificate (public): what every released APK carries.
+  APP_CERT: 14165ac2eae67d636b1c13105a79fef53c2dee75883e32d170a3607758abd510
+  # The source's signing certificate (public): people check it when they add the source.
+  REPO_CERT: 2D2990D4495412FE3C81AF1FE508F7176544E665BF177E92F66C5DEB76A5851C
+  REPO_URL: https://gr3y50n1213.github.io/encore/fdroid/repo
+
+jobs:
+  build:
+    name: "Check the released apps and write the index"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: fdroidserver, from Ubuntu's own packages
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends fdroidserver apksigner
+
+      # The watch app is left out on purpose: it has the phone app's ID and a higher version
+      # code, so a phone could be offered it as an update.
+      - name: The two newest releases' apps, checked
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p work/repo work/metadata
+          tags="$(gh release list -R "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 2 --json tagName --jq '.[].tagName')"
+          test -n "$tags"
+          bt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          for tag in $tags; do
+            v="${tag#v}"
+            dir="work/dl/$v"
+            gh release download "$tag" -R "$GITHUB_REPOSITORY" -D "$dir" -p "encore-$v.apk" -p "encore-tv-$v.apk" -p SHA256SUMS
+            (cd "$dir" && grep -E "  encore(-tv)?-$v\.apk\$" SHA256SUMS | sha256sum -c -)
+            for apk in "$dir/encore-$v.apk" "$dir/encore-tv-$v.apk"; do
+              "$bt/apksigner" verify --print-certs "$apk" | grep -q "certificate SHA-256 digest: $APP_CERT" \
+                || { echo "$apk is not signed with the app's key" >&2; exit 1; }
+              cp "$apk" work/repo/
+            done
+          done
+          ls -l work/repo
+
+      - name: Write and sign the index
+        env:
+          KEYSTORE_B64: ${{ secrets.ENCORE_FDROID_REPO_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ENCORE_FDROID_REPO_KEYSTORE_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_B64" && test -n "$KEYSTORE_PASSWORD" \
+            || { echo "the source's key is not in the repository's secrets (docs/publishing/fdroid.md)" >&2; exit 1; }
+          password="$(printf '%s' "$KEYSTORE_PASSWORD" | tr -cd 'A-Za-z0-9')"
+          echo "::add-mask::$password"
+          cp fdroid-source/metadata/*.yml work/metadata/
+          cp flutter/linux/packaging/icons/hicolor/512x512/apps/encore.png work/icon.png
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | tr -cd 'A-Za-z0-9+/=' | base64 -d > work/source.p12
+          {
+            echo "sdk_path: $ANDROID_HOME"
+            echo "repo_url: $REPO_URL"
+            echo "repo_name: Encore"
+            echo "repo_description: Encore's own releases, the same files as on its GitHub page."
+            echo "repo_icon: icon.png"
+            echo "archive_older: 0"
+            echo "repo_keyalias: encore-repo"
+            echo "keystore: source.p12"
+            echo "keystorepass: $password"
+            echo "keypass: $password"
+            echo "keydname: CN=Encore F-Droid repository"
+          } > work/config.yml
+          (cd work && fdroid update)
+          rm -f work/source.p12 work/config.yml
+
+      - name: It lists both apps and is signed with the source's key
+        run: |
+          python3 -I -B - <<'PY'
+          import json
+          packages = json.load(open("work/repo/index-v2.json"))["packages"]
+          assert sorted(packages) == ["uk.gcartee.encore", "uk.gcartee.encore.tv"], sorted(packages)
+          for name, app in packages.items():
+              print(name, sorted(v["manifest"]["versionName"] for v in app["versions"].values()))
+          PY
+          keytool -printcert -jarfile work/repo/index-v1.jar | tr -d ':' | grep -qi "$REPO_CERT"
+
+      - name: The page
+        run: |
+          mkdir -p site/fdroid
+          cp -r work/repo site/fdroid/repo
+          sed -e "s|@REPO_URL@|$REPO_URL|g" -e "s|@FINGERPRINT@|$REPO_CERT|g" fdroid-source/index.html > site/index.html
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+  publish:
+    name: "Publish on GitHub Pages"
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

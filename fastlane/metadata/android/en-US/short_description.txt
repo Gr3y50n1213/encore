@@ -1,0 +1,1 @@
+A player for your own music: Jellyfin, Emby, Navidrome, Plex or your files

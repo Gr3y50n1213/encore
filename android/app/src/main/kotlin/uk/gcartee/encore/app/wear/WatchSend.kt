@@ -6,13 +6,9 @@ import android.app.job.JobInfo
 import android.content.Context
 import android.net.Uri
 import android.util.Log
-import com.google.android.gms.wearable.CapabilityClient
-import com.google.android.gms.wearable.ChannelClient
-import com.google.android.gms.wearable.Wearable
 import java.io.File
 import java.io.InputStream
 import java.security.MessageDigest
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,7 +16,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import uk.gcartee.encore.app.core.CoreHost
 import uk.gcartee.encore.app.widgets.SnapshotPrivacy
 import uk.gcartee.encore.app.widgets.SnapshotRead
@@ -28,10 +23,6 @@ import uk.gcartee.encore.app.widgets.SnapshotReader
 import uk.gcartee.encore.core.Network
 import uk.gcartee.encore.core.Song
 import uk.gcartee.encore.wearlink.KeptSong
-import uk.gcartee.encore.wearlink.KeptSongCodec
-import uk.gcartee.encore.wearlink.Paths
-import uk.gcartee.encore.wearlink.WearGms
-import uk.gcartee.encore.wearlink.awaitOrNull
 
 /**
  * ADR android-0017: songs kept on the watch. Only audio already on this phone (downloads and
@@ -41,7 +32,6 @@ import uk.gcartee.encore.wearlink.awaitOrNull
 object WatchSend {
     private const val TAG = "WatchSend"
     const val MOST_SONGS = 100
-    private const val CLOSE_WAIT_MS = 60_000L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val oneAtATime = Mutex()
@@ -68,7 +58,7 @@ object WatchSend {
             val host = CoreHost.get(app)
             val refusal = refusal(host, app)
             if (refusal != null) return@launch tell(refusal)
-            if (watch(app) == null) return@launch tell("No watch with Encore in reach")
+            if (WearBridge.watchNode(app) == null) return@launch tell("No watch with Encore in reach")
             val profile = runCatching { host.core.currentProfile() }.getOrNull() ?: return@launch
             val at = System.currentTimeMillis()
             val wanted = songs.distinctBy { it.id }.take(MOST_SONGS).map { song ->
@@ -125,7 +115,7 @@ object WatchSend {
                 queue.drop(context) { it.profile == profile }
                 break
             }
-            val node = watch(context)
+            val node = WearBridge.watchNode(context)
             if (node == null) {
                 again = true
                 break
@@ -137,7 +127,7 @@ object WatchSend {
                 continue
             }
             val meta = KeptSong(key(profile, next.songId), next.title, next.artist, next.album, next.durationMs, audio.size)
-            val ok = runCatching { transfer(context, node, meta, audio) }
+            val ok = runCatching { WearBridge.sendSong(context, node, meta, audio.open) }
                 .onFailure { Log.w(TAG, "A song didn't reach the watch: ${it.javaClass.simpleName}") }
                 .getOrDefault(false)
             if (ok) {
@@ -183,14 +173,6 @@ object WatchSend {
         return if (privacy != null && privacy != SnapshotPrivacy.NORMAL) "A profile with a PIN keeps no songs on a watch" else null
     }
 
-    private suspend fun watch(context: Context): String? {
-        if (!WearGms.available(context)) return null
-        val nodes = Wearable.getCapabilityClient(context)
-            .getCapability(Paths.WATCH_CAPABILITY, CapabilityClient.FILTER_REACHABLE)
-            .awaitOrNull()?.nodes.orEmpty()
-        return (nodes.firstOrNull { it.isNearby } ?: nodes.firstOrNull())?.id
-    }
-
     private class Audio(val size: Long, val open: () -> InputStream?)
 
     /** The song's audio if it is on this phone, as the player would open it. */
@@ -207,30 +189,5 @@ object WatchSend {
             if (size > 0) Audio(size) { context.contentResolver.openInputStream(uri) } else null
         }
         }.getOrNull()
-    }
-
-    private suspend fun transfer(context: Context, node: String, meta: KeptSong, audio: Audio): Boolean {
-        val client = Wearable.getChannelClient(context)
-        val channel = client.openChannel(node, Paths.SONG_CHANNEL + meta.key).awaitOrNull() ?: return false
-        // The watch closes the channel once it has the whole song.
-        val closed = CompletableDeferred<Unit>()
-        val callback = object : ChannelClient.ChannelCallback() {
-            override fun onChannelClosed(c: ChannelClient.Channel, closeReason: Int, appSpecificErrorCode: Int) {
-                closed.complete(Unit)
-            }
-        }
-        client.registerChannelCallback(channel, callback).awaitOrNull()
-        try {
-            val out = client.getOutputStream(channel).awaitOrNull() ?: return false
-            out.use { sink ->
-                KeptSongCodec.write(sink, meta)
-                val source = audio.open() ?: return false
-                source.use { it.copyTo(sink) }
-            }
-            return withTimeoutOrNull(CLOSE_WAIT_MS) { closed.await() } != null
-        } finally {
-            client.unregisterChannelCallback(callback)
-            client.close(channel)
-        }
     }
 }

@@ -2,8 +2,6 @@ package uk.gcartee.encore.app.wear
 
 import android.content.Context
 import android.util.Log
-import com.google.android.gms.wearable.PutDataMapRequest
-import com.google.android.gms.wearable.Wearable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -27,8 +25,6 @@ import uk.gcartee.encore.wearlink.OutputChoice
 import uk.gcartee.encore.wearlink.Outputs
 import uk.gcartee.encore.wearlink.OutputsCodec
 import uk.gcartee.encore.wearlink.Paths
-import uk.gcartee.encore.wearlink.WearGms
-import uk.gcartee.encore.wearlink.awaitOrNull
 
 /**
  * ADR android-0017: the watch's "Play on". The watch asks; the phone answers with the same
@@ -149,12 +145,8 @@ internal object WearOutputs {
     }
 
     private suspend fun put(context: Context, path: String, values: Map<String, Any>) {
-        if (!WearGms.available(context)) return
-        runCatching {
-            val request = PutDataMapRequest.create(path)
-            WearGms.put(request.dataMap, values)
-            request.setUrgent()
-            Wearable.getDataClient(context).putDataItem(request.asPutDataRequest()).awaitOrNull()
-        }.onFailure { Log.w(TAG, "Couldn't tell the watch: ${it.javaClass.simpleName}") }
+        if (!WearBridge.available(context)) return
+        runCatching { WearBridge.put(context, path, values, urgent = true) }
+            .onFailure { Log.w(TAG, "Couldn't tell the watch: ${it.javaClass.simpleName}") }
     }
 }

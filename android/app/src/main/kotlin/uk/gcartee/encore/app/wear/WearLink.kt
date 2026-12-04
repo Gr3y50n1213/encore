@@ -4,10 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.util.Log
-import com.google.android.gms.wearable.Asset
-import com.google.android.gms.wearable.CapabilityClient
-import com.google.android.gms.wearable.PutDataMapRequest
-import com.google.android.gms.wearable.Wearable
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,8 +31,6 @@ import uk.gcartee.encore.wearlink.NowCodec
 import uk.gcartee.encore.wearlink.NowPlaying
 import uk.gcartee.encore.wearlink.Paths
 import uk.gcartee.encore.wearlink.Throttle
-import uk.gcartee.encore.wearlink.WearGms
-import uk.gcartee.encore.wearlink.awaitOrNull
 
 /**
  * Stage W1 (docs/adr/android-0008-wear-os-app.md): the phone's side of the Wear OS link.
@@ -103,7 +97,7 @@ object WearLink {
         if (attached) return
         attached = true
         val context = host.context.applicationContext
-        val gms = WearGms.available(context)
+        val gms = WearBridge.available(context)
         val pebble = PebbleLink.attach(context) { pebbleOpened(host) }
         if (!gms && !pebble) return
         if (gms) {
@@ -111,14 +105,7 @@ object WearLink {
             scope.launch { host.listening.privateOn.collect { catchUp(host) } }
             scope.launch { host.listening.guestOn.collect { catchUp(host) } }
             scope.launch { host.listening.learning.collect { catchUp(host) } }
-            val capabilities = Wearable.getCapabilityClient(context)
-            scope.launch {
-                val info = capabilities.getCapability(Paths.WATCH_CAPABILITY, CapabilityClient.FILTER_REACHABLE).awaitOrNull()
-                watchChanged(host, info?.nodes?.isNotEmpty() == true)
-            }
-            runCatching {
-                capabilities.addListener({ info -> watchChanged(host, info.nodes.isNotEmpty()) }, Paths.WATCH_CAPABILITY)
-            }.onFailure { Log.w(TAG, "No capability listener: ${it.javaClass.simpleName}") }
+            WearBridge.watchForWatches(context, scope) { watchChanged(host, it) }
         }
 
         scope.launch { PlaybackHub.state.collect { onState(host, it) } }
@@ -252,16 +239,12 @@ object WearLink {
         val bytes = state.entry?.song?.let { coverBytes(host, context, it.id) }
         // A cover saved after the song started goes out too, though nothing else changed.
         if (!now.needsSendAfter(lastNow) && (bytes != null) == lastHadCover) return false
-        val request = PutDataMapRequest.create(Paths.NOW)
-        WearGms.put(request.dataMap, NowCodec.encode(now))
-        if (bytes != null) request.dataMap.putAsset(NowCodec.COVER, Asset.createFromBytes(bytes))
-        request.setUrgent()
-        val put = Wearable.getDataClient(context).putDataItem(request.asPutDataRequest()).awaitOrNull()
-        if (put != null) {
+        val put = WearBridge.put(context, Paths.NOW, NowCodec.encode(now), urgent = true, assetKey = NowCodec.COVER, asset = bytes)
+        if (put) {
             lastNow = now
             lastHadCover = bytes != null
         }
-        return put != null
+        return put
     }
 
     private fun buildNow(host: CoreHost, context: Context): NowPlaying {
@@ -330,11 +313,9 @@ object WearLink {
     private suspend fun publishMixes(host: CoreHost, context: Context): Boolean {
         val mixes = buildMixes(host, context)
         if (mixes == lastMixes) return false
-        val request = PutDataMapRequest.create(Paths.MIXES)
-        WearGms.put(request.dataMap, MixesCodec.encode(mixes))
-        val put = Wearable.getDataClient(context).putDataItem(request.asPutDataRequest()).awaitOrNull()
-        if (put != null) lastMixes = mixes
-        return put != null
+        val put = WearBridge.put(context, Paths.MIXES, MixesCodec.encode(mixes), urgent = false)
+        if (put) lastMixes = mixes
+        return put
     }
 
     private fun buildMixes(host: CoreHost, context: Context): Mixes {

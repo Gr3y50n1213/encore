@@ -29,24 +29,7 @@ Facts read on **30 November 2026**. Read [README.md](README.md) first.
 
 ## 2. F-Droid (Android, free software only)
 
-**Today Encore is not eligible.** F-Droid forbids Google Play services libraries; the app must offer a build without them [8]. Encore uses `play-services-cast-framework`, `play-services-wearable` (and `media3-cast`, which depends on Cast).
-
-**Changes needed**
-1. A second build variant without Cast and without the Wear link (`android/app/build.gradle.kts`, code in `playback/tv/` and `wear/`). The watch app depends on the same library, so leave it out.
-2. Build everything from source with free tools, including the Rust core; justify the model file `yamnet-v1.bin` (Apache-2.0, see its `NOTICE`); ready-made binaries only from the sources F-Droid allows [8].
-3. Declare any "anti-features" (warnings such as dependence on a non-free service); hiding them leads to rejection [8].
-4. Add store text and pictures in the repository in the "Fastlane" folder layout [9].
-
-**Steps** [9]
-1. No fee; a GitLab account.
-2. Tag the release in git.
-3. Copy (fork) the `fdroiddata` project, add `metadata/<app ID>.yml`.
-4. Run `fdroid lint`, `fdroid rewritemeta`, `fdroid build`, or use the online checks.
-5. Open a merge request marked "New App". Staff review it (time **not confirmed**). After merging, the app appears in about 24 to 48 hours.
-
-**Signing.** F-Droid signs with its own key, so users cannot switch between the GitHub and F-Droid versions without reinstalling. "Reproducible builds" (F-Droid proves its build equals yours and can ship your signature) avoid this; decide at the start because switching later is hard [9].
-
-An AI-material rule was not found on the page read (**not confirmed**).
+Moved to [fdroid.md](fdroid.md) (4 December 2026): the `foss` build without Google libraries now exists, the project's own F-Droid source is described there, and the official catalogue can be asked from about February 2027.
 
 ## 3. Samsung Galaxy Store (Samsung Android phones and tablets)
 

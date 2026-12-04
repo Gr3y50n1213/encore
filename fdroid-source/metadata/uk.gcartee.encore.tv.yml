@@ -1,0 +1,16 @@
+AntiFeatures:
+  - NonFreeDep
+Categories:
+  - Multimedia
+License: MPL-2.0
+AuthorName: Gr3y50n1213
+SourceCode: https://github.com/Gr3y50n1213/encore
+IssueTracker: https://github.com/Gr3y50n1213/encore/issues
+Changelog: https://github.com/Gr3y50n1213/encore/releases
+Name: Encore TV
+Summary: Your own music on a TV or projector
+Description: |-
+  Encore for Android TV, Google TV and Android projectors, worked with the remote. It plays
+  your own music from the music server that you or someone at home runs.
+
+  This build includes Google's Cast and watch libraries, which are closed source.

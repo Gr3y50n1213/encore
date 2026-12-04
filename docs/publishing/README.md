@@ -24,7 +24,8 @@ This is not legal advice.
 | [LG](lg-webos.md) | LG TVs (webOS) | Not confirmed | Hard | Test documents; a demo server |
 | [Samsung TV](samsung-tv.md) | Samsung TVs (Tizen) | Not confirmed | Hard | New sellers can publish in the United States only |
 | [Flathub](linux-flathub.md) | Linux PCs | Free | Hard, may be refused | Flathub's rules on AI-written material |
-| [Others](other-stores.md) | F-Droid, Samsung Galaxy Store, a hosted web player | Mostly free | Varies | F-Droid forbids Google's libraries |
+| [F-Droid](fdroid.md) | Android, free software only | Free | Medium | Official catalogue from about February 2027; own source before that |
+| [Others](other-stores.md) | Samsung Galaxy Store, a hosted web player | Mostly free | Varies | F-Droid forbids Google's libraries |
 
 ## Suggested order (my advice)
 
@@ -36,7 +37,7 @@ This is not legal advice.
 6. **Amazon**, if you own a Fire device to test on.
 7. **LG**, then **Samsung**.
 8. **Roku** only after the changes in its guide, or never.
-9. **Flathub and F-Droid** only after reading their blockers and deciding the work is worth it.
+9. **F-Droid** from about February 2027 ([fdroid.md](fdroid.md)); **Flathub** only after reading its blockers and deciding the work is worth it.
 
 ## Shared preparation (do this once)
 
@@ -69,7 +70,7 @@ This is not legal advice.
 
 - MPL-2.0 lets you give out built apps, as long as people are told how to get the source code (LICENSE, section 3.2). Put the repository link in every store description.
 - The companion server (AGPL-3.0) is not uploaded to any store in these guides.
-- The Android apps include Google's closed-source Cast and Wear libraries (`android/THIRD_PARTY_LICENSES.md`). Fine for Google Play; **not allowed on F-Droid**.
+- The Android apps include Google's closed-source Cast and Wear libraries (`android/THIRD_PARTY_LICENSES.md`). Fine for Google Play; not allowed on F-Droid, which gets the `foss` build without them ([fdroid.md](fdroid.md)).
 - `flutter/THIRD_PARTY_LICENSES.md` says the licence texts of the desktop app's indirect packages have not been read one by one. Do that before publishing.
 - Full agreements of the Roku, Samsung, LG and Amazon stores were not read, so whether any term clashes with open-source licences is **not confirmed**. Read each agreement when you sign up, looking for words about "open source", "copyleft" or "public software".
 
