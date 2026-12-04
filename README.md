@@ -45,7 +45,7 @@ Everything is on the **[Releases page](https://github.com/Gr3y50n1213/encore/rel
 | Linux, 64-bit Intel or AMD | `encore-desktop-1.2.0-linux-x64.tar.gz` or `encore-desktop-1.2.0-linux-x86_64.AppImage` | [Linux](docs/windows-linux/INSTALL.md#linux) |
 | Companion server (optional) | `encore-server-1.2.0-windows-x64.zip`, `encore-server-1.2.0-linux-x64.tar.gz`, `encore-server-1.2.0-linux-arm64.tar.gz`, `encore-server-1.2.0-macos-arm64.tar.gz`, or the Docker image `ghcr.io/gr3y50n1213/encore-server:1.2.0` | [Companion server](docs/server/INSTALL.md) |
 
-There are **no iPhone, iPad, Mac or Apple TV apps** yet ([roadmap](docs/ROADMAP.md)). Encore is not in any app store; you install it from these files.
+There are **no iPhone, iPad, Mac or Apple TV apps** yet ([roadmap](docs/ROADMAP.md)). Encore is not in any app store. You install it from these files, or, for the Android phone, tablet and TV apps, from the project's own [F-Droid source](https://gr3y50n1213.github.io/encore/) so the F-Droid app can keep them up to date.
 
 **Not tried on real hardware yet** includes the LG and Samsung TV apps (no such TV was available), the Pebble watchapp, Google Cast, the Wear OS app, foldable layouts, the Linux app and the Windows on ARM app. The full list is in [the release notes](docs/releases/v1.2.0.md#not-yet-tried).
 

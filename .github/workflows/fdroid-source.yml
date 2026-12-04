@@ -67,6 +67,14 @@ jobs:
             done
           done
           ls -l work/repo
+          # fdroidserver can't draw the apps' vector icon, so the icon and the phone
+          # pictures are given to it as files.
+          store=fastlane/metadata/android/en-US/images
+          for id in uk.gcartee.encore uk.gcartee.encore.tv; do
+            mkdir -p "work/repo/$id/en-US"
+            cp "$store/icon.png" "work/repo/$id/en-US/icon.png"
+          done
+          cp -r "$store/phoneScreenshots" work/repo/uk.gcartee.encore/en-US/
 
       - name: Write and sign the index
         env:
@@ -103,7 +111,9 @@ jobs:
           import json
           packages = json.load(open("work/repo/index-v2.json"))["packages"]
           assert sorted(packages) == ["uk.gcartee.encore", "uk.gcartee.encore.tv"], sorted(packages)
+          assert packages["uk.gcartee.encore"]["metadata"].get("screenshots"), "no pictures"
           for name, app in packages.items():
+              assert app["metadata"].get("icon"), (name, "has no icon")
               for version in app["versions"].values():
                   labels = sorted(version.get("antiFeatures", {}))
                   print(name, version["manifest"]["versionName"], labels)
